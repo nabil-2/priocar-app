@@ -9,12 +9,20 @@ Die Aufnahmen stammen aus einem Android-16-Emulator. Die Positionen sind simulie
 ## Ausprobieren
 
 1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Eine Schätzung erscheint nur bei ausreichenden Daten.
-2. **Standort verwenden** mit genauer Position erlaubt die freie Fahrt. Die App braucht Bewegung für die Fahrtrichtung. GPS läuft im Vordergrund. Solange es aktiv ist, bleibt der Bildschirm an.
+2. **Standort verwenden** mit genauer Position erlaubt die freie Fahrt. Die App braucht Bewegung für die Fahrtrichtung. Ohne Fahrtanzeige ist GPS nur bei geöffneter App aktiv. Während der Fahrtanzeige läuft GPS auch bei gesperrtem Handy weiter.
 3. Über den Regler oben rechts unter **Fahrt & Daten** die eigene Obergrenze für die Schätzung wählen. Voreingestellt sind 30 km/h. Die App erkennt keine Tempolimits.
 4. Für eine Route ein Ziel suchen oder auf die Karte lange drücken. In [Google Maps einen Ort teilen](https://support.google.com/maps/answer/7101463?hl=de&co=GENIE.Platform%3DAndroid) und **PrioCar** auswählen, um ein vorhandenes Ziel zu übernehmen. Den markierten Ort prüfen und **Route starten** antippen. Bei einem Ortsnamen die Suche mit dem übernommenen Text bestätigen. Ein undurchsichtiger Ortscode allein reicht nicht aus.
 5. Die blaue Linie und der Abbiegehinweis folgen der Route. Nach einer Abweichung kann man sie neu berechnen. Mit **×** endet die Route. Ein in Google Maps geöffnetes Ziel ist für PrioCar erst nach dem Teilen sichtbar. Die berechnete Route kann von Google Maps abweichen.
 
 **Verkehr und Ampeln vor Ort haben Vorrang.** Die Daten können verspätet sein oder ausfallen. Nie beschleunigen, um eine Ampel noch zu erreichen. Die App kennt weder Warteschlangen noch kurzfristige Eingriffe in die Steuerung. [§ 3 StVO](https://www.gesetze-im-internet.de/stvo_2013/__3.html) und [§ 37 StVO](https://www.gesetze-im-internet.de/stvo_2013/__37.html) beachten.
+
+## Android Auto
+
+Über **Fahrt & Daten → Android Auto** die Vorschau ansehen und die Fahrtanzeige starten. Der linke Bereich zählt bis zum nächsten geschätzten Farbwechsel auf Grün oder Rot. Rechts steht bei Rot die rechnerische Höchstgeschwindigkeit, bei Grün die Mindestgeschwindigkeit bis zum Beginn von Gelb. Der untere Bereich erscheint nur bei aktivierter Kameraquelle mit einer passenden Meldung.
+
+<img src="docs/screens/widget-red.png" width="49%" alt="Rote Ampel mit Zeit bis Grün, Höchsttempo und Kamerahinweis"> <img src="docs/screens/widget-green.png" width="49%" alt="Grüne Ampel mit Zeit bis Rot und Mindesttempo">
+
+Die Bilder zeigen Testwerte im Widget-Format. Die App prüft die Anzeige alle 500 ms. Neue Messungen, verfügbare Widgets und die Aktualisierung auf dem Fahrzeugdisplay hängen von den Datenquellen und dem Host ab. [Einrichtung, Einschränkungen und Medienkarte](docs/android-auto.md)
 
 ## Abdeckung
 
@@ -33,7 +41,7 @@ Für eine Schätzung müssen mindestens drei vollständige Schaltzyklen vorliege
 Unter **Fahrt & Daten → Blitzer auf der Karte** eine Quelle auswählen. Bei eingeschalteter Anzeige geht das über **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
 
 * **Nur Offline-Karte** enthält 78.079 feste Punkte aus mehreren Regionen. Die Daten können veraltet sein, fehlen oder für eine andere Fahrtrichtung gelten.
-* **Blitzer.de direkt** ist nur in der persönlichen Android-Version mit dem separat bereitgestellten Datenmodul verfügbar. PrioCar aktualisiert selbstständig feste Standorte wöchentlich und mobile Meldungen alle fünf Minuten bei aktivem Standort im Vordergrund. Weder Dash noch die Original-App müssen installiert sein. Ohne Netz bleiben gespeicherte feste Standorte verfügbar. Zehn Minuten nach dem letzten erfolgreichen Mobilabruf blendet PrioCar mobile Punkte aus. Im Direktmodus erscheinen ausschließlich Daten dieser Quelle. Auswahl, Abstand und Zeitpunkt der Anzeige berechnet PrioCar selbst.
+* **Blitzer.de direkt** ist nur in der persönlichen Android-Version mit dem separat bereitgestellten Datenmodul verfügbar. PrioCar aktualisiert selbstständig feste Standorte wöchentlich und mobile Meldungen alle fünf Minuten bei aktivem Standort in der App oder während der Fahrtanzeige. Weder Dash noch die Original-App müssen installiert sein. Ohne Netz bleiben gespeicherte feste Standorte verfügbar. Zehn Minuten nach dem letzten erfolgreichen Mobilabruf blendet PrioCar mobile Punkte aus. Im Direktmodus erscheinen ausschließlich Daten dieser Quelle. Auswahl, Abstand und Zeitpunkt der Anzeige berechnet PrioCar selbst.
 * **Mit Blitzer.de Dash koppeln** ist optional. Nur für diese Quelle in Dash ab Build 138 unter **Einstellungen → Allgemein → Aktuellen Blitzer mit PrioCar teilen** einschalten. Dash muss laufen und selbst eine Kamera melden. Beide Apps müssen mit demselben Schlüssel signiert sein. Die einzelne aktuelle Dash-Meldung hat Vorrang vor den Offline-Punkten. Ihr Abstand ist die Luftlinie.
 
 ## Daten und Datenschutz

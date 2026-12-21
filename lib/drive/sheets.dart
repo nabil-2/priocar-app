@@ -6,6 +6,7 @@ import '../maps_share/maps_share.dart';
 import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
+import 'trip_page.dart';
 import 'route.dart';
 
 const mint = Color(0xff70f5ca);
@@ -226,6 +227,21 @@ class SettingsPage extends StatelessWidget {
         builder: (ctx, _) => ListView(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
           children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Android Auto'),
+              leading: const Icon(Icons.dashboard_rounded, color: mint),
+              subtitle: Text(
+                d.tripActive
+                    ? 'Fahrtanzeige aktiv'
+                    : 'Fahrtanzeige und Vorschau',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                ctx,
+                MaterialPageRoute<void>(builder: (_) => TripPage(d)),
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Live-Ampeln'),
@@ -283,7 +299,7 @@ class SettingsPage extends StatelessWidget {
             if (d.warnings) ...[
               Text(switch (d.cameraMode) {
                 CameraMode.direct =>
-                  'Blitzer.de direkt · Der integrierte Datenabruf läuft im Vordergrund. Mobile Meldungen werden alle 5 Minuten, feste Standorte wöchentlich aktualisiert. Ohne frische mobile Meldungen werden nur die gespeicherten festen Standorte von Blitzer.de angezeigt.',
+                  'Blitzer.de direkt · Der Abruf läuft bei geöffneter App oder aktiver Fahrtanzeige. Mobile Meldungen werden alle 5 Minuten, feste Standorte wöchentlich aktualisiert. Ohne frische mobile Meldungen werden nur die gespeicherten festen Standorte von Blitzer.de angezeigt.',
                 CameraMode.offline =>
                   'Feste Standorte aus OpenStreetMap. Einträge können fehlen oder für die Gegenrichtung gelten.',
                 CameraMode.dash =>
@@ -318,7 +334,7 @@ class SettingsPage extends StatelessWidget {
             ),
             const _Heading('Standort & Dienste'),
             const Text(
-              'GPS läuft nur im Vordergrund. Solange GPS aktiv ist, bleibt der Bildschirm an. Keine Fahrtaufzeichnung. Die Karte lädt sichtbare Kacheln von OpenStreetMap, die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
+              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Sonst endet GPS beim Verlassen der App. Keine Fahrtaufzeichnung. Die Karte lädt sichtbare Kacheln von OpenStreetMap, die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
             ),
             const _Heading('Datenquellen'),
             const _Link(credits, copyrightUrl),

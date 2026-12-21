@@ -1,0 +1,202 @@
+package de.nabil.priocar
+
+import android.graphics.*
+import android.text.TextPaint
+import android.text.TextUtils
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** A complete, immutable frame. An absent value clears the preceding value. */
+data class PanelFrame(
+    val signal: String? = null,
+    val seconds: Int? = null,
+    val bound: String? = null,
+    val speed: Int? = null,
+    val metres: Int? = null,
+    val street: String? = null,
+    val direction: Double? = null
+) {
+    companion object {
+        fun read(data: Map<*, *>): PanelFrame {
+            val signal = data["signal"] as? String
+            val bound = when (signal) {
+                "red" -> "max"
+                "green" -> "min"
+                else -> null
+            }
+            val seconds = (data["seconds"] as? Number)?.toInt()?.takeIf { bound != null && it in 1..160 }
+            val speed = (data["kmh"] as? Number)?.toInt()?.takeIf {
+                seconds != null && data["bound"] == bound && it in 1..70
+            }
+            val metres = (data["metres"] as? Number)?.toInt()?.takeIf { it in 0..1800 }
+            val street = (data["street"] as? String)?.trim()?.take(140)?.takeIf { metres != null && it.isNotBlank() }
+            val direction = (data["direction"] as? Number)?.toDouble()?.takeIf {
+                metres != null && it.isFinite() && it >= 0 && it < 360
+            }
+            return PanelFrame(signal, seconds, bound, speed, metres, street, direction)
+        }
+    }
+
+    val target get() = when (signal) {
+        "red" -> "Grün"
+        "green" -> "Rot"
+        else -> null
+    }
+    val compass get() = direction?.let {
+        listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")[(it / 45).roundToInt() % 8]
+    }
+    val timer get() = if (seconds == null) "–" else "$seconds s"
+    val velocity get() = if (speed == null) "–" else "$speed km/h"
+    val title get() = (if (target == null) "–" else "$target in $timer") + "  ·  " +
+        (if (speed == null) "–" else "$bound. $velocity")
+    val detail get() = metres?.let {
+        listOfNotNull("$it m", street, compass?.let { c -> "Richtung $c" }).joinToString(" · ")
+    }.orEmpty()
+}
+
+/** Device-pixel rendering at the requested aspect ratio, without scaled bitmap icons. */
+object PanelArt {
+    private val background = 0xff0c1a21.toInt()
+    private val line = 0xff334b54.toInt()
+    private val muted = 0xffbecfd5.toInt()
+    private val green = 0xff6af0bd.toInt()
+    private val red = 0xffff827d.toInt()
+    private val amber = 0xffffc363.toInt()
+    private val bold = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+    @JvmStatic fun draw(frame: PanelFrame, width: Int, height: Int): Bitmap {
+        val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val unit = min(w / 2, h)
+        val margin = unit * .09f
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+        fun text(value: String, x: Float, y: Float, size: Float, color: Int, max: Float,
+                 align: Paint.Align = Paint.Align.CENTER, strong: Boolean = true) {
+            paint.typeface = if (strong) bold else medium
+            paint.textSize = size
+            paint.color = color
+            paint.style = Paint.Style.FILL
+            paint.textAlign = align
+            val length = paint.measureText(value)
+            if (length > max * .97f) {
+                val fit = max * .94f / length
+                paint.textSize = size * (if (strong) fit else fit.coerceAtLeast(.76f))
+            }
+            val clipped = if (strong) value else TextUtils.ellipsize(value, paint, max, TextUtils.TruncateAt.END).toString()
+            canvas.drawText(clipped, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+        }
+        fun divider(x: Float, y: Float, x2: Float, y2: Float) {
+            paint.color = line
+            paint.strokeWidth = (unit * .006f).coerceAtLeast(1f)
+            canvas.drawLine(x, y, x2, y2, paint)
+        }
+        val hasCamera = frame.metres != null
+        val short = w / h > 2.45f
+        val top = if (hasCamera) h * (if (short) .60f else .56f) else h
+        val radius = unit * .095f
+        paint.color = background
+        canvas.drawRoundRect(0f, 0f, w, h, radius, radius, paint)
+        val measure = min(top, w * .5f)
+        val left = w * .25f
+        val right = w * .75f
+        val center = top / 2
+        val labelY = center - measure * .226f
+        val numberY = center + measure * .086f
+        val mainSize = measure * .47f
+        val small = measure * .14f
+        val available = w * .445f
+        divider(w / 2, center - measure * .32f, w / 2, center + measure * .32f)
+        val color = when (frame.signal) {
+            "red" -> red
+            "green" -> green
+            "prepare", "amber" -> amber
+            else -> muted
+        }
+        val label = when(frame.signal) {
+            "red" -> "BIS GRÜN"
+            "green" -> "BIS ROT"
+            else -> "AMPEL"
+        }
+        // The dot shows the measured phase. The label names the *next* phase.
+        val lamp = if (frame.signal != null) small * 1.15f else 0f
+        text(label, left + lamp/2, labelY, small, muted, available - lamp)
+        if (lamp > 0) {
+            paint.color = color
+            canvas.drawCircle(left - (paint.measureText(label) + lamp) / 2 + small * .34f,
+                labelY, small * .345f, paint)
+        }
+        val speedLabel = when(frame.bound) {
+            "min" -> "MIN. KM/H"
+            "max" -> "MAX. KM/H"
+            else -> "KM/H"
+        }
+        text(speedLabel, right, labelY, small, muted, available)
+        if (frame.seconds == null) {
+            text("–", left, numberY, mainSize, Color.WHITE, available)
+        } else {
+            // Reserve the smaller seconds suffix before sizing the number.
+            // Neither two nor three-digit countdowns may be ellipsized.
+            val digits = frame.seconds.toString()
+            paint.typeface = bold
+            paint.textSize = mainSize
+            val fitted = mainSize * min(1f, (available * .94f) / (paint.measureText(digits) + mainSize * .36f))
+            val suffix = fitted * .36f
+            text(digits, left - suffix/2, numberY, fitted, Color.WHITE, available - suffix)
+            val end = left + (paint.measureText(digits) - suffix) / 2
+            text("s", end + fitted * .055f, numberY + fitted * .145f,
+                fitted * .48f, muted, suffix, Paint.Align.LEFT)
+        }
+        text(frame.speed?.toString() ?: "–", right, numberY, mainSize, Color.WHITE, available)
+        if (!hasCamera) return image
+
+        divider(margin, top, w - margin, top)
+        val bottom = h - top
+        val wide = short && !frame.street.isNullOrEmpty()
+        val cameraY = top + bottom * (if (wide || frame.street == null) .5f else .315f)
+        val scale = min(bottom, w * .40f)
+        val icon = scale * (if (short) .45f else .256f)
+        val start = margin * 1.35f
+        paint.color = amber
+        canvas.drawRoundRect(start, cameraY - icon*.34f, start + icon, cameraY + icon*.37f, icon*.13f, icon*.13f, paint)
+        canvas.drawRoundRect(start+icon*.25f, cameraY-icon*.47f, start+icon*.75f, cameraY, icon*.06f, icon*.06f, paint)
+        paint.color = background
+        canvas.drawCircle(start+icon*.5f, cameraY, icon*.265f, paint)
+        paint.color = amber
+        canvas.drawCircle(start+icon*.5f, cameraY, icon*.14f, paint)
+        val end = w - start
+        var streetEnd = end
+        val cameraSize = scale * (if (short) .41f else .28f)
+        if (frame.direction != null) {
+            val compass = frame.compass!!
+            val dirSize = cameraSize * .78f
+            text(compass, end, cameraY, dirSize, amber, w*.14f, Paint.Align.RIGHT)
+            val x = end - paint.measureText(compass) - dirSize*.81f
+            val r = dirSize * .60f
+            canvas.save()
+            canvas.rotate(frame.direction.toFloat(), x, cameraY)
+            val arrow = Path().apply {
+                moveTo(x, cameraY-r)
+                lineTo(x+.68f*r, cameraY+.80f*r)
+                lineTo(x, cameraY+.52f*r)
+                lineTo(x-.68f*r, cameraY+.80f*r)
+                close()
+            }
+            canvas.drawPath(arrow,paint)
+            canvas.restore()
+            streetEnd = x - dirSize
+        }
+        val distanceX = start + icon * 1.36f
+        val maxDistance = if (wide) w*.255f else streetEnd - distanceX
+        text("${frame.metres} m", distanceX, cameraY, cameraSize, amber, maxDistance, Paint.Align.LEFT)
+        if (!frame.street.isNullOrEmpty()) {
+            val x = if (wide) distanceX + paint.measureText("${frame.metres} m") + margin else start
+            val y = if (wide) cameraY else top+bottom*.726f
+            text(frame.street, x, y, cameraSize*.83f, Color.WHITE,
+                (if(wide) streetEnd else end) - x, Paint.Align.LEFT, false)
+        }
+        return image
+    }
+}

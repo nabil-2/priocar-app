@@ -12,14 +12,45 @@ import java.util.concurrent.Executors
 
 class Device(private val activity: Activity, messenger: BinaryMessenger) {
     // A slow Android geocoder must never delay current warning queries.
+    private val preview = Executors.newSingleThreadExecutor()
     private val reader = Executors.newSingleThreadExecutor()
     private val geocoder = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "priocar/device")
     private val authority = "de.blitzer.dashboard.priocar"
 
     init {
+        PanelHub.onStop = { channel.invokeMethod("tripStopped", null) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "preview" -> preview.execute {
+                    val frame = PanelFrame.read(call.arguments as Map<*, *>)
+                    val stream = java.io.ByteArrayOutputStream()
+                    PanelArt.draw(frame, 640, 384).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+                    val bytes = stream.toByteArray()
+                    activity.runOnUiThread { result.success(bytes) }
+                }
+                "startTrip" -> {
+                    val enabled = TripService.enable(activity)
+                    result.success(enabled)
+                    if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
+                        activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            PackageManager.PERMISSION_GRANTED) {
+                        activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 520)
+                    }
+                }
+                "stopTrip" -> {
+                    TripService.disable(activity)
+                    result.success(null)
+                }
+                "panel" -> {
+                    TripService.publish(activity, call.arguments as? Map<*, *> ?: emptyMap<String,Any>())
+                    result.success(null)
+                }
+                "playPanel" -> {
+                    val browser = PanelHub.media
+                    if (call.arguments == true) browser?.play() else browser?.clearCard()
+                    result.success(browser != null && PanelHub.latest != null)
+                }
                 "awake" -> {
                     val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     if (call.arguments == true) activity.window.addFlags(flag)
@@ -86,7 +117,10 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
         else null
 
     fun close() {
+        PanelHub.onStop = null
+        TripService.disable(activity)
         channel.setMethodCallHandler(null)
+        preview.shutdownNow()
         reader.shutdownNow()
         geocoder.shutdownNow()
     }

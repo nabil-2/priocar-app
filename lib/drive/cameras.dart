@@ -11,6 +11,10 @@ class Camera {
   final DateTime? updated;
   final CameraOrigin origin;
   final bool mobile;
+
+  /// Monitored vehicle travel, clockwise degrees from north, if reported.
+  final double? direction;
+
   const Camera(
     this.point,
     this.label, {
@@ -18,6 +22,7 @@ class Camera {
     this.updated,
     this.origin = CameraOrigin.offline,
     this.mobile = false,
+    this.direction,
   });
 
   static Camera? fromDash(Map<Object?, Object?>? data, DateTime now) {

@@ -71,6 +71,7 @@ class _Snapshot {
           final label = transient && type > 8 ? '$kind mobil' : kind;
           final speed = row['speed'];
           final street = row['street'];
+          final direction = row['direction'];
           points[(transient, id)] = Camera(
             point,
             speed is int && speed > 0 && speed <= 200
@@ -81,6 +82,9 @@ class _Snapshot {
                 : '',
             updated: transient ? mobile : fixed,
             mobile: transient,
+            direction: direction is num && direction >= 0 && direction < 360
+                ? direction.toDouble()
+                : null,
             origin: CameraOrigin.direct,
           );
         }

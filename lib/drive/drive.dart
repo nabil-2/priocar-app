@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
@@ -64,7 +65,14 @@ class Drive extends ChangeNotifier {
   SharedPreferences? _prefs;
   StreamSubscription<Position>? _gps;
   StreamSubscription<ServiceStatus>? _status;
-  Timer? _timer;
+  Timer? _timer, _panelTimer;
+  bool _visible = true, _startingTrip = false, _publishing = false;
+  bool get tripActive => _panelTimer != null;
+  bool get visible => _visible;
+  LatLng? _lastMoving;
+  DateTime? _lastHeadingAt;
+  double? _lastHeading;
+  DriveRoute? _lastMovingRoute;
   LaneCatalog? _catalog;
   LaneCatalog? get catalog => _catalog;
   bool hasLocalSignal = false;
@@ -133,6 +141,9 @@ class Drive extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    _device.setMethodCallHandler((call) async {
+      if (call.method == 'tripStopped' && !_disposed) stopTrip(native: true);
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_active) return;
       if (!located) {
@@ -248,6 +259,8 @@ class Drive extends ChangeNotifier {
   void _loseFix(String reason) {
     _fix = null;
     heading = null;
+    _lastMoving = null;
+    _lastHeadingAt = null;
     location = reason;
     approach = null;
     progress = null;
@@ -263,7 +276,115 @@ class Drive extends ChangeNotifier {
     _device.invokeMethod<void>('awake', false);
   }
 
+  Map<String, Object> get panel {
+    final time = now;
+    final valid =
+        !demo &&
+        located &&
+        _fix != null &&
+        time.difference(_fix!).inMilliseconds.abs() <= 2200;
+    final data = autoPanel(
+      live ? current : null,
+      time,
+      meters: approach?.meters,
+      accuracy: accuracy,
+      kmh: kmh,
+      cap: cap,
+      freshFix: valid,
+    );
+    final hit = warning;
+    if (valid &&
+        warnings &&
+        hit != null &&
+        hit.meters.isFinite &&
+        hit.meters >= 0 &&
+        hit.meters <= 1800) {
+      final cam = hit.camera;
+      final age = cam.updated == null ? null : time.difference(cam.updated!);
+      if ((cam.mobile && (age == null || age.inMinutes >= 10)) ||
+          (cam.origin == CameraOrigin.dash &&
+              (age == null || age.inSeconds >= 15)) ||
+          (age?.isNegative ?? false)) {
+        return data;
+      }
+      data['metres'] = hit.meters.round();
+      if (street.isNotEmpty && street != 'Straße unbekannt') {
+        data['street'] = street;
+      }
+      if (cam.direction case final direction?) data['direction'] = direction;
+    }
+    return data;
+  }
+
+  Future<void> _publish() async {
+    if (_disposed || !tripActive || _publishing) return;
+    _publishing = true;
+    try {
+      await _device
+          .invokeMethod<void>('panel', panel)
+          .timeout(const Duration(seconds: 1));
+    } catch (_) {
+      // The service also clears the last frame if a heartbeat is missing.
+    } finally {
+      _publishing = false;
+    }
+  }
+
+  Future<bool> startTrip() async {
+    if (tripActive || _startingTrip || !_visible || _disposed || demo) {
+      return tripActive;
+    }
+    _startingTrip = true;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return false;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (_disposed ||
+          !_visible ||
+          demo ||
+          (permission != LocationPermission.always &&
+              permission != LocationPermission.whileInUse)) {
+        return false;
+      }
+      if (await _device.invokeMethod<bool>('startTrip') != true) return false;
+      if (_disposed) {
+        await _device.invokeMethod<void>('stopTrip');
+        return false;
+      }
+      _panelTimer = Timer.periodic(
+        const Duration(milliseconds: 500),
+        (_) => unawaited(_publish()),
+      );
+      unawaited(_publish());
+      _emit();
+      if (_gps == null) unawaited(startGps());
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _startingTrip = false;
+    }
+  }
+
+  void stopTrip({bool native = false}) {
+    if (!tripActive) return;
+    _panelTimer?.cancel();
+    _panelTimer = null;
+    if (!native) unawaited(_device.invokeMethod<void>('stopTrip'));
+    if (!_visible) active(false);
+    _emit();
+  }
+
+  Future<bool> playCard(bool play) async {
+    if (!tripActive) return false;
+    return await _device.invokeMethod<bool>('playPanel', play) == true;
+  }
+
   void active(bool active) {
+    _visible = active;
+    if (tripActive && !active) return;
     if (_active == active) return;
     _active = active;
     if (!active) {
@@ -278,6 +399,7 @@ class Drive extends ChangeNotifier {
   }
 
   void example() {
+    stopTrip();
     _stopGps();
     _loseFix('Beispiel in Hamburg');
     stopRoute();
@@ -332,7 +454,7 @@ class Drive extends ChangeNotifier {
             locationSettings: AndroidSettings(
               forceLocationManager: true,
               accuracy: LocationAccuracy.bestForNavigation,
-              intervalDuration: const Duration(seconds: 1),
+              intervalDuration: const Duration(milliseconds: 500),
               distanceFilter: 0,
             ),
           ).listen(
@@ -363,6 +485,24 @@ class Drive extends ChangeNotifier {
                   ? p.heading
                   : null;
               accuracy = p.accuracy;
+              // A stationary GPS fix has no new bearing. Reuse an approach
+              // only near the last matched point, on the same route.
+              if (heading != null) {
+                _lastMoving = here;
+                _lastHeadingAt = _fix;
+                _lastMovingRoute = route;
+                _lastHeading = heading;
+              } else if (tripActive &&
+                  approach != null &&
+                  kmh < 6 &&
+                  accuracy <= 12 &&
+                  _lastHeadingAt != null &&
+                  identical(route, _lastMovingRoute) &&
+                  _lastMoving != null &&
+                  now.difference(_lastHeadingAt!).inSeconds < 100 &&
+                  CameraIndex.distance(_lastMoving!, here!) < 7) {
+                heading = _lastHeading;
+              }
               location = 'GPS';
               _match();
             },
@@ -585,6 +725,8 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _device.setMethodCallHandler(null);
+    stopTrip();
     _timer?.cancel();
     _stopGps();
     _status?.cancel();

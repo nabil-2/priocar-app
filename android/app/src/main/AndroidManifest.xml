@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
         <provider android:authorities="de.blitzer.dashboard.priocar"/>
         <intent>
@@ -11,6 +14,26 @@
     </queries>
     <application android:label="PrioCar" android:icon="@drawable/launcher"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <meta-data android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/panel_symbol" />
+        <service android:name=".TripService" android:foregroundServiceType="location"
+            android:exported="false" android:stopWithTask="false" />
+        <service android:name=".CarMedia" android:label="PrioCar"
+            android:exported="true" android:stopWithTask="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <provider android:name=".PanelPictures" android:authorities="de.nabil.priocar.art"
+            android:exported="true" android:grantUriPermissions="false"/>
+        <receiver android:name=".PanelWidget" android:label="PrioCar" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/panel_widget"/>
+        </receiver>
         <activity android:name=".MainActivity" android:launchMode="singleTop"
             android:theme="@style/LaunchTheme" android:exported="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

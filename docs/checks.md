@@ -1,5 +1,12 @@
 # Prüfstand vom 21. Dezember 2026
 
+## Version 2.2.0
+
+* `flutter analyze --no-pub` lief ohne Befund. Alle 95 Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Dazu gehören die Zeit bis Rot und Grün, die Tempogrenzen, fehlende Richtung, veraltete Daten und der Start und Stopp der Fahrtanzeige.
+* Der [Android-Test](../tools/auto_test/) öffnete den Medienbrowser auf einem Android-16-Emulator. Er prüfte Play und Pause sowie drei synthetische Szenarien in zwei Bildformaten. Nach 3,25 Sekunden ohne Aktualisierung war die Anzeige wie vorgesehen leer und der Zugriff auf die alten Bilder gesperrt.
+* Bei simulierter Position mit echten Hamburger Messungen aus [Datenstrom 7282](https://tld.iot.hamburg.de/v1.1/Datastreams%287282%29/Observations) zeigten Widget und Mediensitzung bei Rot 17 Sekunden bis Grün und höchstens 24 km/h an. Bei Grün wurde unter anderem eine Restzeit von 23 Sekunden bis Rot und ein Mindesttempo von 23 km/h angezeigt. Die Werte sind Momentaufnahmen. Die Genauigkeit im Verkehr wurde nicht gemessen.
+* Das Widget lief auf dem Startbildschirm weiter, während die App im Hintergrund war. **Beenden** in der Benachrichtigung stoppte die Fahrtanzeige und löschte die Werte. Die [Vorschau](android-auto.md) zeigt die von PrioCar erzeugten Bilder. Darstellung und Aktualisierungsrate auf einem echten Android-Auto-Display sind noch ungeprüft.
+
 ## Version 2.1.0
 
 * `flutter analyze --no-pub` lief ohne Befund. Alle 78 Tests bestanden sowohl im Standardbuild als auch mit `--dart-define=PRIOCAR_ORIGINAL=true`. Der Direktmodus wurde mit simulierten Android-Antworten auf veraltete, leere und fehlerhafte Ergebnisse geprüft. Beim Start und nach Fehlern bleiben die Offline-Punkte im Direktmodus ausgeblendet.
