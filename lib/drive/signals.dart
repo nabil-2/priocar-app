@@ -193,7 +193,7 @@ Future<History> hamburgHistory(http.Client client, int stream) async {
     },
   );
   final response = await client
-      .get(uri, headers: {'User-Agent': 'PrioCar/2.0 (de.nabil.priocar)'})
+      .get(uri, headers: {'User-Agent': 'PrioCar/2.1 (de.nabil.priocar)'})
       .timeout(const Duration(seconds: 5));
   if (response.statusCode != 200) {
     throw const FormatException('Signal feed unavailable');

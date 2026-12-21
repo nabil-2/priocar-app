@@ -139,6 +139,11 @@ def lane(row, now):
     ]
 
 
+# Labels describe the adjoining area at these border junctions, not an
+# administrative assignment of every stop line to the same municipality.
+BORDER_AREAS = {"2256": "Norderstedt", "1738": "Norderstedt", "783": "Schenefeld"}
+
+
 def catalog(rows, names, now):
     lanes = sorted(v for r in rows if (v := lane(r, now)) is not None)
     if not lanes or len({v[0] for v in lanes}) != len(lanes):
@@ -156,6 +161,8 @@ def catalog(rows, names, now):
         "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
         "changes": "Kfz-Fahrbeziehungen nach Aktualität gefiltert, Geometrien vereinfacht und mit Knotennamen verknüpft.",
         "columns": COLUMNS,
+        "area": "Hamburg",
+        "borderAreas": {k: v for k, v in BORDER_AREAS.items() if k in junctions},
         "names": {k: names[k] for k in junctions if k in names},
         "lanes": lanes,
     }

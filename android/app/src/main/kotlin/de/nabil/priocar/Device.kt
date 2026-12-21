@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.net.Uri
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +26,19 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                     else activity.window.clearFlags(flag)
                     result.success(null)
                 }
+                "nearby", "stopCameras" -> reader.execute {
+                    val response = try {
+                        val args = Bundle()
+                        if (call.method == "nearby") {
+                            args.putDouble("lat", call.argument<Double>("lat")!!)
+                            args.putDouble("lon", call.argument<Double>("lon")!!)
+                            args.putFloat("speed", call.argument<Double>("speed")!!.toFloat())
+                            call.argument<Double>("heading")?.let { args.putFloat("heading", it.toFloat()) }
+                        }
+                        localCameras(if (call.method=="nearby") "nearby" else "stop", args)
+                    } catch (_: Exception) { null }
+                    activity.runOnUiThread { result.success(response) }
+                }
                 "camera", "street" -> (if (call.method == "camera") reader else geocoder).execute {
                     val value = try {
                         if (call.method == "camera") camera()
@@ -35,6 +49,17 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // A personal build can include an in-process, non-exported updater.
+    // Always check ownership before passing any location to this provider.
+    @Suppress("DEPRECATION")
+    private fun localCameras(method: String, data: Bundle): String? {
+        val name = activity.packageName + ".cameras"
+        val owner = activity.packageManager.resolveContentProvider(name, 0) ?: return null
+        if (owner.exported || owner.packageName != activity.packageName ||
+            owner.applicationInfo.uid != android.os.Process.myUid()) return null
+        return activity.contentResolver.call(Uri.parse("content://$name"), method, null, data)?.getString("json")
     }
 
     @Suppress("DEPRECATION")

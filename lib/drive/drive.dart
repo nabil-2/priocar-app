@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cameras.dart';
+import 'camera_feed.dart';
 import 'lanes.dart';
 import 'route.dart';
 import 'signals.dart';
@@ -18,6 +19,46 @@ const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
 class Drive extends ChangeNotifier {
+  Drive({CameraFeed? feed}) : _feed = feed ?? CameraFeed();
+  final CameraFeed _feed;
+  CameraMode? _source;
+  bool get warnings => _source != null;
+  CameraMode get cameraMode => _source ?? CameraMode.offline;
+  bool get supportsDirect => _feed.endpoint == 'native';
+  bool get _useOriginal => _source == CameraMode.direct;
+  bool get _useDash => _source == CameraMode.dash;
+  bool get hasDirectData => _useOriginal && located && _feed.fresh(here!, now);
+
+  void _selectSource(bool enabled, CameraMode mode) {
+    // An unavailable saved source should never turn on another one.
+    _source = enabled && (mode != CameraMode.direct || supportsDirect)
+        ? mode
+        : null;
+  }
+
+  String get sourceStatus {
+    if (_useOriginal) {
+      if (!located) return 'Blitzer.de · Warte auf GPS';
+      if (hasDirectData) return _feed.status;
+      if (_feed.busy) return 'Blitzer.de · Abruf …';
+      if (_feed.failed) return _feed.status;
+      return 'Blitzer.de · Warte auf Aktualisierung';
+    }
+    if (_useDash) {
+      return dashAvailable
+          ? 'Dash erreichbar'
+          : 'Dash nicht erreichbar · Offline-Karte';
+    }
+    return camerasFailed ? 'Offline-Daten fehlen' : 'Nur Offline-Karte';
+  }
+
+  String cameraSource(Camera camera) => switch (camera.origin) {
+    CameraOrigin.dash => 'Blitzer.de Dash',
+    CameraOrigin.direct => 'Blitzer.de',
+    CameraOrigin.offline =>
+      parked && !demo && route == null ? 'Umkreis · OSM' : 'OSM',
+  };
+
   final services = RouteService();
   final _client = http.Client();
   SharedPreferences? _prefs;
@@ -25,6 +66,8 @@ class Drive extends ChangeNotifier {
   StreamSubscription<ServiceStatus>? _status;
   Timer? _timer;
   LaneCatalog? _catalog;
+  LaneCatalog? get catalog => _catalog;
+  bool hasLocalSignal = false;
   CameraIndex? _index;
   Camera? _dash;
   final _streets = <LatLng, String>{};
@@ -33,7 +76,7 @@ class Drive extends ChangeNotifier {
   bool _active = true, _disposed = false, _requesting = false;
   bool _polling = false, _reading = false, _gettingStreet = false;
 
-  bool demo = false, warnings = false, working = false, live = true;
+  bool demo = false, working = false, live = true;
   bool signalError = false,
       dashAvailable = false,
       catalogFailed = false,
@@ -102,14 +145,20 @@ class Drive extends ChangeNotifier {
     unawaited(_loadLights());
     try {
       _prefs = await SharedPreferences.getInstance();
-      warnings = _prefs!.getBool('warnings') ?? false;
+      // A legacy toggle alone never authorizes a provider or another app.
+      final mode = switch (_prefs!.getString('cameraMode')) {
+        'direct' => CameraMode.direct,
+        'dash' => CameraMode.dash,
+        _ => CameraMode.offline,
+      };
+      _selectSource(_prefs!.getBool('warnings') ?? false, mode);
       live = _prefs!.getBool('lights') ?? true;
       cap = _prefs!.getInt('cap') ?? 30;
     } catch (_) {
       /* Preferences are optional. */
     }
     if (_disposed) return;
-    if (warnings) unawaited(_loadCameras());
+    if (warnings && !_useOriginal) unawaited(_loadCameras());
     _status = Geolocator.getServiceStatusStream().listen((s) {
       if (!_active || demo) return;
       if (s == ServiceStatus.enabled) {
@@ -164,16 +213,22 @@ class Drive extends ChangeNotifier {
     _emit();
   }
 
-  void setWarnings(bool enabled) {
-    warnings = enabled;
-    _prefs?.setBool('warnings', enabled);
+  void setWarnings(bool enabled, {CameraMode mode = CameraMode.offline}) {
+    _selectSource(enabled, mode);
+    _prefs?.setString('cameraMode', cameraMode.name);
+    _prefs?.setBool('warnings', warnings);
     _clearWarnings();
-    if (enabled) unawaited(_loadCameras());
+    if (warnings && !_useOriginal && _index == null) unawaited(_loadCameras());
     _match();
   }
 
-  void _clearWarnings() {
+  void _clearWarnings({bool suspend = false}) {
     _warnings++;
+    if (suspend) {
+      _feed.suspend();
+    } else {
+      _feed.clear();
+    }
     _dash = null;
     _queried = null;
     dashAvailable = false;
@@ -196,7 +251,7 @@ class Drive extends ChangeNotifier {
     location = reason;
     approach = null;
     progress = null;
-    _clearWarnings();
+    _clearWarnings(suspend: true);
     _resetHistory();
     _emit();
   }
@@ -339,9 +394,10 @@ class Drive extends ChangeNotifier {
           : null;
       if (approach?.lane.stream != next?.lane.stream) _resetHistory();
       approach = next;
+      hasLocalSignal =
+          live && (next != null || _catalog?.hasLocalSignal(here!) == true);
       if (warnings) {
-        nearby = _index?.nearby(here!) ?? const [];
-        _matchWarnings();
+        _updateNearby();
       }
       _refresh();
     }
@@ -362,7 +418,20 @@ class Drive extends ChangeNotifier {
             now.difference(_checked!).inSeconds >= (signalError ? 12 : 4))) {
       unawaited(_poll(approach!.lane.stream));
     }
-    if (warnings &&
+    if (_useOriginal) {
+      if (nearby.isNotEmpty &&
+          (!_feed.fresh(here!, now) ||
+              nearby.any(
+                (p) =>
+                    p.mobile &&
+                    p.updated != null &&
+                    now.difference(p.updated!).inMinutes >= 10,
+              ))) {
+        _updateNearby();
+      }
+      if (_feed.shouldPoll(here!, now)) unawaited(_fetchCameras());
+    }
+    if (_useDash &&
         !demo &&
         !_reading &&
         (_queried == null || now.difference(_queried!).inSeconds >= 2)) {
@@ -391,6 +460,27 @@ class Drive extends ChangeNotifier {
     }
   }
 
+  void _updateNearby() {
+    nearby = _useOriginal
+        ? _feed.nearby(here!, now)
+        : _index?.nearby(here!) ?? const <Camera>[];
+    _matchWarnings();
+  }
+
+  Future<void> _fetchCameras() async {
+    final token = _warnings;
+    await _feed.poll(here!, now, kmh: kmh, heading: heading, clock: () => now);
+    if (_disposed ||
+        !_active ||
+        !located ||
+        token != _warnings ||
+        !_useOriginal) {
+      return;
+    }
+    _updateNearby();
+    _emit();
+  }
+
   Future<void> _readWarning() async {
     final token = _warnings;
     _reading = true;
@@ -404,7 +494,7 @@ class Drive extends ChangeNotifier {
       /* No compatible provider. */
     }
     _reading = false;
-    if (token != _warnings || _disposed || !located) return;
+    if (token != _warnings || _disposed || !located || !_useDash) return;
     dashAvailable = row != null;
     _dash = Camera.fromDash(row, now);
     _matchWarnings();
@@ -418,7 +508,7 @@ class Drive extends ChangeNotifier {
       here!,
       heading,
       route: path,
-      dash: _dash,
+      dash: _useDash ? _dash : null,
     );
     if (warning == null && path == null && parked && !demo) {
       for (final point in nearby) {
@@ -430,6 +520,7 @@ class Drive extends ChangeNotifier {
     }
     final camera = warning?.camera;
     if (camera != null &&
+        camera.origin != CameraOrigin.direct &&
         camera.street.isEmpty &&
         !_gettingStreet &&
         !_streets.containsKey(camera.point)) {
@@ -498,6 +589,7 @@ class Drive extends ChangeNotifier {
     _stopGps();
     _status?.cancel();
     services.dispose();
+    _feed.clear();
     _client.close();
     super.dispose();
   }

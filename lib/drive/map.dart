@@ -241,12 +241,17 @@ class _RoadMapState extends State<RoadMap> {
                   if (camera.point != active)
                     marker(
                       camera.point,
-                      Icons.camera_alt_rounded,
-                      gold,
+                      camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
+                      camera.mobile ? const Color(0xffff956c) : gold,
                       size: 29,
                     ),
                 if (active != null)
-                  marker(active, Icons.camera_alt_rounded, gold, size: 42),
+                  marker(
+                    active,
+                    w!.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
+                    gold,
+                    size: 42,
+                  ),
                 if (a != null)
                   marker(
                     a.lane.stop,

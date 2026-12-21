@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../maps_share/maps_share.dart';
 import 'drive.dart';
+import 'camera_feed.dart';
+import 'coverage.dart';
 import 'route.dart';
 
 const mint = Color(0xff70f5ca);
@@ -161,14 +163,47 @@ class SettingsPage extends StatelessWidget {
       d.setWarnings(false);
       return;
     }
-    final yes = await showDialog<bool>(
+    final mode = await showDialog<CameraMode>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Blitzer einblenden?'),
-        content: const SingleChildScrollView(
-          child: Text(
-            'In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden (§ 23 Abs. 1c StVO). Nur zur Planung im Stand oder bei erlaubter Nutzung einschalten. Vor der Fahrt wieder ausschalten.\n\n'
-            'Die Karte zeigt feste Standorte aus OpenStreetMap. Mit Freigabe in Blitzer.de Dash erscheint auch die dort ausgewählte Kamera. Fehlende Straßennamen kann Android anhand der Kameraposition online ermitteln.',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden (§ 23 Abs. 1c StVO). Vor der Fahrt ausschalten.',
+              ),
+              if (d.supportsDirect) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Blitzer.de direkt',
+                  style: TextStyle(color: mint, fontWeight: FontWeight.w700),
+                ),
+                const Text(
+                  'PrioCar zeigt ausschließlich feste und mobile Kameras von Blitzer.de. Der Originaldienst erhält GPS-Position, Tempo, Fahrtrichtung, App-Version und eine Installationskennung. Nur mit Erlaubnis verwenden.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, CameraMode.direct),
+                  child: const Text('Blitzer.de direkt'),
+                ),
+              ],
+              const SizedBox(height: 12),
+              const Text(
+                'Die Offline-Karte enthält feste Standorte. Android kann fehlende Straßennamen anhand der Kameraposition online ermitteln.',
+                style: TextStyle(color: muted),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(ctx, CameraMode.offline),
+                child: const Text('Nur Offline-Karte'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, CameraMode.dash),
+                child: const Text('Mit Blitzer.de Dash koppeln'),
+              ),
+            ],
           ),
         ),
         actions: [
@@ -176,14 +211,10 @@ class SettingsPage extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Abbrechen'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Einblenden'),
-          ),
         ],
       ),
     );
-    if (yes == true && context.mounted) d.setWarnings(true);
+    if (mode != null && context.mounted) d.setWarnings(true, mode: mode);
   }
 
   @override
@@ -197,11 +228,24 @@ class SettingsPage extends StatelessWidget {
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hamburger Ampeln'),
+              title: const Text('Live-Ampeln'),
               subtitle: const Text('Bei eindeutiger Zufahrt bis 250 m'),
               value: d.live,
               onChanged: d.setLive,
             ),
+            if (d.catalog case final catalog?)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Abdeckung prüfen'),
+                subtitle: Text('${catalog.area} und Grenzkreuzungen'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  ctx,
+                  MaterialPageRoute<void>(
+                    builder: (_) => CoveragePage(catalog),
+                  ),
+                ),
+              ),
             const _Heading('Obergrenze der Temposchätzung'),
             Wrap(
               spacing: 5,
@@ -231,19 +275,26 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text(
                 !d.warnings
                     ? 'Aus · In Deutschland nicht während der Fahrt verwenden'
-                    : d.camerasFailed
-                    ? 'Offline-Daten fehlen'
-                    : d.dashAvailable
-                    ? 'Offline-Karte · Dash erreichbar'
-                    : 'Offline-Karte · Dash mit Freigabe',
+                    : d.sourceStatus,
               ),
               value: d.warnings,
               onChanged: (v) => toggle(context, v),
             ),
-            if (d.warnings)
-              const Text(
-                'Für aktuelle Meldungen in Blitzer.de Dash ab Build 138 unter Einstellungen → Allgemein „Aktuellen Blitzer mit PrioCar teilen“ aktivieren. Beide Apps müssen gleich signiert sein. Feste Standorte können fehlen oder für die Gegenrichtung gelten.',
+            if (d.warnings) ...[
+              Text(switch (d.cameraMode) {
+                CameraMode.direct =>
+                  'Blitzer.de direkt · Der integrierte Datenabruf läuft im Vordergrund. Mobile Meldungen werden alle 5 Minuten, feste Standorte wöchentlich aktualisiert. Ohne frische mobile Meldungen werden nur die gespeicherten festen Standorte von Blitzer.de angezeigt.',
+                CameraMode.offline =>
+                  'Feste Standorte aus OpenStreetMap. Einträge können fehlen oder für die Gegenrichtung gelten.',
+                CameraMode.dash =>
+                  'In Blitzer.de Dash ab Build 138 unter Einstellungen → Allgemein „Aktuellen Blitzer mit PrioCar teilen“ aktivieren. Beide Apps müssen gleich signiert sein.',
+              }),
+              TextButton.icon(
+                onPressed: () => toggle(context, true),
+                icon: const Icon(Icons.sync_alt),
+                label: const Text('Datenquelle wechseln'),
               ),
+            ],
             const _Link(
               '§ 23 StVO',
               'https://www.gesetze-im-internet.de/stvo_2013/__23.html',

@@ -25,6 +25,8 @@ void main() {
     expect(index.items.first.point, const LatLng(-33.8, 151.1));
     expect(index.items.first.label, 'Blitzer');
     expect(index.items.first.street, isEmpty);
+    expect(index.items.first.origin, CameraOrigin.offline);
+    expect(index.items.first.mobile, isFalse);
     expect(index.items.last.point, _here);
     expect(index.items.last.label, 'Rotlicht');
     expect(index.items.last.street, 'Mühlenstraße');
@@ -165,6 +167,7 @@ void main() {
     test('a valid alert preserves street, speed and timestamp', () {
       final camera = Camera.fromDash(row, now)!;
       expect(camera.point, _here);
+      expect(camera.origin, CameraOrigin.dash);
       expect(camera.street, 'Mühlenstraße');
       expect(camera.label, 'Mobiler Blitzer · 50');
       expect(

@@ -3,11 +3,22 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart' show LatLng;
 
+enum CameraOrigin { offline, direct, dash }
+
 class Camera {
   final LatLng point;
   final String label, street;
   final DateTime? updated;
-  const Camera(this.point, this.label, {this.street = '', this.updated});
+  final CameraOrigin origin;
+  final bool mobile;
+  const Camera(
+    this.point,
+    this.label, {
+    this.street = '',
+    this.updated,
+    this.origin = CameraOrigin.offline,
+    this.mobile = false,
+  });
 
   static Camera? fromDash(Map<Object?, Object?>? data, DateTime now) {
     if (data == null ||
@@ -42,6 +53,7 @@ class Camera {
       speed is int && speed > 0 ? '$label · $speed' : '$label',
       street: data['street'] as String? ?? '',
       updated: stamp,
+      origin: CameraOrigin.dash,
     );
   }
 }

@@ -1,6 +1,12 @@
 # Prüfstand vom 21. Dezember 2026
 
-## Lokale Tests
+## Version 2.1.0
+
+* `flutter analyze --no-pub` lief ohne Befund. Alle 78 Tests bestanden sowohl im Standardbuild als auch mit `--dart-define=PRIOCAR_ORIGINAL=true`. Der Direktmodus wurde mit simulierten Android-Antworten auf veraltete, leere und fehlerhafte Ergebnisse geprüft. Beim Start und nach Fehlern bleiben die Offline-Punkte im Direktmodus ausgeblendet.
+* Der Test der Abdeckung prüft für Norderstedt die Knoten 2256 und 1738 sowie für Schenefeld den Knoten 783 mit der echten Fahrspurgeometrie. Die Suche prüft unter anderem Schreibvarianten von Straßennamen, manuelle Einzelabfragen und das Ausblenden veralteter Messwerte. [Datenquellen und Grenzen](signals.md)
+* Für das separat gebaute Android-Modul lief nur PrioCar als nachinstallierte App auf einem Android-16-Emulator. Getestet wurden die Kameraanzeige mit simuliertem Hamburger Standort, Start ohne Netz, die automatische Aktualisierung nach Rückkehr der Verbindung und ein zweiter Mobilabruf nach etwa fünf Minuten. Die Datensätze dieser Quelle sind nicht Bestandteil des öffentlichen Projekts. Der Test vergleicht keine Warnzeitpunkte mit einem echten Fahrzeug.
+
+## Version 2.0.0 und frühere Bildschirmaufnahmen
 
 Getestet mit Flutter 3.35.7, JDK 17 und einem Android-16-Emulator. Die Aufnahmen in der README stammen aus dem Testlauf mit simulierten Positionen. Es gab keine Fahrt im Straßenverkehr.
 
@@ -26,4 +32,4 @@ Ein separater Offline-Emulator testete die Schnittstelle mit Blitzer.de Dash 138
 
 Ohne Freigabe war das Ergebnis leer. Nach Freigabe und neuer Meldung ließen sich alle sechs Felder der ausgewählten Kamera lesen. Widerruf, Vorbeifahrt, Wechsel auf eine Baustellenmeldung, GPS-Ausfall und Stoppen des Warnmoduls entfernten die Meldung. Eine andere App mit passender Signatur und abweichendem Paketnamen wurde abgewiesen.
 
-Der letzte Test prüfte die Android-Schnittstelle mit der signierten PrioCar-APK 2.0.0 (Build 20000). Auch nach einem Prozessneustart war die Freigabe ausgeschaltet. Die sichtbaren Kartenpunkte der Bildschirmaufnahmen sind aus dem Offline-Bestand. Ein vollständiger Test mit einer realen mobilen Dash-Warnung, einem physischen Telefon und echten Fahrzeugbewegungen steht aus.
+Der frühere Test prüfte die Android-Schnittstelle mit der signierten PrioCar-APK 2.0.0 (Build 20000). Auch nach einem Prozessneustart war die Freigabe ausgeschaltet. Die sichtbaren Kartenpunkte der Bildschirmaufnahmen sind aus dem Offline-Bestand. Ein vollständiger Test mit einer realen mobilen Dash-Warnung, einem physischen Telefon und echten Fahrzeugbewegungen steht aus.

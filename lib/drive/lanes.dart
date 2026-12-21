@@ -38,16 +38,38 @@ class Approach {
 
 class LaneCatalog {
   final List<Lane> lanes;
-  LaneCatalog._(this.lanes);
+  final String area;
+  final Map<String, String> borderAreas;
+  LaneCatalog._(this.lanes, this.area, this.borderAreas);
+
+  String areaOf(Lane lane) => borderAreas[lane.junction] ?? area;
+
+  // A city boundary or rectangular region says nothing about whether a
+  // monitored motor-vehicle signal is actually in range of the car.
+  bool hasLocalSignal(LatLng here) {
+    if (!_valid(here)) return false;
+    final scale = math.cos(here.latitude * math.pi / 180);
+    for (final lane in lanes) {
+      final dy = (lane.stop.latitude - here.latitude) * 111195;
+      if (dy.abs() > 250) continue;
+      final dx = (lane.stop.longitude - here.longitude) * 111195 * scale;
+      if (dx * dx + dy * dy <= 250 * 250) return true;
+    }
+    return false;
+  }
 
   factory LaneCatalog.fromJson(Map<String, dynamic> json) {
     if ((json['version'] ?? 1) != 1) {
-      throw const FormatException('Unknown Hamburg lane catalogue version');
+      throw const FormatException('Unknown lane catalogue version');
     }
     final names = json['names'] as Map<String, dynamic>? ?? const {};
     final rows = json['lanes'] as List<dynamic>;
     return LaneCatalog._(
       List.unmodifiable(rows.map((row) => Lane._(row as List<dynamic>, names))),
+      json['area'] as String? ?? 'Hamburg',
+      Map<String, String>.unmodifiable(
+        (json['borderAreas'] as Map? ?? const {}).cast<String, String>(),
+      ),
     );
   }
 

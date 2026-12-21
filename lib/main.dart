@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive/drive.dart';
+import 'drive/camera_feed.dart';
 import 'drive/map.dart';
 import 'drive/route.dart';
 import 'drive/sheets.dart';
@@ -245,18 +246,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final speed = d.speed;
     final camera = d.warning;
     final path = d.progress;
-    final address = d.here;
-    final inside =
-        address != null &&
-        address.latitude > 53.38 &&
-        address.latitude < 53.78 &&
-        address.longitude > 9.6 &&
-        address.longitude < 10.36;
     final status = !d.live
         ? 'Ampelanzeige ausgeschaltet'
         : d.catalogFailed
         ? 'Ampeldaten fehlen'
-        : !inside
+        : d.catalog == null
+        ? 'Ampelkatalog wird geladen …'
+        : !d.hasLocalSignal
         ? 'Keine Live-Ampeln in der Nähe'
         : d.heading == null
         ? 'Warte auf Fahrtrichtung'
@@ -417,16 +413,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           if (d.warnings && d.located)
             if (camera != null)
               detail(
-                Icons.camera_alt_rounded,
+                camera.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
                 '${meters(camera.meters)} · ${camera.camera.label}',
-                '${d.street} · ${camera.camera.updated == null ? (d.parked && !d.demo && d.route == null ? 'Umkreis · OSM' : 'OSM') : 'Blitzer.de Dash'}',
+                '${d.street} · ${d.cameraSource(camera.camera)}',
                 color: gold,
               )
             else
               Padding(
                 padding: const EdgeInsets.only(top: 7),
                 child: Text(
-                  d.camerasFailed
+                  d.cameraMode == CameraMode.direct
+                      ? d.hasDirectData
+                            ? '${d.sourceStatus} · ${d.nearby.length} im Umkreis'
+                            : d.sourceStatus
+                      : d.camerasFailed
                       ? 'Kamerakarte fehlt'
                       : 'Blitzer · ${d.nearby.length} im Umkreis von 1,8 km',
                   style: const TextStyle(color: gold),
