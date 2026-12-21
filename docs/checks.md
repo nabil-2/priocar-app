@@ -1,0 +1,29 @@
+# Prüfstand vom 21. Dezember 2026
+
+## Lokale Tests
+
+Getestet mit Flutter 3.35.7, JDK 17 und einem Android-16-Emulator. Die Aufnahmen in der README stammen aus dem Testlauf mit simulierten Positionen. Es gab keine Fahrt im Straßenverkehr.
+
+* `flutter analyze` meldete keine Probleme.
+* `flutter test` bestand 57 Tests. Sie prüfen unter anderem Signalwechsel, Zeitstempel, Datenverlust, widersprüchliche Fahrtrichtungen, Geschwindigkeitsgrenzen, Abzweigungen, Ortslinks, Kameranähe und den Abbruch der Freigabe.
+* Die Geschwindigkeitsprüfung variiert Entfernung, Ortungsfehler, Geschwindigkeit und Zeitfenster. Sie prüft beide Enden des zurückgegebenen Bereichs bei konstanter Geschwindigkeit. Reales Bremsverhalten ist kein Teil dieser Rechnung.
+* Die Kameradaten ließen sich aus den lokal zwischengespeicherten und per SHA-256 geprüften Quellarchiven bytegleich erzeugen.
+
+## Hamburg und Navigation
+
+Der Live-Test verwendete den [Datenstrom 2421](https://tld.iot.hamburg.de/v1.1/Datastreams%282421%29/Observations) an der Willy-Brandt-Straße. Am 21.12.2026 um 12:22:52 UTC ergab die Schätzung 12:23:31 bis 12:24:12 UTC. Der folgende gemessene Wechsel auf Grün erfolgte um 12:23:27, der Wechsel auf Gelb um 12:24:17 UTC. Dies ist ein Einzelbeispiel. Die tatsächliche Genauigkeit bei adaptiver Steuerung und unter realen Verkehrsbedingungen ist unbekannt.
+
+Mit `dart run tools/live_probe.dart 2421` lässt sich der Abruf ohne Positionsdaten wiederholen. Je nach Schaltfolge und Tageszeit gibt es keine zuverlässige Schätzung.
+
+* Bei simulierter Fahrt Richtung Norden wurde die Ampel Caffamacherreihe / Valentinskamp etwa 95 m vor der Haltelinie zugeordnet.
+* Die Suche nach Hamburg Rathaus lieferte einen Treffer bei Photon. Eine berechnete OSRM-Route wurde mit gespeicherten Stützpunkten bis zum Ziel durchlaufen.
+* Die Android-Tests übergaben Google-Maps-Links mit `ACTION_SEND` bei geschlossenem und geöffnetem PrioCar. Sie prüfen die Übergabe an PrioCar. Ein automatisches Auslesen der laufenden Maps-Navigation ist nicht vorgesehen.
+* Die Kameraanzeige funktionierte bei simulierter Position an der Amsinckstraße in Hamburg und der Otto-Braun-Straße in Berlin. Der Hamburger Straßenname stammt aus dem mitgelieferten Bestand. In Berlin lieferte der Android-Geocoder einen Namen. Je nach Gerät kann er fehlen.
+
+## Android-Schnittstelle für Kameras
+
+Ein separater Offline-Emulator testete die Schnittstelle mit Blitzer.de Dash 138. Beide Apps hatten verschiedene Android-UIDs und denselben Signaturschlüssel. Testcode im Prozess von PrioCar fragte die Schnittstelle nach einer synthetischen GPS-Meldung des Dash-Warnmoduls ab.
+
+Ohne Freigabe war das Ergebnis leer. Nach Freigabe und neuer Meldung ließen sich alle sechs Felder der ausgewählten Kamera lesen. Widerruf, Vorbeifahrt, Wechsel auf eine Baustellenmeldung, GPS-Ausfall und Stoppen des Warnmoduls entfernten die Meldung. Eine andere App mit passender Signatur und abweichendem Paketnamen wurde abgewiesen.
+
+Der letzte Test prüfte die Android-Schnittstelle mit der signierten PrioCar-APK 2.0.0 (Build 20000). Auch nach einem Prozessneustart war die Freigabe ausgeschaltet. Die sichtbaren Kartenpunkte der Bildschirmaufnahmen sind aus dem Offline-Bestand. Ein vollständiger Test mit einer realen mobilen Dash-Warnung, einem physischen Telefon und echten Fahrzeugbewegungen steht aus.

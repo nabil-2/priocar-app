@@ -1,0 +1,347 @@
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../maps_share/maps_share.dart';
+import 'drive.dart';
+import 'route.dart';
+
+const mint = Color(0xff70f5ca);
+const ink = Color(0xff0e1e26);
+const surface = Color(0xff1a303a);
+const muted = Color(0xffb0c6ce);
+const gold = Color(0xffffc979);
+const credits = '© OpenStreetMap contributors';
+const copyrightUrl = 'https://www.openstreetmap.org/copyright';
+const fixUrl = 'https://www.openstreetmap.org/fixthemap';
+
+Future<void> openLink(String url) async {
+  try {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    /* Optional browser. */
+  }
+}
+
+class SearchPage extends StatefulWidget {
+  final Drive drive;
+  final String query;
+  const SearchPage(this.drive, {super.key, this.query = ''});
+  @override
+  State<SearchPage> createState() => _SearchState();
+}
+
+class _SearchState extends State<SearchPage> {
+  late final text = TextEditingController(text: widget.query);
+  List<Place> results = [];
+  bool busy = false;
+  String? notice;
+
+  Future<void> search() async {
+    final query = text.text.trim();
+    if (busy || query.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      busy = true;
+      results = [];
+      notice = null;
+    });
+    try {
+      var address = query;
+      if (query.contains('://') || query.startsWith('geo:')) {
+        final parsed = await MapsShare.resolve(query);
+        if (!mounted) return;
+        if (parsed == null) throw const FormatException();
+        final place = parsed.waypoint;
+        if (place != null) {
+          Navigator.pop(
+            context,
+            Place(place.address ?? 'Google Maps', LatLng(place.lat, place.lon)),
+          );
+          return;
+        }
+        address = parsed.query!;
+      }
+      final found = await widget.drive.services.search(
+        address,
+        widget.drive.located ? widget.drive.here : null,
+      );
+      if (!mounted) return;
+      results = found;
+      if (results.isEmpty) notice = 'Keine Treffer. Ort oder Straße ergänzen.';
+    } on FormatException {
+      notice = 'Kein eindeutiges Ziel im Link. Ort direkt in Maps teilen.';
+    } on RouteException catch (e) {
+      notice = e.message;
+    } catch (_) {
+      notice = 'Suche nicht verfügbar';
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Ziel wählen')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          TextField(
+            controller: text,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            autocorrect: false,
+            onSubmitted: (_) => search(),
+            decoration: InputDecoration(
+              labelText: 'Adresse oder Google-Maps-Link',
+              filled: true,
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                onPressed: busy ? null : search,
+                icon: const Icon(Icons.search),
+                tooltip: 'Suchen',
+              ),
+            ),
+          ),
+          if (busy) const LinearProgressIndicator(),
+          if (notice != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(notice!, style: const TextStyle(color: gold)),
+            ),
+          for (final place in results)
+            ListTile(
+              leading: const Icon(Icons.place_outlined),
+              title: Text(place.name),
+              onTap: () => Navigator.pop(context, place),
+            ),
+          if (results.isEmpty && !busy) ...[
+            const SizedBox(height: 24),
+            const Text(
+              'Aus Google Maps übernehmen',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'In Google Maps den Ort öffnen und „Teilen“ → „PrioCar“ wählen. Alternativ einen Punkt auf der PrioCar-Karte gedrückt halten.',
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Text(
+            'Die Suche sendet Text und ggf. die ungefähre Umgebung an Photon. Maps-Kurzlinks werden über Google aufgelöst.',
+            style: TextStyle(color: muted),
+          ),
+          TextButton(
+            onPressed: () => openLink(copyrightUrl),
+            child: const Text(credits),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage(this.d, {super.key});
+  final Drive d;
+
+  Future<void> toggle(BuildContext context, bool value) async {
+    if (!value) {
+      d.setWarnings(false);
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Blitzer einblenden?'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden (§ 23 Abs. 1c StVO). Nur zur Planung im Stand oder bei erlaubter Nutzung einschalten. Vor der Fahrt wieder ausschalten.\n\n'
+            'Die Karte zeigt feste Standorte aus OpenStreetMap. Mit Freigabe in Blitzer.de Dash erscheint auch die dort ausgewählte Kamera. Fehlende Straßennamen kann Android anhand der Kameraposition online ermitteln.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Einblenden'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && context.mounted) d.setWarnings(true);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Fahrt & Daten')),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: d,
+        builder: (ctx, _) => ListView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hamburger Ampeln'),
+              subtitle: const Text('Bei eindeutiger Zufahrt bis 250 m'),
+              value: d.live,
+              onChanged: d.setLive,
+            ),
+            const _Heading('Obergrenze der Temposchätzung'),
+            Wrap(
+              spacing: 5,
+              children: [
+                for (final n in [20, 30, 40, 50, 60, 70])
+                  ChoiceChip(
+                    showCheckmark: false,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    label: Text('$n'),
+                    selected: d.cap == n,
+                    onSelected: (_) => d.setCap(n),
+                  ),
+              ],
+            ),
+            const Text(
+              'In km/h, selbst gewählt. Keine Schilderkennung. Ampeln vor Ort, Tempolimits und Verkehr gehen immer vor. Nicht für Grün beschleunigen.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Das letzte gemessene Signal kann verzögert sein. Die Schätzung setzt wiederholte, gleichmäßige Schaltfolgen voraus. Sie berücksichtigt weder Stau noch spontane Umschaltungen.',
+              style: TextStyle(color: muted),
+            ),
+            const Divider(height: 28),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Blitzer auf der Karte'),
+              subtitle: Text(
+                !d.warnings
+                    ? 'Aus · In Deutschland nicht während der Fahrt verwenden'
+                    : d.camerasFailed
+                    ? 'Offline-Daten fehlen'
+                    : d.dashAvailable
+                    ? 'Offline-Karte · Dash erreichbar'
+                    : 'Offline-Karte · Dash mit Freigabe',
+              ),
+              value: d.warnings,
+              onChanged: (v) => toggle(context, v),
+            ),
+            if (d.warnings)
+              const Text(
+                'Für aktuelle Meldungen in Blitzer.de Dash ab Build 138 unter Einstellungen → Allgemein „Aktuellen Blitzer mit PrioCar teilen“ aktivieren. Beide Apps müssen gleich signiert sein. Feste Standorte können fehlen oder für die Gegenrichtung gelten.',
+              ),
+            const _Link(
+              '§ 23 StVO',
+              'https://www.gesetze-im-internet.de/stvo_2013/__23.html',
+            ),
+            const Divider(height: 28),
+            OutlinedButton.icon(
+              onPressed: () {
+                if (d.demo) {
+                  d.startGps();
+                } else {
+                  d.example();
+                }
+                Navigator.pop(ctx);
+              },
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(d.demo ? 'Beispiel beenden' : 'Hamburg ausprobieren'),
+            ),
+            const Text(
+              'Beispiel mit simulierter Position und 30 km/h. Ampeldaten kommen bei Verbindung aus Hamburg. Eine aktive Route wird dabei beendet.',
+              style: TextStyle(color: muted),
+            ),
+            const _Heading('Standort & Dienste'),
+            const Text(
+              'GPS läuft nur im Vordergrund. Solange GPS aktiv ist, bleibt der Bildschirm an. Keine Fahrtaufzeichnung. Die Karte lädt sichtbare Kacheln von OpenStreetMap, die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
+            ),
+            const _Heading('Datenquellen'),
+            const _Link(credits, copyrightUrl),
+            const _Link('Fehler in der Karte melden', fixUrl),
+            const _Link(
+              'Routing mit OSRM · FOSSGIS',
+              'https://routing.openstreetmap.de/about.html',
+            ),
+            const _Link(
+              'Ortssuche mit Photon · komoot',
+              'https://photon.komoot.io/',
+            ),
+            const _Link(
+              'Kamerapunkte · hvdwolf / SpeedAlert Databases',
+              'https://github.com/hvdwolf/SpeedAlert_Databases',
+            ),
+            const _Link(
+              'CC BY 4.0 · Koordinaten gerundet und zusammengeführt',
+              'https://creativecommons.org/licenses/by/4.0/',
+            ),
+            const _Link(
+              'Straßennamen · Geofabrik Hamburg · ODbL',
+              'https://download.geofabrik.de/europe/germany/hamburg.html',
+            ),
+            const Text(
+              'Freie und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. Kfz-Fahrbeziehungen gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft.',
+            ),
+            const _Link(
+              'Traffic Lights Data Hamburg',
+              'https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6',
+            ),
+            const _Link(
+              'Lichtsignalanlagen Hamburg',
+              'https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46',
+            ),
+            const _Link(
+              'Datenlizenz Deutschland – Namensnennung 2.0',
+              'https://www.govdata.de/dl-de/by-2-0',
+            ),
+            TextButton(
+              onPressed: () =>
+                  showLicensePage(context: ctx, applicationName: 'PrioCar'),
+              child: const Text('Softwarelizenzen'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Link extends StatelessWidget {
+  const _Link(this.label, this.link);
+  final String label, link;
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(onPressed: () => openLink(link), child: Text(label)),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 10),
+    child: Text(
+      label,
+      style: const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: mint,
+        fontSize: 17,
+      ),
+    ),
+  );
+}

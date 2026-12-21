@@ -1,39 +1,61 @@
-# PrioBike-HH Flutter App
+# PrioCar für Android
 
-<p align="left">
-  <img width="200" src="https://github.com/priobike/priobike-flutter-app/assets/27271818/096b5754-b37b-4dcb-ad76-e72edc38fc94">
-  <img width="200" src="https://github.com/priobike/priobike-flutter-app/assets/27271818/32c799f9-80a5-4fcf-92c8-7ee9079dc1bd">
-  <img width="200" src="https://github.com/priobike/priobike-flutter-app/assets/27271818/c2595445-dbd4-461d-9240-a9764de60faf">
-</p>
+PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Wenn sich die letzten Schaltungen regelmäßig wiederholt haben, schätzt die App ein Grünfenster und den passenden Bereich für die Durchschnittsgeschwindigkeit. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
-<h4>The PrioBike app gives speed advisories to cyclists in Hamburg to catch green lights. It is developed by TU Dresden and currently in open beta.</h4>
+<img src="docs/screens/hamburg.png" width="31%" alt="Temposchätzung und Route an der Willy-Brandt-Straße"> <img src="docs/screens/amsinck.png" width="31%" alt="Kamera in 97 Metern an der Amsinckstraße"> <img src="docs/screens/berlin.png" width="31%" alt="Karte außerhalb der Ampelabdeckung in Berlin">
 
-# Download
+Die Aufnahmen stammen aus einem Android-16-Emulator. Die Positionen sind simuliert. Die Hamburger Ampelmeldungen wurden live abgerufen. Die Kameras stammen aus dem mitgelieferten Datenbestand. [Ansicht im Querformat](docs/screens/wide.png) · [Übergabe aus Google Maps](docs/screens/maps.png) · [Route mit Kamerahinweis](docs/screens/route.png)
 
-The PrioBike app is available for download:
-- On Google Play: https://play.google.com/store/apps/details?id=de.tudresden.priobike&hl=de 
-- On App Store: https://apps.apple.com/de/app/priobike/id1634224594
+## Ausprobieren
 
-# Quickstart
+1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Eine Schätzung erscheint nur bei ausreichenden Daten.
+2. **Standort verwenden** mit genauer Position erlaubt die freie Fahrt. Die App braucht Bewegung für die Fahrtrichtung. GPS läuft im Vordergrund. Solange es aktiv ist, bleibt der Bildschirm an.
+3. Über den Regler oben rechts unter **Fahrt & Daten** die eigene Obergrenze für die Schätzung wählen. Voreingestellt sind 30 km/h. Die App erkennt keine Tempolimits.
+4. Für eine Route ein Ziel suchen oder auf die Karte lange drücken. In [Google Maps einen Ort teilen](https://support.google.com/maps/answer/7101463?hl=de&co=GENIE.Platform%3DAndroid) und **PrioCar** auswählen, um ein vorhandenes Ziel zu übernehmen. Den markierten Ort prüfen und **Route starten** antippen. Bei einem Ortsnamen die Suche mit dem übernommenen Text bestätigen. Ein undurchsichtiger Ortscode allein reicht nicht aus.
+5. Die blaue Linie und der Abbiegehinweis folgen der Route. Nach einer Abweichung kann man sie neu berechnen. Mit **×** endet die Route. Ein in Google Maps geöffnetes Ziel ist für PrioCar erst nach dem Teilen sichtbar. Die berechnete Route kann von Google Maps abweichen.
 
-**Required Flutter Version: `3.19.6`**
+**Verkehr und Ampeln vor Ort haben Vorrang.** Die Daten können verspätet sein oder ausfallen. Nie beschleunigen, um eine Ampel noch zu erreichen. Die App kennt weder Warteschlangen noch kurzfristige Eingriffe in die Steuerung. [§ 3 StVO](https://www.gesetze-im-internet.de/stvo_2013/__3.html) und [§ 37 StVO](https://www.gesetze-im-internet.de/stvo_2013/__37.html) beachten.
 
-For getting started with development you need to set up your development environment according to
-the [guide](https://docs.flutter.dev/get-started/install).
+## Abdeckung
 
-## Setting up for iOS development
+Die mitgelieferte Hamburger Zuordnung umfasst **6.370 Kfz-Fahrbeziehungen an 522 benannten Kreuzungen** mit kürzlich beobachteten Signalen beim Datenabruf am 21.12.2026. Einzelne Meldungen können jederzeit fehlen. Das ist die einzige derzeit verifizierte Live-Region. Außerhalb davon bleiben Karte, Suche, Routenführung und die optionale Kameraanzeige verfügbar.
 
-Make sure to `cp .netrc.example ~/.netrc` and replace `<your mapbox download token>` in `~/.netrc` with your MapBox secret.
+Bei einer passenden Zufahrt in bis zu 250 m Entfernung fragt PrioCar die letzten 24 Signalwechsel direkt bei Hamburg ab. Die App berücksichtigt Fahrtrichtung, Haltelinie und bei aktiver Route die Ausfahrt. Bei konkurrierenden Signalgruppen wird keine Richtung geraten. Der angezeigte Zustand ist die letzte Meldung der Stadt.
 
-## Setting up for Android development
+Für eine Schätzung müssen mindestens drei vollständige Schaltzyklen vorliegen. Umlauf und Grünzeit dürfen jeweils höchstens vier Sekunden schwanken. Die App nutzt die Überschneidung der beobachteten Zeitfenster und zieht zusätzlich vier Sekunden am Anfang und fünf am Ende ab. Die Anzeige einer Geschwindigkeit erfordert ausreichend genaue und frische GPS-Daten. Der vorgeschlagene Bereich ist nach oben durch die aktuelle Geschwindigkeit und die gewählte Obergrenze begrenzt. Das Grünfenster ist eine lokale Schätzung ohne amtliche Prognose oder Garantie.
 
-Make sure to `cp android/gradle.properties.example android/gradle.properties` and replace
-`<your mapbox download token>` in `android/gradle.properties` with your MapBox secret.
+## Kameras
 
-Also make sure to `cp android/key.properties.example android/key.properties` and `cp android/fastlane/example-keystore.jks android/fastlane/keystore.jks` to be able to sign the app for local release builds. This is different from our Google Play upload keystore and therefore not confidential.
+**Standardmäßig aus.** In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden. Für die Planung im Stand einschalten und vor der Fahrt wieder ausschalten. [§ 23 Abs. 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html)
 
-## Continuous Delivery
+* Unter **Fahrt & Daten → Blitzer auf der Karte** lassen sich die festen Standorte einblenden. Die App enthält 78.079 Punkte aus mehreren Regionen. Die Daten sind unvollständig, können veraltet sein und enthalten keine verlässliche Fahrtrichtung. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
+* Für die aktuell ausgewählte Kamera aus **Blitzer.de Dash ab Build 138** zusätzlich dort unter **Einstellungen → Allgemein → Aktuellen Blitzer mit PrioCar teilen** einschalten. Dash muss laufen und selbst eine Kamera melden. Dafür müssen beide Apps mit demselben Schlüssel signiert sein. Die unveränderte Blitzer.de-App stellt diese Schnittstelle nicht bereit.
+* Die aktuelle Dash-Meldung hat Vorrang. Sie enthält Kameraposition, Kategorie, ggf. Straße und Limit sowie den Aktualisierungszeitpunkt. Der Abstand zur Dash-Kamera ist die Luftlinie. Die Schnittstelle gibt höchstens eine aktuelle Meldung heraus. Eine vollständige Liste mobiler Meldungen wird nicht kopiert.
 
-- On push to `dev`, a build workflow will be triggered to distribute the app to our internal testing at Testflight and Playstore.
-- On push to `beta-x`, a build workflow will be triggered to distribute the app to the closed (later open) beta test tracks at Testflight and Playstore.
-- When tagging a commit on the `dev` branch with the naming scheme `release-vX.X.X`, a build workflow will be triggered to distribute the app to the Appstore and Playstore (publicly available).
+## Daten und Datenschutz
+
+Es gibt keine Fahrtaufzeichnung, Anmeldung oder eigenen Server. Die App speichert Einstellungen und zwischengespeicherte Kartenkacheln auf dem Gerät. Suchergebnisse und Straßenabfragen bleiben im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
+
+* **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)
+* **Karte und Routing** verwenden [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) unter ODbL. OpenStreetMap erhält Kachelanfragen für den sichtbaren Kartenausschnitt. [Photon von komoot](https://photon.komoot.io/) erhält bei manueller Suche den Suchtext und ggf. die Umgebung. [OSRM von FOSSGIS](https://routing.openstreetmap.de/about.html) erhält bei der Routenberechnung Start und Ziel. [Kartenfehler melden](https://www.openstreetmap.org/fixthemap). Google-Kurzlinks werden über Google aufgelöst.
+* **Kameradaten** stammen aus [hvdwolf / SpeedAlert Databases](https://github.com/hvdwolf/SpeedAlert_Databases) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) auf Basis von OpenStreetMap. Koordinaten wurden gerundet, zusammengeführt und von Duplikaten bereinigt. [Datenstände und Regionen](assets/drive/camera_sources.json). Straßennamen aus dem [Geofabrik-Auszug Hamburg](https://download.geofabrik.de/europe/germany/hamburg.html) sind separat unter ODbL verfügbar. Fehlende Straßennamen kann Android mit der Kameraposition online ermitteln.
+
+Die öffentlichen Dienste eignen sich für gelegentliche persönliche Nutzung. Vor breiter Verteilung eigene Kapazitäten einplanen und die [Kachelrichtlinie](https://operations.osmfoundation.org/policies/tiles/), Such- und Routingbedingungen prüfen.
+
+## Entwicklung
+
+PrioCar setzt den [PrioBike-Fork](https://github.com/priobike/priobike-flutter-app) als eigenständige Android-App mit der Paketkennung `de.nabil.priocar` fort. Die früheren Radverkehrsdienste, das alte Oberflächendesign und die Deployment-Workflows sind in [legacy](legacy/) archiviert. Der ursprüngliche vollständige Stand ist im Commit `d8c1f0c6` verfügbar. Der aktive Build benötigt weder Mapbox-Token noch Firebase-Konfiguration. Der Dart-Paketname bleibt `priobike`.
+
+Getestet mit Flutter 3.35.7, Dart 3.9.2, JDK 17 und Android SDK 36. Mindestversion Android 8 (API 26).
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+dart run tools/live_probe.dart 2421
+flutter run
+```
+
+Für eine signierte APK die eigene lokale `android/key.properties` nach dem Beispiel anlegen und `flutter build apk --release` ausführen. Schlüssel und Zugangsdaten gehören nicht ins Repository. Der optionale Dash-Zugriff setzt dieselbe Signatur voraus. Ein unabhängiger Debug-Build kann die übrigen Funktionen testen.
+
+Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 tools/hamburg_catalog.py`, `python3 tools/cameras.py` mit curl und 7z sowie [tools/camera_streets.py](tools/camera_streets.py) mit einem passenden Hamburg-Auszug. Anschließend die Datenänderungen und Referenztests prüfen. Der [Prüfbericht](docs/checks.md) beschreibt die Grenzen der Tests. Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Die gesonderten Datenlizenzen bleiben bestehen.

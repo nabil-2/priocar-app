@@ -1,0 +1,206 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:http/http.dart' as http;
+
+enum Phase {
+  dark('Aus'),
+  red('Rot'),
+  amber('Gelb'),
+  green('Grün'),
+  prepare('Rot-Gelb'),
+  flashing('Blinken'),
+  unknown('Unbekannt');
+
+  const Phase(this.de);
+  final String de;
+  static Phase parse(Object? code) => switch (code) {
+    0 => dark,
+    1 => red,
+    2 => amber,
+    3 => green,
+    4 => prepare,
+    5 || 6 => flashing,
+    _ => unknown,
+  };
+}
+
+class SignalEvent {
+  const SignalEvent(this.when, this.phase);
+  final DateTime when;
+  final Phase phase;
+}
+
+class SpeedBand {
+  const SpeedBand(this.low, this.high);
+  final int low;
+  final int high;
+  String get label => low == high ? '$low' : '$low–$high';
+}
+
+class GreenWindow {
+  const GreenWindow(this.begin, this.end);
+  final DateTime begin;
+  final DateTime end;
+
+  // Constant average speed only. Keep both distance error and time jitter
+  // inside the observed green. Never suggest a sprint or crawling to a stop.
+  SpeedBand? band(
+    DateTime now, {
+    required double meters,
+    required double accuracy,
+    required double kmh,
+    required int cap,
+  }) {
+    if (!meters.isFinite ||
+        !accuracy.isFinite ||
+        !kmh.isFinite ||
+        accuracy < 0 ||
+        accuracy > 20 ||
+        meters < 50 ||
+        kmh < 15 ||
+        cap < 15 ||
+        kmh > cap + 1) {
+      return null;
+    }
+    final earliest = begin.difference(now).inMilliseconds / 1000;
+    final latest = end.difference(now).inMilliseconds / 1000;
+    if (latest < 6 || earliest > 60) return null;
+    final maxSpeed = math.min(cap, kmh.floor());
+    final fastest = earliest <= 0
+        ? maxSpeed
+        : math.min(maxSpeed, ((meters - accuracy) * 3.6 / earliest).floor());
+    final slowest = math.max(
+      math.max(15, (kmh * .65).ceil()),
+      ((meters + accuracy) * 3.6 / latest).ceil(),
+    );
+    return fastest >= slowest ? SpeedBand(slowest, fastest) : null;
+  }
+}
+
+class History {
+  History(this.events, this.checked);
+  final List<SignalEvent> events; // chronological
+  final DateTime checked;
+  SignalEvent get last => events.last;
+
+  factory History.parse(Map<String, dynamic> payload, DateTime now) {
+    final ordered = <SignalEvent>[];
+    final rows = payload['value'];
+    if (rows is! List) {
+      throw const FormatException('Signal observations missing');
+    }
+    DateTime? previous;
+    for (final entry in rows) {
+      if (entry is! Map ||
+          entry['phenomenonTime'] is! String ||
+          entry['resultTime'] is! String) {
+        throw const FormatException('Signal timestamps missing');
+      }
+      final time = DateTime.parse(entry['phenomenonTime'] as String);
+      final received = DateTime.parse(entry['resultTime'] as String);
+      if (previous != null && received.isAfter(previous) ||
+          !time.isUtc ||
+          !received.isUtc ||
+          time.isAfter(now) ||
+          received.isAfter(now.add(const Duration(seconds: 2))) ||
+          received.difference(time).inMilliseconds.abs() > 8000 ||
+          ordered.isNotEmpty && !time.isBefore(ordered.last.when)) {
+        throw const FormatException('Inconsistent signal times');
+      }
+      previous = received;
+      ordered.add(SignalEvent(time, Phase.parse(entry['result'])));
+    }
+    if (ordered.isEmpty) throw const FormatException('Missing signal');
+    return History(ordered.reversed.toList(), now);
+  }
+
+  bool fresh(DateTime now) =>
+      !now.isBefore(checked) &&
+      now.difference(checked).inSeconds < 9 &&
+      !last.when.isAfter(now) &&
+      now.difference(last.when).inSeconds < 100 &&
+      (last.phase != Phase.green || now.difference(last.when).inSeconds < 65) &&
+      (last.phase != Phase.amber && last.phase != Phase.prepare ||
+          now.difference(last.when).inSeconds < 5);
+
+  GreenWindow? estimate(DateTime now) {
+    if (!fresh(now) || last.phase != Phase.green && last.phase != Phase.red) {
+      return null;
+    }
+    final greens = <int>[
+      for (int i = 0; i < events.length; i++)
+        if (events[i].phase == Phase.green) i,
+    ];
+    if (greens.length < 4) return null;
+    final initial = greens[greens.length - 4];
+    const cycle = [Phase.green, Phase.amber, Phase.red, Phase.prepare];
+    for (var i = initial; i < events.length; i++) {
+      final phase = events[i].phase;
+      if (phase != cycle[(i - initial) % 4]) return null;
+      if (i + 1 < events.length &&
+          (phase == Phase.prepare || phase == Phase.amber)) {
+        final seconds = events[i + 1].when.difference(events[i].when).inSeconds;
+        if (seconds < 1 || seconds > (phase == Phase.prepare ? 3 : 6)) {
+          return null;
+        }
+      }
+    }
+    final periods = <int>[], lengths = <int>[];
+    int diff(int a, int b) =>
+        events[b].when.difference(events[a].when).inSeconds;
+    for (var i = initial; i < greens.last; i += 4) {
+      periods.add(diff(i, i + 4));
+      lengths.add(diff(i, i + 1));
+    }
+    if (last.phase == Phase.red) {
+      lengths.add(diff(greens.last, greens.last + 1));
+    }
+    final pMin = periods.reduce(math.min), pMax = periods.reduce(math.max);
+    final gMin = lengths.reduce(math.min), gMax = lengths.reduce(math.max);
+    if (pMin < 30 ||
+        pMax > 150 ||
+        pMax - pMin > 4 ||
+        gMin < 12 ||
+        gMax - gMin > 4 ||
+        pMin - gMax < 7) {
+      return null;
+    }
+
+    final anchor = events[greens.last].when;
+    final red = last.phase == Phase.red;
+    // Use the intersection of historic intervals with an additional margin
+    // on each side. Do not extrapolate further than the very next green.
+    final begin = anchor.add(Duration(seconds: (red ? pMax : 0) + 4));
+    final end = anchor.add(Duration(seconds: (red ? pMin : 0) + gMin - 5));
+    if (red && now.difference(anchor).inSeconds >= pMin ||
+        !now.isBefore(end) ||
+        end.difference(begin).inSeconds < 3) {
+      return null;
+    }
+    return GreenWindow(begin, end);
+  }
+}
+
+Future<History> hamburgHistory(http.Client client, int stream) async {
+  final uri = Uri.https(
+    'tld.iot.hamburg.de',
+    '/v1.1/Datastreams($stream)/Observations',
+    {
+      r'$top': '24',
+      r'$orderby': 'resultTime desc',
+      r'$select': 'phenomenonTime,resultTime,result',
+    },
+  );
+  final response = await client
+      .get(uri, headers: {'User-Agent': 'PrioCar/2.0 (de.nabil.priocar)'})
+      .timeout(const Duration(seconds: 5));
+  if (response.statusCode != 200) {
+    throw const FormatException('Signal feed unavailable');
+  }
+  final data = jsonDecode(utf8.decode(response.bodyBytes));
+  if (data is! Map<String, dynamic>) {
+    throw const FormatException('Invalid signal response');
+  }
+  return History.parse(data, DateTime.now().toUtc());
+}

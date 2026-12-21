@@ -1,0 +1,388 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+
+class Place {
+  const Place(this.name, this.point);
+  final String name;
+  final LatLng point;
+}
+
+class RouteException implements Exception {
+  const RouteException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+bool _valid(LatLng p) => p.latitude.abs() <= 90 && p.longitude.abs() <= 180;
+
+LatLng? _point(Object? coords) {
+  if (coords case [num lon, num lat, ...]) {
+    final p = LatLng(lat.toDouble(), lon.toDouble());
+    if (_valid(p)) return p;
+  }
+  return null;
+}
+
+String _text(Object? value) => value is String ? value.trim() : '';
+
+/// Keep requests to each public server at least one second apart, even when
+/// two actions are submitted before the first one completes.
+class _Pacer {
+  final _clock = Stopwatch();
+  Future<void> _tail = Future.value();
+
+  Future<void> wait() => _tail = _tail.then((_) async {
+    if (_clock.isRunning) {
+      final ms = 1050 - _clock.elapsedMilliseconds;
+      if (ms > 0) await Future<void>.delayed(Duration(milliseconds: ms));
+    }
+    _clock
+      ..reset()
+      ..start();
+  });
+}
+
+class RouteService {
+  RouteService({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+  static final _geocoding = _Pacer();
+  static final _routing = _Pacer();
+  final _searches = <Uri, Future<List<Place>>>{};
+  bool _closed = false;
+
+  static const _headers = {
+    'User-Agent':
+        'de.nabil.priocar/2.0 (https://github.com/nabil-2/priocar-app)',
+    'Accept': 'application/json',
+    'Accept-Language': 'de',
+  };
+
+  Future<Map<String, dynamic>> _get(Uri uri, _Pacer pacer) async {
+    await pacer.wait();
+    if (_closed) throw StateError('RouteService disposed');
+    final http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const RouteException('Zeitüberschreitung. Bitte erneut versuchen.');
+    } on http.ClientException {
+      // ClientException may contain the query or coordinates. Keep it private.
+      throw const RouteException(
+        'Verbindung fehlgeschlagen. Bitte erneut versuchen.',
+      );
+    }
+    if (response.statusCode == 429) {
+      throw const RouteException(
+        'Zu viele Anfragen. Bitte später erneut versuchen.',
+      );
+    }
+    if (response.statusCode == 400 && pacer == _routing) {
+      throw const RouteException('Keine Autoroute gefunden.');
+    }
+    if (response.statusCode != 200) {
+      throw const RouteException('Dienst momentan nicht verfügbar.');
+    }
+    try {
+      final result = jsonDecode(utf8.decode(response.bodyBytes));
+      if (result is Map<String, dynamic>) return result;
+    } on FormatException {
+      throw const RouteException('Ungültige Antwort vom Server.');
+    }
+    throw const RouteException('Ungültige Antwort vom Server.');
+  }
+
+  /// Call only on explicit submit. The public Photon server is for occasional
+  /// lookups. Cache recent requests in memory, including simultaneous duplicates.
+  Future<List<Place>> search(String query, LatLng? near) async {
+    if (_closed) throw StateError('RouteService disposed');
+    final q = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (q.isEmpty) return const [];
+    final uri = Uri.https('photon.komoot.io', '/api/', {
+      'q': q,
+      'lang': 'de',
+      'limit': '8',
+      if (near != null && _valid(near)) ...{
+        'lat': near.latitude.toStringAsFixed(1),
+        'lon': near.longitude.toStringAsFixed(1),
+      },
+    });
+    final cached = _searches[uri];
+    if (cached != null) return cached;
+    if (_searches.length >= 32) _searches.remove(_searches.keys.first);
+    final pending = _places(uri);
+    _searches[uri] = pending;
+    try {
+      return await pending;
+    } catch (_) {
+      if (_searches[uri] == pending) _searches.remove(uri);
+      rethrow;
+    }
+  }
+
+  Future<List<Place>> _places(Uri uri) async {
+    final features = (await _get(uri, _geocoding))['features'];
+    if (features is! List) {
+      throw const RouteException('Ungültige Suchergebnisse.');
+    }
+    final results = <LatLng, Place>{};
+    for (final feature in features) {
+      if (feature case {
+        'geometry': {'coordinates': final coords},
+        'properties': Map props,
+      }) {
+        final p = _point(coords);
+        if (p == null || results.containsKey(p)) continue;
+        final street = _text(props['street']);
+        final number = _text(props['housenumber']);
+        final city = _text(props['city']);
+        final name = _text(props['name']);
+        final parts = <String>{
+          if (name.isNotEmpty && name != street && name != city) name,
+          if (street.isNotEmpty) '$street $number'.trim(),
+          if (city.isNotEmpty) '${_text(props["postcode"])} $city'.trim(),
+          if (city.isEmpty && _text(props['state']).isNotEmpty)
+            _text(props['state']),
+        };
+        if (parts.isEmpty) continue;
+        if (_text(props['countrycode']) != 'DE' &&
+            _text(props['country']).isNotEmpty) {
+          parts.add(_text(props['country']));
+        }
+        results[p] = Place(parts.join(', '), p);
+      }
+    }
+    return List.unmodifiable(results.values);
+  }
+
+  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+    if (_closed) throw StateError('RouteService disposed');
+    if (!_valid(here) || !_valid(destination)) {
+      throw const RouteException('Ungültiger Start- oder Zielpunkt.');
+    }
+    String coord(LatLng p) =>
+        '${p.longitude.toStringAsFixed(6)},${p.latitude.toStringAsFixed(6)}';
+    final uri = Uri.https(
+      'routing.openstreetmap.de',
+      '/routed-car/route/v1/driving/${coord(here)};${coord(destination)}',
+      {'steps': 'true', 'geometries': 'geojson', 'overview': 'full'},
+    );
+    return DriveRoute.fromOsrm(await _get(uri, _routing));
+  }
+
+  void dispose() {
+    _closed = true;
+    _searches.clear();
+    _client.close();
+  }
+}
+
+class RouteProgress {
+  const RouteProgress({
+    required this.remaining,
+    required this.offRoute,
+    required this.meters,
+    required this.instruction,
+    required this.turnMeters,
+    required this.street,
+  });
+
+  final List<LatLng> remaining;
+  final bool offRoute;
+  final double meters;
+  final String instruction;
+  final double turnMeters;
+  final String street;
+}
+
+typedef _Step = ({double at, String street, String instruction});
+
+String _instruction(Map maneuver, String road) {
+  final modifier = _text(maneuver['modifier']);
+  final side = modifier.endsWith('left')
+      ? 'Links'
+      : modifier.endsWith('right')
+      ? 'Rechts'
+      : '';
+  final exit = maneuver['exit'];
+  final action = switch (_text(maneuver['type'])) {
+    '' || 'depart' || 'arrive' || 'notification' => '',
+    'new name' || 'continue' when side.isEmpty && modifier != 'uturn' => '',
+    'rotary' || 'roundabout' || 'roundabout turn' =>
+      exit is int && exit > 0
+          ? 'Im Kreisverkehr die $exit. Ausfahrt nehmen'
+          : 'In den Kreisverkehr fahren',
+    'exit rotary' || 'exit roundabout' => 'Kreisverkehr verlassen',
+    'merge' => side.isEmpty ? 'Einfädeln' : '$side einfädeln',
+    'on ramp' => side.isEmpty ? 'Auffahrt nehmen' : '$side auffahren',
+    'off ramp' => side.isEmpty ? 'Ausfahrt nehmen' : '$side abfahren',
+    'fork' when side.isNotEmpty => '$side halten',
+    _ => switch (modifier) {
+      'uturn' => 'Wenden',
+      'straight' => 'Geradeaus',
+      'slight left' ||
+      'slight right' => 'Leicht ${side.toLowerCase()} abbiegen',
+      'sharp left' || 'sharp right' => 'Scharf ${side.toLowerCase()} abbiegen',
+      _ => side.isEmpty ? '' : '$side abbiegen',
+    },
+  };
+  return action.isEmpty || road.isEmpty ? action : '$action · $road';
+}
+
+double _wrap(double degrees) => degrees > 180
+    ? degrees - 360
+    : degrees < -180
+    ? degrees + 360
+    : degrees;
+
+/// One active journey. Feed fixes in chronological order. A new route gets a
+/// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
+class DriveRoute {
+  DriveRoute._(this.points, this._offsets, this._steps);
+
+  final List<LatLng> points;
+  final List<double> _offsets;
+  final List<_Step> _steps;
+  int _segment = 0;
+  double _travelled = 0;
+
+  /// Parse the first alternative of an OSRM route with a full GeoJSON overview.
+  factory DriveRoute.fromOsrm(Map<String, dynamic> response) {
+    final route = switch (response) {
+      {'code': 'Ok', 'routes': [Map route, ...]} => route,
+      _ => throw const RouteException('Keine Autoroute gefunden.'),
+    };
+    final coords = switch (route['geometry']) {
+      {'coordinates': List coords} => coords,
+      _ => throw const RouteException('Fehlende Routengeometrie.'),
+    };
+    final points = <LatLng>[];
+    final offsets = <double>[];
+    const distance = DistanceHaversine(roundResult: false);
+    for (final c in coords) {
+      final p = _point(c);
+      if (p == null) {
+        throw const RouteException('Fehlerhafte Routengeometrie.');
+      }
+      final length = points.isEmpty ? 0.0 : distance(points.last, p);
+      if (!length.isFinite) {
+        throw const RouteException('Fehlerhafte Routengeometrie.');
+      }
+      if (points.isNotEmpty && length < 0.01) continue;
+      offsets.add(offsets.isEmpty ? 0.0 : offsets.last + length);
+      points.add(p);
+    }
+    if (points.length < 2) {
+      throw const RouteException('Start und Ziel liegen zu nah beieinander.');
+    }
+
+    // Use OSRM's road distance for the total, preserving each segment's share.
+    final total = route['distance'];
+    if (total is num && total.isFinite && total > 0) {
+      final scale = total / offsets.last;
+      for (var i = 1; i < offsets.length; i++) {
+        offsets[i] *= scale;
+      }
+    }
+
+    final steps = <_Step>[];
+    var index = 0;
+    Iterable<Map> objects(Object? data) =>
+        data is List ? data.whereType<Map>() : const [];
+    for (final leg in objects(route['legs'])) {
+      for (final step in objects(leg['steps'])) {
+        final maneuver = step['maneuver'];
+        if (maneuver is! Map || maneuver['type'] == 'arrive') continue;
+        // Full OSRM overviews contain the maneuver vertices. Match in
+        // order so repeated visits to a junction stay distinct.
+        final p = _point(maneuver['location']);
+        if (p == null) continue;
+        final i = points.indexOf(p, index);
+        if (i < 0) continue;
+        index = i + 1;
+        final name = _text(step['name']);
+        final street = name.isEmpty ? _text(step['ref']) : name;
+        steps.add((
+          at: offsets[i],
+          street: street,
+          instruction: _instruction(maneuver, street),
+        ));
+      }
+    }
+    return DriveRoute._(List.unmodifiable(points), offsets, steps);
+  }
+
+  RouteProgress progress(LatLng here) {
+    if (!_valid(here)) throw const RouteException('Standort ungültig.');
+    const latScale = 111320.0;
+    final lonScale = latScale * math.cos(here.latitudeInRad);
+    var segment = _segment;
+    var along = _travelled;
+    var best = double.infinity;
+    var gap = double.infinity;
+    var projected = points[segment];
+    for (var i = _segment; i < points.length - 1; i++) {
+      final a = points[i];
+      final b = points[i + 1];
+      final x = _wrap(here.longitude - a.longitude) * lonScale;
+      final y = (here.latitude - a.latitude) * latScale;
+      final dx = _wrap(b.longitude - a.longitude) * lonScale;
+      final dy = (b.latitude - a.latitude) * latScale;
+      final length = _offsets[i + 1] - _offsets[i];
+      final minimum = ((_travelled - _offsets[i]) / length).clamp(0.0, 1.0);
+      final squared = dx * dx + dy * dy;
+      final t = squared == 0
+          ? minimum
+          : ((x * dx + y * dy) / squared).clamp(minimum, 1.0);
+      final px = x - dx * t, py = y - dy * t;
+      final distance = math.sqrt(px * px + py * py);
+      final at = _offsets[i] + t * length;
+      // Prefer a nearby section over a later lap in the same GPS error area.
+      final score = distance + ((at - _travelled - 100) * 0.1).clamp(0.0, 12.0);
+      if (score >= best) continue;
+      best = score;
+      gap = distance;
+      segment = i;
+      along = at;
+      projected = LatLng(
+        a.latitude + t * (b.latitude - a.latitude),
+        _wrap(a.longitude + t * _wrap(b.longitude - a.longitude)),
+      );
+    }
+    final offRoute = gap > 45;
+    if (!offRoute) {
+      _segment = segment;
+      _travelled = along;
+    }
+    final meters = math.max(0.0, _offsets.last - along);
+    var street = '';
+    var instruction = meters <= 12 ? 'Ziel erreicht' : 'Ziel voraus';
+    var turnMeters = meters;
+    for (final step in _steps) {
+      if (step.at <= along + 0.5) {
+        street = step.street;
+      } else if (step.instruction.isNotEmpty) {
+        instruction = step.instruction;
+        turnMeters = step.at - along;
+        break;
+      }
+    }
+    if (projected == points[segment + 1]) segment++;
+    return RouteProgress(
+      remaining: [projected, ...points.skip(segment + 1)],
+      offRoute: offRoute,
+      meters: meters,
+      instruction: offRoute ? 'Route verlassen' : instruction,
+      turnMeters: turnMeters,
+      street: street,
+    );
+  }
+}
