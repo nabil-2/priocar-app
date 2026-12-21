@@ -8,7 +8,17 @@ def signing = new Properties()
 def localKey = rootProject.file("key.properties")
 if (localKey.exists()) localKey.withInputStream { signing.load(it) }
 
+// Include only the selected renderer in the APK. The ordinary build needs no key.
+def secrets = new Properties()
+def localMaps = rootProject.file("secrets.properties")
+if (localMaps.exists()) localMaps.withInputStream { secrets.load(it) }
+def mapsKey = (System.getenv("PRIOCAR_MAPS_KEY") ?: secrets['MAPS_API_KEY'] ?: "").trim()
+def googleMap = !mapsKey.isEmpty()
+
 android {
+    sourceSets.main.java.srcDir(googleMap ? 'src/google/kotlin' : 'src/libre/kotlin')
+    if (!googleMap) sourceSets.main.assets.srcDir('src/libre/assets')
+    buildFeatures { buildConfig true }
     namespace "de.nabil.priocar"
     compileSdk 36
     ndkVersion flutter.ndkVersion
@@ -20,6 +30,8 @@ android {
     defaultConfig {
         applicationId "de.nabil.priocar"
         minSdk 26
+        buildConfigField 'boolean', 'GOOGLE_MAP', googleMap.toString()
+        manifestPlaceholders['priocarMapsKey'] = mapsKey
         targetSdk 36
         versionCode flutter.versionCode
         versionName flutter.versionName
@@ -44,3 +56,12 @@ android {
 }
 
 flutter { source '../..' }
+
+
+dependencies {
+    if (googleMap) {
+        implementation 'com.google.android.gms:play-services-maps:20.0.0'
+    } else {
+        implementation 'org.maplibre.gl:android-sdk:13.8.0'
+    }
+}

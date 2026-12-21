@@ -1,5 +1,12 @@
 # Prüfstand vom 21. Dezember 2026
 
+## Version 2.3.0
+
+* `flutter analyze --no-pub` lief ohne Befund. Alle 123 Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Neue Tests decken unter anderem den Wechsel über Nord, Richtungswechsel, Halt, GPS-Sprünge, manuelles Verschieben, den offenen Zielpunkt, die Reststrecke und die Übergabe an Google Maps ab.
+* Auf dem Android-16-Emulator wurde mit simulierter Position eine Route zum Hamburger Hauptbahnhof berechnet. Geprüft wurden [Fahransicht, Nordansicht und Querformat](navigation.md) sowie die Ampelanzeige mit echten Messungen. Bei einer weiteren Route zur Holzbrücke sank die Restentfernung bis zur Abbiegung mit den simulierten Positionswechseln von 98 auf 65 m. Wischen verschob nach einer Korrektur die Karte, langes Drücken wählte einen Kartenpunkt. Das Fadenkreuz nahm die Verfolgung wieder auf.
+* Die im Emulator installierte Google-Maps-App öffnete nach der Zielübergabe ihre Begrüßung für die Navigation. Eine Fahrt in der Google-App wurde nicht getestet. Der alternative Build für das eingebettete Maps SDK kompilierte mit einem Platzhalter. Für den Abruf von Google-Kartendaten fehlte ein freigeschalteter Schlüssel.
+* Der private Build aktualisierte im Emulatortest sowohl feste als auch mobile Kameras. Die [Android-Auto-Prüfung](../tools/auto_test/) der signierten APK bestand. Eine Prüfung im realen Fahrzeug steht aus. Die Bildrate der Softwaregrafik im Emulator lässt keine Aussage über die Leistung auf einem Handy zu.
+
 ## Version 2.2.0
 
 * `flutter analyze --no-pub` lief ohne Befund. Alle 95 Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Dazu gehören die Zeit bis Rot und Grün, die Tempogrenzen, fehlende Richtung, veraltete Daten und der Start und Stopp der Fahrtanzeige.

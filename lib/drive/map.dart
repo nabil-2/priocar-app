@@ -1,10 +1,14 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show Factory;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive.dart';
+import 'road_scene.dart';
 import 'route.dart';
 import 'sheets.dart';
 import 'signals.dart';
@@ -39,6 +43,35 @@ IconData turnIcon(RouteProgress? path) {
   return Icons.straight;
 }
 
+/// Omit the origin so Maps can use live GPS and start turn-by-turn guidance.
+/// The user explicitly sends only the selected destination, never a camera.
+Uri navigationLink(LatLng p) => Uri.https('www.google.com', '/maps/dir/', {
+  'api': '1',
+  'destination': '${p.latitude},${p.longitude}',
+  'travelmode': 'driving',
+  'dir_action': 'navigate',
+});
+
+Future<void> openGoogleMaps(BuildContext context, Place goal) async {
+  try {
+    if (await launchUrl(
+      navigationLink(goal.point),
+      mode: LaunchMode.externalApplication,
+    )) {
+      return;
+    }
+  } catch (_) {
+    // Surface the failure without logging the destination.
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Google Maps konnte nicht geöffnet werden.'),
+      ),
+    );
+  }
+}
+
 class RoadMap extends StatefulWidget {
   final Place? pending;
   final Drive drive;
@@ -50,303 +83,147 @@ class RoadMap extends StatefulWidget {
 
 class _RoadMapState extends State<RoadMap> {
   Drive get d => widget.drive;
-  final controller = MapController();
-  late NetworkTileProvider tiles = makeTiles();
-  NetworkTileProvider makeTiles() => NetworkTileProvider(
-    headers: {
-      'User-Agent':
-          'PrioCar/2.0 (de.nabil.priocar; https://github.com/nabil-2/priocar-app)',
-    },
-    cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
-      overrideFreshAge: const Duration(days: 7),
-    ),
-  );
-  bool ready = false, follow = true, offline = false;
-  bool? demo;
-  LatLng? previous;
-  int reload = 0;
+  final scene = RoadScene();
+  MethodChannel? _map;
+  Timer? _timeout;
+  bool _failed = false;
+  int _revision = 0;
+
   @override
   void initState() {
     super.initState();
-    follow = widget.pending == null;
-    d.addListener(followCar);
-  }
-
-  @override
-  void dispose() {
-    d.removeListener(followCar);
-    controller.dispose();
-    super.dispose();
+    d.addListener(_send);
   }
 
   @override
   void didUpdateWidget(RoadMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.pending == oldWidget.pending) return;
-    if (widget.pending != null) follow = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !ready) return;
-      final goal = widget.pending;
-      if (goal == null) {
-        recenter();
-      } else {
-        follow = false;
-        previous = d.here;
-        demo = d.demo;
-        controller.move(goal.point, 16);
-        _refreshViewport();
+    if (d != oldWidget.drive) {
+      oldWidget.drive.removeListener(_send);
+      d.addListener(_send);
+      scene.reset();
+    }
+    if (widget.pending != oldWidget.pending || d != oldWidget.drive) _send();
+  }
+
+  void _detach() {
+    _timeout?.cancel();
+    _map?.setMethodCallHandler(null);
+    _map = null;
+  }
+
+  @override
+  void dispose() {
+    d.removeListener(_send);
+    _detach();
+    super.dispose();
+  }
+
+  void _attach(int id) {
+    if (!mounted) return;
+    _detach();
+    scene.reset();
+    final map = MethodChannel('priocar/road/$id');
+    _map = map;
+    _timeout = Timer(const Duration(seconds: 18), () => _failure(map));
+    map.setMethodCallHandler((call) async {
+      if (!mounted || map != _map) return;
+      switch (call.method) {
+        case 'gesture':
+          if (scene.follow) setState(scene.explore);
+        case 'choose':
+          final List point = call.arguments;
+          widget.choose(Place('Kartenpunkt', LatLng(point[0], point[1])));
+        case 'failed':
+          _failure(map);
+        case 'loaded':
+          _timeout?.cancel();
+          if (_failed) setState(() => _failed = false);
       }
     });
+    _send();
   }
 
-  void followCar() {
-    if (!ready || !d.located || !mounted) return;
-    // Opening a shared pin can precede the first GPS fix on a cold start.
-    if (widget.pending != null && !follow) return;
-    final reset = previous == null || demo != d.demo;
-    if (reset) follow = true;
-    if (follow && (reset || previous != d.here)) {
-      controller.move(d.here!, reset ? 16.5 : controller.camera.zoom);
-      previous = d.here;
+  void _failure(MethodChannel map) {
+    if (mounted && _map == map && !_failed) setState(() => _failed = true);
+  }
+
+  Future<void> _send() async {
+    final map = _map;
+    if (map == null || !mounted || !d.visible) return;
+    final change = scene.frame(d, widget.pending);
+    if (change == null) return;
+    try {
+      await map.invokeMethod<void>('render', change);
+    } on PlatformException {
+      _failure(map);
+    } on MissingPluginException {
+      _failure(map);
     }
-    demo = d.demo;
   }
 
-  void recenter() {
-    follow = true;
-    previous = null;
-    followCar();
-    if (!d.located) controller.move(d.here ?? hamburg, 15);
-    _refreshViewport();
+  void _center({bool toggle = false}) {
+    setState(() => scene.recenter(toggle: toggle));
+    _send();
   }
 
-  // The route sheet changes the map's height during a jump. A size event
-  // for the previous viewport can otherwise prune the new tiles. Mount the
-  // layer at the settled camera position. Normal GPS updates reuse it.
-  void _refreshViewport() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        reload++;
-        tiles = makeTiles();
-        offline = false;
-      });
-    });
-    WidgetsBinding.instance.scheduleFrame();
-  }
-
-  Marker marker(
-    LatLng p,
-    IconData icon,
-    Color color, {
-    double size = 33,
-    double angle = 0,
-  }) => Marker(
-    point: p,
-    width: size,
-    height: size,
-    child: Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: ink,
-        border: Border.all(width: 2, color: Colors.white),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 5)],
-      ),
-      child: Transform.rotate(
-        angle: angle,
-        child: Icon(icon, color: color, size: size * .65),
-      ),
+  Widget _button({
+    required String label,
+    required Widget child,
+    required VoidCallback tap,
+  }) => Material(
+    color: Colors.white,
+    elevation: 3,
+    shape: const CircleBorder(),
+    child: IconButton(
+      tooltip: label,
+      onPressed: tap,
+      color: ink,
+      iconSize: 24,
+      icon: child,
     ),
   );
 
   @override
-  Widget build(BuildContext context) {
-    final a = d.approach, w = d.warning, progress = d.progress;
-    final line = progress?.offRoute == false
-        ? progress!.remaining
-        : d.route?.points;
-    final active = w?.camera.point;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FlutterMap(
-          mapController: controller,
-          options: MapOptions(
-            initialCenter: widget.pending?.point ?? d.here ?? hamburg,
-            initialZoom: d.located ? 16.5 : 14,
-            minZoom: 3,
-            maxZoom: 19,
-            backgroundColor: const Color(0xff30434a),
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-            ),
-            onMapReady: () {
-              ready = true;
-              followCar();
-            },
-            onPositionChanged: (_, gesture) {
-              if (gesture) follow = false;
-            },
-            onLongPress: (_, p) => widget.choose(Place('Kartenpunkt', p)),
-          ),
-          children: [
-            TileLayer(
-              key: ValueKey(reload),
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              maxNativeZoom: 19,
-              userAgentPackageName: 'de.nabil.priocar',
-              tileProvider: tiles,
-              panBuffer: 0,
-              errorTileCallback: (_, _, _) {
-                if (!offline && mounted) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && !offline) {
-                      setState(() {
-                        offline = true;
-                      });
-                    }
-                  });
-                }
-              },
-            ),
-            if (line != null && line.length >= 2)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: line,
-                    color: const Color(0xff216cff),
-                    strokeWidth: 6,
-                    borderColor: Colors.white,
-                    borderStrokeWidth: 2,
-                  ),
-                ],
-              ),
-            MarkerLayer(
-              markers: [
-                if (widget.pending != null)
-                  marker(
-                    widget.pending!.point,
-                    Icons.flag_rounded,
-                    mint,
-                    size: 44,
-                  )
-                else if (d.destination != null)
-                  marker(
-                    d.destination!.point,
-                    Icons.flag_rounded,
-                    Colors.white,
-                    size: 40,
-                  ),
-                for (final camera in d.nearby)
-                  if (camera.point != active)
-                    marker(
-                      camera.point,
-                      camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
-                      camera.mobile ? const Color(0xffff956c) : gold,
-                      size: 29,
-                    ),
-                if (active != null)
-                  marker(
-                    active,
-                    w!.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
-                    gold,
-                    size: 42,
-                  ),
-                if (a != null)
-                  marker(
-                    a.lane.stop,
-                    Icons.traffic_rounded,
-                    phaseColor(d.current?.last.phase),
-                    size: 38,
-                  ),
-                if (d.located)
-                  marker(
-                    d.here!,
-                    d.heading == null
-                        ? Icons.my_location
-                        : Icons.navigation_rounded,
-                    mint,
-                    size: 42,
-                    angle: (d.heading ?? 0) * math.pi / 180,
-                  ),
-              ],
-            ),
-          ],
-        ),
-        if (offline)
-          Positioned(
-            top: 8,
-            right: 8,
-            child: FilledButton.tonalIcon(
-              icon: const Icon(Icons.refresh),
-              label: const Text('Karte neu laden'),
-              onPressed: recenter,
-            ),
-          ),
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      AndroidView(
+        key: ValueKey(_revision),
+        viewType: 'priocar/road',
+        gestureRecognizers: {
+          Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+        },
+        onPlatformViewCreated: _attach,
+      ),
+      if (d.googleMap == false)
         Positioned(
-          right: 12,
-          bottom: 34,
-          child: FloatingActionButton.small(
-            tooltip: 'Zentrieren',
-            backgroundColor: ink,
-            foregroundColor: Colors.white,
-            onPressed: recenter,
-            child: const Icon(Icons.my_location),
-          ),
-        ),
-        Positioned(
-          left: 10,
-          bottom: 32,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: ink,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  d.located ? d.kmh.round().toString() : '–',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 30,
-                    height: 1,
-                  ),
-                ),
-                const Text(
-                  'km/h',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
           left: 0,
+          bottom: 0,
           right: 0,
           child: ColoredBox(
-            color: ink.withValues(alpha: .92),
+            color: Colors.white.withValues(alpha: .90),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (final entry in {
-                  credits: copyrightUrl,
-                  'Kartenfehler melden': fixUrl,
-                }.entries)
+                for (final (name, url) in const [
+                  ('OpenFreeMap', 'https://openfreemap.org/'),
+                  ('© OpenMapTiles', 'https://openmaptiles.org/'),
+                  ('© OpenStreetMap', copyrightUrl),
+                ])
                   Flexible(
                     child: InkWell(
-                      onTap: () => openLink(entry.value),
+                      onTap: () => openLink(url),
                       child: Padding(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            entry.key,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.white,
-                            ),
+                            name,
+                            style: const TextStyle(fontSize: 11, color: ink),
                           ),
                         ),
                       ),
@@ -356,7 +233,75 @@ class _RoadMapState extends State<RoadMap> {
             ),
           ),
         ),
-      ],
-    );
-  }
+      if (_failed)
+        Center(
+          child: FilledButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: const Text('Karte neu laden'),
+            onPressed: () => setState(() {
+              _detach();
+              _failed = false;
+              _revision++;
+            }),
+          ),
+        ),
+      Positioned(
+        top: 12,
+        right: 12,
+        child: _button(
+          label: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
+          child: Text(
+            scene.northUp ? '3D' : '2D',
+            style: const TextStyle(fontWeight: FontWeight.w800, color: ink),
+          ),
+          tap: () => _center(toggle: true),
+        ),
+      ),
+      Positioned(
+        right: 12,
+        bottom: 32,
+        child: _button(
+          label: 'Zentrieren',
+          child: Icon(
+            scene.follow ? Icons.navigation_rounded : Icons.my_location,
+            color: scene.follow ? const Color(0xff1261df) : ink,
+          ),
+          tap: _center,
+        ),
+      ),
+      if (d.located)
+        Positioned(
+          top: 12,
+          left: 12,
+          child: Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            elevation: 3,
+            child: SizedBox.square(
+              dimension: 62,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  children: [
+                    Text(
+                      d.kmh.round().toString(),
+                      style: const TextStyle(
+                        color: ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 27,
+                        height: 1,
+                      ),
+                    ),
+                    const Text(
+                      'km/h',
+                      style: TextStyle(color: Color(0xff43576a), fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }

@@ -5,11 +5,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive/drive.dart';
-import 'drive/camera_feed.dart';
+import 'drive/maneuver.dart';
 import 'drive/map.dart';
 import 'drive/route.dart';
 import 'drive/sheets.dart';
-import 'drive/signals.dart';
 import 'maps_share/maps_share.dart';
 
 void main() => runApp(const PrioCar());
@@ -245,18 +244,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final window = signal?.estimate(d.now);
     final speed = d.speed;
     final camera = d.warning;
-    final path = d.progress;
-    final status = !d.live
-        ? 'Ampelanzeige ausgeschaltet'
-        : d.catalogFailed
-        ? 'Ampeldaten fehlen'
-        : d.catalog == null
-        ? 'Ampelkatalog wird geladen …'
-        : !d.hasLocalSignal
-        ? 'Keine Live-Ampeln in der Nähe'
-        : d.heading == null
-        ? 'Warte auf Fahrtrichtung'
-        : 'Keine eindeutige Ampel voraus';
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       child: Column(
@@ -321,47 +308,21 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               onPressed: d.working || !d.located ? null : () => start(pending!),
               child: Text(d.demo ? 'Beispielroute starten' : 'Route starten'),
             ),
+            OutlinedButton.icon(
+              onPressed: d.working
+                  ? null
+                  : () => openGoogleMaps(context, pending!),
+              icon: const Icon(Icons.open_in_new_rounded, size: 19),
+              label: const Text('In Google Maps starten'),
+            ),
           ],
           if (d.working) const LinearProgressIndicator(),
-          if (d.destination != null && pending == null) ...[
-            detail(
-              turnIcon(path),
-              path == null
-                  ? 'Route pausiert'
-                  : path.offRoute
-                  ? 'Route verlassen'
-                  : path.meters < 20
-                  ? 'Ziel erreicht'
-                  : '${meters(path.turnMeters)} · ${path.instruction}',
-              path == null
-                  ? d.destination!.name
-                  : '${meters(path.meters)} bis ${d.destination!.name}',
-              action: IconButton(
-                onPressed: d.stopRoute,
-                tooltip: 'Route beenden',
-                icon: const Icon(Icons.close),
-              ),
-            ),
-            if (path?.offRoute == true)
-              FilledButton.tonal(
-                onPressed: d.working ? null : () => start(d.destination!),
-                child: const Text('Neu berechnen'),
-              ),
-          ],
           if (d.located && a == null && pending == null)
-            detail(
-              Icons.route_rounded,
-              d.destination == null ? 'Freie Fahrt' : 'Ampeln',
-              status,
-            ),
+            detail(Icons.route_rounded, 'Freie Fahrt', signalStatus(d)),
           if (a != null) ...[
             detail(
               Icons.traffic_rounded,
-              '${meters(a.meters)} · ${phase?.de ?? (d.signalError
-                      ? 'Keine Live-Daten'
-                      : d.history == null
-                      ? 'Abruf …'
-                      : 'Daten zu alt')}',
+              '${meters(a.meters)} · ${phaseLabel(d, phase)}',
               a.lane.name,
               color: phaseColor(phase),
             ),
@@ -384,11 +345,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       ),
                     ),
                   Text(
-                    window == null
-                        ? 'Keine verlässliche Temposchätzung'
-                        : phase == Phase.red
-                        ? 'Grün geschätzt in ${window.begin.difference(d.now).inSeconds.clamp(0, 160)}–${window.end.difference(d.now).inSeconds.clamp(0, 160)} s'
-                        : 'Geschätztes Grünfenster noch ${window.end.difference(d.now).inSeconds.clamp(0, 160)} s',
+                    greenEstimate(window, phase, d.now),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -422,13 +379,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.only(top: 7),
                 child: Text(
-                  d.cameraMode == CameraMode.direct
-                      ? d.hasDirectData
-                            ? '${d.sourceStatus} · ${d.nearby.length} im Umkreis'
-                            : d.sourceStatus
-                      : d.camerasFailed
-                      ? 'Kamerakarte fehlt'
-                      : 'Blitzer · ${d.nearby.length} im Umkreis von 1,8 km',
+                  cameraStatus(d),
                   style: const TextStyle(color: gold),
                 ),
               ),
@@ -452,43 +403,36 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     body: SafeArea(
       child: ListenableBuilder(
         listenable: d,
-        builder: (ctx, _) => LayoutBuilder(
-          builder: (_, box) {
-            final wide = box.maxWidth > 610 && box.maxWidth > box.maxHeight;
-            final map = RoadMap(
+        builder: (ctx, _) {
+          final goal = pending == null ? d.destination : null;
+          return DriveLayout(
+            navigating: goal != null,
+            map: RoadMap(
               d,
               choose,
               pending: pending,
               key: const ValueKey('road'),
-            );
-            if (wide) {
-              return Row(
-                children: [
-                  Expanded(child: map),
-                  SizedBox(
-                    width: box.maxWidth * .44,
-                    child: Column(
-                      children: [
-                        header(),
-                        Expanded(child: summary()),
-                      ],
-                    ),
+            ),
+            header: goal == null
+                ? header()
+                : ManeuverBanner(
+                    path: d.located ? d.progress : null,
+                    destination: goal.name,
+                    location: d.location,
                   ),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                header(),
-                Expanded(child: map),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.maxHeight * .54),
-                  child: summary(),
-                ),
-              ],
-            );
-          },
-        ),
+            panel: (wide) => goal == null
+                ? summary()
+                : NavigationSummary(
+                    d,
+                    wide: wide,
+                    onSearch: search,
+                    onSettings: settings,
+                    onMaps: () => openGoogleMaps(context, goal),
+                    onGps: gps,
+                    onRetry: () => start(goal),
+                  ),
+          );
+        },
       ),
     ),
   );

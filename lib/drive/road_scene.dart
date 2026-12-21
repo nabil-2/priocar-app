@@ -1,0 +1,197 @@
+import 'dart:typed_data';
+
+import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
+
+import 'drive.dart';
+import 'drive_view.dart';
+import 'route.dart';
+import 'signals.dart';
+
+typedef _Pin = ({
+  String id,
+  LatLng point,
+  String icon,
+  int level,
+  double rotation,
+});
+typedef _View = ({
+  LatLng point,
+  double zoom,
+  double tilt,
+  double bearing,
+  bool ahead,
+});
+
+/// Keep camera following separate from the GPS used for driving decisions.
+/// Only send full route geometry once, then trim its start as the car moves.
+class RoadScene {
+  final _driver = DriveView();
+  bool northUp = false, follow = true, _force = true;
+  bool? _demo;
+  Place? _pin;
+  DriveRoute? _route;
+  ({int length, LatLng? head})? _progress;
+  _View? _view;
+  List<_Pin> _pins = const [];
+
+  void reset() {
+    _driver.reset();
+    _demo = null;
+    _route = null;
+    _progress = null;
+    _view = null;
+    _pin = null;
+    _pins = const [];
+    recenter();
+  }
+
+  void explore() => follow = false;
+
+  void recenter({bool toggle = false}) {
+    if (toggle) northUp = !northUp;
+    follow = true;
+    _force = true;
+  }
+
+  Map<String, Object>? frame(Drive d, Place? pending) {
+    final first = _demo == null;
+    final changedMode = first || _demo != d.demo;
+    if (changedMode || !d.located) _driver.reset();
+    _demo = d.demo;
+    final pinChanged = _pin != pending;
+    _pin = pending;
+    if (pinChanged || changedMode) {
+      follow = pending == null;
+      _force = true;
+    }
+    final row = <String, Object>{};
+    final progress = d.progress;
+    final remaining = progress?.offRoute == false ? progress!.remaining : null;
+    final pose = d.located && d.here != null
+        ? _driver.update(
+            point: d.here!,
+            heading: d.heading,
+            kmh: d.kmh,
+            accuracy: d.accuracy,
+            now: d.now,
+            remaining: remaining,
+            turnMeters: progress?.turnMeters,
+          )
+        : null;
+    final ahead = !northUp && pose != null && pose.oriented;
+    final targetPin = !follow && pending != null;
+    final _View next = targetPin
+        ? (
+            point: pending.point,
+            zoom: 16.0,
+            tilt: 0.0,
+            bearing: 0.0,
+            ahead: false,
+          )
+        : (
+            point: pose?.point ?? d.here ?? hamburg,
+            zoom: pose?.zoom ?? 14.0,
+            tilt: ahead ? pose.tilt : 0.0,
+            bearing: ahead ? pose.bearing : 0.0,
+            ahead: ahead,
+          );
+    if (_force || (follow && pose != null && next != _view)) {
+      row['camera'] = <Object>[
+        next.point.latitude,
+        next.point.longitude,
+        next.zoom,
+        next.bearing,
+        next.tilt,
+        next.ahead,
+        !changedMode &&
+            !pinChanged &&
+            _view != null &&
+            const DistanceHaversine()(_view!.point, next.point) < 1000,
+      ];
+      _view = next;
+      _force = false;
+    }
+
+    final route = d.route;
+    if (first || route != _route) {
+      final points = route?.points ?? const <LatLng>[];
+      final geometry = Float64List(points.length * 2);
+      for (var i = 0; i < points.length; ++i) {
+        geometry[2 * i] = points[i].latitude;
+        geometry[2 * i + 1] = points[i].longitude;
+      }
+      row['path'] = geometry;
+      _route = route;
+      _progress = null;
+    }
+    final tail = (
+      length: remaining?.length ?? -1,
+      head: remaining?.firstOrNull,
+    );
+    if (route != null && tail != _progress) {
+      row['tail'] = [tail.length, tail.head?.latitude, tail.head?.longitude];
+      _progress = tail;
+    }
+
+    final pins = <_Pin>[];
+    void pin(
+      String id,
+      LatLng p,
+      String icon,
+      int level, [
+      double rotation = 0,
+    ]) => pins.add((
+      id: id,
+      point: p,
+      icon: icon,
+      level: level,
+      rotation: rotation,
+    ));
+    final active = d.warning?.camera;
+    final seen = <LatLng>{};
+    for (final camera in d.nearby) {
+      final p = camera.point;
+      if (p == active?.point || !seen.add(p)) continue;
+      pin(
+        'cam${p.latitude},${p.longitude}',
+        p,
+        camera.mobile ? 'mobile' : 'camera',
+        1,
+      );
+    }
+    if (active != null) {
+      pin('active', active.point, active.mobile ? 'activeMobile' : 'active', 2);
+    }
+    if (d.approach case final a?) {
+      pin('light', a.lane.stop, switch (d.current?.last.phase) {
+        Phase.green => 'green',
+        Phase.red => 'red',
+        Phase.prepare => 'prepare',
+        Phase.amber || Phase.flashing => 'amber',
+        _ => 'unknown',
+      }, 3);
+    }
+    final goal = pending ?? d.destination;
+    if (goal != null) pin('goal', goal.point, 'goal', 4);
+    if (pose != null) {
+      pin('car', pose.point, pose.oriented ? 'car' : 'dot', 5, pose.bearing);
+    }
+    if (first ||
+        pins.length != _pins.length ||
+        pins.indexed.any((pair) => pair.$2 != _pins[pair.$1])) {
+      row['pins'] = [
+        for (final p in pins)
+          <Object>[
+            p.id,
+            p.point.latitude,
+            p.point.longitude,
+            p.icon,
+            p.level,
+            p.rotation,
+          ],
+      ];
+      _pins = pins;
+    }
+    return row.isEmpty ? null : row;
+  }
+}

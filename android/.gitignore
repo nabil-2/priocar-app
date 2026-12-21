@@ -14,3 +14,5 @@ GeneratedPluginRegistrant.java
 
 key.properties
 /.kotlin/
+
+/secrets.properties

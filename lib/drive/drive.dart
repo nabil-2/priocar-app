@@ -69,6 +69,16 @@ class Drive extends ChangeNotifier {
   bool _visible = true, _startingTrip = false, _publishing = false;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
+  bool? googleMap;
+  Future<void> _mapProvider() async {
+    try {
+      googleMap = await _device.invokeMethod<bool>('googleMap') ?? false;
+    } catch (_) {
+      googleMap = false;
+    }
+    _emit();
+  }
+
   LatLng? _lastMoving;
   DateTime? _lastHeadingAt;
   double? _lastHeading;
@@ -153,6 +163,7 @@ class Drive extends ChangeNotifier {
       _refresh();
       _emit();
     });
+    unawaited(_mapProvider());
     unawaited(_loadLights());
     try {
       _prefs = await SharedPreferences.getInstance();

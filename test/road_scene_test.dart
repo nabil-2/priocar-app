@@ -1,0 +1,408 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/cameras.dart';
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/lanes.dart';
+import 'package:priobike/drive/map.dart' show navigationLink;
+import 'package:priobike/drive/road_scene.dart';
+import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/signals.dart';
+
+const _start = LatLng(53.55, 9.99);
+const _mid = LatLng(53.55, 9.9902);
+const _bend = LatLng(53.55, 9.9904);
+const _after = LatLng(53.5502, 9.9904);
+const _end = LatLng(53.5504, 9.9904);
+const _goal = Place('Ziel', _end);
+const _shared = Place('Geteilter Ort', LatLng(52.52, 13.405));
+
+typedef _Frame = Map<String, Object>;
+
+List<double> _coords(LatLng p) => [p.latitude, p.longitude];
+List<Object> _camera(_Frame frame) => frame['camera'] as List<Object>;
+List<List<Object>> _pins(_Frame frame) => frame['pins'] as List<List<Object>>;
+List<Object> _pin(_Frame frame, String id) =>
+    _pins(frame).singleWhere((pin) => pin[0] == id);
+
+class _Drive extends Drive {
+  @override
+  DateTime now = DateTime.utc(2026, 12, 21, 12);
+
+  @override
+  bool get located => here != null;
+
+  void fix(LatLng point, {double? bearing = 90, double speed = 36}) {
+    now = now.add(const Duration(seconds: 1));
+    here = point;
+    heading = bearing;
+    accuracy = 3;
+    kmh = speed;
+    progress = route?.progress(point);
+  }
+
+  void navigateToGoal() {
+    route = DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              for (final p in [_start, _bend, _end]) [p.longitude, p.latitude],
+            ],
+          },
+        },
+      ],
+    });
+    destination = _goal;
+    progress = route!.progress(here!);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late RoadScene scene;
+  late _Drive d;
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('priocar/device'),
+          (_) async => null,
+        );
+    scene = RoadScene();
+    d = _Drive();
+  });
+  tearDown(() {
+    d.dispose();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('priocar/device'), null);
+  });
+
+  test(
+    'cold start shows no fictitious car and snaps to a distant first fix',
+    () {
+      final initial = scene.frame(d, null)!;
+      expect(_pins(initial), isEmpty);
+      expect(_camera(initial), [
+        ..._coords(hamburg),
+        14.0,
+        0.0,
+        0.0,
+        false,
+        false,
+      ]);
+      expect(scene.frame(d, null), isNull);
+
+      d.fix(_shared.point, bearing: null, speed: 0);
+      final first = scene.frame(d, null)!;
+      expect(_camera(first).take(2), _coords(_shared.point));
+      expect(_camera(first).skip(3), [0.0, 0.0, false, false]);
+      expect(_pin(first, 'car')[3], 'dot');
+      expect(scene.frame(d, null), isNull);
+    },
+  );
+
+  test(
+    'follows a moving fix and sends no geometry or markers on an unchanged frame',
+    () {
+      d.fix(_start);
+      final moving = scene.frame(d, null)!;
+      expect(_camera(moving).skip(3), [90.0, 50.0, true, false]);
+      expect(_pin(moving, 'car'), ['car', ..._coords(_start), 'car', 5, 90.0]);
+      expect(scene.follow, isTrue);
+      expect(scene.frame(d, null), isNull);
+
+      d.fix(_mid);
+      final next = scene.frame(d, null)!;
+      expect(_camera(next).take(2), _coords(_mid));
+      expect(_camera(next).last, isTrue);
+      expect(_pin(next, 'car').skip(1).take(2), _coords(_mid));
+      expect(next.containsKey('path'), isFalse);
+      expect(scene.frame(d, null), isNull);
+    },
+  );
+
+  test(
+    'a shared pin wins over the first GPS fix until accepted or dismissed',
+    () {
+      final pending = scene.frame(d, _shared)!;
+      expect(scene.follow, isFalse);
+      expect(_camera(pending), [
+        ..._coords(_shared.point),
+        16.0,
+        0.0,
+        0.0,
+        false,
+        false,
+      ]);
+      expect(_pin(pending, 'goal').skip(1).take(2), _coords(_shared.point));
+      d.fix(_start);
+      final located = scene.frame(d, _shared)!;
+      expect(located.containsKey('camera'), isFalse);
+      expect(_pins(located).map((p) => p[0]), ['goal', 'car']);
+
+      final replaced = scene.frame(d, _goal)!;
+      expect(_camera(replaced).take(2), _coords(_end));
+      expect(_pins(replaced).where((p) => p[0] == 'goal'), hasLength(1));
+      final dismissed = scene.frame(d, null)!;
+      expect(scene.follow, isTrue);
+      expect(_camera(dismissed).take(2), _coords(_start));
+      expect(_pins(dismissed).single[0], 'car');
+    },
+  );
+
+  test(
+    'panning leaves pins live, recentering resumes follow and north-up preserves car direction',
+    () {
+      d.fix(_start);
+      scene.frame(d, null);
+      scene.explore();
+      d.fix(_mid);
+      final explored = scene.frame(d, null)!;
+      expect(scene.follow, isFalse);
+      expect(explored.keys, ['pins']);
+      expect(_pin(explored, 'car').skip(1).take(2), _coords(_mid));
+
+      scene.recenter();
+      final centered = scene.frame(d, null)!;
+      expect(scene.follow, isTrue);
+      expect(centered.keys, ['camera']);
+      expect(_camera(centered).take(2), _coords(_mid));
+      scene.recenter(toggle: true);
+      expect(_camera(scene.frame(d, null)!).skip(3).take(3), [0.0, 0.0, false]);
+      d.fix(_bend);
+      final north = scene.frame(d, null)!;
+      expect(_camera(north).skip(3).take(3), [0.0, 0.0, false]);
+      expect(_pin(north, 'car').last, 90.0);
+      scene.recenter(toggle: true);
+      expect(_camera(scene.frame(d, null)!).skip(3).take(3), [
+        90.0,
+        50.0,
+        true,
+      ]);
+    },
+  );
+
+  test(
+    'accepting a destination sends the complete path once then trims its leading segment',
+    () {
+      d.fix(_start);
+      scene.frame(d, _goal);
+      d.navigateToGoal();
+      final accepted = scene.frame(d, null)!;
+      expect(scene.follow, isTrue);
+      expect(_camera(accepted).take(2), _coords(_start));
+      expect(accepted['path'], isA<Float64List>());
+      expect(accepted['path'], [
+        ..._coords(_start),
+        ..._coords(_bend),
+        ..._coords(_end),
+      ]);
+      expect(accepted['tail'], [3, ..._coords(_start)]);
+      const codec = StandardMessageCodec();
+      expect(codec.decodeMessage(codec.encodeMessage(accepted)), accepted);
+      expect(scene.frame(d, null), isNull);
+
+      for (final (point, count) in [(_mid, 3), (_after, 2), (_end, 1)]) {
+        d.fix(point);
+        final update = scene.frame(d, null)!;
+        expect(update.containsKey('path'), isFalse);
+        expect(update['tail'], [count, ..._coords(point)]);
+        expect(scene.frame(d, null), isNull);
+      }
+      d.stopRoute();
+      final cleared = scene.frame(d, null)!;
+      expect(cleared['path'], isEmpty);
+      expect(_pins(cleared).single[0], 'car');
+      expect(scene.frame(d, null), isNull);
+    },
+  );
+
+  test(
+    'a detour restores the full line, returning to the route trims again',
+    () {
+      d.fix(_mid);
+      d.navigateToGoal();
+      scene.frame(d, null);
+      d.fix(const LatLng(53.552, 9.99));
+      expect(d.progress!.offRoute, isTrue);
+      final detour = scene.frame(d, null)!;
+      expect(detour['tail'], [-1, null, null]);
+      expect(detour.containsKey('path'), isFalse);
+      d.fix(_after);
+      final back = scene.frame(d, null)!;
+      expect(back['tail'], [2, ..._coords(_after)]);
+      expect(back.containsKey('path'), isFalse);
+      d.navigateToGoal();
+      final reroute = scene.frame(d, null)!;
+      expect(reroute['path'], hasLength(6));
+      expect(reroute['tail'], [2, ..._coords(_after)]);
+    },
+  );
+
+  test(
+    'a pending location temporarily replaces the flag without changing the existing route',
+    () {
+      d.fix(_start);
+      d.navigateToGoal();
+      scene.frame(d, null);
+      final pending = scene.frame(d, _shared)!;
+      expect(_pin(pending, 'goal').skip(1).take(2), _coords(_shared.point));
+      expect(pending.containsKey('path'), isFalse);
+      scene.recenter();
+      final centered = scene.frame(d, _shared)!;
+      expect(_camera(centered).take(2), _coords(_start));
+      expect(centered.containsKey('pins'), isFalse);
+      final restored = scene.frame(d, null)!;
+      expect(_pin(restored, 'goal').skip(1).take(2), _coords(_end));
+      expect(restored.containsKey('path'), isFalse);
+    },
+  );
+
+  test(
+    'reset resends overlays for a new renderer or clears a previous route',
+    () {
+      d.fix(_mid);
+      d.navigateToGoal();
+      scene.frame(d, null);
+      scene.explore();
+      scene.reset();
+      final reload = scene.frame(d, null)!;
+      expect(reload.keys, unorderedEquals(['camera', 'tail', 'pins', 'path']));
+      expect(_camera(reload).last, isFalse);
+      expect(reload['tail'], [3, ..._coords(_mid)]);
+      d.stopRoute();
+      scene.reset();
+      final empty = scene.frame(d, null)!;
+      expect(empty['path'], isEmpty);
+      expect(_pins(empty).single[0], 'car');
+    },
+  );
+
+  test(
+    'active cameras replace duplicates, revert and disappear with the source',
+    () {
+      d.fix(_start);
+      const fixed = Camera(_bend, 'Fest');
+      const mobile = Camera(_end, 'Mobil', mobile: true);
+      d.nearby = [fixed, fixed, mobile];
+      d.warning = const CameraHit(mobile, 80);
+      final active = scene.frame(d, null)!;
+      expect(_pins(active).map((p) => p[3]), ['camera', 'activeMobile', 'car']);
+      expect(_pin(active, 'active'), [
+        'active',
+        ..._coords(_end),
+        'activeMobile',
+        2,
+        0.0,
+      ]);
+      d.warning = const CameraHit(fixed, 40);
+      expect(_pins(scene.frame(d, null)!).map((p) => p[3]), [
+        'mobile',
+        'active',
+        'car',
+      ]);
+      d.warning = null;
+      expect(_pins(scene.frame(d, null)!).map((p) => p[3]), [
+        'camera',
+        'mobile',
+        'car',
+      ]);
+      d.nearby = [];
+      expect(_pins(scene.frame(d, null)!).single[0], 'car');
+      expect(scene.frame(d, null), isNull);
+    },
+  );
+
+  test(
+    'stale phases turn neutral, and losing the approach removes the signal',
+    () {
+      d.fix(_start);
+      final catalog = LaneCatalog.fromJson({
+        'lanes': [
+          [
+            4,
+            'J',
+            '1',
+            'A',
+            'B',
+            'K',
+            9.9904,
+            53.55,
+            9.9902,
+            53.55,
+            9.9906,
+            53.55,
+            9.9908,
+            53.55,
+          ],
+        ],
+      });
+      d.approach = Approach(catalog.lanes.single, 27);
+      for (final (phase, icon) in [
+        (Phase.red, 'red'),
+        (Phase.prepare, 'prepare'),
+        (Phase.green, 'green'),
+        (Phase.amber, 'amber'),
+        (Phase.red, 'red'),
+      ]) {
+        d.history = History([SignalEvent(d.now, phase)], d.now);
+        final frame = scene.frame(d, null)!;
+        expect(_pin(frame, 'light'), [
+          'light',
+          ..._coords(_bend),
+          icon,
+          3,
+          0.0,
+        ]);
+      }
+      d.now = d.now.add(const Duration(seconds: 9));
+      expect(_pin(scene.frame(d, null)!, 'light')[3], 'unknown');
+      d.approach = null;
+      expect(_pins(scene.frame(d, null)!).single[0], 'car');
+    },
+  );
+
+  test(
+    'changing demo mode resets follow, dropping GPS clears the last marker',
+    () {
+      d.fix(_start);
+      scene.frame(d, null);
+      scene.explore();
+      d.example();
+      final demo = scene.frame(d, null)!;
+      expect(scene.follow, isTrue);
+      expect(_camera(demo).take(2), _coords(hamburg));
+      expect(_camera(demo)[3], closeTo(104.28, 1e-8));
+      expect(_camera(demo).last, isFalse);
+      d.demo = false;
+      d.here = null;
+      final lost = scene.frame(d, null)!;
+      expect(lost['pins'], isEmpty);
+      expect(scene.frame(d, null), isNull);
+      d.fix(_start, bearing: null, speed: 0);
+      expect(_pin(scene.frame(d, null)!, 'car')[3], 'dot');
+    },
+  );
+
+  test(
+    'Google Maps navigation sends only the destination and driving settings',
+    () {
+      for (final p in [_end, const LatLng(-33.86701, -70.67364)]) {
+        final uri = Uri.parse(navigationLink(p).toString());
+        expect(uri.origin, 'https://www.google.com');
+        expect(uri.path, '/maps/dir/');
+        expect(uri.queryParametersAll, {
+          'api': ['1'],
+          'destination': ['${p.latitude},${p.longitude}'],
+          'travelmode': ['driving'],
+          'dir_action': ['navigate'],
+        });
+        expect(uri.userInfo, isEmpty);
+        expect(uri.fragment, isEmpty);
+      }
+    },
+  );
+}

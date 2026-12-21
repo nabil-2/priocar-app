@@ -332,11 +332,46 @@ class SettingsPage extends StatelessWidget {
               'Beispiel mit simulierter Position und 30 km/h. Ampeldaten kommen bei Verbindung aus Hamburg. Eine aktive Route wird dabei beendet.',
               style: TextStyle(color: muted),
             ),
+            const _Heading('Karte & Navigation'),
+            Text(
+              d.googleMap == true
+                  ? 'Google Maps · Die Karte lädt den angezeigten Ausschnitt über das Maps SDK für Android.'
+                  : 'OpenFreeMap · MapLibre lädt Vektordaten zum sichtbaren Kartenausschnitt. Die Kartendaten stammen aus OpenStreetMap.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Zum Erkunden verschieben, zum Folgen auf das Fadenkreuz tippen. Mit 2D nach Norden ausrichten, mit 3D zur Fahransicht wechseln.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '„In Google Maps starten“ übergibt das Ziel an Google Maps. Dort wird die Route neu berechnet. Für die Fahrtanzeige im Hintergrund vor dem Wechsel Android Auto → Fahrtanzeige starten wählen.',
+            ),
             const _Heading('Standort & Dienste'),
             const Text(
-              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Sonst endet GPS beim Verlassen der App. Keine Fahrtaufzeichnung. Die Karte lädt sichtbare Kacheln von OpenStreetMap, die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
+              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Sonst endet GPS beim Verlassen der App. Keine Fahrtaufzeichnung. Die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
             ),
             const _Heading('Datenquellen'),
+            if (d.googleMap == true) ...[
+              const _Link(
+                'Google Maps · Rechtliche Hinweise',
+                'https://www.google.com/intl/de_de/help/legalnotices_maps/',
+              ),
+              const _Link(
+                'Google Maps · Nutzungsbedingungen',
+                'https://maps.google.com/help/terms_maps/',
+              ),
+              const _Link(
+                'Google · Datenschutz',
+                'https://policies.google.com/privacy',
+              ),
+            ] else ...[
+              const _Link('OpenFreeMap', 'https://openfreemap.org/'),
+              const _Link('© OpenMapTiles', 'https://openmaptiles.org/'),
+              const _Link(
+                'MapLibre Native · Lizenz',
+                'https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md',
+              ),
+            ],
             const _Link(credits, copyrightUrl),
             const _Link('Fehler in der Karte melden', fixUrl),
             const _Link(

@@ -2,9 +2,17 @@
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Wenn sich die letzten Schaltungen regelmäßig wiederholt haben, schätzt die App ein Grünfenster und den passenden Bereich für die Durchschnittsgeschwindigkeit. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
-<img src="docs/screens/hamburg.png" width="31%" alt="Temposchätzung und Route an der Willy-Brandt-Straße"> <img src="docs/screens/amsinck.png" width="31%" alt="Kamera in 97 Metern an der Amsinckstraße"> <img src="docs/screens/berlin.png" width="31%" alt="Karte außerhalb der Ampelabdeckung in Berlin">
+<img src="docs/screens/nav-drive.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/nav-free.png" width="31%" alt="Freie Fahrt in Hamburg"> <img src="docs/screens/nav-goal.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
 
-Die Aufnahmen stammen aus einem Android-16-Emulator. Die Positionen sind simuliert. Die Hamburger Ampelmeldungen wurden live abgerufen. Die Kameras stammen aus dem mitgelieferten Datenbestand. [Ansicht im Querformat](docs/screens/wide.png) · [Übergabe aus Google Maps](docs/screens/maps.png) · [Route mit Kamerahinweis](docs/screens/route.png)
+Die Aufnahmen zeigen die Version 2.3.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## Fahransicht und Google Maps
+
+Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Ziehen pausiert das Folgen, das Fadenkreuz zentriert wieder.
+
+**In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund vor dem Wechsel die [Fahrtanzeige](docs/android-auto.md) starten. [Details zu den Karten und zur Einrichtung](docs/navigation.md)
+
+<img src="docs/screens/nav-wide.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
 
 ## Ausprobieren
 
@@ -49,11 +57,11 @@ Unter **Fahrt & Daten → Blitzer auf der Karte** eine Quelle auswählen. Bei ei
 Es gibt keine Fahrtaufzeichnung, Anmeldung oder eigenen Server. Die App speichert Einstellungen und zwischengespeicherte Kartenkacheln auf dem Gerät. Suchergebnisse und Straßenabfragen bleiben im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)
-* **Karte und Routing** verwenden [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) unter ODbL. OpenStreetMap erhält Kachelanfragen für den sichtbaren Kartenausschnitt. [Photon von komoot](https://photon.komoot.io/) erhält bei manueller Suche den Suchtext und ggf. die Umgebung. [OSRM von FOSSGIS](https://routing.openstreetmap.de/about.html) erhält bei der Routenberechnung Start und Ziel. [Kartenfehler melden](https://www.openstreetmap.org/fixthemap). Google-Kurzlinks werden über Google aufgelöst.
+* **Karte und Routing** verwenden standardmäßig Daten von [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) unter ODbL. Die App lädt die Vektorkarte über [OpenFreeMap](https://openfreemap.org/) und [© OpenMapTiles](https://openmaptiles.org/). Die optionale Google-Version lädt den Kartenausschnitt über das Maps SDK für Android. [Photon von komoot](https://photon.komoot.io/) erhält bei manueller Suche den Suchtext und ggf. die Umgebung. [OSRM von FOSSGIS](https://routing.openstreetmap.de/about.html) erhält bei der Routenberechnung Start und Ziel. [Kartenfehler melden](https://www.openstreetmap.org/fixthemap). Google-Kurzlinks werden über Google aufgelöst. Bei „In Google Maps starten“ werden die Zielkoordinaten an Google übergeben.
 * **Offline-Kameradaten** stammen aus [hvdwolf / SpeedAlert Databases](https://github.com/hvdwolf/SpeedAlert_Databases) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) auf Basis von OpenStreetMap. Koordinaten wurden gerundet, zusammengeführt und von Duplikaten bereinigt. [Datenstände und Regionen](assets/drive/camera_sources.json). Straßennamen aus dem [Geofabrik-Auszug Hamburg](https://download.geofabrik.de/europe/germany/hamburg.html) sind separat unter ODbL verfügbar. Fehlende Straßennamen kann Android mit der Kameraposition online ermitteln.
 * **Blitzer.de direkt** speichert seine Datenbanken auf dem Gerät. Erst nach Auswahl dieser Quelle gehen Position, Tempo, Fahrtrichtung, App-Version und eine Installationskennung an den Originaldienst. Im Beispielmodus sind Position und Bewegung simuliert. Die Freigabe lässt sich über den Schalter für die Kameraanzeige widerrufen.
 
-Die öffentlichen Dienste eignen sich für gelegentliche persönliche Nutzung. Vor breiter Verteilung eigene Kapazitäten einplanen und die [Kachelrichtlinie](https://operations.osmfoundation.org/policies/tiles/), Such- und Routingbedingungen prüfen.
+Die öffentlichen Dienste eignen sich für gelegentliche persönliche Nutzung. Vor breiter Verteilung eigene Kapazitäten einplanen und die Bedingungen der Karten-, Such- und Routingdienste prüfen.
 
 ## Entwicklung
 

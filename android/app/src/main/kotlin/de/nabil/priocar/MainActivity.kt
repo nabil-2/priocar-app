@@ -54,6 +54,9 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "priocar/road", RoadFactory(this, flutterEngine.dartExecutor.binaryMessenger)
+        )
         device = Device(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
         channel?.setStreamHandler(this)

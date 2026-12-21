@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:priobike/drive/cameras.dart';
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/lanes.dart';
+import 'package:priobike/drive/maneuver.dart';
+import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/signals.dart';
+
+RouteProgress _path({
+  String instruction = 'Rechts abbiegen · Willy-Brandt-Straße',
+  bool off = false,
+  double remaining = 3420,
+}) => RouteProgress(
+  remaining: const [],
+  offRoute: off,
+  meters: remaining,
+  instruction: instruction,
+  turnMeters: 170,
+  street: 'Kanalstraße',
+);
+
+class _Drive extends Drive {
+  @override
+  DateTime now = DateTime.utc(2026, 12, 21, 12);
+  @override
+  bool get located => progress != null;
+  @override
+  bool get warnings => warning != null;
+  @override
+  SpeedBand? get speed => const SpeedBand(24, 28);
+  @override
+  void stopRoute() => destination = null;
+}
+
+void _alerts(Drive d) {
+  final lanes = LaneCatalog.fromJson({
+    'names': {'42': 'Neuer Wall / Stadthausbrücke'},
+    'lanes': [
+      [10, '42', '1', '2', '3', 'K1', 10, 53, 10, 53, 10, 53, 10, 53],
+    ],
+  });
+  d.approach = Approach(lanes.lanes.single, 95);
+  SignalEvent ago(int seconds, Phase phase) =>
+      SignalEvent(d.now.subtract(Duration(seconds: seconds)), phase);
+  d.history = History([
+    for (final offset in [230, 170, 110, 50]) ...[
+      ago(offset, Phase.green),
+      ago(offset - 20, Phase.amber),
+      ago(offset - 23, Phase.red),
+      if (offset > 50) ago(offset - 58, Phase.prepare),
+    ],
+  ], d.now);
+  d.warning = const CameraHit(
+    Camera(hamburg, 'Fest · 50 km/h', street: 'Am Sandtorkai'),
+    450,
+  );
+}
+
+const _map = Key('map bounds');
+
+void main() {
+  late _Drive d;
+  late List<String> calls;
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('priocar/device');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  setUp(() {
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    d = _Drive()
+      ..location = 'GPS-Signal fehlt'
+      ..destination = const Place('Hamburger Rathaus, Hamburg', hamburg)
+      ..progress = _path();
+    calls = [];
+  });
+  tearDown(() {
+    d.dispose();
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  Future<void> render(
+    WidgetTester tester,
+    Size size, {
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Scaffold(
+            body: DriveLayout(
+              navigating: true,
+              map: const ColoredBox(key: _map, color: Colors.blueGrey),
+              header: ManeuverBanner(
+                path: d.progress,
+                destination: d.destination!.name,
+                location: d.location,
+              ),
+              panel: (wide) => NavigationSummary(
+                d,
+                wide: wide,
+                onSearch: () => calls.add('search'),
+                onSettings: () => calls.add('settings'),
+                onMaps: () => calls.add('maps'),
+                onGps: () => calls.add('gps'),
+                onRetry: () => calls.add('retry'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets(
+    'separates the next street and turn distance from the destination',
+    (tester) async {
+      await render(tester, const Size(393, 810));
+      expect(find.byIcon(Icons.turn_right), findsOneWidget);
+      expect(find.text('170 m'), findsOneWidget);
+      expect(find.text('Rechts abbiegen'), findsOneWidget);
+      expect(find.text('Willy-Brandt-Straße'), findsOneWidget);
+      expect(find.text('Kanalstraße'), findsNothing);
+      expect(find.text('3,4 km'), findsOneWidget);
+      expect(find.text(d.destination!.name), findsOneWidget);
+      expect(tester.getSize(find.byKey(_map)).height, greaterThan(520));
+      await tester.tap(find.byTooltip('Ziel ändern'));
+      await tester.tap(find.byTooltip('Routenoptionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('In Google Maps starten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Routenoptionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fahrt & Daten'));
+      await tester.pumpAndSettle();
+      expect(calls, ['search', 'maps', 'settings']);
+      await tester.tap(find.byTooltip('Route beenden'));
+      expect(d.destination, isNull);
+    },
+  );
+
+  testWidgets(
+    'off-route and GPS loss replace stale guidance, arrival shows a flag',
+    (tester) async {
+      const size = Size(360, 720);
+      d.progress = _path(off: true);
+      await render(tester, size);
+      expect(find.text('Route verlassen'), findsOneWidget);
+      expect(find.text('170 m'), findsNothing);
+      await tester.tap(find.text('Neu berechnen'));
+      d.progress = null;
+      await render(tester, size);
+      expect(find.text('GPS-Signal fehlt'), findsOneWidget);
+      expect(find.text('Route pausiert'), findsOneWidget);
+      await tester.tap(find.text('Standort verwenden'));
+      expect(calls, ['retry', 'gps']);
+      d.progress = _path(remaining: 8);
+      await render(tester, size);
+      expect(find.text('Ziel erreicht'), findsOneWidget);
+      expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
+    },
+  );
+
+  testWidgets('simultaneous alerts leave the map and its attribution clear', (
+    tester,
+  ) async {
+    _alerts(d);
+    d.demo = true;
+    await render(tester, const Size(390, 790));
+    expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
+    expect(find.text('95 m · Rot'), findsOneWidget);
+    expect(find.text('≈ 24–28 km/h'), findsOneWidget);
+    expect(find.text('Grün geschätzt in 14–25 s'), findsOneWidget);
+    expect(tester.getSize(find.byKey(_map)).height, greaterThan(400));
+    await tester.tap(find.text('95 m · Rot'));
+    await tester.pump();
+    expect(find.text('Neuer Wall / Stadthausbrücke'), findsOneWidget);
+    await tester.tap(find.text('Zum GPS'));
+    expect(calls, ['gps']);
+  });
+
+  testWidgets('stale phases remove estimates without hiding the camera', (
+    tester,
+  ) async {
+    _alerts(d);
+    d.now = d.now.add(const Duration(seconds: 10));
+    await render(tester, const Size(750, 320));
+    expect(find.text('95 m · Daten zu alt'), findsOneWidget);
+    expect(find.text('≈ 24–28 km/h'), findsNothing);
+    expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
+    expect(find.text('Neuer Wall / Stadthausbrücke'), findsNothing);
+  });
+
+  testWidgets('long street names and large type keep map and controls separate', (
+    tester,
+  ) async {
+    _alerts(d);
+    d.demo = true;
+    d.progress = _path(
+      instruction:
+          'Im Kreisverkehr die 3. Ausfahrt nehmen · Straße der Deutschen Einheit / Rathausplatz',
+    );
+    for (final size in const [
+      Size(320, 480),
+      Size(640, 280),
+      Size(270, 390),
+      Size(520, 260),
+    ]) {
+      await render(tester, size, scale: 1.8);
+      expect(tester.takeException(), isNull);
+      final map = tester.getRect(find.byKey(_map));
+      expect(map.height, greaterThan(60));
+      expect(
+        map.overlaps(tester.getRect(find.byType(ManeuverBanner))),
+        isFalse,
+      );
+      expect(
+        map.overlaps(tester.getRect(find.byType(NavigationSummary))),
+        isFalse,
+      );
+      expect(find.text('3. Ausfahrt'), findsOneWidget);
+      expect(find.byTooltip('Route beenden').hitTestable(), findsOneWidget);
+    }
+  });
+}
