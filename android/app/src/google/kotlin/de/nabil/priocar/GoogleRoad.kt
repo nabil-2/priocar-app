@@ -13,17 +13,13 @@ import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
-import com.google.android.gms.maps.model.Polyline
-import com.google.android.gms.maps.model.PolylineOptions
-import com.google.android.gms.maps.model.RoundCap
 import kotlin.math.roundToInt
 
-/** Google Maps implementation for builds with an Android Maps SDK key. */
-class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface {
+/** Google Maps surface for free driving after Navigation SDK activation. */
+class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface {
     private val host = RoadTouch(context) { x, y ->
         guarded {
             map?.projection?.fromScreenLocation(android.graphics.Point(x.toInt(), y.toInt()))?.let {
@@ -44,7 +40,6 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var ahead = false
     private var padding = 0
 
-    private val density = context.resources.displayMetrics.density
     private val icons = RoadIcons(context)
     private val descriptors = LruCache<String, BitmapDescriptor>(64)
     private class Pin(var data: RoadPin, val marker: Marker) {
@@ -52,8 +47,6 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
         var renderedRotation = Float.NaN
     }
     private val markers = mutableMapOf<String, Pin>()
-    private val approach = RouteLine()
-    private val remainder = RouteLine()
 
     init {
         guarded {
@@ -94,6 +87,7 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun attach(ready: GoogleMap) {
         map = ready
         ready.isBuildingsEnabled = true
+        ready.isTrafficEnabled = true
         ready.uiSettings.apply {
             isMapToolbarEnabled = false
             isMyLocationButtonEnabled = false
@@ -132,10 +126,6 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
 
     private fun paint(ready: GoogleMap, frame: RoadFrame) {
         position(ready)
-        // During normal travel only the projected start point changes.
-        val route = frame.route
-        approach.update(ready, route.subList(0, minOf(2, route.size)))
-        remainder.update(ready, if (route.size > 2) route.subList(1, route.size) else emptyList())
         val ids = HashSet<String>(frame.pins.size)
         for (pin in frame.pins) {
             ids.add(pin.id)
@@ -217,31 +207,6 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun RoadPoint.coords() = LatLng(lat, lon)
     private fun icon(name: String): BitmapDescriptor = descriptors.get(name)
         ?: BitmapDescriptorFactory.fromBitmap(icons.get(name)).also { descriptors.put(name, it) }
-
-    private inner class RouteLine {
-        private var previous: List<RoadPoint> = emptyList()
-        private var lines = emptyList<Polyline>()
-
-        fun update(map: GoogleMap, points: List<RoadPoint>) {
-            if (previous == points) return
-            previous = points
-            if (points.size < 2) {
-                lines.forEach { it.remove() }
-                lines = emptyList()
-                return
-            }
-            val path = points.map { it.coords() }
-            if (lines.isEmpty()) {
-                fun line(color: Int, width: Float, z: Float) = map.addPolyline(
-                    PolylineOptions().addAll(path).color(color).width(width * density).zIndex(z)
-                        .jointType(JointType.ROUND).startCap(RoundCap()).endCap(RoundCap())
-                )
-                lines = listOf(line(0xff103f94.toInt(), 9f, 0f), line(0xff267bff.toInt(), 5.5f, 1f))
-            } else {
-                lines.forEach { it.points = path }
-            }
-        }
-    }
 
     override fun start() = guarded { native?.onStart() }
     override fun resume() = guarded { native?.onResume() }

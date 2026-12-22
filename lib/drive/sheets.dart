@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,8 +10,11 @@ import '../maps_share/maps_share.dart';
 import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
+import 'google_messages.dart';
 import 'trip_page.dart';
 import 'route.dart';
+
+part 'google_settings.dart';
 
 const mint = Color(0xff70f5ca);
 const ink = Color(0xff0e1e26);
@@ -229,6 +236,17 @@ class SettingsPage extends StatelessWidget {
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
+              title: const Text('Google Maps in PrioCar'),
+              leading: const Icon(Icons.navigation_outlined, color: mint),
+              subtitle: Text(_googleStatus(d)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                ctx,
+                MaterialPageRoute<void>(builder: (_) => GoogleSettingsPage(d)),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
               title: const Text('Android Auto'),
               leading: const Icon(Icons.dashboard_rounded, color: mint),
               subtitle: Text(
@@ -334,8 +352,8 @@ class SettingsPage extends StatelessWidget {
             ),
             const _Heading('Karte & Navigation'),
             Text(
-              d.googleMap == true
-                  ? 'Google Maps · Die Karte lädt den angezeigten Ausschnitt über das Maps SDK für Android.'
+              d.googleMap
+                  ? 'Google Maps · Das Navigation SDK für Android zeigt die Karte und öffnet in PrioCar seine eigene Navigation mit Abbiegehinweisen.'
                   : 'OpenFreeMap · MapLibre lädt Vektordaten zum sichtbaren Kartenausschnitt. Die Kartendaten stammen aus OpenStreetMap.',
             ),
             const SizedBox(height: 8),
@@ -344,14 +362,18 @@ class SettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              '„In Google Maps starten“ übergibt das Ziel an Google Maps. Dort wird die Route neu berechnet. Für die Fahrtanzeige im Hintergrund vor dem Wechsel Android Auto → Fahrtanzeige starten wählen.',
+              '„In Google Maps starten“ öffnet die separate Google-Maps-App ohne eigenen API-Schlüssel. Dort wird die Route neu berechnet. Für die Fahrtanzeige im Hintergrund vor dem Wechsel Android Auto → Fahrtanzeige starten wählen.',
             ),
             const _Heading('Standort & Dienste'),
             const Text(
-              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Sonst endet GPS beim Verlassen der App. Keine Fahrtaufzeichnung. Die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon, bei Routenplanung gehen Start und Ziel an den FOSSGIS-Routingdienst.',
+              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar zeichnet keine Fahrt auf. Die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Für die Standardroute und das Hamburg-Beispiel gehen Start und Ziel an OSRM bei FOSSGIS. Bei der integrierten Google-Navigation erhält Google den genauen Standort und das Ziel.',
             ),
             const _Heading('Datenquellen'),
-            if (d.googleMap == true) ...[
+            if (d.googleMap) ...[
               const _Link(
                 'Google Maps · Rechtliche Hinweise',
                 'https://www.google.com/intl/de_de/help/legalnotices_maps/',

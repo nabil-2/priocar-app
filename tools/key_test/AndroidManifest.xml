@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.priocar.keytest">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <application android:label="PrioCar storage test" android:allowBackup="false"
+        android:testOnly="true" />
+    <instrumentation android:name=".KeyCheck" android:targetPackage="de.nabil.priocar" />
+</manifest>

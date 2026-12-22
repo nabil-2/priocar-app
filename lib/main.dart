@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive/drive.dart';
+import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
 import 'drive/map.dart';
 import 'drive/route.dart';
@@ -48,6 +49,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final d = Drive();
   late final StreamSubscription<MapsDestination?> incoming;
   Place? pending;
+  bool _guidanceOpen = false;
   @override
   void initState() {
     super.initState();
@@ -108,6 +110,28 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   Future<void> start(Place goal) async {
+    if (d.googleBusy || d.working || _guidanceOpen) return;
+    if (d.useGoogleRoute) {
+      _guidanceOpen = true;
+      GuidanceResult? result;
+      try {
+        result = await Navigator.push<GuidanceResult>(
+          context,
+          MaterialPageRoute(builder: (_) => GoogleGuidance(d, goal)),
+        );
+      } finally {
+        _guidanceOpen = false;
+      }
+      if (!mounted) return;
+      d.guidancePath(null);
+      if (pending != goal || result == null) return;
+      if (result == GuidanceResult.done) {
+        setState(() => pending = null);
+        return;
+      }
+      // Only a deliberate tap on "Standardroute berechnen" shares this
+      // destination with the independent routing service.
+    }
     final problem = await d.navigate(goal);
     if (!mounted) return;
     if (problem != null) {
@@ -300,13 +324,23 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 icon: const Icon(Icons.close),
               ),
             ),
-            const Text(
-              'Start und Ziel gehen an OSRM / FOSSGIS.',
-              style: TextStyle(color: muted, fontSize: 12),
+            Text(
+              d.googleMap
+                  ? 'Google Navigation · Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
+                  : 'Start und Ziel gehen an OSRM / FOSSGIS.',
+              style: const TextStyle(color: muted, fontSize: 12),
             ),
             FilledButton(
-              onPressed: d.working || !d.located ? null : () => start(pending!),
-              child: Text(d.demo ? 'Beispielroute starten' : 'Route starten'),
+              onPressed: d.working || d.googleBusy || !d.located
+                  ? null
+                  : () => start(pending!),
+              child: Text(
+                d.demo
+                    ? 'Beispielroute starten'
+                    : d.googleMap
+                    ? 'Google-Navigation starten'
+                    : 'Route starten',
+              ),
             ),
             OutlinedButton.icon(
               onPressed: d.working
@@ -402,7 +436,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               d,
               choose,
               pending: pending,
-              key: const ValueKey('road'),
+              key: ValueKey(d.googleMap ? 'google' : 'road'),
             ),
             header: goal == null
                 ? header()

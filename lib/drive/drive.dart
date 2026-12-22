@@ -12,6 +12,7 @@ import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
+import 'google_messages.dart';
 import 'phone_estimate.dart';
 import 'route.dart';
 import 'signals.dart';
@@ -70,14 +71,48 @@ class Drive extends ChangeNotifier {
   bool _visible = true, _startingTrip = false, _publishing = false;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
-  bool? googleMap;
-  Future<void> _mapProvider() async {
+  static const _google = MethodChannel('priocar/google');
+  bool googleEnabled = false, googleSaved = false, googleBusy = false;
+  String? googleIssue;
+
+  // A local route and the Hamburg simulation always stay on the local map.
+  bool get googleMap => googleEnabled && !demo && destination == null;
+  bool get useGoogleRoute => googleMap && !googleBusy;
+
+  Future<void> protectKey(bool visible) async {
     try {
-      googleMap = await _device.invokeMethod<bool>('googleMap') ?? false;
-    } catch (_) {
-      googleMap = false;
+      await _google.invokeMethod<void>('secure', visible);
+    } on PlatformException {
+      // The input itself is always obscured.
+    } on MissingPluginException {
+      // No native window in widget tests.
     }
+  }
+
+  Future<void> configureGoogle(String action, {String? key}) async {
+    if (_disposed ||
+        googleBusy ||
+        (action != 'status' && (destination != null || working))) {
+      return;
+    }
+    googleBusy = true;
     _emit();
+    try {
+      final status = await _google.invokeMapMethod<String, dynamic>(
+        action,
+        key == null ? null : {'key': key.trim()},
+      );
+      if (_disposed) return;
+      googleSaved = status?['saved'] == true;
+      googleEnabled = googleSaved && status?['enabled'] == true;
+      googleIssue = googleMessage(status?['error'] as String?);
+    } catch (_) {
+      googleEnabled = false;
+      googleIssue = action == 'status' ? null : googleMessage('unavailable');
+    } finally {
+      googleBusy = false;
+      _emit();
+    }
   }
 
   LatLng? _lastMoving;
@@ -109,6 +144,13 @@ class Drive extends ChangeNotifier {
   bool needsSettings = false, needsService = false;
   Place? destination;
   DriveRoute? route;
+  DriveRoute? _guidance;
+  void guidancePath(Float64List? coords) {
+    if (_disposed) return;
+    _guidance = googleMap ? DriveRoute.fromGuidance(coords) : null;
+    _match();
+  }
+
   RouteProgress? progress;
   Approach? approach;
   History? history;
@@ -187,7 +229,7 @@ class Drive extends ChangeNotifier {
       _refresh();
       _emit();
     });
-    unawaited(_mapProvider());
+    unawaited(configureGoogle('status'));
     unawaited(_loadLights());
     try {
       _prefs = await SharedPreferences.getInstance();
@@ -559,7 +601,7 @@ class Drive extends ChangeNotifier {
 
   void _match() {
     if (located && _active) {
-      progress = route?.progress(here!);
+      progress = (route ?? (googleMap ? _guidance : null))?.progress(here!);
       final path = progress?.offRoute == false ? progress!.remaining : null;
       final next =
           live &&

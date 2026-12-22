@@ -1,5 +1,12 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.5.0
+
+* Die statische Analyse lief ohne Befund. Alle 156 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die Tests der [Google-Navigation](navigation.md) verwendeten simulierte SDK-Antworten. Sie prüften unter anderem, dass eine Aktualisierung der Anzeige keine neue Route anfordert, eine Neuberechnung den alten Verlauf verwirft und bei Fehlern eine Auswahl angeboten wird.
+* Auf dem Android-16-Emulator ließ sich die signierte APK über Version 2.4.0 installieren. Der [Keystore-Test](../tools/key_test/) prüfte mit künstlichen Schlüsseln das Speichern, Lesen, Ersetzen und Löschen. Das Eingabefeld war verdeckt. Android sperrte Bildschirmaufnahmen auf der Einrichtungsseite und gab sie beim Verlassen wieder frei.
+* Ohne Schlüssel zeigte die App an der simulierten Position in Hamburg die Live-Ampel an. Ein geteilter Google-Maps-Link übernahm den Hauptbahnhof als Ziel. Die Beispielroute mit OSRM zeigte den Abbiegehinweis, den weiteren Verlauf und die Ampelschätzung. Der [Android-Test der Medienkarte](../tools/auto_test/) bestand einschließlich Ablauf und Sperrung alter Bilder.
+* Es lag kein berechtigter Google-Schlüssel vor. Der Abruf der Google-Karte, echte Google-Routen, Sprachführung und automatische Neuberechnung im Straßenverkehr blieben ungeprüft. Ein Test im Fahrzeug steht aus.
+
 ## Version 2.4.0
 
 * Alle 143 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die statische Analyse lief ohne Befund. Zum [Vergleich der Prognosen](forecast.md) wurden die Messungen von 29 Hamburger Signalgruppen nachgespielt.

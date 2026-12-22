@@ -75,22 +75,23 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
     }
 }
 
-class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger) :
+class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger, private val access: NavigationAccess) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
-        RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"))
+        RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
+            access.enabled && (args as? Map<*, *>)?.get("google") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
-    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel
+    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
     private var resumed = false
     private var disposed = false
     private var listening = false
     private var state: String? = null
-    private val map = NativeRoad(context, this)
+    private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this)
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
     private var remaining = emptyList<RoadPoint>()

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show Factory;
@@ -70,6 +71,50 @@ Future<void> openGoogleMaps(BuildContext context, Place goal) async {
       ),
     );
   }
+}
+
+/// The SDK can insert a SurfaceView asynchronously, after Flutter chooses a
+/// composition mode. Keep Google's views in Android's native view hierarchy.
+class GoogleSurface extends StatelessWidget {
+  const GoogleSurface({
+    super.key,
+    required this.type,
+    required this.ready,
+    required this.failed,
+  });
+  final String type;
+  final ValueChanged<int> ready;
+  final VoidCallback failed;
+
+  @override
+  Widget build(BuildContext context) => PlatformViewLink(
+    viewType: type,
+    surfaceFactory: (_, controller) => AndroidViewSurface(
+      controller: controller as AndroidViewController,
+      gestureRecognizers: {
+        Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+      },
+      hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+    ),
+    onCreatePlatformView: (params) {
+      final controller = PlatformViewsService.initExpensiveAndroidView(
+        id: params.id,
+        viewType: type,
+        layoutDirection: Directionality.of(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        creationParams: const {'google': true},
+        onFocus: () => params.onFocusChanged(true),
+      );
+      controller.addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
+      controller.addOnPlatformViewCreatedListener(ready);
+      unawaited(
+        controller.create().catchError((Object _) {
+          if (context.mounted) failed();
+        }),
+      );
+      return controller;
+    },
+  );
 }
 
 class RoadMap extends StatefulWidget {
@@ -188,15 +233,23 @@ class _RoadMapState extends State<RoadMap> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      AndroidView(
-        key: ValueKey(_revision),
-        viewType: 'priocar/road',
-        gestureRecognizers: {
-          Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-        },
-        onPlatformViewCreated: _attach,
-      ),
-      if (d.googleMap == false)
+      if (d.googleMap)
+        GoogleSurface(
+          key: ValueKey(_revision),
+          type: 'priocar/road',
+          ready: _attach,
+          failed: () => setState(() => _failed = true),
+        )
+      else
+        AndroidView(
+          key: ValueKey(_revision),
+          viewType: 'priocar/road',
+          gestureRecognizers: {
+            Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+          },
+          onPlatformViewCreated: _attach,
+        ),
+      if (!d.googleMap)
         Positioned(
           left: 0,
           bottom: 0,
@@ -235,14 +288,25 @@ class _RoadMapState extends State<RoadMap> {
         ),
       if (_failed)
         Center(
-          child: FilledButton.icon(
-            icon: const Icon(Icons.refresh),
-            label: const Text('Karte neu laden'),
-            onPressed: () => setState(() {
-              _detach();
-              _failed = false;
-              _revision++;
-            }),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (d.googleMap)
+                FilledButton.icon(
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Standardkarte verwenden'),
+                  onPressed: () => d.configureGoogle('disable'),
+                ),
+              FilledButton.icon(
+                icon: const Icon(Icons.refresh),
+                label: const Text('Karte neu laden'),
+                onPressed: () => setState(() {
+                  _detach();
+                  _failed = false;
+                  _revision++;
+                }),
+              ),
+            ],
           ),
         ),
       Positioned(

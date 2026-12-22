@@ -1,6 +1,7 @@
 package de.nabil.priocar
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.BadParcelableException
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -8,7 +9,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
+    internal var guidance: GuidanceView? = null
     private var device: Device? = null
+    private var access: NavigationAccess? = null
     private var channel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingShare: String? = null
@@ -25,7 +28,23 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     override fun onSaveInstanceState(outState: Bundle) {
         pendingShare?.let { outState.putString(PENDING, it) }
+        guidance?.save(outState)
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        guidance?.trim(level)
+        super.onTrimMemory(level)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        guidance?.configuration(newConfig)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        access?.permissionsResult(code)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -54,9 +73,12 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        flutterEngine.platformViewsController.registry.registerViewFactory(
-            "priocar/road", RoadFactory(this, flutterEngine.dartExecutor.binaryMessenger)
-        )
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val google = NavigationAccess(this, messenger)
+        access = google
+        val registry = flutterEngine.platformViewsController.registry
+        registry.registerViewFactory("priocar/road", RoadFactory(this, messenger, google))
+        registry.registerViewFactory("priocar/guidance", GuidanceFactory(this, google, messenger))
         device = Device(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
         channel?.setStreamHandler(this)
@@ -73,6 +95,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        access?.close()
+        access = null
         device?.close()
         device = null
         channel?.setStreamHandler(null)

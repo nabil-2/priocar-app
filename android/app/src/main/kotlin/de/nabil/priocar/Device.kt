@@ -22,7 +22,6 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
         PanelHub.onStop = { channel.invokeMethod("tripStopped", null) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "googleMap" -> result.success(BuildConfig.GOOGLE_MAP)
                 "preview" -> preview.execute {
                     val frame = PanelFrame.read(call.arguments as Map<*, *>)
                     val stream = java.io.ByteArrayOutputStream()

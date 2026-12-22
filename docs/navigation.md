@@ -1,4 +1,41 @@
-# Fahransicht ab PrioCar 2.3.0
+# Karte und Navigation in PrioCar 2.5.0
+
+| Auswahl | Karte und Routenführung | Eigener Schlüssel |
+|---|---|---|
+| **Route starten** | Standardkarte von OpenFreeMap und Abbiegehinweise von PrioCar mit OSRM | Keiner |
+| **Google-Navigation starten** | Google-Karte und Google-Routenführung direkt in PrioCar | Für das Navigation SDK for Android freigeschalteter Schlüssel |
+| **In Google Maps starten** | Ziel in der separaten Google-Maps-App oder im Browser öffnen | Keiner |
+
+## Google in PrioCar einrichten
+
+Google beschränkt das [Navigation SDK for Android auf kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies). Für den privaten Einsatz bleiben die Standardkarte und die Übergabe an Google Maps verfügbar. Für die integrierte Navigation sind ein berechtigtes Projekt mit aktivierter Abrechnung, [Google Play-Dienste](https://developers.google.com/maps/documentation/navigation/android-sdk/setup-overview) und der genaue Standort erforderlich.
+
+<img src="screens/google-settings.png" width="32%" alt="Google Maps in PrioCar als erste Option unter Fahrt und Daten">
+
+1. In einem berechtigten Projekt das **Navigation SDK for Android** [freischalten und einen eigenen Schlüssel anlegen](https://developers.google.com/maps/documentation/navigation/android-sdk/get-api-key). Ein Schlüssel, der ausschließlich das Maps SDK for Android freigibt, reicht für die Navigation nicht aus.
+2. Den Schlüssel auf das Navigation SDK und die Android-App beschränken. Für die hier signierte APK lauten Paketname und SHA-1 wie unten angegeben. Bei einer eigenen Signatur den eigenen Fingerabdruck verwenden.
+3. [Preise und Kontingente](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing) prüfen. Google kann pro angefragtem Ziel abrechnen, auch wenn keine Route gefunden wird. In Google Cloud lässt sich ein Tageskontingent setzen.
+4. Im Stand **Fahrt & Daten → Google Maps in PrioCar** öffnen. Den Schlüssel im verdeckten Feld einfügen, die Hinweise prüfen, die zulässige Nutzung bestätigen und **Prüfen und aktivieren** antippen. Den genauen Standort erlauben und die Bedingungen von Google lesen. Zum Prüfen fordert PrioCar keinen Weg zu einem Ziel an.
+5. Das Hamburg-Beispiel ggf. über **Zum GPS** verlassen. Einen Ort suchen, aus Google Maps teilen oder auf der Karte länger drücken. **Google-Navigation starten** sendet die Zielkoordinaten an Google. Die Navigation bleibt in PrioCar.
+
+```text
+de.nabil.priocar
+A9:ED:38:95:27:98:56:4F:EA:72:97:3F:AC:B2:50:A3:00:A4:94:29
+```
+
+Der Schlüssel wird auf dem Gerät mit einem Schlüssel aus dem Android Keystore verschlüsselt und außerhalb des Backup-Verzeichnisses abgelegt. Das Eingabefeld ist verdeckt, die Zwischenablage wird nur auf Anforderung gelesen. Android sperrt Bildschirmaufnahmen auf dieser Seite. Zugangsdaten gehören weder in einen Chat noch ins Repository.
+
+**Deaktivieren und Schlüssel behalten** wechselt zur Standardkarte. **Schlüssel löschen** entfernt den gespeicherten Schlüssel auf dem Gerät. In Google Cloud bleibt er gültig, bis er dort gesperrt wird. Beim ersten Einrichten ist keine Neuinstallation nötig. Wurde der SDK-Schlüssel in diesem Prozess bereits gesetzt, erfordert ein anderer Schlüssel einen Neustart. Dann **Android-App-Infos öffnen**, die App vollständig beenden, neu öffnen und den gespeicherten Schlüssel erneut aktivieren. Google verlangt die [Übergabe vor der Initialisierung](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/NavigationApi#setApiKey(java.lang.String)).
+
+## Was während einer Google-Route passiert
+
+Die [native Google-Navigationsansicht](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/NavigationView) übernimmt Karte, Fahrtrichtung, Abbiegehinweise und Ankunftszeit. Die App startet Sprachführung und überlässt Google die Neuberechnung. Die vollständige Google-Maps-App mit Nutzerkonto, gespeicherten Orten und allen Suchfunktionen ist separat verfügbar. PrioCar sucht weiterhin mit Photon.
+
+Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM. Es gibt keine lokale Fahrtaufzeichnung. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation.
+
+Bei abgelehnter Freischaltung bleibt die Standardkarte verfügbar. Wenn eine Google-Route fehlschlägt, bietet PrioCar **Standardroute berechnen** oder **In Google Maps starten** an. Erst die Wahl der Standardroute übermittelt Start und Ziel an OSRM. Bei einer nicht geladenen Google-Karte lässt sich über **Standardkarte verwenden** zum bisherigen Anbieter wechseln.
+
+## Standardkarte ohne API-Schlüssel
 
 <img src="screens/nav-drive.png" width="32%" alt="Die Karte folgt der Fahrtrichtung zur nächsten Abbiegung"> <img src="screens/nav-north.png" width="32%" alt="Dieselbe Route in der Nordansicht"> <img src="screens/nav-goal.png" width="32%" alt="Ausgewähltes Ziel mit zwei Startmöglichkeiten">
 
@@ -23,10 +60,8 @@ Die Google-Maps-App zeigt ihre eigene Bedienoberfläche. Ampelhinweise von PrioC
 
 ## Kartendaten und Android-Build
 
-Ohne Schlüssel verwendet PrioCar [MapLibre Native](https://maplibre.org/) und eine eigene Kartengestaltung mit Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/). Das Kartenmaterial beruht auf OpenStreetMap. Der sichtbare Ausschnitt wird über das Netz geladen. **Fahrt & Daten → Karte & Navigation** nennt den aktiven Anbieter. Die Ortssuche und die Routenberechnung in PrioCar verwenden in beiden Versionen Photon und OSRM. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
+Ohne Schlüssel verwendet PrioCar [MapLibre Native](https://maplibre.org/) und Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/) auf Grundlage von OpenStreetMap. Das Hamburg-Beispiel läuft immer in diesem Modus. Die Standardroute verwendet OSRM. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
 
-Eine alternative Version bindet Google Maps direkt in PrioCar ein. Dafür braucht der Entwickler ein [Google-Cloud-Projekt mit aktiver Abrechnung und Maps SDK für Android](https://developers.google.com/maps/documentation/android-sdk/get-api-key). Die [Abrechnungsbedingungen](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing) des eigenen Projekts prüfen. Der Standardbuild richtet kein Google-Konto ein und enthält keinen Google-Maps-Schlüssel.
+Eine APK enthält beide Varianten. Das Navigation SDK liefert auch die Google-Karte für die freie Fahrt. Das zusätzliche Einbinden von `play-services-maps` ist damit unvereinbar. Die Build-Optionen `android/secrets.properties` und `PRIOCAR_MAPS_KEY` aus früheren Versionen sind entfallen. Der Google-Schlüssel wird erst auf dem Gerät eingerichtet.
 
-* Den Schlüssel auf **Maps SDK for Android** und als Android-App auf `de.nabil.priocar` mit dem SHA-1-Fingerabdruck des tatsächlich installierten Signaturzertifikats beschränken. Ein in die APK eingebetteter Schlüssel ist auslesbar.
-* In der von Git ignorierten Datei `android/secrets.properties` die Zeile `MAPS_API_KEY=...` eintragen oder die Umgebungsvariable `PRIOCAR_MAPS_KEY` setzen. Das Projekt danach mit `flutter build apk --release` neu bauen. Gradle bindet nur den zum Build gehörenden Kartenanbieter ein.
-* Ohne den Eintrag und die Umgebungsvariable entsteht wieder die schlüsselfreie Version. Die Google-Variante benötigt Google Play-Dienste. Sie ersetzt die Grundkarte. Google-eigene Routen und Sprachansagen sind über **In Google Maps starten** verfügbar.
+Die Bildschirmaufnahmen der Standardkarte stammen aus dem Emulator. Eine Google-Route mit einem freigeschalteten Projekt und eine Fahrt auf der Straße wurden nicht getestet. [Prüfprotokoll](checks.md)

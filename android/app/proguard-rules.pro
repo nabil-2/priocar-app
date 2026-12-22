@@ -3,3 +3,4 @@
 -keep class de.nabil.priocar.PanelArt { *; }
 -keep class de.nabil.priocar.PanelFrame { *; }
 -keep class de.nabil.priocar.PanelFrame$Companion { *; }
+-keep class de.nabil.priocar.NavigationKey { *; }
