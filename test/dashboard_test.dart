@@ -45,6 +45,7 @@ void main() {
     final d = Drive();
     expect(d.warnings, isFalse);
     await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
+    await tester.scrollUntilVisible(find.text('Blitzer auf der Karte'), 150);
     await Scrollable.ensureVisible(
       tester.element(find.text('Blitzer auf der Karte')),
       alignment: 0.5,

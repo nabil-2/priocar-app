@@ -229,6 +229,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await tester.scrollUntilVisible(toggle, 150);
       await tap(toggle);
       expect(find.textContaining('Installationskennung'), findsOneWidget);
       expect(find.text('Mit Blitzer.de Dash koppeln'), findsOneWidget);
