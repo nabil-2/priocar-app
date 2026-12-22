@@ -20,8 +20,8 @@ String meters(double m) => m >= 1000
     : '${m.round()} m';
 
 Color phaseColor(Phase? p) => switch (p) {
-  Phase.red => const Color(0xffff7774),
-  Phase.green => mint,
+  Phase.red => signalRed,
+  Phase.green => signalGreen,
   Phase.amber || Phase.prepare || Phase.flashing => gold,
   _ => muted,
 };
@@ -167,6 +167,26 @@ class TripBeforeMaps extends StatefulWidget {
 
 class _TripBeforeMapsState extends State<TripBeforeMaps> {
   @override
+  void initState() {
+    super.initState();
+    _revealOption();
+  }
+
+  void _revealOption() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final selected = widget.selection;
     if (selected.drive.demo || selected.drive.tripActive) {
@@ -185,7 +205,10 @@ class _TripBeforeMapsState extends State<TripBeforeMaps> {
       value: selected.tripBeforeMaps,
       onChanged: selected.opening
           ? null
-          : (v) => setState(() => selected.tripBeforeMaps = v == true),
+          : (v) {
+              setState(() => selected.tripBeforeMaps = v == true);
+              if (selected.tripBeforeMaps) _revealOption();
+            },
     );
   }
 }
@@ -259,7 +282,14 @@ class RoadMap extends StatefulWidget {
   final Place? pending;
   final Drive drive;
   final ValueChanged<Place> choose;
-  const RoadMap(this.drive, this.choose, {this.pending, super.key});
+  final Widget? toolbar;
+  const RoadMap(
+    this.drive,
+    this.choose, {
+    this.pending,
+    this.toolbar,
+    super.key,
+  });
   @override
   State<RoadMap> createState() => _RoadMapState();
 }
@@ -350,160 +380,254 @@ class _RoadMapState extends State<RoadMap> {
     _send();
   }
 
-  Widget _button({
-    required String label,
-    required Widget child,
-    required VoidCallback tap,
-  }) => Material(
-    color: Colors.white,
-    elevation: 3,
-    shape: const CircleBorder(),
-    child: IconButton(
-      tooltip: label,
-      onPressed: tap,
-      color: ink,
-      iconSize: 24,
-      icon: child,
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      if (d.googleMap)
-        GoogleSurface(
+  Widget _mapSurface() => d.googleMap
+      ? GoogleSurface(
           key: ValueKey(_revision),
           type: 'priocar/road',
           ready: _attach,
           failed: () => setState(() => _failed = true),
         )
-      else
-        AndroidView(
+      : AndroidView(
           key: ValueKey(_revision),
           viewType: 'priocar/road',
           gestureRecognizers: {
             Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
           },
           onPlatformViewCreated: _attach,
+        );
+
+  Widget _mapControls(bool horizontal) {
+    final buttons = [
+      IconButton(
+        tooltip: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
+        onPressed: () => _center(toggle: true),
+        icon: Text(
+          scene.northUp ? '3D' : '2D',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+          textScaler: MediaQuery.textScalerOf(
+            context,
+          ).clamp(maxScaleFactor: 1.25),
         ),
-      if (!d.googleMap)
-        Positioned(
-          left: 0,
-          bottom: 0,
-          right: 0,
-          child: ColoredBox(
-            color: Colors.white.withValues(alpha: .90),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (final (name, url) in const [
-                  ('OpenFreeMap', 'https://openfreemap.org/'),
-                  ('© OpenMapTiles', 'https://openmaptiles.org/'),
-                  ('© OpenStreetMap', copyrightUrl),
-                ])
-                  Flexible(
-                    child: InkWell(
-                      onTap: () => openLink(url),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            name,
-                            style: const TextStyle(fontSize: 11, color: ink),
-                          ),
-                        ),
-                      ),
+      ),
+      if (horizontal)
+        const SizedBox(
+          height: 28,
+          child: VerticalDivider(width: 1, color: Color(0xffdbe1e9)),
+        )
+      else
+        const SizedBox(
+          width: 28,
+          child: Divider(height: 1, color: Color(0xffdbe1e9)),
+        ),
+      IconButton(
+        tooltip: 'Zentrieren',
+        onPressed: _center,
+        icon: Icon(
+          scene.follow ? Icons.navigation_rounded : Icons.my_location,
+          color: scene.follow ? const Color(0xff1261df) : ink,
+        ),
+      ),
+    ];
+    return Material(
+      color: Colors.white,
+      shadowColor: const Color(0x70051d37),
+      elevation: 4,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: Flex(
+        direction: horizontal ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        children: buttons,
+      ),
+    );
+  }
+
+  Widget _failureActions() => SingleChildScrollView(
+    primary: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (d.googleMap)
+          FilledButton.icon(
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Standardkarte verwenden'),
+            onPressed: () => d.configureGoogle('disable'),
+          ),
+        FilledButton.icon(
+          icon: const Icon(Icons.refresh),
+          label: const Text('Karte neu laden'),
+          onPressed: () => setState(() {
+            _detach();
+            _failed = false;
+            _revision++;
+          }),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final status = MediaQuery.paddingOf(context).top;
+      final floating = widget.toolbar != null;
+      final top = floating ? status + 72 : 0.0;
+      final bottom = d.googleMap ? 44.0 : 33.0;
+      final space = bounds.maxHeight - top - bottom;
+      final short = space < 110;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _mapSurface(),
+          if (!d.googleMap)
+            const Positioned(
+              left: 0,
+              bottom: 0,
+              right: 0,
+              child: _Attribution(),
+            ),
+          if (floating) ...[
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: status + 42,
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xe5f5f8fc), Color(0x00f5f8fc)],
                     ),
                   ),
-              ],
-            ),
-          ),
-        ),
-      if (_failed)
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (d.googleMap)
-                FilledButton.icon(
-                  icon: const Icon(Icons.map_outlined),
-                  label: const Text('Standardkarte verwenden'),
-                  onPressed: () => d.configureGoogle('disable'),
                 ),
-              FilledButton.icon(
-                icon: const Icon(Icons.refresh),
-                label: const Text('Karte neu laden'),
-                onPressed: () => setState(() {
-                  _detach();
-                  _failed = false;
-                  _revision++;
-                }),
               ),
-            ],
-          ),
-        ),
-      Positioned(
-        top: 12,
-        right: 12,
-        child: _button(
-          label: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
-          child: Text(
-            scene.northUp ? '3D' : '2D',
-            style: const TextStyle(fontWeight: FontWeight.w800, color: ink),
-          ),
-          tap: () => _center(toggle: true),
-        ),
-      ),
-      Positioned(
-        right: 12,
-        bottom: 32,
-        child: _button(
-          label: 'Zentrieren',
-          child: Icon(
-            scene.follow ? Icons.navigation_rounded : Icons.my_location,
-            color: scene.follow ? const Color(0xff1261df) : ink,
-          ),
-          tap: _center,
-        ),
-      ),
-      if (d.located)
-        Positioned(
-          top: 12,
-          left: 12,
-          child: Material(
-            color: Colors.white,
-            shape: const CircleBorder(),
-            elevation: 3,
-            child: SizedBox.square(
-              dimension: 62,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  children: [
-                    Text(
-                      d.kmh.round().toString(),
-                      style: const TextStyle(
-                        color: ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 27,
-                        height: 1,
-                      ),
+            ),
+            Positioned(
+              top: status + 9,
+              left: 14,
+              right: 14,
+              height: 54,
+              child: widget.toolbar!,
+            ),
+          ],
+          if (_failed)
+            Positioned(
+              top: top,
+              bottom: bottom,
+              left: 12,
+              right: 12,
+              child: Center(child: _failureActions()),
+            )
+          else if (space >= 48) ...[
+            Positioned(right: 14, bottom: bottom, child: _mapControls(short)),
+            if (d.located && space >= 60 && (!short || bounds.maxWidth >= 206))
+              Positioned(
+                left: 14,
+                bottom: bottom,
+                child: _Speed(d.kmh.round()),
+              ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _Attribution extends StatelessWidget {
+  const _Attribution();
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white.withValues(alpha: .91),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final (name, url) in const [
+          ('OpenFreeMap', 'https://openfreemap.org/'),
+          ('© OpenMapTiles', 'https://openmaptiles.org/'),
+          ('© OpenStreetMap', copyrightUrl),
+        ])
+          Flexible(
+            child: Semantics(
+              link: true,
+              child: InkWell(
+                onTap: () => openLink(url),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      name,
+                      style: const TextStyle(fontSize: 11, color: ink),
                     ),
-                    const Text(
-                      'km/h',
-                      style: TextStyle(color: Color(0xff43576a), fontSize: 11),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
+      ],
+    ),
+  );
+}
+
+class _Speed extends StatelessWidget {
+  const _Speed(this.kmh);
+  final int kmh;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Aktuelles Tempo $kmh km/h',
+    excludeSemantics: true,
+    child: Material(
+      color: Colors.white,
+      elevation: 4,
+      shadowColor: const Color(0x70051d37),
+      shape: const CircleBorder(),
+      child: SizedBox.square(
+        dimension: 60,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$kmh',
+                    style: const TextStyle(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 26,
+                      height: 1.05,
+                      letterSpacing: -.65,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const Text(
+                    'km/h',
+                    style: TextStyle(
+                      color: Color(0xff47566a),
+                      fontSize: 11,
+                      height: 1.2,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-    ],
+      ),
+    ),
   );
 }

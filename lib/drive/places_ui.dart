@@ -117,7 +117,7 @@ class _PlaceEditorState extends State<_PlaceEditor> {
       final confirmed = await _confirmRemoval(
         context,
         'Gespeicherten Ort entfernen?',
-        'Ein Eintrag im Verlauf bleibt erhalten.',
+        'Der Zielverlauf bleibt erhalten.',
         'Entfernen',
       );
       if (!mounted || !confirmed) return;
@@ -162,7 +162,7 @@ class _PlaceEditorState extends State<_PlaceEditor> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -183,7 +183,7 @@ class _PlaceEditorState extends State<_PlaceEditor> {
               ),
               Text(original.originalName ?? original.name),
               if (coordinates != (original.originalName ?? original.name))
-                Text(coordinates, style: Theme.of(context).textTheme.bodySmall),
+                Text(coordinates, style: const TextStyle(color: muted)),
               const SizedBox(height: 16),
               TextField(
                 controller: name,
@@ -195,9 +195,11 @@ class _PlaceEditorState extends State<_PlaceEditor> {
                 decoration: const InputDecoration(
                   labelText: 'Eigener Name',
                   hintText: 'Optional',
-                  border: OutlineInputBorder(),
+                  counterText: '',
+                  fillColor: ink,
                 ),
               ),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -215,8 +217,25 @@ class _PlaceEditorState extends State<_PlaceEditor> {
                 ],
               ),
               if (other != null && widget.entry?.tag != tag)
-                Text(
-                  '„${other.original.name}“ bleibt als Favorit gespeichert.',
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      [
+                        '„${other.original.name}“ bleibt als Favorit gespeichert.',
+                        if (other.entrance != null)
+                          'Die bisherige Einfahrt wird gelöscht.',
+                        if (other.commute != null)
+                          'Beim nächsten Aufruf von „${_shortcutTitle(tag)}“ wählst du die Navigation neu.',
+                      ].join(' '),
+                      style: TextStyle(
+                        color: other.entrance != null || other.commute != null
+                            ? gold
+                            : muted,
+                      ),
+                    ),
+                  ),
                 ),
               _EntranceEditor(
                 drive: widget.drive,
@@ -238,6 +257,7 @@ class _PlaceEditorState extends State<_PlaceEditor> {
               ),
               if (saved)
                 TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: signalRed),
                   onPressed: busy ? null : () => write(remove: true),
                   icon: const Icon(Icons.bookmark_remove_outlined),
                   label: const Text('Entfernen'),
@@ -248,6 +268,19 @@ class _PlaceEditorState extends State<_PlaceEditor> {
       ),
     );
   }
+}
+
+class _SearchPrivacy extends StatelessWidget {
+  const _SearchPrivacy();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+    child: Text(
+      'Beim Tippen bleibt alles lokal. Erst „Suchen“ sendet die Adresse und ggf. den ungefähren Standort an Photon. Google löst Maps-Kurzlinks auf.',
+      style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+    ),
+  );
 }
 
 class _PlaceRow extends StatelessWidget {
@@ -273,35 +306,86 @@ class _PlaceRow extends StatelessWidget {
     final original = entry?.original.name;
     final visits = entry?.visits ?? 0;
     final detail = [
-      if (visits > 0) '$visits× als Ziel',
       if (original != null && original != place.name) original,
+      if (visits > 0) '$visits× als Ziel',
     ].join(' · ');
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      minLeadingWidth: 24,
-      horizontalTitleGap: 10,
-      leading: Icon(entry?.saved == true ? _tagIcon(entry!.tag) : icon),
-      title: Text(place.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: detail.isNotEmpty
-          ? Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis)
-          : null,
-      onTap: () => choose(place),
-      trailing: assigning
-          ? const Icon(Icons.chevron_right)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DestinationBookmark(drive, place),
-                if (forget != null)
-                  IconButton(
-                    tooltip: 'Aus Verlauf löschen',
-                    onPressed: forget,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-              ],
+    final tag = entry?.tag ?? PlaceTag.normal;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DestinationBookmark(drive, place),
+        if (forget != null)
+          IconButton(
+            tooltip: 'Aus Verlauf löschen',
+            onPressed: forget,
+            icon: const Icon(Icons.close_rounded),
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxWidth - (forget == null ? 48 : 96) - 60;
+        final stacked =
+            !assigning && room < MediaQuery.textScalerOf(context).scale(16) * 7;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            ListTile(
+              contentPadding: const EdgeInsetsDirectional.only(
+                start: 16,
+                end: 6,
+              ),
+              minLeadingWidth: 24,
+              horizontalTitleGap: 12,
+              minVerticalPadding: 10,
+              leading: Icon(
+                tag == PlaceTag.normal ? icon : _tagIcon(tag),
+                color: tag == PlaceTag.normal ? muted : accent,
+              ),
+              title: Text(
+                place.name,
+                maxLines: stacked ? 4 : 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: detail.isEmpty
+                  ? null
+                  : Text(
+                      detail,
+                      maxLines: stacked ? 4 : 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              onTap: () => choose(place),
+              trailing: assigning
+                  ? const Icon(Icons.chevron_right)
+                  : stacked
+                  ? null
+                  : actions,
             ),
+            if (stacked)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: actions,
+              ),
+          ],
+        );
+      },
     );
   }
+}
+
+class _PlaceRows extends StatelessWidget {
+  const _PlaceRows(this.rows);
+  final List<_PlaceRow> rows;
+
+  @override
+  Widget build(BuildContext context) => GroupPanel(
+    children: [
+      for (final (index, row) in rows.indexed) ...[
+        if (index != 0) const Divider(indent: 52),
+        row,
+      ],
+    ],
+  );
 }
 
 class _Shortcut extends StatelessWidget {
@@ -313,14 +397,14 @@ class _Shortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entry = drive.places.tagged(tag);
-    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.surfaceContainerHighest,
+      color: surface,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           if (entry == null) {
+            FocusScope.of(context).unfocus();
             Navigator.push<void>(
               context,
               MaterialPageRoute(builder: (_) => SearchPage._assign(drive, tag)),
@@ -336,7 +420,12 @@ class _Shortcut extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           child: Row(
             children: [
-              Icon(_tagIcon(tag), color: colors.primary),
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: accent,
+                child: Icon(_tagIcon(tag), size: 20),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -344,11 +433,17 @@ class _Shortcut extends StatelessWidget {
                   children: [
                     Text(
                       _tagName(tag),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       entry?.label ?? entry?.original.name ?? 'Festlegen',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: TextStyle(
+                        color: entry == null ? accent : muted,
+                        fontSize: 13,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -377,10 +472,13 @@ class _PlaceActions extends StatelessWidget {
       alignment: WrapAlignment.spaceBetween,
       children: [
         if (!assigning)
-          TextButton.icon(
-            onPressed: manage,
-            icon: const Icon(Icons.bookmarks_outlined),
-            label: const Text('Alle Orte & Verlauf'),
+          Tooltip(
+            message: 'Orte verwalten',
+            child: TextButton.icon(
+              onPressed: manage,
+              icon: const Icon(Icons.bookmarks_outlined, size: 20),
+              label: const Text('Alle Orte & Verlauf'),
+            ),
           ),
         if (drive.located && !drive.demo)
           TextButton.icon(
@@ -394,7 +492,7 @@ class _PlaceActions extends StatelessWidget {
                 _editPlace(context, drive, current);
               }
             },
-            icon: const Icon(Icons.my_location),
+            icon: const Icon(Icons.my_location, size: 20),
             label: Text(
               assigning ? 'Standort übernehmen' : 'Standort speichern',
             ),
@@ -420,28 +518,36 @@ List<Widget> _placeSuggestions(
     IconData icon, {
     int? limit,
   }) sync* {
-    var count = 0;
+    final rows = <_PlaceRow>[];
     for (final entry in entries) {
-      if (!assigning && count == limit) break;
+      if (!assigning && rows.length == limit) break;
       if (!shown.add(entry.original.point)) continue;
-      if (count++ == 0) yield _Heading(heading);
-      yield _PlaceRow(
-        drive,
-        entry.place,
-        choose,
-        entry: entry,
-        icon: icon,
-        assigning: assigning,
+      rows.add(
+        _PlaceRow(
+          drive,
+          entry.place,
+          choose,
+          entry: entry,
+          icon: icon,
+          assigning: assigning,
+        ),
       );
     }
+    if (rows.isEmpty) return;
+    yield SectionLabel(heading);
+    yield _PlaceRows(rows);
   }
 
   if (query.isNotEmpty) {
     return [
-      if (results.isNotEmpty) const _Heading('Suchergebnisse'),
-      for (final item in results)
-        if (shown.add(library.find(item)?.original.point ?? item.point))
-          _PlaceRow(drive, item, choose, assigning: assigning),
+      if (results.isNotEmpty) ...[
+        const SectionLabel('Suchergebnisse'),
+        _PlaceRows([
+          for (final item in results)
+            if (shown.add(library.find(item)?.original.point ?? item.point))
+              _PlaceRow(drive, item, choose, assigning: assigning),
+        ]),
+      ],
       ...group('Auf diesem Gerät', library.suggestions(query), Icons.history),
     ];
   }
@@ -454,12 +560,14 @@ List<Widget> _placeSuggestions(
   }
   return [
     if (!assigning) ...[
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       LayoutBuilder(
         builder: (context, c) {
           final home = _Shortcut(drive, PlaceTag.home, choose);
           final work = _Shortcut(drive, PlaceTag.work, choose);
-          return c.maxWidth < MediaQuery.textScalerOf(context).scale(280)
+          // Keep the label usable without allocating fixed heights.
+          final width = 70 + MediaQuery.textScalerOf(context).scale(16) * 4.75;
+          return c.maxWidth < 2 * width + 10
               ? Column(children: [home, const SizedBox(height: 8), work])
               : Row(
                   children: [
@@ -478,9 +586,37 @@ List<Widget> _placeSuggestions(
         style: const TextStyle(color: gold),
       ),
     ...group('Häufig', library.frequent, Icons.trending_up, limit: 3),
-    ...group('Gespeichert', library.saved, Icons.bookmark_outline, limit: 3),
     ...group('Zuletzt', library.recent, Icons.history, limit: 5),
+    ...group('Gespeichert', library.saved, Icons.place_outlined, limit: 3),
   ];
+}
+
+class _EmptyPlaces extends StatelessWidget {
+  const _EmptyPlaces(this.icon, this.title, this.detail);
+  final IconData icon;
+  final String title, detail;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+    child: Column(
+      children: [
+        Icon(icon, size: 36, color: accent),
+        const SizedBox(height: 16),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          detail,
+          style: const TextStyle(color: muted),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
 }
 
 class _PlacesPage extends StatefulWidget {
@@ -533,6 +669,8 @@ class _PlacesPageState extends State<_PlacesPage> {
       appBar: AppBar(
         title: const Text('Meine Orte'),
         bottom: const TabBar(
+          tabAlignment: TabAlignment.center,
+          isScrollable: true,
           tabs: [
             Tab(text: 'Gespeichert'),
             Tab(text: 'Verlauf'),
@@ -553,7 +691,7 @@ class _PlacesPageState extends State<_PlacesPage> {
             final saved = library.saved;
             final recent = library.recent;
             final entries = frequent ? library.frequent : recent;
-            const padding = EdgeInsets.fromLTRB(16, 8, 16, 24);
+            const padding = EdgeInsets.fromLTRB(16, 16, 16, 24);
             return TabBarView(
               children: [
                 ListView(
@@ -561,74 +699,98 @@ class _PlacesPageState extends State<_PlacesPage> {
                   padding: padding,
                   children: [
                     if (saved.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 18),
-                        child: Text(
-                          'Tippe neben einem Ziel auf das Lesezeichen, um es hier zu speichern.',
-                        ),
-                      ),
-                    for (final entry in saved)
-                      _PlaceRow(
-                        widget.drive,
-                        entry.place,
-                        choose,
-                        entry: entry,
-                      ),
+                      const _EmptyPlaces(
+                        Icons.bookmark_add_outlined,
+                        'Noch keine gespeicherten Orte',
+                        'Tippe neben einem Ziel auf das Lesezeichen.',
+                      )
+                    else
+                      _PlaceRows([
+                        for (final entry in saved)
+                          _PlaceRow(
+                            widget.drive,
+                            entry.place,
+                            choose,
+                            entry: entry,
+                          ),
+                      ]),
                   ],
                 ),
                 ListView(
                   key: const PageStorageKey('history'),
                   padding: padding,
                   children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Zielverlauf'),
-                      subtitle: Text(
-                        library.historyEnabled
-                            ? 'Gestartete Ziele auf diesem Gerät merken.'
-                            : 'Pausiert. Bisherige Ziele bleiben erhalten.',
-                      ),
-                      value: library.historyEnabled,
-                      onChanged: busy
-                          ? null
-                          : (enabled) => change(
-                              () => library.setHistoryEnabled(enabled),
-                            ),
-                    ),
-                    const Divider(),
-                    if (recent.isEmpty)
-                      const Text('Noch keine Ziele im Verlauf.')
-                    else ...[
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final mode in [false, true])
-                            ChoiceChip(
-                              label: Text(mode ? 'Häufig' : 'Zuletzt'),
-                              selected: frequent == mode,
-                              onSelected: (_) =>
-                                  setState(() => frequent = mode),
-                            ),
-                          TextButton.icon(
-                            onPressed: busy ? null : () => remove(),
-                            icon: const Icon(Icons.delete_sweep_outlined),
-                            label: const Text('Verlauf löschen'),
+                    GroupPanel(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('Zielverlauf'),
+                          subtitle: Text(
+                            library.historyEnabled
+                                ? 'Gestartete Ziele auf diesem Gerät merken.'
+                                : 'Pausiert. Bisherige Ziele bleiben erhalten.',
                           ),
-                        ],
+                          value: library.historyEnabled,
+                          onChanged: busy
+                              ? null
+                              : (enabled) => change(
+                                  () => library.setHistoryEnabled(enabled),
+                                ),
+                        ),
+                      ],
+                    ),
+                    if (recent.isEmpty)
+                      _EmptyPlaces(
+                        Icons.history,
+                        'Noch keine Ziele im Verlauf.',
+                        library.historyEnabled
+                            ? 'Deine Ziele erscheinen hier, sobald du eine Route startest.'
+                            : 'Aktiviere den Verlauf, um neue Ziele zu merken.',
+                      )
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final mode in [false, true])
+                              ChoiceChip(
+                                label: Text(mode ? 'Häufig' : 'Zuletzt'),
+                                selected: frequent == mode,
+                                onSelected: (_) =>
+                                    setState(() => frequent = mode),
+                              ),
+                          ],
+                        ),
                       ),
                       if (entries.isEmpty)
-                        const Text('Noch kein Ziel wurde mehrfach gewählt.'),
-                    ],
-                    for (final entry in entries)
-                      _PlaceRow(
-                        widget.drive,
-                        entry.place,
-                        choose,
-                        entry: entry,
-                        icon: Icons.history,
-                        forget: busy ? null : () => remove(entry),
+                        const _EmptyPlaces(
+                          Icons.trending_up,
+                          'Noch kein Ziel wurde mehrfach gewählt.',
+                          'Ab der zweiten Fahrt erscheint ein Ziel hier.',
+                        )
+                      else
+                        _PlaceRows([
+                          for (final entry in entries)
+                            _PlaceRow(
+                              widget.drive,
+                              entry.place,
+                              choose,
+                              entry: entry,
+                              icon: frequent
+                                  ? Icons.trending_up
+                                  : Icons.history,
+                              forget: busy ? null : () => remove(entry),
+                            ),
+                        ]),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: signalRed),
+                        onPressed: busy ? null : () => remove(),
+                        icon: const Icon(Icons.delete_sweep_outlined),
+                        label: const Text('Verlauf löschen'),
                       ),
+                    ],
                   ],
                 ),
               ],

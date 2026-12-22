@@ -32,6 +32,12 @@ class _Drive extends Drive {
 
   @override
   bool get located => here != null;
+
+  int gpsRequests = 0;
+  @override
+  Future<void> startGps({bool ask = false}) async {
+    if (ask) gpsRequests++;
+  }
 }
 
 void main() {
@@ -147,6 +153,99 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   }
+
+  testWidgets('Maps options and consent stay in view on a short panel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(540, 330);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester);
+    await share(tester);
+    final options = find.byTooltip('Optionen für Google Maps');
+    await tester.ensureVisible(options);
+    await tester.tap(options);
+    await tester.pumpAndSettle();
+    final check = find.text('Fahrtanzeige vor Maps starten');
+    expect(check.hitTestable(), findsOneWidget);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    final privacy = find.textContaining('Sperrbildschirm');
+    expect(privacy.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(privacy).dy, lessThanOrEqualTo(330));
+    await tester.ensureVisible(options);
+    await tester.tap(options);
+    await tester.pumpAndSettle();
+    expect(find.text('Mit Fahrtanzeige'), findsOneWidget);
+    expect(drive.tripActive, isFalse);
+    expect(launches, 0);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Ziel suchen'), findsOneWidget);
+    await share(tester);
+    expect(find.text('Mit Fahrtanzeige'), findsNothing);
+    expect(check, findsNothing);
+    expect(routes.requests, 0);
+    await close(tester);
+  });
+
+  testWidgets('invalid Maps link leaves the current search selectable', (
+    tester,
+  ) async {
+    await show(tester);
+    await drive.places.save(target, tag: PlaceTag.home);
+    await tap(tester, 'Ziel suchen');
+    await share(tester, 'not a destination');
+    await tap(tester, 'Zuhause');
+    expect(find.text('Route starten'), findsOneWidget);
+    expect(routes.requests, 0);
+    await close(tester);
+  });
+
+  testWidgets('exit simulation checks GPS again despite old permission flags', (
+    tester,
+  ) async {
+    await show(tester, demo: true);
+    drive.needsService = true;
+    drive.needsSettings = true;
+    await tap(tester, 'Zum GPS');
+    expect(drive.gpsRequests, 1);
+    await share(tester);
+    await tap(tester, 'Zum GPS');
+    expect(drive.gpsRequests, 2);
+    await close(tester);
+  });
+
+  testWidgets(
+    'route actions share a baseline when they fit and stack for large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(680, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(tester, demo: true);
+      await share(tester);
+      final start = find.text('Beispielroute starten');
+      final compare = find.text('Routen vergleichen');
+      expect(
+        tester.getCenter(start).dy,
+        closeTo(tester.getCenter(compare).dy, 1),
+      );
+      expect(
+        tester.getRect(start).right,
+        lessThan(tester.getRect(compare).left),
+      );
+      tester.view.physicalSize = const Size(320, 570);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomRight(start).dy,
+        lessThan(tester.getTopLeft(compare).dy),
+      );
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    },
+  );
 
   testWidgets('a pin and a shared place can be saved before GPS or routing', (
     tester,

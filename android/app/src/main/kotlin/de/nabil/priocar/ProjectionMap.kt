@@ -251,7 +251,7 @@ private class MapOverlay(context: Context) : View(context) {
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val bold = Typeface.create("sans-serif", Typeface.BOLD)
-    private val light = 0xffc7dae6.toInt()
+    private val light = 0xffbbc8d8.toInt()
     private val amber = 0xffffc365.toInt()
     private var located = false
     private var failure = false
@@ -342,7 +342,7 @@ private class MapOverlay(context: Context) : View(context) {
         canvas.translate(available - w - 10f, 10f)
         ink.color = 0x30000000
         canvas.drawRoundRect(-1f, 2f, w + 1, total + 3, 15f, 15f, ink)
-        ink.color = 0xff102331.toInt()
+        ink.color = 0xff141e2c.toInt()
         canvas.drawRoundRect(0f, 0f, w, total, 14f, 14f, ink)
         if (queue != null) {
             if (phase != null) {
@@ -364,7 +364,7 @@ private class MapOverlay(context: Context) : View(context) {
             val color = if (data.uncertain) amber else Color.WHITE
             if (timer != null) canvas.line("$prefix$timer s", mid, 45f, 29f, 82f, color, true)
             if (speed != null) {
-                ink.color = 0xff37505f.toInt()
+                ink.color = 0xff38475b.toInt()
                 canvas.drawRect(97f, 12f, 98f, 57f, ink)
                 val bound = if (data.bound == "max") "MAX." else "MIN."
                 canvas.line("$bound KM/H", 144f, 17f, 13f, 77f, light, true)
@@ -377,14 +377,14 @@ private class MapOverlay(context: Context) : View(context) {
         }
         if (camera == null) return
         if (h > 0) {
-            ink.color = 0xff37505f.toInt()
+            ink.color = 0xff38475b.toInt()
             canvas.drawRect(10f, h, w - 10, h + 1, ink)
         }
         val y = h + 19f
         ink.color = amber
         canvas.drawRoundRect(11f, y - 6, 30f, y + 7, 3f, 3f, ink)
         canvas.drawRect(16f, y - 8, 25f, y - 5, ink)
-        ink.color = 0xff102331.toInt()
+        ink.color = 0xff141e2c.toInt()
         canvas.drawCircle(20.5f, y, 4f, ink)
         ink.color = amber
         canvas.drawCircle(20.5f, y, 2f, ink)

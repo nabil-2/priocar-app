@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/reports_page.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/routes_comparison.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,7 +54,11 @@ void main() {
   late _Drive d;
   late Completer<Object> response;
 
-  Future<void> start(WidgetTester tester, {bool saved = true}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    bool saved = true,
+    bool report = false,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     calls.clear();
     d = _Drive();
@@ -72,7 +78,16 @@ void main() {
       d.dispose();
     });
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: RoutesComparison(d))),
+      MaterialApp(
+        theme: driveTheme(),
+        home: report
+            ? ReportsPage(
+                d.reports,
+                parked: () => true,
+                routesComparison: RoutesComparison(d),
+              )
+            : Scaffold(body: RoutesComparison(d)),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -81,6 +96,26 @@ void main() {
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('large-text report asks before requesting paid route data', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, report: true);
+    await tester.scrollUntilVisible(find.text(ask), 150);
+    await tester.pumpAndSettle();
+    await tap(tester, ask);
+    expect(find.textContaining('genauen Standort'), findsOneWidget);
+    expect(find.textContaining('Kosten'), findsOneWidget);
+    expect(sent(), isEmpty);
+    await tap(tester, 'Abbrechen');
+    expect(sent(), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'separate setup, consent and deletion do not request directions',

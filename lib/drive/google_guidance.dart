@@ -207,73 +207,42 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
 
   Widget _footer() {
     final d = widget.drive;
-    final a = d.approach;
-    final warning = d.warning;
-    final phase = d.current?.last.phase;
-    final estimate = d.phoneEstimate;
+    final warning = d.warnings && d.warning != null;
+    final signal = d.approach != null;
     return Material(
-      color: surface,
+      color: ink,
       child: Row(
         children: [
           IconButton(
+            color: signalRed,
             tooltip: 'Navigation beenden',
             onPressed: () => Navigator.pop(context, GuidanceResult.done),
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close_rounded),
           ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(2, 8, 12, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!_guiding)
-                    const Text('Google berechnet die Route …')
-                  else if (a != null) ...[
-                    Row(
-                      children: [
-                        Icon(Icons.traffic, size: 18, color: phaseColor(phase)),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${meters(a.meters)} · ${phaseLabel(d, phase)}',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: phaseColor(phase),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              estimate.displayedSpeed ?? '',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: estimate.speedColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    estimate.detailText,
-                  ] else if (warning == null)
-                    Text(
-                      widget.goal.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  if (warning != null)
-                    Text(
-                      '${meters(warning.meters)} · ${warning.camera.label} · ${d.street}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: gold),
-                    ),
-                ],
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .38,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.fromLTRB(2, 8, 14, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!_guiding)
+                      const Text('Google berechnet die Route …')
+                    else if (!signal && !warning)
+                      Text(
+                        widget.goal.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (warning) CameraNotice(d),
+                    if (_guiding && signal) SignalSummary(d),
+                  ],
+                ),
               ),
             ),
           ),

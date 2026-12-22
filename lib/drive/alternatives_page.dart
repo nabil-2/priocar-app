@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'cameras.dart';
+import 'design.dart';
 import 'drive.dart';
 import 'signals.dart';
 import 'lanes.dart';
 import 'map.dart';
 import 'route.dart';
-import 'sheets.dart';
 import 'stop_comparison.dart';
 
 /// Selecting an alternative is the only action that starts a journey. A
@@ -67,6 +67,10 @@ class _AlternativesState extends State<AlternativesPage> {
         widget.goal.point,
       );
       if (!mounted) return;
+      if (choices.isEmpty) {
+        setState(() => _error = 'Keine Route zu diesem Ziel gefunden.');
+        return;
+      }
       final catalog = d.catalog;
       setState(() {
         _routes = choices;
@@ -115,18 +119,18 @@ class _AlternativesState extends State<AlternativesPage> {
     final via = route.via;
     final distance = meters(route.totalMeters);
     final duration = seconds == null
-        ? ''
-        : '${math.max(1, (seconds / 60).round())} min · ';
+        ? null
+        : '${math.max(1, (seconds / 60).round())} min';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: active ? const Color(0xff183c3b) : surface,
+        color: active ? raisedSurface : surface,
         shape: RoundedRectangleBorder(
           side: BorderSide(
             width: 1.5,
-            color: active ? mint : Colors.transparent,
+            color: active ? accent : Colors.transparent,
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
         ),
         clipBehavior: Clip.antiAlias,
         child: Semantics(
@@ -142,25 +146,36 @@ class _AlternativesState extends State<AlternativesPage> {
                     active
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    color: active ? mint : muted,
+                    color: active ? accent : muted,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '$duration$distance',
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              duration ?? distance,
+                              style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                                color: active ? accent : primaryText,
+                              ),
+                            ),
+                            if (duration != null)
+                              Text(
+                                distance,
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                          ],
                         ),
+                        const SizedBox(height: 3),
                         Text(
                           'Route ${i + 1}${via.isEmpty ? '' : ' · über $via'}',
                           style: const TextStyle(color: muted),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         if (stats != null && d.live) ...[
                           const SizedBox(height: 6),
@@ -169,7 +184,7 @@ class _AlternativesState extends State<AlternativesPage> {
                               'Etwa ${stats.expected.round()} ${stats.expected.round() == 1 ? 'Ampelstopp' : 'Ampelstopps'}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: mint,
+                                color: accent,
                               ),
                             ),
                           Text(
@@ -203,7 +218,7 @@ class _AlternativesState extends State<AlternativesPage> {
             return Center(
               child: _error == null
                   ? const CircularProgressIndicator()
-                  : Padding(
+                  : SingleChildScrollView(
                       padding: const EdgeInsets.all(20),
                       child: Text(_error!),
                     ),
@@ -229,53 +244,84 @@ class _AlternativesState extends State<AlternativesPage> {
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: [
                     Text(
                       widget.goal.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         fontSize: 19,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
                       routes.length == 1
                           ? 'OSRM hat nur eine Strecke gefunden.'
-                          : 'Standardkarte · OSRM',
+                          : '${routes.length} Routen · Standardkarte · OSRM',
                       style: const TextStyle(color: muted),
                     ),
                     const SizedBox(height: 12),
-                    SizedBox(
-                      height: 152,
-                      child: CustomPaint(
-                        painter: _RouteSketch(routes, _selected),
+                    Semantics(
+                      image: true,
+                      label:
+                          'Streckenverlauf von Route ${_selected + 1} hervorgehoben',
+                      child: SizedBox(
+                        height: (MediaQuery.sizeOf(context).height * .2).clamp(
+                          112.0,
+                          184.0,
+                        ),
+                        child: CustomPaint(
+                          painter: _RouteSketch(routes, _selected),
+                        ),
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Norden oben · © OpenStreetMap contributors',
+                      style: TextStyle(color: muted, fontSize: 12),
                     ),
                     const SizedBox(height: 12),
                     for (int i = 0; i < routes.length; i++)
                       _choice(routes[i], i, comparable, estimates?[i]),
                     if (_checking) ...[
                       const LinearProgressIndicator(),
+                      const SizedBox(height: 8),
                       const Text('Ampeldaten werden geprüft …'),
                     ] else if (d.live && routes.length > 1)
-                      Text(
-                        comparable
-                            ? 'Schätzung für die erfassten Ampeln bei sofortiger Abfahrt. Grundlage sind aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.'
-                            : 'Für einen fairen Vergleich der Stopps fehlen aktuelle oder ausreichend ähnliche Daten.',
-                        style: const TextStyle(color: muted),
-                      ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Streckenverlauf · Norden oben · © OpenStreetMap contributors',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
+                      if (comparable)
+                        const GroupPanel(
+                          children: [
+                            ExpansionTile(
+                              title: Text('Geschätzte Ampelstopps'),
+                              subtitle: Text(
+                                'Bei sofortiger Abfahrt an den erfassten Ampeln',
+                              ),
+                              childrenPadding: EdgeInsets.fromLTRB(
+                                16,
+                                0,
+                                16,
+                                16,
+                              ),
+                              children: [
+                                Text(
+                                  'PrioCar nutzt aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.',
+                                  style: TextStyle(color: muted),
+                                ),
+                              ],
+                            ),
+                          ],
+                        )
+                      else
+                        const Text(
+                          'Zu wenige vergleichbare Ampeldaten für eine Schätzung der Stopps.',
+                          style: TextStyle(color: muted),
+                        ),
                   ],
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
+                  horizontal: 16,
                   vertical: 8,
                 ),
                 child: SizedBox(
@@ -289,6 +335,7 @@ class _AlternativesState extends State<AlternativesPage> {
                       _valid
                           ? 'Route ${_selected + 1} starten'
                           : 'Im Stand mit GPS auswählen',
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
@@ -329,7 +376,7 @@ class _RouteSketch extends CustomPainter {
     Offset project(LatLng p) =>
         (local(p) - bounds.center) * k + size.center(Offset.zero);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(20)),
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
       Paint()..color = surface,
     );
     for (final i in [
@@ -345,7 +392,7 @@ class _RouteSketch extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..strokeWidth = i == selected ? 5 : 3
-          ..color = i == selected ? mint : muted,
+          ..color = i == selected ? accent : muted,
       );
     }
     for (final p in [first, routes[selected].points.last]) {

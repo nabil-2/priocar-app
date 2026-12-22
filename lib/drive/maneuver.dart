@@ -44,12 +44,16 @@ extension PhoneEstimateDisplay on PhoneEstimate {
 
   Color get speedColor {
     if (referenceText != null) return muted;
-    return _rough ? gold : mint;
+    return _rough ? gold : signalGreen;
   }
 
-  Widget get detailText {
+  Widget detailText(String status) {
+    final repeatedStatus = ' · $status';
+    final line = referenceText != null && detail.endsWith(repeatedStatus)
+        ? detail.substring(0, detail.length - repeatedStatus.length)
+        : detail;
     final description = Text(
-      _rough ? 'Unsicher · $detail' : detail,
+      _rough ? 'Unsicher · $line' : line,
       style: TextStyle(
         fontSize: _rough ? 14 : 15,
         fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
@@ -59,7 +63,7 @@ extension PhoneEstimateDisplay on PhoneEstimate {
     final prediction = arrival;
     if (prediction == null) return description;
     final (symbol, tint) = switch (prediction.status) {
-      ArrivalStatus.fits => (Icons.check_rounded, mint),
+      ArrivalStatus.fits => (Icons.check_circle_outline_rounded, signalGreen),
       ArrivalStatus.borderline => (Icons.sync_alt_rounded, gold),
       ArrivalStatus.stop => (Icons.pause_rounded, const Color(0xffffa46b)),
     };
@@ -89,15 +93,16 @@ extension PhoneEstimateDisplay on PhoneEstimate {
 
   Text get caution => Text(
     _rough
-        ? 'Nur theoretisch. Ampel vor Ort beachten. Nicht beschleunigen.'
-        : 'Ampel vor Ort beachten. Nicht beschleunigen.',
-    style: const TextStyle(color: muted, fontSize: 13),
+        ? 'Nur theoretisch. Nie für Grün beschleunigen.'
+        : 'Ampel beachten. Nie für Grün beschleunigen.',
+    style: const TextStyle(color: muted, fontSize: 12, height: 1.4),
   );
 }
 
 /// Give map, maneuvers and controls disjoint bounds, including attribution.
 class DriveLayout extends StatelessWidget {
   const DriveLayout({
+    this.wide,
     required this.navigating,
     required this.map,
     required this.header,
@@ -105,14 +110,18 @@ class DriveLayout extends StatelessWidget {
     super.key,
   });
 
+  final bool? wide;
   final bool navigating;
   final Widget map, header;
   final Widget Function(bool wide) panel;
 
+  static bool sideBySide(BoxConstraints box) =>
+      box.maxWidth >= 480 && box.maxWidth > box.maxHeight;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, box) {
-      final wide = box.maxWidth >= 480 && box.maxWidth > box.maxHeight;
+      final wide = this.wide ?? sideBySide(box);
       final top = navigating
           ? MediaQuery.withClampedTextScaling(
               maxScaleFactor: (box.maxHeight / 340).clamp(1.0, 2.0),
@@ -145,7 +154,7 @@ class DriveLayout extends StatelessWidget {
             constraints: BoxConstraints(
               maxHeight:
                   box.maxHeight *
-                  (navigating && box.maxHeight >= 340 ? .37 : .54),
+                  (navigating && box.maxHeight >= 340 ? .34 : .54),
             ),
             child: panel(false),
           ),
@@ -201,9 +210,14 @@ class ManeuverBanner extends StatelessWidget {
         ? Icons.flag_rounded
         : turnIcon(p);
     return Material(
-      color: interrupted ? const Color(0xff71420d) : const Color(0xff00684f),
+      color: interrupted ? const Color(0xff70400a) : const Color(0xff00664f),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 15, 13),
+        padding: EdgeInsets.fromLTRB(
+          14,
+          14 + MediaQuery.paddingOf(context).top,
+          16,
+          15,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 54, color: Colors.white),
@@ -225,7 +239,7 @@ class ManeuverBanner extends StatelessWidget {
                                 fontSize: 32,
                                 height: 1.12,
                                 letterSpacing: -.8,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
@@ -317,20 +331,20 @@ class NavigationSummary extends StatelessWidget {
     final d = drive;
     final goal = d.destination;
     // On a narrow landscape panel, the destination itself opens search.
-    final searchIcon = goal == null || width >= 320;
+    final searchIcon = goal == null || width >= 364;
     final path = d.located ? d.progress : null;
     final left = path == null || path.offRoute ? 'Ziel' : meters(path.meters);
     final eta = d.eta;
     return Material(
-      color: surface,
+      color: ink,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
         child: Row(
           children: [
             IconButton.filled(
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xffffdfda),
-                foregroundColor: const Color(0xff8c231b),
+                backgroundColor: const Color(0xff46272e),
+                foregroundColor: const Color(0xffffaba5),
               ),
               onPressed: d.stopRoute,
               tooltip: 'Route beenden',
@@ -352,19 +366,27 @@ class NavigationSummary extends StatelessWidget {
                             d.now,
                             compact: bounds.maxWidth < 196,
                           );
+                          final splitTime =
+                              time != null && bounds.maxWidth < 146;
                           return FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              time == null ? left : '$left · $time',
+                              time == null
+                                  ? left
+                                  : splitTime
+                                  ? '$left\n$time'
+                                  : '$left · $time',
                               semanticsLabel: time == null
                                   ? null
                                   : '$left · Ankunft $time',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                color: mint,
+                              maxLines: splitTime ? 2 : 1,
+                              style: TextStyle(
+                                height: splitTime ? 1.15 : null,
+                                fontSize: splitTime ? 16 : 19,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                color: primaryText,
                               ),
                             ),
                           );
@@ -374,10 +396,7 @@ class NavigationSummary extends StatelessWidget {
                         goal == null ? '' : d.places.displayName(goal),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.white,
-                        ),
+                        style: const TextStyle(fontSize: 14, color: muted),
                       ),
                     ],
                   ),
@@ -426,7 +445,7 @@ class NavigationSummary extends StatelessWidget {
     final hit = d.warnings ? d.warning : null;
     final alerts = SingleChildScrollView(
       primary: false,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -452,24 +471,15 @@ class NavigationSummary extends StatelessWidget {
                 icon: const Icon(Icons.alt_route_rounded),
                 label: const Text('Neu berechnen'),
               ),
-            if (hit != null)
-              _Alert(
-                icon: hit.camera.mobile
-                    ? Icons.radar
-                    : Icons.camera_alt_rounded,
-                color: gold,
-                label: '${meters(hit.meters)} · ${hit.camera.label}',
-                detail: '${d.street} · ${d.cameraSource(hit.camera)}',
-              ),
+            if (hit != null) CameraNotice(d),
             if (d.approach != null)
-              _Signal(
+              SignalSummary(
                 d,
                 expanded: wide && MediaQuery.sizeOf(context).height >= 390,
               )
             else
-              _Alert(icon: Icons.traffic_rounded, label: signalStatus(d)),
-            if (d.warnings && hit == null)
-              _Alert(icon: Icons.radar, label: cameraStatus(d)),
+              _Alert(icon: Icons.traffic_outlined, label: signalStatus(d)),
+            if (d.warnings && hit == null) CameraNotice(d),
           ],
         ],
       ),
@@ -480,41 +490,9 @@ class NavigationSummary extends StatelessWidget {
         mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
         children: [
           if (d.working) const LinearProgressIndicator(),
-          if (d.demo)
-            Material(
-              color: gold.withValues(alpha: .1),
-              child: InkWell(
-                onTap: onGps,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Beispiel · Position simuliert',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: gold,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Zum GPS',
-                        style: TextStyle(
-                          color: mint,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: mint, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          if (d.demo) SimulationBar(onGps: onGps),
           Flexible(fit: wide ? FlexFit.tight : FlexFit.loose, child: alerts),
+          const Divider(),
           LayoutBuilder(builder: (_, box) => _controls(box.maxWidth)),
         ],
       ),
@@ -573,82 +551,220 @@ class _Alert extends StatelessWidget {
   );
 }
 
-class _Signal extends StatefulWidget {
-  const _Signal(this.drive, {required this.expanded});
-  final Drive drive;
-  final bool expanded;
+class SimulationBar extends StatelessWidget {
+  const SimulationBar({required this.onGps, super.key});
+  final VoidCallback onGps;
 
   @override
-  State<_Signal> createState() => _SignalState();
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xff29251e),
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onGps,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Position simuliert',
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: gold,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Zum GPS',
+                style: TextStyle(
+                  color: primaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: primaryText,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
-class _SignalState extends State<_Signal> {
-  bool? expanded;
+class CameraNotice extends StatelessWidget {
+  const CameraNotice(this.drive, {super.key});
+  final Drive drive;
+  @override
+  Widget build(BuildContext context) {
+    final hit = drive.warning;
+    if (hit == null) {
+      return _Alert(icon: Icons.radar, label: cameraStatus(drive));
+    }
+    return _Alert(
+      icon: hit.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
+      color: gold,
+      label: '${meters(hit.meters)} · ${hit.camera.label}',
+      detail: '${drive.street} · ${drive.cameraSource(hit.camera)}',
+    );
+  }
+}
+
+/// One hierarchy for free driving, navigation and Google guidance. A camera
+/// report and the uncertainty on a prediction stay visible when collapsed.
+class SignalSummary extends StatefulWidget {
+  const SignalSummary(
+    this.drive, {
+    this.expanded = false,
+    this.freeDrive = false,
+    super.key,
+  });
+  final Drive drive;
+  final bool expanded, freeDrive;
+
+  @override
+  State<SignalSummary> createState() => _SignalSummaryState();
+}
+
+class _SignalSummaryState extends State<SignalSummary> {
+  bool? _expanded;
 
   @override
   Widget build(BuildContext context) {
     final d = widget.drive;
     final a = d.approach!;
-    final now = d.now;
     final history = d.current;
     final phase = history?.last.phase;
     final estimate = d.phoneEstimate;
     final speed = estimate.displayedSpeed;
-    final show = expanded ?? widget.expanded;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => setState(() => expanded = !show),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    final show = _expanded ?? widget.expanded;
+    final free = widget.freeDrive;
+    final status = phaseLabel(d, phase);
+    final caption = '${meters(a.meters)} · $status';
+    final tint = phaseColor(phase);
+    final speedText = speed == null
+        ? null
+        : Text(
+            speed,
+            maxLines: 1,
+            style: TextStyle(
+              color: estimate.speedColor,
+              letterSpacing: -.55,
+              fontSize: free ? 25 : 21,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
+    return Semantics(
+      button: true,
+      expanded: show,
+      hint: show ? 'Ampeldetails ausblenden' : 'Ampeldetails einblenden',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _expanded = !show),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.traffic_rounded, size: 25, color: phaseColor(phase)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${meters(a.meters)} · ${phaseLabel(d, phase)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: phaseColor(phase),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (speed != null)
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        speed,
-                        style: TextStyle(
-                          color: estimate.speedColor,
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(16) / 16;
+                    final stacked =
+                        speed != null &&
+                        box.maxWidth <
+                            ((free ? 330 : 298) +
+                                    (speed.length > 14 ? 30 : 0)) *
+                                scale;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const SizedBox.square(dimension: 11),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              flex: 5,
+                              child: Text(
+                                caption,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: tint,
+                                  fontSize: free ? 18 : 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (!stacked && speedText != null) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 6,
+                                child: FittedBox(
+                                  alignment: Alignment.centerRight,
+                                  fit: BoxFit.scaleDown,
+                                  child: speedText,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              show
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              color: muted,
+                              size: 22,
+                            ),
+                          ],
                         ),
+                        if (stacked && speedText != null)
+                          FittedBox(fit: BoxFit.scaleDown, child: speedText),
+                      ],
+                    );
+                  },
+                ),
+                if (free || show)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 4),
+                    child: Text(
+                      a.lane.name,
+                      maxLines: show ? null : 1,
+                      overflow: show ? null : TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: primaryText,
                       ),
                     ),
                   ),
-                Icon(
-                  show ? Icons.expand_less : Icons.expand_more,
-                  color: muted,
-                ),
+                estimate.detailText(status),
+                if (show && history != null)
+                  Text(
+                    'Letzte Meldung vor ${d.now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap} km/h',
+                    style: const TextStyle(color: muted, fontSize: 13),
+                  ),
+                if (estimate.speedText != null || show) estimate.caution,
               ],
             ),
-            estimate.detailText,
-            if (show || speed != null) estimate.caution,
-            if (show) ...[
-              Text(a.lane.name),
-              if (history != null)
-                Text(
-                  'Letzte Meldung vor ${now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap}',
-                  style: const TextStyle(color: muted, fontSize: 13),
-                ),
-            ],
-          ],
+          ),
         ),
       ),
     );

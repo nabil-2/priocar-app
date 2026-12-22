@@ -113,7 +113,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
     final google = widget.drive.googleMap && !widget.drive.googleBusy;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -128,37 +128,43 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                 if (entry.defaultTarget.addressPoint != null) 'Einfahrt',
                 _coordinates(entry.defaultTarget.point),
               ].join(' · '),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: const TextStyle(color: muted),
             ),
             const SizedBox(height: 12),
-            for (final option in [
-              CommuteMode.standard,
-              CommuteMode.google,
-              CommuteMode.maps,
-            ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: option != CommuteMode.google || google,
-                leading: Icon(
-                  (option == CommuteMode.maps ? external : mode == option)
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                ),
-                title: Text(_modeTitle(option)),
-                subtitle: Text(switch (option) {
-                  CommuteMode.standard =>
-                    'Start und Ziel gehen an OSRM / FOSSGIS.',
-                  CommuteMode.google when google =>
-                    'Standort und Ziel gehen an Google. Kosten pro Ziel möglich.',
-                  CommuteMode.google =>
-                    'Zuerst Google Maps in PrioCar einrichten.',
-                  _ => 'Google erhält den Zielpunkt und berechnet die Route.',
-                }),
-                onTap: () => setState(() => mode = option),
+            RadioGroup<CommuteMode>(
+              groupValue: external ? CommuteMode.maps : mode,
+              onChanged: (next) {
+                if (next != null) setState(() => mode = next);
+              },
+              child: Column(
+                children: [
+                  for (final option in [
+                    CommuteMode.standard,
+                    CommuteMode.google,
+                    CommuteMode.maps,
+                  ])
+                    RadioListTile<CommuteMode>(
+                      value: option,
+                      contentPadding: EdgeInsets.zero,
+                      enabled: option != CommuteMode.google || google,
+                      title: Text(_modeTitle(option)),
+                      subtitle: Text(switch (option) {
+                        CommuteMode.standard =>
+                          'OSRM / FOSSGIS erhält Start und Ziel.',
+                        CommuteMode.google when google =>
+                          'Google erhält Standort und Ziel. Kosten pro Ziel möglich.',
+                        CommuteMode.google =>
+                          'Zuerst Google Maps in PrioCar einrichten.',
+                        _ => 'Google erhält das Ziel und berechnet die Route.',
+                      }),
+                    ),
+                ],
               ),
+            ),
             if (external)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
                 title: const Text('Fahrtanzeige vor Maps starten'),
                 subtitle: const Text(
                   'GPS bleibt aktiv. Live-Daten können auf dem Sperrbildschirm erscheinen. Die Musik läuft weiter.',
@@ -172,7 +178,8 @@ class _CommuteEditorState extends State<_CommuteEditor> {
               ),
             const SizedBox(height: 8),
             const Text(
-              'Beim nächsten Aufruf startet dieser Weg direkt. Änderungen unter Fahrt & Daten → Kurzbefehle.',
+              'Beim nächsten Aufruf startet die Navigation direkt. Ändern unter Fahrt & Daten → Kurzbefehle.',
+              style: TextStyle(color: muted),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -224,48 +231,59 @@ class _CommuteSettings extends StatelessWidget {
       child: ListenableBuilder(
         listenable: drive.places,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             const Text(
-              'Lege im Stand für jedes Ziel fest, wie du navigieren möchtest. Bei einer neuen Adresse fragt PrioCar vor dem nächsten Start nach.',
+              'Im Stand einrichten. Bei einer neuen Adresse fragt PrioCar vor dem nächsten Start nach.',
+              style: TextStyle(color: muted),
             ),
             for (final tag in [PlaceTag.home, PlaceTag.work]) ...[
-              const Divider(height: 32),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_shortcutTitle(tag)),
-                leading: Icon(_tagIcon(tag), color: mint),
-                subtitle: Text(
-                  [
-                    if (drive.places.tagged(tag) case final entry?)
-                      entry.original.name,
-                    if (drive.places.tagged(tag)?.commute case final mode?)
-                      _modeTitle(mode)
-                    else
-                      'Einrichten',
-                  ].join('\n'),
-                ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => resolveCommute(
-                  context,
-                  drive,
-                  tag,
-                  configure: true,
-                  current: () =>
-                      context.mounted &&
-                      ModalRoute.isCurrentOf(context) == true,
-                ),
+              const SizedBox(height: 16),
+              GroupPanel(
+                children: [
+                  ListTile(
+                    minVerticalPadding: 14,
+                    title: Text(_shortcutTitle(tag)),
+                    leading: Icon(_tagIcon(tag), color: accent),
+                    subtitle: Text(
+                      [
+                        if (drive.places.tagged(tag) case final entry?)
+                          entry.original.name,
+                        if (drive.places.tagged(tag)?.commute case final mode?)
+                          _modeTitle(mode)
+                        else
+                          'Einrichten',
+                      ].join('\n'),
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => resolveCommute(
+                      context,
+                      drive,
+                      tag,
+                      configure: true,
+                      current: () =>
+                          context.mounted &&
+                          ModalRoute.isCurrentOf(context) == true,
+                    ),
+                  ),
+                  if (drive.places.tagged(tag)?.commute != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: OutlinedButton.icon(
+                        onPressed: () => pin(context, tag),
+                        icon: const Icon(Icons.add_to_home_screen),
+                        label: const Text('Zum Startbildschirm hinzufügen'),
+                      ),
+                    ),
+                ],
               ),
-              if (drive.places.tagged(tag)?.commute != null)
-                OutlinedButton.icon(
-                  onPressed: () => pin(context, tag),
-                  icon: const Icon(Icons.add_to_home_screen),
-                  label: const Text('Zum Startbildschirm hinzufügen'),
-                ),
             ],
-            const Divider(height: 32),
-            const Text(
-              'Adressen bearbeitest du unter Ziel suchen → Alle Orte & Verlauf. Die Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 16),
+              child: Text(
+                'Adressen änderst du unter „Alle Orte & Verlauf“. Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
+                style: TextStyle(color: muted),
+              ),
             ),
           ],
         ),

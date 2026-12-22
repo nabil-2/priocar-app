@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/forecast.dart';
 import 'package:priobike/drive/auto_panel.dart';
 import 'package:priobike/drive/phone_estimate.dart';
@@ -393,6 +394,38 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(r.learning.junctions, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'large text shows data retention and test results even when learning is paused',
+    (tester) async {
+      final r = TripReports.memory(clock: () => day(9));
+      await r.ready;
+      r.learning.setEnabled(true);
+      for (int i = 0; i < 9; i++) {
+        observe(r, i, 4);
+      }
+      r.learning.setEnabled(false);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: LearningPage(r, catalog: catalog),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('90 Tage'), findsOneWidget);
+      expect(find.textContaining('Lernen ist aus'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Mit Korrektur'), 180);
+      await tester.pumpAndSettle();
+      expect(find.text('Live'), findsOneWidget);
+      expect(r.learning.enabled, isFalse);
+      expect(tester.takeException(), isNull);
     },
   );
 

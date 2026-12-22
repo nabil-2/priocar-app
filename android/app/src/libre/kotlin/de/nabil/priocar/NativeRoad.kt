@@ -1,6 +1,7 @@
 package de.nabil.priocar
 
 import android.content.Context
+import android.graphics.PointF
 import android.graphics.Rect
 import android.view.View
 import android.widget.FrameLayout
@@ -23,6 +24,36 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+// A GeoJSON source is parsed off the UI thread. A change to an unknown phase
+// must replace the lit lamp without waiting for map symbols to be placed again.
+internal class RoadLight(context: Context, private val icons: RoadIcons) {
+    val view = ImageView(context).apply { visibility = View.INVISIBLE }
+    var pin: RoadPin? = null
+        private set
+
+    fun update(next: RoadPin?) {
+        if (pin == next) return
+        if (next == null) {
+            view.visibility = View.INVISIBLE
+            view.setImageDrawable(null)
+        } else if (pin?.icon != next.icon) {
+            view.setImageBitmap(icons.get(next.icon))
+        }
+        pin = next
+    }
+
+    fun place(pixel: PointF) {
+        val image = view.drawable ?: return
+        if (!pixel.x.isFinite() || !pixel.y.isFinite()) {
+            view.visibility = View.INVISIBLE
+            return
+        }
+        view.x = pixel.x - image.intrinsicWidth / 2f
+        view.y = pixel.y - image.intrinsicHeight / 2f
+        view.visibility = View.VISIBLE
+    }
+}
+
 /** The key-free renderer uses perspective vector geometry and upright labels. */
 class NativeRoad(
     context: Context,
@@ -39,6 +70,7 @@ class NativeRoad(
     private val surface: MapView
     private val car = ImageView(context)
     private val icons = RoadIcons(context)
+    private val light = RoadLight(context, icons)
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var destroyed = false
@@ -62,6 +94,7 @@ class NativeRoad(
                 LatLng(it.lat, it.lon)
             } ?: LatLng(53.54753,9.98738)).zoom(13.0).build()))
         host.addView(surface)
+        host.addView(light.view, FrameLayout.LayoutParams(-2,-2))
         car.visibility = View.INVISIBLE
         host.addView(car, FrameLayout.LayoutParams(-2,-2))
         surface.addOnDidFailLoadingMapListener { if (!destroyed) events.failure() }
@@ -78,7 +111,7 @@ class NativeRoad(
         surface.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (!destroyed && (bottom-top != oldBottom-oldTop || right-left != oldRight-oldLeft)) {
                 camera?.let { position(it.copy(animate = false)) }
-                placeCar()
+                placeOverlays()
             }
         }
         surface.onCreate(null)
@@ -93,8 +126,8 @@ class NativeRoad(
                     events.gesture()
                 }
             }
-            road.addOnCameraMoveListener { placeCar() }
-            road.addOnCameraIdleListener { placeCar() }
+            road.addOnCameraMoveListener { placeOverlays() }
+            road.addOnCameraIdleListener { placeOverlays() }
             camera?.let { position(it) }
             val json = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
             road.setStyle(Style.Builder().fromJson(if (night) nightStyle(json) else json)) { loaded ->
@@ -178,7 +211,8 @@ class NativeRoad(
         val path = frame.route
         start.update(style, path.take(2))
         rest.update(style, if (path.size > 2) path.subList(1,path.size) else emptyList())
-        val markers = frame.pins.filter { it.id != "car" }
+        light.update(frame.pins.firstOrNull { it.id == "light" })
+        val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
         if (markers != pins) {
             pins = markers
             val data = pins.map { pin ->
@@ -196,13 +230,16 @@ class NativeRoad(
         }
         driver = vehicle
         car.visibility = if (vehicle == null) View.INVISIBLE else View.VISIBLE
-        placeCar()
+        placeOverlays()
     }
 
-    // A native overlay follows the animated camera without a GeoJSON reparse
-    // on every display frame. In exploration mode use the real GPS projection.
-    private fun placeCar() {
+    // Reproject both overlays during camera movement. Only the vehicle
+    // follows the camera target, the signal stays at the stop line.
+    private fun placeOverlays() {
         val road = map ?: return
+        light.pin?.point?.let {
+            light.place(road.projection.toScreenLocation(LatLng(it.lat, it.lon)))
+        }
         val pin = driver ?: return
         val current = road.cameraPosition
         val point = if (camera?.target == pin.point) current.target else null

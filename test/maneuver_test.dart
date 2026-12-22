@@ -212,6 +212,7 @@ void main() {
     d.now = d.now.add(const Duration(seconds: 10));
     await render(tester, const Size(750, 320));
     expect(find.text('95 m · Daten zu alt'), findsOneWidget);
+    expect(find.textContaining('Daten zu alt'), findsOneWidget);
     expect(find.text('30 km/h'), findsOneWidget);
     expect(find.textContaining('Vergleich ·'), findsOneWidget);
     expect(find.text('≈ 24–28 km/h'), findsNothing);

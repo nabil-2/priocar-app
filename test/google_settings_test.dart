@@ -71,6 +71,35 @@ void main() {
   }
 
   testWidgets(
+    'large text on a narrow phone preserves all Google consent steps',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 570);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(theme: driveTheme(), home: SettingsPage(d)),
+      );
+      await tap(tester, find.text('Google Maps in PrioCar'));
+      await tester.enterText(find.byType(TextField), sample);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await tap(tester, find.byType(Checkbox));
+      await tap(tester, find.text('Prüfen und aktivieren'));
+      expect(calls, ['activate with new key']);
+      await tap(tester, find.text('Schlüssel löschen'));
+      await tap(tester, find.text('Abbrechen'));
+      expect(d.googleSaved, isTrue);
+      await close(tester);
+    },
+  );
+
+  testWidgets(
     'activation requires consent and validates masked input locally',
     (tester) async {
       await open(tester);

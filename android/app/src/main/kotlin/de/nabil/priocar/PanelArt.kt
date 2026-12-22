@@ -118,9 +118,9 @@ data class PanelFrame(
 
 /** Device-pixel rendering at the requested aspect ratio, without scaled bitmap icons. */
 object PanelArt {
-    private val background = 0xff0c1a21.toInt()
-    private val line = 0xff334b54.toInt()
-    private val muted = 0xffbecfd5.toInt()
+    private val background = 0xff10151d.toInt()
+    private val line = 0xff38475b.toInt()
+    private val muted = 0xffbbc8d8.toInt()
     private val green = 0xff6af0bd.toInt()
     private val red = 0xffff827d.toInt()
     private val amber = 0xffffc363.toInt()

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">PrioCar</string>
+    <color name="brand_background">#10151D</color>
+</resources>

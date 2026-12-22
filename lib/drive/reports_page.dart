@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'design.dart';
 import 'lanes.dart';
 import 'reports.dart';
 import 'signals.dart';
@@ -140,147 +141,190 @@ class _ReportsPageState extends State<ReportsPage> {
           final ready = parked() && current?.departure == null;
           final manual = reports.manualSeconds;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             children: [
-              if (current != null)
-                _Card('Laufende Fahrt', [
-                  Text(
-                    current.departure == null
-                        ? 'Die Zeitmessung beginnt beim Losfahren.'
-                        : 'An der Standardroute erkennt PrioCar die Ankunft bei einem Halt am Ziel. Bei freier Fahrt oder externer Navigation bitte im Stand abschließen.',
-                  ),
-                  FilledButton.tonal(
-                    onPressed: parked() ? () => _finish(context) : null,
-                    child: const Text('Rückblick abschließen'),
-                  ),
-                ]),
-              if (last != null) ...[
-                _Card('Letzte Fahrt', [
-                  Text(
-                    _duration(last.elapsed),
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  if (!last.comparable)
-                    Text(
-                      last.detour
-                          ? 'Route geändert · kein Zeitvergleich'
-                          : last.extraStop
-                          ? 'Längerer Halt · kein Zeitvergleich'
-                          : last.interrupted
-                          ? 'Messung unterbrochen · kein Zeitvergleich'
-                          : 'Ankunft unbestätigt · kein Zeitvergleich',
-                    )
-                  else ...[
-                    if (last.baseline case final seconds?)
+              if (current != null) ...[
+                const SectionLabel('Laufende Fahrt'),
+                GroupPanel(
+                  children: [
+                    _Block([
                       Text(
-                        'OSRM bei Abfahrt · ${_duration(seconds)}\n${_difference(seconds, last.elapsed)}',
+                        current.departure == null
+                            ? 'Die Zeitmessung beginnt beim Losfahren.'
+                            : current.route != null
+                            ? 'Auf der Standardroute endet die Messung beim Halt am Ziel.'
+                            : 'Beende die Messung im Stand, sobald du am Ziel bist.',
                       ),
-                    if (last.google case final seconds?) ...[
-                      const Text(
-                        'Google Maps',
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.normal,
+                      FilledButton.tonal(
+                        onPressed: parked() ? () => _finish(context) : null,
+                        child: const Text(
+                          'Rückblick abschließen',
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                      Text(
-                        'Schätzung bei Abfahrt${last.manual ? " (eingetragen)" : ""} · ${_duration(seconds)}\n${_difference(seconds, last.elapsed)}',
-                      ),
-                      const Text('Google Maps kann einen anderen Weg wählen.'),
-                    ],
-                    if (last.google == null)
-                      const Text('Keine Google-Schätzung bei Abfahrt.'),
-                    if (last.comparison case final c?)
-                      Text(
-                        'Ohne Hinweise · ${c.count} ähnliche Fahrten\nMedian ${_duration(c.median)} · mittlere Hälfte ${_duration(c.low)} bis ${_duration(c.high)}\n${_difference(c.median, last.elapsed)}',
-                      )
-                    else if (reports.comparisons)
-                      const Text('Noch keine Vergleichsbasis'),
-                    const Text(
-                      'Ein Zeitunterschied allein belegt keine Ersparnis durch PrioCar.',
+                    ]),
+                  ],
+                ),
+              ],
+              if (last != null) ...[
+                const SectionLabel('Letzte Fahrt'),
+                GroupPanel(
+                  children: [
+                    _Block([
+                      _Metric('Gemessene Fahrzeit', _duration(last.elapsed)),
+                      if (!last.comparable)
+                        _Note(
+                          last.detour
+                              ? 'Route geändert · kein Zeitvergleich'
+                              : last.extraStop
+                              ? 'Längerer Halt · kein Zeitvergleich'
+                              : last.interrupted
+                              ? 'Messung unterbrochen · kein Zeitvergleich'
+                              : 'Ankunft unbestätigt · kein Zeitvergleich',
+                        )
+                      else ...[
+                        if (last.baseline case final seconds?)
+                          _Comparison(
+                            'OSRM bei Abfahrt',
+                            seconds,
+                            last.elapsed,
+                          ),
+                        if (last.google case final seconds?)
+                          _Comparison(
+                            'Google Maps',
+                            seconds,
+                            last.elapsed,
+                            manual: last.manual,
+                          )
+                        else
+                          const _Note('Keine Google-Schätzung bei Abfahrt.'),
+                        if (last.comparison case final c?) ...[
+                          _Comparison(
+                            'Median ohne Hinweise · ${c.count} Fahrten',
+                            c.median,
+                            last.elapsed,
+                          ),
+                          _Note(
+                            'Mittlere Hälfte der Fahrzeiten zwischen ${_duration(c.low)} und ${_duration(c.high)}.',
+                          ),
+                        ] else if (reports.comparisons)
+                          const _Note('Noch keine vergleichbaren Fahrten.'),
+                        if (last.google != null ||
+                            last.baseline != null ||
+                            last.comparison != null)
+                          const _Note(
+                            'Zeitunterschiede belegen keine Ersparnis durch PrioCar.',
+                          ),
+                      ],
+                    ]),
+                    const Divider(),
+                    ..._results(last),
+                    const Divider(),
+                    TextButton(
+                      onPressed: reports.clearReport,
+                      child: const Text('Rückblick verwerfen'),
                     ),
                   ],
-                ]),
-                _Card('Ampelprognosen', [
-                  ..._results(context, last),
-                  TextButton(
-                    onPressed: reports.clearReport,
-                    child: const Text('Rückblick verwerfen'),
-                  ),
-                ]),
-              ] else if (current == null)
-                const _Card('Noch keine Fahrt', [
-                  Text(
-                    'Der Rückblick beginnt bei Bewegung mit genauer GPS-Position, auch ohne Ziel. Das Hamburg-Beispiel zählt nicht.',
-                  ),
-                ]),
-              const Text(
-                'Nur der letzte Rückblick bleibt im Arbeitsspeicher. Er verschwindet beim Beenden des App-Prozesses.',
+                ),
+              ] else if (current == null) ...[
+                const SectionLabel('Noch keine Fahrt'),
+                const GroupPanel(
+                  children: [
+                    _Block([
+                      Text(
+                        'Fahre mit gutem GPS-Empfang los. PrioCar misst auch ohne Ziel. Das Hamburg-Beispiel zählt nicht.',
+                      ),
+                    ]),
+                  ],
+                ),
+              ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: _Note(
+                  'Nur der letzte Rückblick bleibt im Arbeitsspeicher, bis die App beendet wird.',
+                ),
               ),
-              _Card('Vor der Abfahrt', [
-                ?widget.routesComparison,
-                const Text(
-                  'Google Maps gibt bei externer Navigation keine Dauer zurück. Du kannst sie einmalig für die nächste Fahrt eintragen.',
-                ),
-                OutlinedButton(
-                  onPressed:
-                      ready && (current?.google == null || current!.manual)
-                      ? () => _manual(context)
-                      : null,
-                  child: Text(
-                    manual == null
-                        ? 'Google-Fahrzeit eintragen'
-                        : 'Google · ${_duration(manual)} ändern',
-                  ),
-                ),
-                if (!ready)
-                  const Text('Nur im Stand vor dem Losfahren einstellbar.'),
-              ]),
-              _Card('Eigene Vergleichsfahrten', [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fahrtzeiten lokal speichern'),
-                  subtitle: const Text(
-                    'Für Standardrouten speichert PrioCar bis zu 240 Fahrten für höchstens 180 Tage. Gespeichert werden Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, OSRM-Schätzung und ob die Ampelhinweise aktiv waren.',
-                  ),
-                  value: reports.comparisons,
-                  onChanged: reports.setComparisons,
-                ),
-                if (reports.comparisons) ...[
-                  const Text(
-                    'Verkehr vor der Abfahrt wählen. Ohne Auswahl wird diese Fahrt nicht gespeichert.',
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final t in TrafficLoad.values)
-                        ChoiceChip(
-                          label: Text(t.label),
-                          selected: reports.traffic == t,
-                          onSelected: ready
-                              ? (on) => reports.setTraffic(on ? t : null)
-                              : null,
+              const SectionLabel('Vor der Abfahrt'),
+              GroupPanel(
+                children: [
+                  _Block([
+                    if (current?.google == null || current!.manual) ...[
+                      const _Note(
+                        'Bei externer Navigation kannst du die Google-Schätzung einmalig selbst eintragen.',
+                      ),
+                      OutlinedButton(
+                        onPressed: ready ? () => _manual(context) : null,
+                        child: Text(
+                          manual == null
+                              ? 'Google-Fahrzeit eintragen'
+                              : 'Google · ${_duration(manual)} ändern',
+                          textAlign: TextAlign.center,
                         ),
-                    ],
-                  ),
-                  const Text(
-                    'Zum Vergleichen die Ampelhinweise bei einigen Fahrten ausschalten. Ab drei ähnlichen Fahrten ohne Hinweise erscheint ein Vergleich für dieselbe Strecke bei ähnlicher Tageszeit und Verkehrslage.',
-                  ),
+                      ),
+                      if (!ready)
+                        const _Note(
+                          'Nur im Stand vor dem Losfahren einstellbar.',
+                        ),
+                    ] else
+                      const Text(
+                        'Google-Schätzung übernommen. Der Weg kann abweichen.',
+                      ),
+                    ?widget.routesComparison,
+                  ]),
                 ],
-                if (reports.failed)
-                  const Text(
-                    'Speichern oder Laden fehlgeschlagen. Bitte erneut versuchen.',
+              ),
+              const SectionLabel('Eigene Vergleichsfahrten'),
+              GroupPanel(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Fahrtzeiten lokal speichern'),
+                    value: reports.comparisons,
+                    onChanged: reports.setComparisons,
                   ),
-                if (reports.comparisonCount > 0 || reports.failed)
-                  TextButton(
-                    onPressed: () => _clear(context),
-                    child: Text(
-                      'Vergleichsfahrten löschen (${reports.comparisonCount})',
+                  _Block([
+                    const _Note(
+                      'Bis zu 240 Fahrten auf Standardrouten für höchstens 180 Tage. PrioCar merkt sich Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, OSRM-Schätzung und ob Ampelhinweise aktiv waren.',
                     ),
-                  ),
-              ]),
+                    if (reports.comparisons) ...[
+                      const Text('Verkehr bei Abfahrt', style: _heading),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final t in TrafficLoad.values)
+                            ChoiceChip(
+                              label: Text(t.label),
+                              selected: reports.traffic == t,
+                              onSelected: ready
+                                  ? (on) => reports.setTraffic(on ? t : null)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                      const _Note(
+                        'Ohne Auswahl vor der Abfahrt wird die Fahrt nicht gespeichert.',
+                      ),
+                    ],
+                    if (reports.failed)
+                      const _Note(
+                        'Speichern oder Laden fehlgeschlagen. Bitte erneut versuchen.',
+                        error: true,
+                      ),
+                  ], top: 0),
+                  const _Details('Wann erscheint ein Vergleich?', [
+                    _Note(
+                      'Fahre dieselbe Strecke mindestens dreimal ohne Ampelhinweise. Aktiviere sie für die Vergleichsfahrt. Tageszeit und Verkehrslage müssen ähnlich sein.',
+                    ),
+                  ]),
+                  if (reports.comparisonCount > 0 || reports.failed)
+                    TextButton(
+                      onPressed: () => _clear(context),
+                      child: Text(
+                        'Vergleichsfahrten löschen (${reports.comparisonCount})',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                ],
+              ),
             ],
           );
         },
@@ -288,71 +332,193 @@ class _ReportsPageState extends State<ReportsPage> {
     ),
   );
 
-  Iterable<Widget> _results(BuildContext context, TripReport trip) sync* {
+  Iterable<Widget> _results(TripReport trip) sync* {
     final checks = trip.checks;
     final paired = checks.where((c) => c.error != null).toList()
       ..sort((a, b) => b.error!.abs().compareTo(a.error!.abs()));
     final missing = checks.where((c) => c.actual == null).length;
     final noForecast = checks.length - paired.length - missing;
+    final known = trip.greenHits + trip.outsideGreen;
+    final details = <Widget>[];
     if (paired.isNotEmpty) {
       final hits = paired.where((c) => c.error!.abs() <= 4).length;
       final mean =
           paired.fold<double>(0, (n, c) => n + c.error!.abs()) / paired.length;
-      yield Text(
-        '$hits von ${paired.length} auf 4 s genau',
-        style: Theme.of(context).textTheme.titleLarge,
-      );
-      yield Text(
-        'Mittlere Abweichung ${mean.toStringAsFixed(1).replaceFirst(".", ",")} s',
-      );
+      yield _Block([
+        const Text('Ampelprognosen', style: _heading),
+        Wrap(
+          spacing: 24,
+          runSpacing: 12,
+          children: [
+            _Metric('auf 4 s genau', '$hits von ${paired.length}'),
+            _Metric('Ø Abweichung', _seconds(mean)),
+          ],
+        ),
+        LinearProgressIndicator(
+          value: hits / paired.length,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(4),
+          backgroundColor: raisedSurface,
+          color: accent,
+          semanticsLabel: 'Anteil der auf 4 s genauen Prognosen',
+        ),
+      ]);
       for (final phase in [Phase.green, Phase.amber, Phase.red]) {
         final part = paired.where((c) => c.target == phase);
         if (part.isEmpty) continue;
         final correct = part.where((c) => c.error!.abs() <= 4).length;
-        yield Text(
-          '${_label(phase)} · $correct von ${part.length} auf 4 s genau',
+        details.add(
+          Text('${_label(phase)} · $correct von ${part.length} auf 4 s genau'),
         );
       }
       final worst = paired.first;
       if (worst.error!.abs() > 4) {
-        yield Text(
-          '${worst.name}\n${worst.target.de} kam ${worst.error!.abs().round()} s ${worst.error! > 0 ? "später" : "früher"}.',
+        details.add(
+          Text(
+            'Größte Abweichung bei ${worst.name}\n${worst.target.de} kam ${worst.error!.abs().round()} s ${worst.error! > 0 ? "später" : "früher"}.',
+          ),
         );
       }
-      yield const Text(
-        'Pro Wechsel zählt höchstens eine Schätzung je Vorlauf bis 10 s, bis 30 s und darüber.',
+      details.add(
+        const _Note(
+          'Pro Wechsel zählt höchstens eine Schätzung je Vorlauf bis 10 s, über 10 bis 30 s und über 30 s.',
+        ),
       );
     } else {
-      yield const Text('Keine bestätigten Prognosen.');
+      yield const _Block([
+        Text('Ampelprognosen', style: _heading),
+        _Note('Keine bestätigten Prognosen.'),
+      ]);
     }
-    yield Text('$noForecast ohne Prognose · $missing ohne spätere Bestätigung');
-    final known = trip.greenHits + trip.outsideGreen;
-    if (known + trip.unknownArrival > 0) {
-      yield Text(
-        'Ankunft bei gleichem Tempo · ${trip.greenHits} von $known im gemeldeten Grün · ${trip.unknownArrival} offen. Dies bewertet die Rechnung, nicht die tatsächliche Überfahrt.',
+    if (checks.isNotEmpty) {
+      details.add(
+        _Note('$noForecast ohne Prognose · $missing ohne spätere Bestätigung'),
       );
     }
+    if (known + trip.unknownArrival > 0) {
+      details.add(
+        Text(
+          'Berechnete Ankunft bei gleichem Tempo\n${trip.greenHits} von $known im gemeldeten Grün · ${trip.unknownArrival} offen. Die tatsächliche Überfahrt wird hier nicht bewertet.',
+        ),
+      );
+    }
+    if (details.isNotEmpty) yield _Details('Prognosen im Detail', details);
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card(this.title, this.children);
+const _heading = TextStyle(fontWeight: FontWeight.w600, fontSize: 16);
+
+String _seconds(double s) => '${s.toStringAsFixed(1).replaceFirst(".", ",")} s';
+
+class _Comparison extends StatelessWidget {
+  const _Comparison(this.source, this.seconds, this.elapsed, {this.manual});
+  final String source;
+  final num seconds;
+  final int elapsed;
+  final bool? manual;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Divider(),
+      const SizedBox(height: 12),
+      if (manual != null) ...[
+        Text(
+          source,
+          maxLines: 1,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.normal,
+          ),
+        ),
+        _Note(manual! ? 'Bei Abfahrt eingetragen' : 'Schätzung bei Abfahrt'),
+      ] else
+        _Note(source),
+      const SizedBox(height: 4),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        children: [
+          Text(_duration(seconds), style: _heading),
+          Text(_difference(seconds, elapsed), style: _heading),
+        ],
+      ),
+      if (manual != null)
+        const _Note('Google Maps kann einen anderen Weg wählen.'),
+    ],
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric(this.label, this.value);
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        value,
+        style: const TextStyle(
+          fontSize: 23,
+          letterSpacing: -.4,
+          color: accent,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      _Note(label),
+    ],
+  );
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text, {this.error = false});
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      color: error ? signalRed : muted,
+      fontSize: 14,
+      height: 1.4,
+    ),
+  );
+}
+
+class _Block extends StatelessWidget {
+  const _Block(this.children, {this.top = 16});
+  final List<Widget> children;
+  final double top;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(16, top, 16, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          children[i],
+        ],
+      ],
+    ),
+  );
+}
+
+class _Details extends StatelessWidget {
+  const _Details(this.title, this.children);
   final String title;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.symmetric(vertical: 8),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          for (final child in children)
-            Padding(padding: const EdgeInsets.only(top: 10), child: child),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => ExpansionTile(
+    key: PageStorageKey(title),
+    title: Text(title),
+    shape: const Border(top: BorderSide(color: hairline)),
+    collapsedShape: const Border(top: BorderSide(color: hairline)),
+    children: [_Block(children, top: 0)],
   );
 }
 

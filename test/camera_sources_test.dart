@@ -217,6 +217,38 @@ void main() {
   });
 
   testWidgets(
+    'camera source disclosures stay reachable without opting in at large text size',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 570);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final d = _Drive();
+      addTearDown(d.dispose);
+      await tester.pumpWidget(
+        MaterialApp(theme: driveTheme(), home: SettingsPage(d)),
+      );
+      final toggle = find.text('Blitzer auf der Karte');
+      await tester.scrollUntilVisible(toggle, 150);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Installationskennung'), findsOneWidget);
+      expect(find.textContaining('§ 23 Abs. 1c'), findsOneWidget);
+      final last = find.text('Mit Blitzer.de Dash koppeln');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(d.warnings, isFalse);
+      expect(calls, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'only choosing the direct button starts the updater and switching off stops it',
     (tester) async {
       final d = _Drive();

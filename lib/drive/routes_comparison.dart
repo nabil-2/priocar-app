@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng, Distance;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'design.dart';
 import 'drive.dart';
 import 'reports.dart';
 
@@ -119,11 +120,20 @@ class _RoutesComparisonState extends State<RoutesComparison> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Google erhält den genauen Standort und die Zielkoordinaten für eine Fahrzeit mit Verkehrsdaten. Die Routes API erfordert aktivierte Abrechnung. Diese einzelne Anfrage kann Kosten verursachen.',
+                        'Google erhält deinen genauen Standort und die Zielkoordinaten, um die Fahrzeit mit Verkehr zu schätzen.',
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Google Maps kann einen anderen Weg wählen. Die Schätzung bleibt nur im Arbeitsspeicher für diesen Rückblick. Es gibt keine automatischen Folgeabfragen.',
+                        'Diese Anfrage kann Kosten verursachen. Die Routes API benötigt eine aktive Abrechnung.',
+                        style: TextStyle(
+                          color: gold,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Google Maps kann einen anderen Weg wählen. Die Schätzung bleibt nur für diesen Rückblick im Arbeitsspeicher. Es folgen keine automatischen Anfragen.',
+                        style: TextStyle(color: muted),
                       ),
                       TextButton(
                         onPressed: () async {
@@ -264,8 +274,6 @@ class _RoutesComparisonState extends State<RoutesComparison> {
   Widget build(BuildContext context) {
     final trip = d.reports.current;
     final ready = _ready(d, trip);
-    final obtained =
-        trip?.route != null && trip!.google != null && !trip.manual;
     if (!ready && !_saved && _notice == null && !_busy) {
       return const SizedBox.shrink();
     }
@@ -273,7 +281,15 @@ class _RoutesComparisonState extends State<RoutesComparison> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (ready || _busy)
+        if (ready || _busy) ...[
+          const Divider(height: 24),
+          Text(
+            _saved
+                ? 'Einmaliger, eventuell kostenpflichtiger Abruf über Google Maps.'
+                : 'Für eine Fahrzeit mit Verkehr brauchst du einen eigenen Google Routes-API-Schlüssel.',
+            style: const TextStyle(color: muted),
+          ),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : _select,
             icon: const Icon(Icons.traffic_outlined),
@@ -283,13 +299,18 @@ class _RoutesComparisonState extends State<RoutesComparison> {
                   : _saved
                   ? 'Google-Fahrzeit mit Verkehr'
                   : 'Routes API einrichten',
+              textAlign: TextAlign.center,
             ),
           ),
-        if (obtained)
-          const Text(
-            'Google-Schätzung für diese Fahrt übernommen. Der Weg kann abweichen.',
+        ],
+        if (_notice case final text?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(text, style: const TextStyle(color: muted)),
+            ),
           ),
-        if (_notice case final text?) Text(text),
         if (_saved)
           TextButton(
             onPressed: !_busy && d.parked ? _delete : null,

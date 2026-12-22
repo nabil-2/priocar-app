@@ -56,7 +56,7 @@ internal class TripNotice(private val service: TripService) {
 
     private fun base() = Notification.Builder(service, CHANNEL)
         .setSmallIcon(R.drawable.panel_symbol)
-        .setColor(0xff14816b.toInt())
+        .setColor(0xff2c64b1.toInt())
         .setOngoing(true)
         .setShowWhen(false)
         .setLocalOnly(true)

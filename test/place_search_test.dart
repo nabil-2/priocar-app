@@ -51,6 +51,7 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: driveTheme(),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -68,6 +69,36 @@ void main() {
     );
     await tap(tester, find.text('Open'));
   }
+
+  testWidgets(
+    'empty search shows compact tips and discloses sharing on demand',
+    (tester) async {
+      initialize();
+      await open(tester);
+      final tips = find.text('Aus Google Maps übernehmen');
+      expect(tips, findsOneWidget);
+      expect(find.textContaining('gedrückt halten'), findsOneWidget);
+      expect(find.textContaining('an Photon'), findsNothing);
+      expect(find.text(credits), findsNothing);
+      await tap(tester, tips);
+      expect(find.textContaining('„Teilen“ → „PrioCar“'), findsOneWidget);
+      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.text(credits), findsOneWidget);
+      await tap(tester, tips);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.text(credits), findsOneWidget);
+      expect(service.requests, isEmpty);
+      await tester.enterText(find.byType(TextField), 'Büro');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Suchen'));
+      expect(find.text('Suchergebnisse'), findsOneWidget);
+      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.text(credits), findsOneWidget);
+      expect(service.requests, ['Büro']);
+    },
+  );
 
   testWidgets(
     'shortcuts, frequent, saved and recent stay unique and type locally',
@@ -110,6 +141,39 @@ void main() {
     },
   );
 
+  testWidgets('replacing home explains what is removed before saving', (
+    tester,
+  ) async {
+    initialize();
+    const entrance = (point: LatLng(53.6005, 9.95), preferred: true);
+    await library.save(_flat, tag: PlaceTag.home, entrance: entrance);
+    await library.configureCommute(library.saved.single, CommuteMode.maps);
+    await library.record(_office);
+    await open(tester);
+    final warning = find.textContaining(
+      'Die bisherige Einfahrt wird gelöscht.',
+    );
+    Future<void> replaceHome() async {
+      await tap(tester, find.byTooltip('Ort speichern'));
+      expect(warning, findsNothing);
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Zuhause'));
+      expect(warning, findsOneWidget);
+      expect(find.textContaining('„Nach Hause“'), findsOneWidget);
+    }
+
+    await replaceHome();
+    await tap(tester, find.byTooltip('Abbrechen'));
+    expect(library.tagged(PlaceTag.home)?.entrance, entrance);
+    expect(library.tagged(PlaceTag.home)?.commute, CommuteMode.maps);
+    await replaceHome();
+    await tap(tester, find.text('Speichern'));
+    expect(library.tagged(PlaceTag.home)?.original.point, _office.point);
+    final old = library.find(_flat)!;
+    expect(old.saved, isTrue);
+    expect(old.entrance, isNull);
+    expect(old.commute, isNull);
+  });
+
   testWidgets(
     'save a result, rename it and set work without routing or searching twice',
     (tester) async {
@@ -147,8 +211,12 @@ void main() {
       await open(tester);
       await tap(tester, find.text('Zuhause'));
       expect(find.text('Zuhause festlegen'), findsOneWidget);
+      expect(find.text('Aus Google Maps übernehmen'), findsNothing);
+      expect(find.textContaining('Koordinaten oder Maps-Link'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '53.6, 9.95');
       await tester.pumpAndSettle();
+      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.text(credits), findsOneWidget);
       await tap(tester, find.byTooltip('Suchen'));
       expect(find.byType(LinearProgressIndicator), findsNothing);
       await tap(tester, find.text('Speichern'));
@@ -270,4 +338,69 @@ void main() {
       expect(service.requests, isEmpty);
     },
   );
+
+  testWidgets('empty places and paused history are distinct', (tester) async {
+    initialize();
+    await open(tester);
+    await tap(tester, find.text('Alle Orte & Verlauf'));
+    expect(find.text('Noch keine gespeicherten Orte'), findsOneWidget);
+    await tap(tester, find.text('Verlauf'));
+    expect(find.text('Noch keine Ziele im Verlauf.'), findsOneWidget);
+    await tap(tester, find.text('Zielverlauf'));
+    expect(find.textContaining('Aktiviere den Verlauf'), findsOneWidget);
+    expect(find.text('Verlauf löschen'), findsNothing);
+    expect(service.requests, isEmpty);
+  });
+
+  testWidgets('large print keeps history actions distinct and reachable', (
+    tester,
+  ) async {
+    initialize();
+    await tester.binding.setSurfaceSize(const Size(318, 550));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      return tester.binding.setSurfaceSize(null);
+    });
+    await library.record(_office);
+    await open(tester);
+    expect(
+      tester.getTopLeft(find.text('Arbeit')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Zuhause')).dy),
+    );
+    await tap(tester, find.text('Alle Orte & Verlauf'));
+    await tap(tester, find.text('Verlauf'));
+    await tester.scrollUntilVisible(
+      find.byTooltip('Ort speichern'),
+      180,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('history')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tap(tester, find.byTooltip('Ort speichern'));
+    await tap(tester, find.text('Speichern'));
+    expect(library.saved.single.original.point, _office.point);
+    await tap(tester, find.byTooltip('Aus Verlauf löschen'));
+    await tap(tester, find.text('Abbrechen'));
+    expect(library.recent.single.original.point, _office.point);
+    expect(tester.takeException(), isNull);
+    expect(service.requests, isEmpty);
+  });
+
+  testWidgets('local nickname selects a result without online submission', (
+    tester,
+  ) async {
+    initialize();
+    await library.save(_office, label: 'Mein Kontor', tag: PlaceTag.work);
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'kontor');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('an Photon'), findsOneWidget);
+    expect(find.text('Auf diesem Gerät'), findsOneWidget);
+    await tap(tester, find.text('Mein Kontor'));
+    expect(selected?.point, _office.point);
+    expect(selected?.name, 'Mein Kontor');
+    expect(service.requests, isEmpty);
+  });
 }

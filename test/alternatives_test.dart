@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/alternatives_page.dart';
+import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/places.dart';
@@ -141,6 +142,36 @@ void main() {
       );
     },
   );
+  testWidgets(
+    'large text preserves selection and preview without starting navigation',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final service = TestService(), d = TestDrive(service);
+      addTearDown(d.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: AlternativesPage(d, start, target),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Route 1 starten'), findsOneWidget);
+      final alt = find.text('Route 2');
+      await tester.scrollUntilVisible(alt, 140);
+      await tester.pumpAndSettle();
+      await tester.tap(alt);
+      await tester.pumpAndSettle();
+      expect(find.text('Route 2 starten'), findsOneWidget);
+      expect(d.destination, isNull);
+      expect(service.requests, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'small-screen picker starts the selected geometry once and rejects a moved origin',
     (tester) async {

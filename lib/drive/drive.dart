@@ -1232,10 +1232,10 @@ class Drive extends ChangeNotifier {
     working = false;
   }
 
+  bool get readyForRoute => _active && !_disposed && _canMatch;
+
   bool get canCompare =>
-      _active &&
-      !_disposed &&
-      _canMatch &&
+      readyForRoute &&
       visible &&
       (demo || _speedKnown) &&
       parked &&
@@ -1277,7 +1277,7 @@ class Drive extends ChangeNotifier {
     bool countStart = true,
     DriveRoute? chosen,
   }) async {
-    if (_disposed || !_active || !_canMatch) {
+    if (!readyForRoute) {
       return 'Zuerst Standort aktivieren';
     }
     if (_googleGuidance) return 'Google-Navigation zuerst beenden.';

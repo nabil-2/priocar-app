@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/reports.dart';
 import 'package:priobike/drive/reports_page.dart';
@@ -350,6 +351,54 @@ void main() {
       final fresh = create();
       await fresh.ready;
       expect(fresh.comparisonCount, 0);
+    },
+  );
+
+  testWidgets(
+    'large text keeps summary, detail and retention controls accessible',
+    (tester) async {
+      final r = TripReports.memory(clock: () => at(20));
+      await r.ready;
+      r.start(day, route: route(), googleSeconds: 30, baselineSeconds: 25);
+      r.observe(day, accuracy: 3, kmh: 12);
+      r.current!.checks.addAll([
+        SignalCheck('Am Hafen', Phase.green, 0, at(2), at(4)),
+        SignalCheck('Baumwall', Phase.red, 1, at(10), at(18)),
+      ]);
+      r.observe(at(20), accuracy: 3);
+      r.finish(at(20), arrived: true);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: ReportsPage(r, parked: () => true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Google Maps'), findsOneWidget);
+      expect(find.text('1 von 2'), findsOneWidget);
+      expect(find.text('5,0 s'), findsOneWidget);
+      expect(find.textContaining('Baumwall'), findsNothing);
+      final details = find.text('Prognosen im Detail');
+      await tester.ensureVisible(details);
+      await tester.pumpAndSettle();
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Baumwall'), findsOneWidget);
+      final storage = find.text('Fahrtzeiten lokal speichern');
+      await tester.scrollUntilVisible(storage, 180);
+      await tester.pumpAndSettle();
+      expect(r.comparisons, isFalse);
+      expect(find.textContaining('180 Tage'), findsOneWidget);
+      await tester.tap(storage);
+      await tester.pumpAndSettle();
+      expect(r.comparisons, isTrue);
+      expect(find.text('Verkehr bei Abfahrt'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

@@ -1,0 +1,334 @@
+import 'package:flutter/material.dart';
+
+import 'drive.dart';
+import 'map.dart';
+import 'route.dart';
+import 'sheets.dart';
+
+/// The title belongs to the preview. Keep this control a clear search action
+/// even after a destination has been selected.
+class MapSearch extends StatelessWidget {
+  const MapSearch({
+    required this.onSearch,
+    required this.onSettings,
+    required this.hasSelection,
+    required this.floating,
+    super.key,
+  });
+  final VoidCallback onSearch, onSettings;
+  final bool hasSelection, floating;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: floating ? ink : surface,
+    elevation: floating ? 5 : 0,
+    shadowColor: const Color(0x75061224),
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: onSearch,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 17, right: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.search_rounded,
+                      size: 25,
+                      color: primaryText,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        hasSelection ? 'Anderes Ziel' : 'Ziel suchen',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Center(
+          child: SizedBox(
+            height: 24,
+            child: VerticalDivider(width: 1, color: Color(0xff3e4b5c)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: IconButton(
+            color: primaryText,
+            icon: const Icon(Icons.tune_rounded),
+            tooltip: 'Fahrt & Daten',
+            onPressed: onSettings,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class LocationPrompt extends StatelessWidget {
+  const LocationPrompt(
+    this.drive, {
+    required this.onGps,
+    this.compact = false,
+    super.key,
+  });
+  final Drive drive;
+  final VoidCallback onGps;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = drive;
+    final settings = d.needsSettings || d.needsService;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!compact) ...[
+          Row(
+            children: [
+              const Icon(Icons.navigation_rounded, color: accent, size: 27),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  d.location == 'Standort aktivieren' ? 'PrioCar' : d.location,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            d.needsService
+                ? 'Aktiviere den Standortdienst deines Handys.'
+                : 'Für Ampelhinweise und Routen braucht PrioCar deinen genauen Standort.',
+            style: const TextStyle(color: muted, fontSize: 15, height: 1.35),
+          ),
+          const SizedBox(height: 18),
+        ] else ...[
+          Text(d.location, style: const TextStyle(color: muted)),
+          const SizedBox(height: 8),
+        ],
+        FilledButton.icon(
+          onPressed: onGps,
+          icon: Icon(
+            settings ? Icons.settings_outlined : Icons.my_location_rounded,
+            size: 20,
+          ),
+          label: Text(settings ? 'Einstellungen öffnen' : 'Standort verwenden'),
+        ),
+        if (!compact)
+          TextButton(
+            onPressed: d.example,
+            child: const Text('Hamburg ausprobieren'),
+          ),
+      ],
+    );
+  }
+}
+
+/// One place, one primary action. Keep the optional background service with
+/// the external Maps action so it cannot be mistaken for a route preference.
+class DestinationPanel extends StatefulWidget {
+  const DestinationPanel(
+    this.selection, {
+    required this.onDismiss,
+    required this.onSwitch,
+    required this.onStart,
+    required this.onCompare,
+    required this.onMaps,
+    required this.onGps,
+    super.key,
+  });
+  final PhoneDestination selection;
+  final VoidCallback onDismiss, onStart, onCompare, onMaps, onGps;
+  final ValueChanged<Place> onSwitch;
+
+  @override
+  State<DestinationPanel> createState() => _DestinationPanelState();
+}
+
+class _DestinationPanelState extends State<DestinationPanel> {
+  bool _mapsOptions = false;
+
+  Widget _start(BuildContext context) {
+    final selected = widget.selection;
+    final d = selected.drive;
+    final busy = d.working || selected.opening || d.googleBusy;
+    final label = d.demo
+        ? 'Beispielroute starten'
+        : d.googleMap
+        ? 'Google-Navigation starten'
+        : 'Route starten';
+    const alternatives = 'Routen vergleichen';
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
+    final start = FilledButton(
+      onPressed: busy ? null : widget.onStart,
+      style: FilledButton.styleFrom(padding: padding),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+    if (d.googleMap) return start;
+    final compare = OutlinedButton(
+      onPressed: !busy && d.canCompare ? widget.onCompare : null,
+      style: OutlinedButton.styleFrom(padding: padding),
+      child: const Text(alternatives, textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Measure with the device's actual font and nonlinear scaling. Never
+        // wrap only one label in an otherwise single-line action row.
+        int width(String text) =>
+            TextPainter.computeWidth(
+              text: TextSpan(
+                text: text,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            ).ceil() +
+            padding.horizontal.toInt() +
+            4;
+        final primary = width(label);
+        final secondary = width(alternatives);
+        if (box.maxWidth < primary + secondary + 10) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [start, const SizedBox(height: 8), compare],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: primary, child: start),
+            const SizedBox(width: 10),
+            Expanded(flex: secondary, child: compare),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selection = widget.selection;
+    final d = selection.drive;
+    final goal = selection.goal;
+    final title = d.places.displayName(goal);
+    final original = goal.originalName ?? goal.name;
+    final entry = d.places.find(goal);
+    final busy = d.working || selection.opening;
+    final hasEntrance = entry != null && entry.entrance != null;
+    final options = !d.demo && !d.tripActive;
+    final expanded = _mapsOptions;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (title != original || !hasEntrance)
+                    Text(
+                      title != original
+                          ? original
+                          : '${goal.point.latitude.toStringAsFixed(5)}, ${goal.point.longitude.toStringAsFixed(5)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 14),
+                    ),
+                ],
+              ),
+            ),
+            DestinationBookmark(d, goal),
+            IconButton(
+              onPressed: widget.onDismiss,
+              tooltip: 'Verwerfen',
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+        if (hasEntrance)
+          ArrivalChoice(entry, goal, busy ? null : widget.onSwitch),
+        const SizedBox(height: 12),
+        if (!d.located)
+          LocationPrompt(d, compact: true, onGps: widget.onGps)
+        else ...[
+          Text(
+            d.googleMap
+                ? 'Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
+                : 'Start und Ziel gehen an OSRM / FOSSGIS.',
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          _start(context),
+        ],
+        if (busy) const LinearProgressIndicator(),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton.icon(
+                onPressed: busy ? null : widget.onMaps,
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'In Google Maps starten',
+                      textAlign: TextAlign.center,
+                    ),
+                    if (options && selection.tripBeforeMaps && !expanded)
+                      const Text(
+                        'Mit Fahrtanzeige',
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (options) ...[
+              const SizedBox(height: 22, child: VerticalDivider(width: 1)),
+              IconButton(
+                tooltip: 'Optionen für Google Maps',
+                isSelected: expanded,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                selectedIcon: const Icon(Icons.keyboard_arrow_up_rounded),
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        _mapsOptions = !expanded;
+                      }),
+              ),
+            ],
+          ],
+        ),
+        if (options && expanded) TripBeforeMaps(selection),
+      ],
+    );
+  }
+}

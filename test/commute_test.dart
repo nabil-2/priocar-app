@@ -369,4 +369,54 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets(
+    'large print keeps provider choice, disclosure and cancellation reachable',
+    (tester) async {
+      setup();
+      await tester.binding.setSurfaceSize(const Size(318, 550));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(() {
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        return tester.binding.setSurfaceSize(null);
+      });
+      await drive.places.save(office, tag: PlaceTag.work);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => resolveCommute(
+                  context,
+                  drive,
+                  PlaceTag.work,
+                  current: () => true,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> tap(String text) async {
+        final item = find.text(text);
+        await tester.ensureVisible(item);
+        await tester.pumpAndSettle();
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Open');
+      expect(find.byType(RadioListTile<CommuteMode>), findsNWidgets(3));
+      await tap('Externe Google-Maps-App');
+      expect(find.textContaining('GPS bleibt aktiv'), findsOneWidget);
+      await tap('Fahrtanzeige vor Maps starten');
+      await tap('Abbrechen');
+      expect(drive.places.tagged(PlaceTag.work)!.commute, isNull);
+      expect(tester.takeException(), isNull);
+      expect(urls, isEmpty);
+      expect(pins, isEmpty);
+    },
+  );
 }

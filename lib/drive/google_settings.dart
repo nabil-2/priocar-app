@@ -98,6 +98,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Schlüssel vom Gerät löschen?'),
         content: const Text(
           'PrioCar wechselt zur Standardkarte. Der Schlüssel bleibt in Google Cloud gültig.',
@@ -125,53 +126,45 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
         listenable: d,
         builder: (context, _) => SingleChildScrollView(
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _googleStatus(d),
-                        style: const TextStyle(
-                          color: mint,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 17,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Google berechnet die Route und zeigt die Navigation direkt in PrioCar. Die Ortssuche bleibt bei Photon.',
-                    ),
-                    if (d.googleBusy)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: LinearProgressIndicator(),
-                      )
-                    else if (d.googleIssue case final issue?) ...[
-                      const SizedBox(height: 8),
-                      Text(issue, style: const TextStyle(color: gold)),
-                      if (issue == googleMessage('restart') ||
-                          issue == googleMessage('permission'))
-                        TextButton.icon(
-                          onPressed: Geolocator.openAppSettings,
-                          icon: const Icon(Icons.settings_outlined),
-                          label: const Text('Android-App-Infos öffnen'),
-                        ),
-                    ],
-                  ],
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _googleStatus(d),
+                  style: TextStyle(
+                    color: d.googleIssue == null ? accent : gold,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                  ),
                 ),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'Google berechnet die Route und zeigt die Navigation direkt in PrioCar. Die Ortssuche bleibt bei Photon.',
+              ),
+              if (d.googleBusy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: LinearProgressIndicator(),
+                )
+              else if (d.googleIssue case final issue?) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(issue, style: const TextStyle(color: gold)),
+                ),
+                if (issue == googleMessage('restart') ||
+                    issue == googleMessage('permission'))
+                  TextButton.icon(
+                    onPressed: Geolocator.openAppSettings,
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Android-App-Infos öffnen'),
+                  ),
+              ],
               if (_inRoute)
                 const Padding(
                   padding: EdgeInsets.only(top: 16),
@@ -202,9 +195,8 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                           ? 'Neuer API-Schlüssel'
                           : 'API-Schlüssel',
                       prefixIcon: const Icon(Icons.key_rounded),
-                      border: const OutlineInputBorder(),
                       errorText: _error,
-                      errorMaxLines: 3,
+                      errorMaxLines: 5,
                       suffixIcon: IconButton(
                         tooltip: 'Schlüssel einfügen',
                         onPressed: _locked ? null : _paste,
@@ -213,7 +205,15 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                     ),
                   )
                 else
-                  const Text('Der Schlüssel ist auf diesem Gerät gespeichert.'),
+                  const Row(
+                    children: [
+                      Icon(Icons.key_rounded, color: accent),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text('Schlüssel auf diesem Gerät gespeichert'),
+                      ),
+                    ],
+                  ),
                 if (d.googleSaved)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -224,22 +224,33 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Google erlaubt das Navigation SDK für Android nur für kommerzielle Anwendungen. Für die Navigation erhält Google den genauen Standort und das Ziel. Pro angefragtem Ziel können Kosten entstehen.',
+                const SectionLabel('Nutzung und Kosten'),
+                GroupPanel(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Text(
+                        'Google erlaubt das Navigation SDK für Android nur für kommerzielle Anwendungen. Google erhält den genauen Standort und das Ziel. Pro angefragtem Ziel können Kosten entstehen.',
+                      ),
+                    ),
+                    CheckboxListTile(
+                      value: _accepted,
+                      onChanged: _locked
+                          ? null
+                          : (v) => setState(() => _accepted = v == true),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
+                      title: const Text(
+                        'Ich bestätige die zulässige kommerzielle Nutzung und stimme der Datenübermittlung und möglichen Kosten zu.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                CheckboxListTile(
-                  value: _accepted,
-                  onChanged: _locked
-                      ? null
-                      : (v) => setState(() => _accepted = v == true),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Ich bestätige die zulässige kommerzielle Nutzung und stimme der Datenübermittlung und möglichen Kosten zu.',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ),
+                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _locked || !_accepted
                       ? null
@@ -250,11 +261,13 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                         : 'Prüfen und aktivieren',
                   ),
                 ),
-                if (d.googleEnabled)
+                if (d.googleEnabled) ...[
+                  const SizedBox(height: 8),
                   OutlinedButton(
                     onPressed: _locked ? null : () => _configure('disable'),
                     child: const Text('Deaktivieren und Schlüssel behalten'),
                   ),
+                ],
                 if (d.googleSaved || d.googleIssue == googleMessage('storage'))
                   TextButton(
                     onPressed: _locked ? null : _delete,
@@ -263,29 +276,42 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
               ],
               const SizedBox(height: 12),
               const Text(
-                'Die Standardkarte mit OSRM, das Hamburg-Beispiel und „In Google Maps starten“ in der separaten App funktionieren ohne eigenen Schlüssel.',
+                'Standardkarte mit OSRM, Hamburg-Beispiel und die separate Google-Maps-App funktionieren ohne eigenen Schlüssel.',
                 style: TextStyle(color: muted),
               ),
-              const SizedBox(height: 12),
-              const ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                title: Text('Schlüssel in Google Cloud einrichten'),
+              const SectionLabel('Einrichtung und Hilfe'),
+              const GroupPanel(
                 children: [
-                  Text(
-                    'Abrechnung und Navigation SDK for Android im Projekt aktivieren. Den Schlüssel auf dieses SDK und die Android-App beschränken.',
+                  ExpansionTile(
+                    shape: Border(),
+                    collapsedShape: Border(),
+                    childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    title: Text('Schlüssel in Google Cloud einrichten'),
+                    children: [
+                      Text(
+                        'Abrechnung und Navigation SDK for Android im Projekt aktivieren. Den Schlüssel auf dieses SDK und die Android-App beschränken.',
+                      ),
+                      SectionLabel('Android-Paket'),
+                      SelectableText('de.nabil.priocar'),
+                      SectionLabel('SHA-1 dieser Version'),
+                      SelectableText(
+                        'A9:ED:38:95:27:98:56:4F:EA:72:97:3F:AC:B2:50:A3:00:A4:94:29',
+                      ),
+                      _Link(
+                        'Anleitung von Google',
+                        '$_navigationDocs/get-api-key',
+                      ),
+                    ],
                   ),
-                  _Heading('Android-Paket'),
-                  SelectableText('de.nabil.priocar'),
-                  _Heading('SHA-1 dieser Version'),
-                  SelectableText(
-                    'A9:ED:38:95:27:98:56:4F:EA:72:97:3F:AC:B2:50:A3:00:A4:94:29',
-                  ),
-                  _Link('Anleitung von Google', '$_navigationDocs/get-api-key'),
                 ],
               ),
+              const SizedBox(height: 8),
               const _Link('Google-Richtlinien', '$_navigationDocs/policies'),
-              const _Link('Preise und Abrechnung', '$_navigationDocs/pricing'),
+              const _Link(
+                'Preise und Abrechnung',
+                '$_navigationDocs/usage-and-billing',
+              ),
               const _Link(
                 'Datenschutz bei Google',
                 'https://policies.google.com/privacy',

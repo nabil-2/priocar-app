@@ -18,7 +18,7 @@ internal object PhoneArtwork {
         val canvas = Canvas(image)
         val pen = Paint(Paint.ANTI_ALIAS_FLAG)
         pen.shader = LinearGradient(
-            20f, 530f, 780f, 220f, 0xff0a1c30.toInt(), 0xff146471.toInt(), Shader.TileMode.CLAMP
+            20f, 530f, 780f, 220f, 0xff10151d.toInt(), 0xff294c73.toInt(), Shader.TileMode.CLAMP
         )
         canvas.drawPaint(pen)
         pen.shader = null
@@ -33,14 +33,14 @@ internal object PhoneArtwork {
             pen.color = color
             canvas.drawPath(road, pen)
         }
-        stroke(162f, 0x2248e6d5)
-        stroke(128f, 0x885ae2cc.toInt())
-        stroke(121f, 0xff0b344b.toInt())
+        stroke(162f, 0x224899e6)
+        stroke(128f, 0x886eafff.toInt())
+        stroke(121f, 0xff182c47.toInt())
         pen.pathEffect = DashPathEffect(floatArrayOf(21f, 18f), 0f)
-        stroke(4f, 0xaa9cebe7.toInt())
+        stroke(4f, 0xaab5d9ff.toInt())
         pen.pathEffect = null
         pen.style = Paint.Style.FILL
-        pen.color = 0xff80ffde.toInt()
+        pen.color = 0xff91c5ff.toInt()
         canvas.translate(578f, 393f)
         canvas.rotate(-25f)
         canvas.drawPath(Path().apply {

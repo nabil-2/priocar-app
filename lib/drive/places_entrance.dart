@@ -46,7 +46,10 @@ class _EntranceEditor extends StatelessWidget {
       final enabled = !busy && drive.parked;
       return ExpansionTile(
         tilePadding: EdgeInsets.zero,
-        leading: const Icon(Icons.local_parking_rounded),
+        leading: const Icon(Icons.local_parking_rounded, color: accent),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        shape: const Border(),
+        collapsedShape: const Border(),
         title: Text(current == null ? 'Einfahrt merken' : 'Einfahrt'),
         subtitle: !drive.parked
             ? const Text('Im Stand bearbeiten')
@@ -59,28 +62,23 @@ class _EntranceEditor extends StatelessWidget {
                 ].join(' · '),
               ),
         children: [
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              TextButton.icon(
-                onPressed: enabled ? () => mark(context) : null,
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Auf Karte markieren'),
-              ),
-              if (drive.located && !drive.demo)
-                TextButton.icon(
-                  onPressed: enabled
-                      ? () {
-                          if (drive.located && !drive.demo) {
-                            select(context, drive.here);
-                          }
-                        }
-                      : null,
-                  icon: const Icon(Icons.my_location),
-                  label: const Text('Aktuellen Standort übernehmen'),
-                ),
-            ],
+          OutlinedButton.icon(
+            onPressed: enabled ? () => mark(context) : null,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            label: const Text('Auf Karte markieren'),
           ),
+          if (drive.located && !drive.demo)
+            TextButton.icon(
+              onPressed: enabled
+                  ? () {
+                      if (drive.located && !drive.demo) {
+                        select(context, drive.here);
+                      }
+                    }
+                  : null,
+              icon: const Icon(Icons.my_location),
+              label: const Text('Aktuellen Standort übernehmen'),
+            ),
           if (current != null) ...[
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -97,6 +95,7 @@ class _EntranceEditor extends StatelessWidget {
                     )),
             ),
             TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: signalRed),
               onPressed: enabled ? () => onChanged(null) : null,
               icon: const Icon(Icons.delete_outline),
               label: const Text('Einfahrt entfernen'),
@@ -145,7 +144,7 @@ class _EntranceMapState extends State<_EntranceMap> {
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: box.maxHeight * .42),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -153,9 +152,10 @@ class _EntranceMapState extends State<_EntranceMap> {
                         !widget.drive.parked
                             ? 'Bitte im Stand markieren.'
                             : pin == null
-                            ? 'Die Markierung zeigt die Adresse. Halte die Einfahrt auf der Karte gedrückt.'
+                            ? 'Die Markierung zeigt die Adresse. Halte die gewünschte Einfahrt gedrückt.'
                             : 'Einfahrt · ${_coordinates(pin!.point)}',
                       ),
+                      const SizedBox(height: 8),
                       FilledButton(
                         onPressed: pin == null || !widget.drive.parked
                             ? null
@@ -197,7 +197,7 @@ class ArrivalChoice extends StatelessWidget {
               Text(label),
               Text(
                 _coordinates(point.point),
-                style: const TextStyle(fontSize: 11),
+                style: const TextStyle(fontSize: 12),
               ),
             ],
           ),

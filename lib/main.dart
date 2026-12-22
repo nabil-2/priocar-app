@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive/alternatives_page.dart';
+import 'drive/dashboard_panel.dart';
 import 'drive/drive.dart';
 import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
@@ -56,21 +57,7 @@ class PrioCar extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'PrioCar',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: ink,
-      colorScheme:
-          ColorScheme.fromSeed(
-            seedColor: mint,
-            brightness: Brightness.dark,
-          ).copyWith(
-            primary: mint,
-            onPrimary: ink,
-            surface: ink,
-            surfaceContainerHighest: surface,
-          ),
-    ),
+    theme: driveTheme(),
     home: Dashboard(drive),
   );
 }
@@ -88,6 +75,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   late final CommuteLauncher _shortcuts;
   ({PlaceTag tag, int ticket, DateTime at})? _pendingShortcut;
   int _selection = 0;
+  int _shareRequest = 0;
   MapsDestination? _afterGuidance;
   PhoneDestination? _selected;
   Place? get pending => _selected?.goal;
@@ -161,7 +149,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final ticket = _selection;
     // On cold start the phone may still be restoring the Google SDK or
     // acquiring its first fix. The preview stays available for cancellation.
-    for (var n = 0; n < 60 && (!d.located || d.googleBusy); n++) {
+    for (var n = 0; n < 60 && (!d.readyForRoute || d.googleBusy); n++) {
       if (!mounted ||
           ticket != _selection ||
           !d.visible ||
@@ -175,7 +163,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         ticket != _selection ||
         !d.visible ||
         d.demo ||
-        !d.located ||
+        !d.readyForRoute ||
         d.destination != null ||
         d.working ||
         d.googleBusy ||
@@ -232,6 +220,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> _openMaps(PhoneDestination selected) async {
     final ticket = _selection;
     final demo = d.demo;
+    setState(() {});
     await selected.openMaps(
       context,
       stillCurrent: () =>
@@ -240,6 +229,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           _selected == selected &&
           d.demo == demo,
     );
+    if (mounted && _selected == selected) setState(() {});
   }
 
   void _refreshArrival() {
@@ -264,14 +254,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   Future<void> _receive(String text) async {
-    final ticket = ++_selection;
+    // A failed link must leave any open destination search usable.
+    final request = ++_shareRequest;
+    final ticket = _selection;
     MapsDestination? dest;
     try {
       dest = await MapsShare.resolve(text);
     } on Exception {
       // A malformed share must not replace the current destination.
     }
-    if (!mounted || ticket != _selection) return;
+    if (!mounted || ticket != _selection || request != _shareRequest) return;
     if (dest == null) {
       message('Kein eindeutiges Ziel. Bitte den Ort in Maps teilen.');
       return;
@@ -405,7 +397,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   void gps() {
-    if (d.needsSettings) {
+    if (d.demo) {
+      // Service and permission state may have changed during simulation.
+      d.startGps(ask: true);
+    } else if (d.needsSettings) {
       Geolocator.openAppSettings();
     } else if (d.needsService) {
       Geolocator.openLocationSettings();
@@ -425,357 +420,172 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget header() => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 4, 4, 5),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final brand =
-            box.maxWidth >=
-            195 + MediaQuery.textScalerOf(context).scale(19) * 4;
-        return Row(
-          children: [
-            if (brand) ...[
-              const Icon(Icons.navigation_rounded, color: mint, size: 23),
-              const SizedBox(width: 5),
-              const Text(
-                'PrioCar',
-                style: TextStyle(
-                  fontSize: 19,
-                  letterSpacing: -.6,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Material(
-                color: surface,
-                borderRadius: BorderRadius.circular(22),
-                child: InkWell(
-                  onTap: search,
-                  borderRadius: BorderRadius.circular(22),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
+  Widget summary(bool wide) {
+    final selection = _selected;
+    final canDrive = d.located;
+    final approach = d.approach;
+    final showWarnings = canDrive && d.warnings;
+    return SingleChildScrollView(
+      primary: false,
+      key: ObjectKey(selection),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (d.demo) SimulationBar(onGps: gps),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              selection == null && !canDrive ? 20 : 10,
+              16,
+              8,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showWarnings && d.warning != null) ...[
+                  CameraNotice(d),
+                  const SizedBox(height: 5),
+                ],
+                if (selection != null)
+                  DestinationPanel(
+                    selection,
+                    onDismiss: () => choose(null),
+                    onSwitch: _switchArrival,
+                    onStart: () => start(selection.goal),
+                    onCompare: () => compare(selection),
+                    onMaps: () => _openMaps(selection),
+                    onGps: gps,
+                  )
+                else if (!canDrive)
+                  LocationPrompt(d, onGps: gps)
+                else if (approach == null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(
                       children: [
-                        const Icon(Icons.search_rounded, color: mint, size: 20),
-                        const SizedBox(width: 7),
+                        const Icon(
+                          Icons.navigation_rounded,
+                          color: accent,
+                          size: 25,
+                        ),
+                        const SizedBox(width: 14),
                         Expanded(
-                          child: Text(
-                            switch (pending ?? d.destination) {
-                              final goal? => d.places.displayName(goal),
-                              null => 'Ziel suchen',
-                            },
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Freie Fahrt',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              Text(
+                                signalStatus(d),
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
-            IconButton(
-              onPressed: settings,
-              icon: const Icon(Icons.tune),
-              tooltip: 'Fahrt & Daten',
-            ),
-          ],
-        );
-      },
-    ),
-  );
-
-  Widget detail(
-    IconData icon,
-    String title,
-    String subtitle, {
-    Color color = mint,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .11),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: color, size: 23),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                subtitle,
-                style: const TextStyle(color: muted, fontSize: 14),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget destinationPreview(Place goal) {
-    final title = d.places.displayName(goal);
-    final original = goal.originalName ?? goal.name;
-    final entry = d.places.find(goal);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: mint,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                if (canDrive &&
+                    approach != null &&
+                    (selection == null || !d.parked)) ...[
+                  if (selection != null) const Divider(height: 16),
+                  SignalSummary(
+                    d,
+                    freeDrive: true,
+                    expanded: wide && MediaQuery.sizeOf(context).height >= 450,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              DestinationBookmark(d, goal),
-              IconButton(
-                onPressed: () => choose(null),
-                tooltip: 'Verwerfen',
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          if (title != original)
-            Text(original, maxLines: 2, overflow: TextOverflow.ellipsis),
-          if (entry != null && entry.entrance != null)
-            ArrivalChoice(
-              entry,
-              goal,
-              _selected?.opening == true || d.working ? null : _switchArrival,
-            )
-          else
-            Text(
-              '${goal.point.latitude.toStringAsFixed(5)}, ${goal.point.longitude.toStringAsFixed(5)}',
-              style: const TextStyle(color: muted, fontSize: 14),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget summary() {
-    final signal = d.current;
-    final a = d.approach;
-    final phase = signal?.last.phase;
-    final estimate = d.phoneEstimate;
-    final speed = estimate.displayedSpeed;
-    final camera = d.warning;
-    final selected = _selected;
-    return SingleChildScrollView(
-      key: ObjectKey(selected),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (selected != null) destinationPreview(selected.goal),
-          if (d.demo)
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'BEISPIEL  ·  Position simuliert',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: gold,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => d.startGps(ask: true),
-                  child: const Text('Zum GPS'),
-                ),
+                ],
+                if (selection == null && showWarnings && d.warning == null)
+                  CameraNotice(d),
+                if (selection == null && d.working)
+                  const LinearProgressIndicator(),
               ],
             ),
-          if (!d.located) ...[
-            detail(
-              Icons.gps_fixed,
-              d.location,
-              'Freie Fahrt ohne Ziel oder Route mit Abbiegehinweisen',
-            ),
-            FilledButton.icon(
-              onPressed: gps,
-              icon: const Icon(Icons.near_me),
-              label: Text(
-                d.needsSettings || d.needsService
-                    ? 'Einstellungen öffnen'
-                    : 'Standort verwenden',
-              ),
-            ),
-            TextButton(
-              onPressed: d.example,
-              child: const Text('Hamburg ausprobieren'),
-            ),
-          ],
-          if (selected != null) ...[
-            Text(
-              d.googleMap
-                  ? 'Google Navigation · Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
-                  : 'Start und Ziel gehen an OSRM / FOSSGIS.',
-              style: const TextStyle(color: muted, fontSize: 12),
-            ),
-            FilledButton(
-              onPressed: d.working || d.googleBusy || !d.located
-                  ? null
-                  : () => start(selected.goal),
-              child: Text(
-                d.demo
-                    ? 'Beispielroute starten'
-                    : d.googleMap
-                    ? 'Google-Navigation starten'
-                    : 'Route starten',
-              ),
-            ),
-            if (!d.googleMap)
-              TextButton.icon(
-                onPressed: d.canCompare ? () => compare(selected) : null,
-                icon: const Icon(Icons.alt_route_rounded, size: 19),
-                label: const Text('Routen vergleichen'),
-              ),
-            TripBeforeMaps(selected),
-            OutlinedButton.icon(
-              onPressed: d.working ? null : () => _openMaps(selected),
-              icon: const Icon(Icons.open_in_new_rounded, size: 19),
-              label: const Text('In Google Maps starten'),
-            ),
-          ],
-          if (d.working) const LinearProgressIndicator(),
-          if (d.located && a == null && pending == null)
-            detail(Icons.route_rounded, 'Freie Fahrt', signalStatus(d)),
-          if (a != null) ...[
-            detail(
-              Icons.traffic_rounded,
-              '${meters(a.meters)} · ${phaseLabel(d, phase)}',
-              a.lane.name,
-              color: phaseColor(phase),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (speed != null)
-                    Text(
-                      speed,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 29,
-                        color: estimate.speedColor,
-                      ),
-                    ),
-                  estimate.detailText,
-                  if (signal != null)
-                    Text(
-                      'Letzte Meldung vor ${d.now.difference(signal.last.when).inSeconds} s · Obergrenze ${d.cap}',
-                      style: const TextStyle(color: muted, fontSize: 13),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: estimate.caution,
-            ),
-          ],
-          if (d.warnings && d.located)
-            if (camera != null)
-              detail(
-                camera.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
-                '${meters(camera.meters)} · ${camera.camera.label}',
-                '${d.street} · ${d.cameraSource(camera.camera)}',
-                color: gold,
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 7),
-                child: Text(
-                  cameraStatus(d),
-                  style: const TextStyle(color: gold),
-                ),
-              ),
-          if (d.located &&
-              !d.demo &&
-              d.destination == null &&
-              pending == null &&
-              a == null)
-            const Text(
-              'Ziel in Google Maps teilen oder auf die Karte lange drücken.',
-              style: TextStyle(color: muted),
-            ),
+          ),
         ],
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    resizeToAvoidBottomInset: false,
-    body: SafeArea(
-      child: ListenableBuilder(
+  Widget build(BuildContext context) => PopScope(
+    canPop: _selected == null,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && _selected != null) choose(null);
+    },
+    child: Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: ListenableBuilder(
         listenable: d,
-        builder: (ctx, _) {
-          final goal = pending == null ? d.destination : null;
-          return DriveLayout(
-            navigating: goal != null,
-            map: RoadMap(
-              d,
-              choose,
-              pending: pending,
-              key: ValueKey(d.googleMap ? 'google' : 'road'),
-            ),
-            header: goal == null
-                ? header()
-                : ManeuverBanner(
-                    path: d.located ? d.progress : null,
-                    destination: d.places.displayName(goal),
-                    location: d.location,
-                  ),
-            panel: (wide) => goal == null
-                ? summary()
-                : NavigationSummary(
-                    d,
-                    wide: wide,
-                    onSearch: search,
-                    onSettings: settings,
-                    onMaps: () => openGoogleMaps(context, goal),
-                    onGps: gps,
-                    onRetry: () => start(goal),
-                  ),
-          );
-        },
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, bounds) {
+            final goal = pending == null ? d.destination : null;
+            final safe = MediaQuery.paddingOf(context);
+            final wide = DriveLayout.sideBySide(
+              BoxConstraints.tight(safe.deflateSize(bounds.biggest)),
+            );
+            final floating = goal == null && !wide;
+            final bar = MapSearch(
+              hasSelection: pending != null,
+              floating: floating,
+              onSearch: search,
+              onSettings: settings,
+            );
+            final layout = DriveLayout(
+              wide: wide,
+              navigating: goal != null,
+              map: RoadMap(
+                d,
+                choose,
+                pending: pending,
+                toolbar: floating ? bar : null,
+                key: ValueKey(d.googleMap ? 'google' : 'road'),
+              ),
+              header: goal != null
+                  ? ManeuverBanner(
+                      path: d.located ? d.progress : null,
+                      destination: d.places.displayName(goal),
+                      location: d.location,
+                    )
+                  : floating
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                      child: SizedBox(height: 52, child: bar),
+                    ),
+              panel: (wide) => goal == null
+                  ? summary(wide)
+                  : NavigationSummary(
+                      d,
+                      wide: wide,
+                      onSearch: search,
+                      onSettings: settings,
+                      onMaps: () => openGoogleMaps(context, goal),
+                      onGps: gps,
+                      onRetry: () => start(goal),
+                    ),
+            );
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: floating
+                  ? SystemUiOverlayStyle.dark.copyWith(
+                      statusBarColor: Colors.transparent,
+                    )
+                  : SystemUiOverlayStyle.light,
+              child: SafeArea(top: wide, child: layout),
+            );
+          },
+        ),
       ),
     ),
   );
