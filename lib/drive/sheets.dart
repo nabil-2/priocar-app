@@ -12,6 +12,7 @@ import 'camera_feed.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
 import 'places.dart';
+import 'reports_page.dart';
 import 'trip_page.dart';
 import 'route.dart';
 
@@ -364,6 +365,22 @@ class SettingsPage extends StatelessWidget {
               onTap: () => Navigator.push(
                 ctx,
                 MaterialPageRoute<void>(builder: (_) => _CommuteSettings(d)),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Fahrtrückblick'),
+              leading: const Icon(Icons.insights_rounded, color: mint),
+              subtitle: const Text(
+                'Prognosen prüfen und Fahrzeiten vergleichen',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                ctx,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ReportsPage(d.reports, parked: () => d.parked),
+                ),
               ),
             ),
             SwitchListTile(

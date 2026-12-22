@@ -175,7 +175,10 @@ internal class GuidanceView(
                 guiding = true
                 map?.let { follow(it) }
                 if (terminal) return
-                channel.invokeMethod("guiding", null)
+                // Sample once after the accepted route. Do not start a
+                // second route request or write Google's estimate to disk.
+                val seconds = runCatching { nav.currentTimeAndDistance?.seconds }.getOrNull()
+                channel.invokeMethod("guiding", seconds)
                 sendPath()
             }
             Navigator.RouteStatus.NETWORK_ERROR -> finish("network")

@@ -16,6 +16,7 @@ import 'lanes.dart';
 import 'google_messages.dart';
 import 'phone_estimate.dart';
 import 'places.dart';
+import 'reports.dart';
 import 'road_scene.dart';
 import 'route.dart';
 import 'route_eta.dart';
@@ -33,6 +34,10 @@ class Drive extends ChangeNotifier {
       _feed = feed ?? CameraFeed(),
       services = services ?? RouteService() {
     this.places.addListener(_emit);
+    reports = TripReports(
+      followUp: (stream) => hamburgHistory(_client, stream),
+      clock: () => now,
+    );
   }
   final CameraFeed _feed;
   CameraMode? _source;
@@ -75,6 +80,51 @@ class Drive extends ChangeNotifier {
 
   final RouteService services;
   final PlaceLibrary places;
+  late final TripReports reports;
+
+  void _reportFix() {
+    if (_disposed || !_active || demo) return;
+    if (!_canMatch) {
+      reports.interrupt();
+      return;
+    }
+    final at = now;
+    final motion = approachState;
+    final arrival = kmh <= cap ? motion.arrival : null;
+    final phone = visible && approach != null && current != null;
+    reports.observe(
+      at,
+      approach: approach,
+      history: current,
+      kmh: kmh,
+      accuracy: accuracy,
+      cap: cap,
+      live: live,
+      progress: progress,
+      here: here,
+      phone: phone,
+      auto: (tripActive || projecting) && !motion.queued,
+      stopGo: motion.queued,
+      phoneChange: phone ? phoneEstimate.transition : null,
+      arrival: arrival == null
+          ? null
+          : at.add(Duration(milliseconds: (arrival.seconds * 1000).round())),
+    );
+  }
+
+  bool _sdkTrip = false;
+  void sdkStarted(double? seconds) {
+    if (_disposed || demo || !_googleGuidance) return;
+    _sdkTrip = true;
+    reports.start(now, live: live, googleSeconds: seconds);
+  }
+
+  void sdkEnded({bool arrived = false}) {
+    if (!_sdkTrip || _disposed) return;
+    _sdkTrip = false;
+    reports.finish(now, arrived: arrived);
+  }
+
   late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
@@ -175,12 +225,16 @@ class Drive extends ChangeNotifier {
   void setGoogleGuidance(bool active) {
     if (_disposed || _googleGuidance == active) return;
     _googleGuidance = active;
+    if (!active) sdkEnded();
     if (!active && _guidance != null) guidancePath(null);
     _projection.refresh();
   }
 
   void guidancePath(Float64List? coords) {
     if (_disposed || !_googleGuidance && coords != null) return;
+    if (_sdkTrip && _guidance != null && coords == null) {
+      reports.start(now, live: live, reroute: true);
+    }
     _guidance = googleMap ? DriveRoute.fromGuidance(coords) : null;
     if (_guidance == null && route == null) progress = null;
     _match();
@@ -280,6 +334,7 @@ class Drive extends ChangeNotifier {
         return;
       }
       _refresh();
+      _reportFix();
       _emit();
     });
     unawaited(configureGoogle('status'));
@@ -362,6 +417,7 @@ class Drive extends ChangeNotifier {
     live = enabled;
     _prefs?.setBool('lights', enabled);
     if (!enabled) {
+      reports.interrupt();
       approach = null;
       hasLocalSignal = false;
       _resetHistory();
@@ -418,6 +474,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _loseFix(String reason) {
+    reports.interrupt();
     _fix = null;
     heading = null;
     _lastMoving = null;
@@ -553,6 +610,7 @@ class Drive extends ChangeNotifier {
     _panelTimer?.cancel();
     _panelTimer = null;
     if (!native) unawaited(_stopNativeTrip());
+    if (!_disposed && route == null && !_sdkTrip) reports.finish(now);
     if (!_visible) active(false);
     _emit();
   }
@@ -591,6 +649,7 @@ class Drive extends ChangeNotifier {
     _googleRequest++;
     googleBusy = false;
     googleEnabled = false;
+    sdkEnded();
     _googleGuidance = false;
     _guidance = null;
     active(false);
@@ -622,6 +681,7 @@ class Drive extends ChangeNotifier {
   }
 
   void example() {
+    reports.finish(now);
     stopTrip();
     _stopGps();
     _loseFix('Beispiel in Hamburg');
@@ -766,6 +826,7 @@ class Drive extends ChangeNotifier {
               }
               location = 'GPS';
               _match(fix: p);
+              _reportFix();
             },
             onError: (_) => lost(),
             onDone: lost,
@@ -876,6 +937,7 @@ class Drive extends ChangeNotifier {
       _pollFailures = 0;
       history = sample;
       signalError = false;
+      _reportFix();
     } catch (_) {
       if (token != _signals) return;
       _pollFailures++;
@@ -1026,6 +1088,13 @@ class Drive extends ChangeNotifier {
       final previous = destination;
       destination = goal;
       route = result;
+      reports.start(
+        now,
+        route: result,
+        live: live,
+        demo: demo,
+        reroute: previous != null && PlaceLibrary.same(previous, goal),
+      );
       _routeId++;
       _match();
       if (countStart &&
@@ -1051,9 +1120,11 @@ class Drive extends ChangeNotifier {
   void externalTripStarted() {
     if (_disposed || demo || !tripActive) return;
     if (destination != null || working) stopRoute();
+    reports.start(now, live: live);
   }
 
   void stopRoute() {
+    if (!_disposed && route != null) reports.finish(now);
     _cancelRequest();
     destination = null;
     progress = null;
@@ -1072,6 +1143,7 @@ class Drive extends ChangeNotifier {
     _stopGps();
     _status?.cancel();
     services.dispose();
+    reports.dispose();
     places.dispose();
     _feed.clear();
     _client.close();

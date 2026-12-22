@@ -21,6 +21,7 @@ class GoogleSession {
 
   final MethodChannel channel;
   final VoidCallback onGuiding;
+  double? departureSeconds;
   final ValueChanged<Float64List?>? onPath;
   final ValueChanged<String> onEnded;
   bool _requested = false, _guiding = false;
@@ -40,6 +41,13 @@ class GoogleSession {
       if (_disposed || _ended) return;
       if (call.method == 'guiding' && !_guiding) {
         _guiding = true;
+        final duration = call.arguments;
+        if (duration is num &&
+            duration.isFinite &&
+            duration > 0 &&
+            duration <= 86400) {
+          departureSeconds = duration.toDouble();
+        }
         onGuiding();
       }
       if (call.method == 'path') onPath?.call(call.arguments as Float64List?);
@@ -118,10 +126,12 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
           return;
         }
         widget.selection.started();
+        widget.drive.sdkStarted(_session?.departureSeconds);
         setState(() => _guiding = true);
       },
       (reason) {
         if (!mounted) return;
+        widget.drive.sdkEnded(arrived: reason == 'arrived');
         widget.drive.guidancePath(null);
         if (reason == 'closed' || reason == 'arrived') {
           if (ModalRoute.of(context)?.isCurrent == true) {

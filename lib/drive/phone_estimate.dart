@@ -20,6 +20,7 @@ class PhoneEstimate {
     this.uncertain = false,
     this.referenceText,
     this.arrival,
+    this.transition,
   });
 
   final SpeedBand? kmh;
@@ -30,6 +31,10 @@ class PhoneEstimate {
       kmh == null ? null : "${average ? 'Ø ' : ''}≈ ${kmh!.label} km/h";
   final String? referenceText;
   final LineArrival? arrival;
+
+  /// Target of a visible point estimate. A buffered arrival window is not
+  /// a prediction of the instant when the signal will change.
+  final DateTime? transition;
   final bool uncertain;
   final String detail;
 }
@@ -131,7 +136,13 @@ PhoneEstimate estimateForPhone({
       ? 'Grün in ca. $seconds s'
       : 'Noch ca. $seconds s Grün';
   if (rough != null) {
-    return PhoneEstimate(timing, kmh: rough, uncertain: true, arrival: arrival);
+    return PhoneEstimate(
+      timing,
+      kmh: rough,
+      uncertain: true,
+      arrival: arrival,
+      transition: fit.transition,
+    );
   }
 
   final error = accuracy + 3;
@@ -143,6 +154,7 @@ PhoneEstimate estimateForPhone({
         travel + 2 < remaining.inMilliseconds / 1000) {
       return PhoneEstimate(
         '$timing · bei gleichem Tempo',
+        transition: fit.transition,
         arrival: arrival,
         kmh: SpeedBand(ceiling, ceiling),
         uncertain: true,
@@ -198,6 +210,7 @@ PhoneEstimate estimateForPhone({
     '$distance$label $when · Ø inkl. Halt',
     arrival: arrival,
     average: true,
+    transition: red ? fit.nextGreen : null,
     distanceSensitive: sensitive,
     kmh: SpeedBand(selected, selected),
     nextCycle: !red,
