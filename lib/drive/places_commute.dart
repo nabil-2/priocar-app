@@ -13,6 +13,8 @@ String _modeTitle(CommuteMode mode) => switch (mode) {
 /// Android supplies only a tag. Both address and provider come from the
 /// current local library. A new assignment has no approved provider.
 class CommuteLauncher {
+  static const passiveSetup = RouteSettings(name: '/commute-setup');
+
   CommuteLauncher(this.launch) {
     _commuteChannel.setMethodCallHandler((call) async {
       if (call.method != 'launch') return;

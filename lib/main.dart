@@ -105,12 +105,23 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   Future<void> _commute(PlaceTag tag) async {
     if (!mounted) return;
-    if (_guidanceOpen ||
+    final busy =
+        _guidanceOpen ||
         d.destination != null ||
         d.working ||
         d.demo ||
-        _selected?.opening == true ||
-        ModalRoute.isCurrentOf(context) != true) {
+        _selected?.opening == true;
+    if (!busy) {
+      // Pinning can take the user straight to the launcher. Dismiss only the
+      // two passive setup pages, never an editor, dialog or live navigation.
+      Navigator.popUntil(
+        context,
+        (route) =>
+            route.isFirst ||
+            !identical(route.settings, CommuteLauncher.passiveSetup),
+      );
+    }
+    if (busy || ModalRoute.of(context)?.isCurrent != true) {
       message('Bitte zuerst die aktuelle Ansicht oder Navigation beenden.');
       return;
     }
@@ -126,7 +137,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (!mounted ||
         !current() ||
         entry == null ||
-        ModalRoute.isCurrentOf(context) != true) {
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     final mode = entry.commute;
@@ -225,12 +236,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   void _refreshArrival() {
     final current = pending;
-    if (current == null || current.addressPoint == null || _guidanceOpen) return;
+    if (current == null || current.addressPoint == null || _guidanceOpen) {
+      return;
+    }
     final entry = d.places.find(current);
     if (entry?.entrance?.point == current.point) return;
-    _switchArrival(entry?.atEntrance ?? Place(
-      current.originalName ?? current.name, current.addressPoint!,
-    ));
+    _switchArrival(
+      entry?.atEntrance ??
+          Place(current.originalName ?? current.name, current.addressPoint!),
+    );
   }
 
   void _switchArrival(Place goal) {
@@ -383,7 +397,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   void settings() {
     _selection++;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(d)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: CommuteLauncher.passiveSetup,
+        builder: (_) => SettingsPage(d),
+      ),
+    );
   }
 
   Widget header() => Padding(

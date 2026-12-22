@@ -366,7 +366,10 @@ class SettingsPage extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 ctx,
-                MaterialPageRoute<void>(builder: (_) => _CommuteSettings(d)),
+                MaterialPageRoute<void>(
+                  settings: CommuteLauncher.passiveSetup,
+                  builder: (_) => _CommuteSettings(d),
+                ),
               ),
             ),
             ListTile(

@@ -259,7 +259,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      await tester.tap(find.byTooltip('Fahrt & Daten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kurzbefehle'));
+      await tester.pumpAndSettle();
+      // An unconfirmed editor must survive a shortcut tap from the launcher.
+      await tester.tap(find.text('Zur Arbeit'));
+      await tester.pumpAndSettle();
       await launch();
+      expect(find.text('Speichern'), findsOneWidget);
+      expect(urls, isEmpty);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      // From the passive shortcut page both preferences routes can be popped.
+      await launch();
+      expect(find.text('Kurzbefehle'), findsNothing);
       expect(
         Uri.parse(urls.single).queryParameters['destination'],
         '53.5,9.91',
