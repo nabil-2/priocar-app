@@ -1164,11 +1164,12 @@ class Drive extends ChangeNotifier {
       _active &&
       !_disposed &&
       _canMatch &&
+      visible &&
+      (demo || _speedKnown) &&
       parked &&
       !_googleGuidance &&
-      !_googleMapActive &&
+      !googleMap &&
       !working;
-  bool get _googleMapActive => googleMap && !demo;
 
   Future<History> comparisonSignal(int stream) {
     if (!live || !canCompare) throw const RouteException('Abfrage beendet.');

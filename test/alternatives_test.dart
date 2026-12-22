@@ -56,6 +56,8 @@ class TestDrive extends Drive {
   }
   @override
   bool get located => true;
+  @override
+  bool get canCompare => parked;
 }
 
 void main() {

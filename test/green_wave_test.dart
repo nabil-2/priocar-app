@@ -116,6 +116,12 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(monitor.band(now, const SpeedBand(20, 30), 3, 30, 30), isNull);
     monitor.update(now, route, first, lines);
+    expect(
+      samples[3]!.isCompleted,
+      isTrue,
+      reason: 'transient resets cannot start duplicate requests',
+    );
+    monitor.update(now.add(const Duration(seconds: 12)), route, first, lines);
     samples[3]!.complete(green());
     samples[4]!.completeError(StateError('offline'));
     await Future<void>.delayed(Duration.zero);

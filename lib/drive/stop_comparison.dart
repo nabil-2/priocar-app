@@ -49,7 +49,10 @@ double? observedStopShare(History sample, DateTime now) {
     final green = events[start + 1].when
         .difference(events[start].when)
         .inMilliseconds;
-    if (cycle < 30000 || cycle > 180000 || green < 6000 || cycle - green < 5000) {
+    if (cycle < 30000 ||
+        cycle > 180000 ||
+        green < 6000 ||
+        cycle - green < 5000) {
       return null;
     }
     values.add(1 - green / cycle);
@@ -86,7 +89,8 @@ StopEstimate estimateStops(
         final fit = forecast(sample, now);
         final window = fit?.window;
         const margin = Duration(seconds: 5);
-        if (window != null &&
+        if (fit?.uncertain == false &&
+            window != null &&
             when.subtract(margin).isAfter(window.begin) &&
             when.add(margin).isBefore(window.end)) {
           probability = 0;

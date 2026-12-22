@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import 'cameras.dart';
 import 'drive.dart';
+import 'signals.dart';
 import 'lanes.dart';
 import 'map.dart';
 import 'route.dart';
@@ -25,24 +27,36 @@ class AlternativesPage extends StatefulWidget {
 
 class _AlternativesState extends State<AlternativesPage> {
   List<DriveRoute>? _routes;
-  List<StopEstimate>? _estimates;
+  List<List<RouteLight>>? _lights;
+  Map<int, History> _samples = const {};
+  late final _original = d.route;
+  late final _demo = d.demo;
+  bool get _valid =>
+      !_cancelled &&
+      d.canCompare &&
+      identical(d.route, _original) &&
+      d.demo == _demo &&
+      CameraIndex.distance(widget.origin, d.here!) <= 35;
   String? _error;
   int _selected = 0;
   bool _checking = false;
   bool _cancelled = false;
   Drive get d => widget.drive;
-  Timer? _expiry;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (_valid) {
+      unawaited(_load());
+    } else {
+      _error = 'Standort fehlt oder Navigation geändert.';
+    }
   }
 
   @override
   void dispose() {
     _cancelled = true;
-    _expiry?.cancel();
+
     super.dispose();
   }
 
@@ -56,7 +70,7 @@ class _AlternativesState extends State<AlternativesPage> {
       final catalog = d.catalog;
       setState(() {
         _routes = choices;
-        _checking = catalog != null && d.live && choices.length > 1;
+        _checking = _valid && catalog != null && d.live && choices.length > 1;
       });
       if (!_checking || catalog == null) return;
       final lights = <List<RouteLight>>[
@@ -66,28 +80,15 @@ class _AlternativesState extends State<AlternativesPage> {
       final samples = await sampleForComparison(
         lights,
         d.comparisonSignal,
-        () => !_cancelled && d.live && d.canCompare,
+        () => _valid && d.live,
       );
       if (!mounted) return;
-      final at = d.now;
-      final estimates = [
-        for (int i = 0; i < choices.length; i++)
-          estimateStops(
-            choices[i],
-            lights[i],
-            at,
-            d.reports.stopProbability,
-            samples,
-          ),
-      ];
       setState(() {
-        _estimates = estimates;
+        if (_valid && d.live) {
+          _samples = samples;
+          _lights = lights;
+        }
         _checking = false;
-      });
-      // These are departure scenarios. Don't leave a stale green
-      // prediction in the picker if it stays open while parked.
-      _expiry = Timer(const Duration(seconds: 45), () {
-        if (mounted) setState(() => _estimates = null);
       });
     } catch (e) {
       if (!mounted) return;
@@ -102,10 +103,15 @@ class _AlternativesState extends State<AlternativesPage> {
     }
   }
 
-  Widget _choice(DriveRoute route, int i, bool comparable) {
+  Widget _choice(
+    DriveRoute route,
+    int i,
+    bool comparable,
+    StopEstimate? stats,
+  ) {
     final active = _selected == i;
     final seconds = route.seconds;
-    final stats = _estimates?[i];
+
     final via = route.via;
     final distance = meters(route.totalMeters);
     final duration = seconds == null
@@ -203,8 +209,22 @@ class _AlternativesState extends State<AlternativesPage> {
                     ),
             );
           }
+          final lights = _lights;
+          final at = d.now;
+          final estimates = lights != null && d.live && _valid
+              ? [
+                  for (int i = 0; i < routes.length; i++)
+                    estimateStops(
+                      routes[i],
+                      lights[i],
+                      at,
+                      d.reports.stopProbability,
+                      _samples,
+                    ),
+                ]
+              : null;
           final comparable =
-              _estimates != null && StopEstimate.comparable(_estimates!);
+              estimates != null && StopEstimate.comparable(estimates);
           return Column(
             children: [
               Expanded(
@@ -234,7 +254,7 @@ class _AlternativesState extends State<AlternativesPage> {
                     ),
                     const SizedBox(height: 12),
                     for (int i = 0; i < routes.length; i++)
-                      _choice(routes[i], i, comparable),
+                      _choice(routes[i], i, comparable, estimates?[i]),
                     if (_checking) ...[
                       const LinearProgressIndicator(),
                       const Text('Ampeldaten werden geprüft …'),
@@ -261,12 +281,12 @@ class _AlternativesState extends State<AlternativesPage> {
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: d.canCompare
+                    onPressed: _valid
                         ? () => Navigator.of(context).pop(routes[_selected])
                         : null,
                     icon: const Icon(Icons.navigation),
                     label: Text(
-                      d.canCompare
+                      _valid
                           ? 'Route ${_selected + 1} starten'
                           : 'Im Stand mit GPS auswählen',
                     ),

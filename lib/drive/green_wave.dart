@@ -78,8 +78,8 @@ class WaveMonitor {
     _first = null;
     _following = const [];
     _samples.clear();
-    _checked.clear();
-    _busy.clear();
+    // Preserve the short request throttle through GPS jitter. A completed
+    // request still releases its busy marker even after a route change.
   }
 
   void update(
@@ -118,7 +118,9 @@ class WaveMonitor {
     _following = next;
     final ids = next.map((s) => s.lane!.stream).toSet();
     _samples.removeWhere((stream, _) => !ids.contains(stream));
-    _checked.removeWhere((stream, _) => !ids.contains(stream));
+    _checked.removeWhere(
+      (_, at) => now.isBefore(at) || now.difference(at).inSeconds >= 12,
+    );
     for (final stream in ids) {
       final check = _checked[stream];
       if (_busy.contains(stream) ||
@@ -141,8 +143,8 @@ class WaveMonitor {
     } catch (_) {
       // A failure only removes the lookahead, never the main signal.
     }
-    if (token != _revision) return;
     _busy.remove(stream);
+    if (token != _revision) return;
     if (!_following.any((s) => s.lane?.stream == stream)) return;
     if (value == null) {
       _samples.remove(stream);
