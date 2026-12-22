@@ -1,12 +1,12 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2110)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2120)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
 <img src="docs/screens/phone-navigation.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/phone-night.png" width="31%" alt="Dieselbe Route im dunklen Android-Design"> <img src="docs/screens/phone-preview.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
 
-Die Aufnahmen zeigen die Version 2.10.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Aufnahmen zeigen die Version 2.12.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Offline navigieren ab 2.11.0
 
@@ -14,11 +14,13 @@ Die Aufnahmen zeigen die Version 2.10.0 ohne API-Schlüssel auf einem Android-16
 
 Die [Anleitung für Offlinekarten](docs/offline.md) erklärt Größenangaben, Datenstand, Downloadgrenzen und die Nutzung in Android Auto. Hamburger Live-Ampeln und aktuelle Verkehrsmeldungen brauchen weiterhin eine Verbindung.
 
-## Fahransicht seit 2.10.0
+## Fahransicht in 2.12.0
+
+**Ampel, Entfernung, Zeit und Tempo** stehen in einer Zeile. Die Stoppuhr zählt bei Rot bis zum geschätzten Beginn des Grünfensters, bei Grün bis zu dessen Ende. Das Wiederholungszeichen steht für das nächste Grün. Die Lampen zeigen die zuletzt gemeldete Farbe. Ohne zugeordnete Ampel entfällt die Zeile.
 
 Die Standardkarte und die Bedienelemente übernehmen das helle oder dunkle Design von Android. Tippe in der Zielvorschau auf den **Ortsnamen**, um mehr von der Karte zu sehen. Ein zweiter Tipp holt die Routentasten zurück. Unter **Ziel suchen** erscheinen gespeicherte, häufige und letzte Ziele in einer gemeinsamen Liste.
 
-Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du die Einstellungen unter **⋮**. Tippe auf das Ampelfeld, um das Alter der Meldung und die eingestellte Obergrenze zu sehen.
+Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du Ziel, Einstellungen und Kartendaten unter **⋮**. Die Reststrecke und Ankunftszeit bleiben sichtbar. Ein Tipp auf die Ampel öffnet die [Details](docs/design.md#ampel-im-detail) zur Kreuzung und zur Schätzung.
 
 <img src="docs/screens/phone-search.png" width="31%" alt="Zielsuche mit Zuhause und Arbeit"> <img src="docs/screens/phone-settings.png" width="31%" alt="Fahrt und Daten mit Abschnitten für Navigation und Ampeln"> <img src="docs/screens/phone-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt">
 
@@ -90,8 +92,8 @@ Bei einer passenden Zufahrt in bis zu 250 m Entfernung fragt PrioCar die letzten
 | Anzeige auf dem Handy | Bedeutung |
 |---|---|
 | Dunkle Zahl auf heller Karte, helle Zahl auf dunkler Karte | Die letzten drei vollständigen Umläufe ergeben ein ausreichend großes gemeinsames Grünfenster. |
-| Gold · Unsicher | Die App schätzt z. B. aus der bisherigen Wartezeit bei Rot. **Ø inkl. Halt** zählt auch die Wartezeit mit. Ein niedriger Wert ist kein Tempo zum Kriechen. **Nur bei 70 m** bedeutet, dass schon die Ortungsungenauigkeit das Ergebnis ändern kann. |
-| Grau | Vergleichstempo und rechnerische Fahrzeit zur Haltelinie ohne Grünprognose. Bei veraltetem GPS bleibt nur das letzte Tempo. |
+| Gold mit Warndreieck | Die App schätzt z. B. aus der bisherigen Wartezeit bei Rot. **Ø inkl. Halt** zählt auch die Wartezeit mit. Ein niedriger Wert ist kein Tempo zum Kriechen. **Nur bei 70 m** bedeutet, dass schon die Ortungsungenauigkeit das Ergebnis ändern kann. |
+| Grau | Vergleichstempo ohne Grünprognose. Die rechnerische Fahrzeit zur Haltelinie steht in den Details. Bei veraltetem GPS bleibt nur das letzte Tempo. |
 
 Die App erkennt keine Tempolimits. Die echte Ampel hat Vorrang. Nie für Grün beschleunigen. [Beispiel, Rechenweg und Vergleich mit Hamburger Messwerten](docs/forecast.md)
 

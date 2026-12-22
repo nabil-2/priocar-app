@@ -1,4 +1,4 @@
-# PrioCar 2.10.0 auf dem Handy
+# PrioCar 2.12.0 auf dem Handy
 
 ## Tag und Nacht
 
@@ -8,7 +8,17 @@
 
 Die Standardkarte und die Bedienelemente übernehmen das Design des Handys. Beim Umschalten bleiben Position und Route erhalten. Die Karte kann einen Moment brauchen, um die Farben neu zu zeichnen. In Android Auto bestimmt weiterhin das Fahrzeug die Darstellung.
 
-**Die gemeldete Ampelphase steht links.** Rechts steht das geschätzte Tempo in normaler Schriftfarbe. Gold mit **Unsicher** markiert eine unsichere Schätzung. Grau steht für einen Vergleichswert ohne Grünprognose. **Ø inkl. Halt** ist ein Durchschnitt einschließlich Wartezeit. Tippe auf das Ampelfeld, um das Alter der Meldung und deine Obergrenze einzusehen. [So entsteht die Schätzung](forecast.md)
+## Ampel im Detail
+
+| Auf einen Blick | Nach einem Tipp auf das Ampelfeld |
+|---|---|
+| ![Ampelsymbol, Entfernung, geschätzte Zeit und Tempo](screens/phone-navigation.png) | ![Details zur Kreuzung und zum geschätzten Zeitfenster](screens/phone-details.png) |
+
+* **Ampel und Meter** zeigen die letzte Meldung und die Entfernung zur Haltelinie. Leuchtet die obere Lampe, wurde Rot gemeldet. Die untere Lampe steht für Grün. Eine durchgestrichene Wolke steht für fehlende aktuelle Daten.
+* **Stoppuhr und Sekunden** zeigen bei Rot, wann das Grünfenster voraussichtlich beginnt, und bei Grün, wie lange es noch nutzbar ist. Bei einer Schätzung für den nächsten Umlauf ersetzt ein goldenes Wiederholungszeichen die Stoppuhr. Ohne Zeitprognose verschwindet die Uhr.
+* **km/h** rechts ist eine Schätzung. Ein goldenes Warndreieck bedeutet erhöhte Unsicherheit. **Ø** rechnet einen möglichen Halt mit ein. Der graue Vergleichswert hat keinen Bezug zu einem Grünfenster. Das runde Feld auf der Karte zeigt das gemessene Tempo.
+
+Ein Tipp auf die Zeile zeigt die Kreuzung, den Rechenhinweis und bei verfügbaren Daten das Alter der Meldung sowie die Ankunft bei gleichbleibendem Tempo. Erneut tippen schließt die Details. [So entsteht die Schätzung](forecast.md)
 
 **Achte auf die Ampel vor Ort. Beschleunige nie, um noch Grün zu erreichen.**
 
@@ -26,7 +36,9 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 **Ohne Ziel** bleibt die Suche auf der Karte. Das runde Feld links unten zeigt dein aktuelles Tempo. Das Ampelfeld darunter bezieht sich auf die nächste erkannte Zufahrt.
 
-**Mit Route** steht die nächste Anweisung oben. Unten siehst du die verbleibende Strecke, die geschätzte Ankunft und das Ziel. Über die Lupe kannst du ein anderes Ziel suchen. Im Querformat öffnest du die Suche auch durch Tippen auf das Ziel. Das Lesezeichen speichert den Ort, **×** beendet die Route.
+**Mit Route** steht die nächste Anweisung oben. Unten siehst du die verbleibende Strecke und die geschätzte Ankunft. Tippe auf die Reststrecke oder die Lupe, um ein anderes Ziel zu suchen. Das Lesezeichen speichert den Ort, **×** beendet die Route. Im [Menü **⋮**](screens/phone-options.png) siehst du das aktuelle Ziel und bei einer lokal berechneten Route den Zusatz **Offline**.
+
+**Kartendaten** erscheinen beim Laden der Standardkarte für fünf Sekunden. Auf der Route öffnet **⋮ → Kartendaten** die Quellen und Lizenzen. Ohne Route findest du sie unter **Fahrt & Daten → Standort & Dienste**. Die [Hinweise von OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Interactive_maps) beschreiben das Ausblenden der Quellenzeile.
 
 <img src="screens/phone-landscape.png" width="92%" alt="Querformat mit Karte links, Abbiegehinweis, Ampeldaten und Routentasten rechts">
 
@@ -55,7 +67,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 Der Fahrtrückblick enthält nach der Fahrt die wichtigsten Ergebnisse. **Prognosen im Detail** führt zu den Einzelheiten, wenn Beobachtungen vorliegen. Das Speichern der Fahrtzeiten und das Lernen aus wiederholten Fahrten sind unabhängig voneinander und anfangs ausgeschaltet.
 
-Die Aufnahmen stammen aus dem Android-16-Emulator. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Fahransichten zeigen Version 2.12.0 auf einem Android-16-Emulator. Einzelne Ansichten zur Einrichtung und zum Rückblick stammen aus älteren Versionen. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zielvorschau im Vergleich
 

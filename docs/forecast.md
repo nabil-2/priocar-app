@@ -1,5 +1,7 @@
 # Wann reicht das Tempo für Grün?
 
+Die [Fahransicht ab 2.12.0](design.md#ampel-im-detail) fasst die Zahlen neben einem Ampelsymbol zusammen. Ein Tipp darauf öffnet das Zeitfenster und die Erläuterung. Die angezeigte Zeit bis zum Beginn oder Ende eines gepufferten Fensters kann vom tatsächlichen Umschaltzeitpunkt abweichen.
+
 Die folgenden Messungen und Bilder dokumentieren Version 2.4.0 vom 22. Dezember 2026. Ab 2.8.0 kommen die [Ankunft bei aktuellem Tempo und Stop-and-go](arrival.md), die [Grüne Welle](route-options.md#grüne-welle) und das optionale [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) hinzu. Die früheren Messwerte bewerten diese Funktionen nicht.
 
 In PrioCar 2.9.0 erreichst du über das Reglersymbol **Fahrt & Daten**. Unter **Ampeln** kannst du **Live-Ampeln** einschalten und die **Obergrenze der Temposchätzung** wählen. Das Beispiel findest du unter **Hilfe & Datenschutz → Hamburg ausprobieren**.

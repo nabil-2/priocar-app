@@ -1,5 +1,16 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.12.0
+
+* Alle 353 Flutter-Tests bestanden jeweils mit `PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`. `flutter analyze --no-pub` meldete keine Probleme. Android Lint meldete 0 Fehler, 43 Warnungen und einen Hinweis.
+* Die [Tests der Fahransicht](../test/maneuver_test.dart) prüfen unter anderem das Ein- und Ausklappen, die Rückkehr zur kompakten Zeile an der nächsten Ampel, die frei werdende Kartenfläche ohne Hinweise und die Lesbarkeit bei großer Schrift. Die [Zeittests](../test/phone_estimate_test.dart) unterscheiden Beginn, Ende und nächsten Umlauf eines Grünfensters. Eine bloße Fahrzeit zur Haltelinie darf keinen Countdown auslösen.
+* Die [Tests der Kartenquellen](../test/map_credits_test.dart) prüfen das Ausblenden fünf Sekunden nach dem Laden, den Zugang zu den Links und die unveränderte Google-Karte. Dabei sind Kartenereignisse und Browseraufrufe simuliert.
+* Alle 26 instrumentierten Android-Tests auf dem Android-16-Emulator bestanden, einschließlich der Hamburger Route, lokaler Straßendaten und der [Tests für Android Auto](../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java). Der Test für eine schmale Kartenfläche prüft die Grenzen der Hinweise und das Verschwinden abgelaufener Werte.
+* Auf dem Emulator ließ sich die signierte APK über 2.11.0 installieren. Android meldete Version 2.12.0 mit Versionscode `21200`. Die Signaturprüfung bestätigte dasselbe Zertifikat und die Signaturverfahren v2 und v3.
+* Der [Projektionstest](../tools/projection_test/ProjectionCheck.java) mit der signierten App prüfte die beiden Dienste, die Anzeige von Route und Hinweisen bei 800 × 480 und 1.280 × 720 Pixeln sowie das Entfernen alter Werte bei fehlender Position. Die [Aufnahmen der Kartenflächen](android-auto.md#vollbild-mit-priocar-navi) zeigen simulierte Messwerte.
+* Auf dem Handy wurden die [Fahransichten](design.md) mit simulierter Position und echten Hamburger Ampelmeldungen aufgenommen. Das Beispiel führte über die Willy-Brandt-Straße zum Hamburger Hauptbahnhof. Die Aufnahmen zeigen wechselnde Phasen und unterschiedliche Prognosen zu verschiedenen Zeitpunkten.
+* Die Versuche umfassen keine Fahrt im Straßenverkehr, kein physisches Fahrzeugdisplay und keinen echten Google-Navigationsschlüssel.
+
 ## Version 2.11.0
 
 * Alle 341 Flutter-Tests bestanden mit `PRIOCAR_ORIGINAL=false` und mit `PRIOCAR_ORIGINAL=true`. `flutter analyze --no-pub` blieb ohne Befund. Android Lint meldete 0 Fehler, 43 Warnungen und einen Hinweis. Zu den Warnungen gehören die vorsichtige Prüfung des freien Speichers, der prozessweite Verweis auf den Anwendungskontext und ein Vorschlag zur SQLite-Transaktionssyntax.

@@ -1,4 +1,4 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.11.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.12.0
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
@@ -26,7 +26,9 @@ Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe 
 
 <img src="screens/projection-800x480.png" width="49%" alt="Helle Karte mit roter Ampel und Countdown auf einer 800 mal 480 Pixel großen Zeichenfläche"> <img src="screens/projection-1280x720.png" width="49%" alt="Nachtkarte mit grüner Ampel und Tempoangabe auf der größeren Zeichenfläche">
 
-Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.6.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.12.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
 
 ### Was muss das Radio unterstützen?
 
@@ -42,7 +44,7 @@ Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/androi
 
 1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Im Hamburg-Beispiel zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy in Version 2.6.2](screens/car-setup.png)
 2. Das Smartphone mit Android Auto verbinden. Im App-Menü **PrioCar Navi** wählen. Über die Apps-Schaltfläche oder das App-Symbol zur großen Ansicht wechseln. Die verfügbare Fläche bestimmt das Auto. **Fahrtanzeige starten** ist hierzu nicht erforderlich.
-3. Ohne Ziel folgt die Karte der Fahrt. Unter **Ziel suchen** erscheinen bis zu fünf Vorschläge aus [deinen Orten und deinem Zielverlauf](../README.md#ziele-speichern-und-wiederfinden). Wähle eine Zeile mit **Route starten · OSRM**, um die Route direkt zu berechnen. Beim Tippen filtert PrioCar die lokalen Vorschläge. Eine bestätigte Suche nutzt je nach Verbindung und Einstellung Photon oder den lokalen Suchindex. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
+3. Ohne Ziel folgt die Karte der Fahrt. Unter **Ziel suchen** erscheinen bis zu fünf Vorschläge aus [deinen Orten und deinem Zielverlauf](../README.md#ziele-speichern-und-wiederfinden). Wähle eine Zeile mit **Route starten**, um die Route direkt zu berechnen. Beim Tippen filtert PrioCar die lokalen Vorschläge. Eine bestätigte Suche nutzt je nach Verbindung und Einstellung Photon oder den lokalen Suchindex. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
 4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
 5. **Route beenden** führt zur freien Fahrt zurück. **Schließen** beendet die Ansicht. Eine separat gestartete Medienkarte oder Fahrtanzeige lässt sich unabhängig davon beenden.
 
