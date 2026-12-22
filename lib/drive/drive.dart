@@ -18,6 +18,7 @@ import 'phone_estimate.dart';
 import 'places.dart';
 import 'road_scene.dart';
 import 'route.dart';
+import 'route_eta.dart';
 import 'signals.dart';
 
 part 'projection.dart';
@@ -186,6 +187,8 @@ class Drive extends ChangeNotifier {
   }
 
   RouteProgress? progress;
+  RouteEta? get eta =>
+      _canMatch && route != null ? RouteEta.estimate(progress) : null;
   Approach? approach;
   History? history;
   List<Camera> nearby = const [];

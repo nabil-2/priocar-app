@@ -264,12 +264,57 @@ double _wrap(double degrees) => degrees > 180
 /// One active journey. Feed fixes in chronological order. A new route gets a
 /// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
 class DriveRoute {
-  DriveRoute._(this.points, this._offsets, this._steps, [this._duration]);
+  DriveRoute._(
+    this.points,
+    this._offsets,
+    this._steps, [
+    this.seconds,
+    this._profile = const [],
+  ]);
 
   final List<LatLng> points;
   final List<double> _offsets;
   final List<_Step> _steps;
-  final double? _duration;
+  final double? seconds;
+  final List<({double at, double seconds})> _profile;
+
+  /// Elapsed time at a road offset, independent of the mutable GPS cursor.
+  /// A step's duration belongs to the stretch *after* its maneuver.
+  double? secondsAt(double offset) {
+    final total = seconds;
+    if (total == null || !offset.isFinite) return null;
+    if (offset <= 0) return 0;
+    if (offset >= totalMeters) return total;
+    if (_profile.isEmpty) return total * offset / totalMeters;
+    int a = 0, b = _profile.length - 1;
+    while (b - a > 1) {
+      final mid = (a + b) ~/ 2;
+      if (_profile[mid].at <= offset) {
+        a = mid;
+      } else {
+        b = mid;
+      }
+    }
+    final start = _profile[a], end = _profile[b];
+    return start.seconds +
+        (end.seconds - start.seconds) *
+            ((offset - start.at) / (end.at - start.at));
+  }
+
+  /// A street name for comparing alternatives before starting guidance.
+  String get via {
+    final spans = <String, double>{};
+    for (var i = 0; i < _steps.length; i++) {
+      final step = _steps[i];
+      if (step.street.isEmpty) continue;
+      final end = i + 1 < _steps.length ? _steps[i + 1].at : totalMeters;
+      spans[step.street] = (spans[step.street] ?? 0) + end - step.at;
+    }
+    return spans.isEmpty
+        ? ''
+        : spans.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  }
+
   int _segment = 0;
   double _travelled = 0;
 
@@ -350,19 +395,35 @@ class DriveRoute {
 
     final steps = <_Step>[];
     var index = 0;
+    final times = <({double at, double seconds})>[];
+    double elapsed = 0;
+    bool complete = true;
     Iterable<Map> objects(Object? data) =>
         data is List ? data.whereType<Map>() : const [];
     for (final leg in objects(route['legs'])) {
       for (final step in objects(leg['steps'])) {
         final maneuver = step['maneuver'];
-        if (maneuver is! Map || maneuver['type'] == 'arrive') continue;
+        if (maneuver is! Map) {
+          complete = false;
+          continue;
+        }
+        if (maneuver['type'] == 'arrive') continue;
         // Full OSRM overviews contain the maneuver vertices. Match in
         // order so repeated visits to a junction stay distinct.
         final p = _point(maneuver['location']);
-        if (p == null) continue;
-        final i = points.indexOf(p, index);
-        if (i < 0) continue;
+        final i = p == null ? -1 : points.indexOf(p, index);
+        if (i < 0) {
+          complete = false;
+          continue;
+        }
         index = i + 1;
+        final duration = step['duration'];
+        if (duration is num && duration.isFinite && duration > 0) {
+          times.add((at: offsets[i], seconds: elapsed));
+          elapsed += duration;
+        } else {
+          complete = false;
+        }
         final name = _text(step['name']);
         final street = name.isEmpty ? _text(step['ref']) : name;
         steps.add((
@@ -375,13 +436,38 @@ class DriveRoute {
       }
     }
     final duration = route['duration'];
+    final totalTime =
+        duration is num &&
+            duration.isFinite &&
+            duration > 0 &&
+            duration < 31 * 86400
+        ? duration.toDouble()
+        : null;
+    // Partial step times must never masquerade as an entire journey.
+    // OSRM rounds individual durations, so normalize small differences.
+    if (!complete ||
+        totalTime == null ||
+        times.isEmpty ||
+        times.first.at != 0 ||
+        times.last.at >= offsets.last ||
+        !elapsed.isFinite ||
+        (elapsed - totalTime).abs() > math.max(1.0, totalTime * .02)) {
+      times.clear();
+    } else {
+      for (int i = 1; i < times.length; ++i) {
+        times[i] = (
+          at: times[i].at,
+          seconds: times[i].seconds * totalTime / elapsed,
+        );
+      }
+      times.add((at: offsets.last, seconds: totalTime));
+    }
     return DriveRoute._(
       List.unmodifiable(points),
       offsets,
       steps,
-      duration is num && duration.isFinite && duration > 0
-          ? duration.toDouble()
-          : null,
+      totalTime,
+      times,
     );
   }
 
@@ -451,12 +537,10 @@ class DriveRoute {
       }
     }
     if (projected == points[segment + 1]) segment++;
-    // Scale OSRM's own estimate by the remaining share of the route. A point
-    // off the route provides no reliable estimate until an explicit reroute.
-    double? seconds(double distance) {
-      if (offRoute || _duration == null || _offsets.last <= 0) return null;
-      return _duration * (distance / _offsets.last).clamp(0, 1);
-    }
+    final elapsed = offRoute ? null : secondsAt(along);
+    double? remainingTime(double distance) => elapsed == null
+        ? null
+        : math.max(0, secondsAt(along + distance)! - elapsed);
 
     return RouteProgress(
       // The route geometry is immutable. Share its tail across fixes without
@@ -471,8 +555,8 @@ class DriveRoute {
       street: street,
       type: offRoute ? '' : type,
       modifier: offRoute ? '' : modifier,
-      remainingSeconds: seconds(meters),
-      turnSeconds: seconds(turnMeters),
+      remainingSeconds: remainingTime(meters),
+      turnSeconds: remainingTime(turnMeters),
     );
   }
 }

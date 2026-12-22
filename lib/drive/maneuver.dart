@@ -320,6 +320,7 @@ class NavigationSummary extends StatelessWidget {
     final searchIcon = goal == null || width >= 320;
     final path = d.located ? d.progress : null;
     final left = path == null || path.offRoute ? 'Ziel' : meters(path.meters);
+    final eta = d.eta;
     return Material(
       color: surface,
       child: Padding(
@@ -345,15 +346,29 @@ class NavigationSummary extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        left,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          color: mint,
-                        ),
+                      LayoutBuilder(
+                        builder: (_, bounds) {
+                          final time = eta?.label(
+                            d.now,
+                            compact: bounds.maxWidth < 196,
+                          );
+                          return FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              time == null ? left : '$left · $time',
+                              semanticsLabel: time == null
+                                  ? null
+                                  : '$left · Ankunft $time',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: mint,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       Text(
                         goal == null ? '' : d.places.displayName(goal),

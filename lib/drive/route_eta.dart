@@ -1,0 +1,86 @@
+import 'dart:math' as math;
+
+import 'route.dart';
+
+/// Expected time on the remaining standard route. Keep adjusted durations
+/// separate from OSRM progress so successive fixes cannot compound a delay.
+class RouteEta {
+  const RouteEta._(this.remaining, this.turn, this.low, this.high);
+  final double remaining;
+  final double? turn, low, high;
+
+  static RouteEta? estimate(
+    RouteProgress? path, {
+    ({double low, double high})? factors,
+    double? normalWait,
+    double? expectedWait,
+    double? lineMeters,
+  }) {
+    final raw = path?.remainingSeconds;
+    if (path == null ||
+        path.offRoute ||
+        raw == null ||
+        !raw.isFinite ||
+        raw < 0 ||
+        raw > 31 * 86400)
+      return null;
+    // The sample is useful only on this route and at similar departure
+    // times. Taper the spread as the destination approaches.
+    final reliable =
+        factors != null &&
+        factors.low.isFinite &&
+        factors.high.isFinite &&
+        factors.low >= .5 &&
+        factors.low <= factors.high &&
+        factors.high <= 2;
+    final change =
+        reliable &&
+            expectedWait != null &&
+            expectedWait.isFinite &&
+            expectedWait >= 0 &&
+            normalWait != null &&
+            normalWait.isFinite &&
+            normalWait >= 0 &&
+            lineMeters != null &&
+            lineMeters > 0 &&
+            lineMeters < path.meters
+        ? (expectedWait - normalWait)
+              .clamp(-math.min(60, raw * .3), 90.0)
+              .toDouble()
+        : 0.0;
+    double adjusted(double base) => math.max(0, base + change);
+    final target = reliable
+        ? adjusted(raw * (factors.low + factors.high) / 2)
+        : raw;
+    final turn = path.turnSeconds;
+    final next = turn == null || !turn.isFinite || turn < 0
+        ? null
+        : math.min(
+            target,
+            lineMeters != null && lineMeters <= path.turnMeters
+                ? adjusted(turn)
+                : turn,
+          );
+    return RouteEta._(
+      target,
+      next,
+      reliable ? adjusted(raw * factors.low) : null,
+      reliable ? adjusted(raw * factors.high) : null,
+    );
+  }
+
+  /// Minute labels follow the phone's time zone, including at midnight.
+  String label(DateTime now, {bool compact = false}) {
+    String clock(double seconds) {
+      final at = now.add(Duration(seconds: seconds.round())).toLocal();
+      String two(int v) => v.toString().padLeft(2, '0');
+      return '${two(at.hour)}:${two(at.minute)}';
+    }
+
+    if (!compact && low != null && high != null && high! - low! >= 60) {
+      final start = clock(low!), end = clock(high!);
+      if (start != end) return '$start–$end';
+    }
+    return '≈ ${clock(remaining)}';
+  }
+}

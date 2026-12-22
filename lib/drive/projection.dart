@@ -228,6 +228,7 @@ class _Projection {
     final google = _google;
     final goal = drive.destination;
     final progress = drive.progress;
+    final eta = drive.eta;
     final road = <String, Object>{};
     if (located && !google) {
       // Stationary devices may report less often. Keep the map visible for
@@ -273,8 +274,8 @@ class _Projection {
           'offRoute': progress.offRoute,
           'remaining': progress.meters,
           'turn': progress.turnMeters,
-          'remainingSeconds': ?progress.remainingSeconds,
-          'turnSeconds': ?progress.turnSeconds,
+          'remainingSeconds': ?eta?.remaining,
+          'turnSeconds': ?eta?.turn,
           'cue': progress.instruction,
           'street': progress.street,
           'type': progress.type,
