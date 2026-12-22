@@ -1,121 +1,154 @@
 # Ideen für PrioCar
 
-Diese Liste sammelt Vorschläge für künftige Versionen. Alle aufgeführten Funktionen sind Ideen. Der Entwicklungsstand der App ist in der [README](../README.md) beschrieben.
+**„Reicht mein Tempo für Grün?“** Bei gleichmäßiger Fahrt soll ein Blick genügen. Rollt die Schlange vor der Ampel immer wieder kurz an, soll die Anzeige ruhig bleiben. Beides hilft schon in der freien Fahrt, ohne Ziel und ohne Google-Schlüssel.
+
+Die Vorschläge bauen auf [PrioCar 2.7.0](checks.md#version-270) auf. Was die App heute kann, steht in der [Anleitung](../README.md). Die Zahlenbeispiele für neue Funktionen sind frei gewählt.
+
+## Vorschlag für die Reihenfolge
+
+| Reihenfolge | Ideen | Nutzen |
+|---|---|---|
+| Zuerst | [6 · Stop-and-go](#6-stop-and-go-erkennen) und [4 · Ankunft bei Grün](#4-reicht-mein-jetziges-tempo) | Ankunft und Wartezeit einschätzen, solange das Tempo dafür stabil genug ist. |
+| Für den Arbeitsweg | [5 · Kurzbefehle](#5-mit-einem-tipp-in-den-arbeitsweg-starten) und [10 · Einfahrt merken](#10-die-richtige-einfahrt-merken) | Vom Startbildschirm direkt zur richtigen Einfahrt, auch außerhalb der [Ampelabdeckung](signals.md). |
+| Bei bestätigten Wechseln | [2 · Signalton](#2-ton-beim-wechsel-auf-grün) und [3 · Fahrtrückblick](#3-rückblick-nach-der-fahrt) | Einen Wechsel im Stand bemerken und nach der Fahrt sehen, wie gut die Prognosen waren. |
+| Nach dem ersten Rückblick | [9 · Lokal lernen](#9-aus-früheren-fehlprognosen-lernen) und [8 · Ankunft am Ziel](#8-ankunftszeit-am-ziel-mit-ampelwartezeiten) | An späteren Fahrten prüfen, ob persönliche Korrekturen und geschätzte Wartezeiten helfen. |
+| Bei mehreren Ampeln auf der Route | [1 · Grüne Welle](#1-grüne-welle) und [7 · Ruhigere Route](#7-die-ruhigere-route-wählen) | Erst zwei nahe Ampeln gemeinsam betrachten, später ganze Wege vergleichen. |
 
 ## 1. Grüne Welle
 
-**Komme ich mit einem gleichmäßigen Tempo über mehrere Kreuzungen?** PrioCar könnte die geschätzten Grünfenster der nächsten zwei oder drei Ampeln entlang der Route vergleichen. Auf dem Bildschirm genügt eine Zeile wie **26–29 km/h · 3 Ampeln**.
+**Heute** sucht PrioCar [bis zu 250 m voraus](../lib/drive/lanes.dart) die nächste Ampel, die eindeutig zur Fahrtrichtung passt. Bei aktiver Route hilft der Verlauf hinter der Kreuzung, die richtige Signalgruppe für die Abbiegerichtung zu finden.
 
-Der Bereich müsste zur aktuellen Geschwindigkeit, zur gewählten Obergrenze und zu jeder einzelnen Haltelinie passen. Wenn die Zeitfenster nicht zusammenpassen oder die Abbiegerichtung unklar ist, bleibt die Anzeige auf die nächste Ampel beschränkt.
+Auf der Standardroute könnte das Tempofeld am Handy künftig **26–29 km/h · 2 Ampeln** zeigen. Die kompakte Anzeige im Auto bleibt auf die nächste Ampel beschränkt.
+
+1. Zunächst zwei verschiedene Haltelinien in Fahrtrichtung ermitteln. Die Entfernung jeweils entlang der verbleibenden Route messen. Mehrere Datenströme derselben Ampel nur einmal berücksichtigen.
+2. Für beide Linien prüfen, welcher Tempobereich mit den Zeit- und Entfernungspuffern ins jeweilige Grünfenster passt. Den gemeinsamen Bereich nur bis zum aktuellen Tempo und höchstens bis zur eingestellten Obergrenze anzeigen. Die App erkennt keine Tempolimits.
+3. Gibt es keine Überschneidung, bei der Einzelanzeige bleiben. Bei einem Halt, unklarer Abbiegung, Datenverlust oder neuer Route die gemeinsame Angabe sofort verwerfen. Eine dritte Ampel käme später infrage.
 
 ## 2. Ton beim Wechsel auf Grün
 
-**Wenn ich an einer roten Ampel stehe, möchte ich den Wechsel bemerken.** Auf Wunsch könnte einmal ein leiser Ton erklingen, sobald eine frische Meldung den Wechsel auf Grün für die eigene Fahrtrichtung bestätigt.
+**Wenn ich bei Rot stehe, möchte ich den Wechsel bemerken.** Ein leiser Ton wäre unter **Fahrt & Daten** zuschaltbar und anfangs aus. Er erinnert daran, die Kreuzung zu prüfen. Die Ampel vor Ort entscheidet.
 
-Die Funktion wäre standardmäßig ausgeschaltet. Bei Bewegung, unklarer Zuordnung, verspäteten Daten oder einer bloßen Prognose bleibt sie stumm. Nach einer Meldung wird der Ton erst nach einem erneuten Halt bei Rot wieder aktiviert. Der Ton erinnert daran, die Ampel und die Kreuzung zu prüfen.
+PrioCar müsste zuerst einen Halt bei Rot vor der passenden Linie erkennen. Ein Ton darf erst erklingen, wenn für dieselbe Signalgruppe ein neuer, zeitnah gemeldeter Grünbeginn vorliegt und das Auto noch steht. Dafür das Alter des [Schaltzeitpunkts](../lib/drive/signals.dart) prüfen. Auch ein erfolgreicher Abruf kann eine ältere Grünmeldung enthalten.
+
+Die [gemeinsame Steuerung der Fahrt](../lib/drive/drive.dart) löst **einen Ton pro Wechsel** aus, auch wenn Handy und Auto gleichzeitig die Ampel zeigen. Erst ein neuer Halt bei Rot aktiviert den Ton erneut. Zeigt die erste Meldung bereits Grün, bleibt es still. Das gilt auch bei unklarer Zufahrt, nach einer Datenlücke, bei [Stop-and-go](#6-stop-and-go-erkennen), im Hamburg-Beispiel und beim Ablauf des Countdowns.
 
 ## 3. Rückblick nach der Fahrt
 
-**Wie gut waren die Schätzungen auf meiner Strecke?** PrioCar könnte nach der Fahrt die Vorhersagen mit den später gemeldeten Signalwechseln vergleichen. Ein Beispiel für die Auswertung wäre **8 von 10 Wechseln auf vier Sekunden genau · im Mittel 2,3 s Abweichung**.
+**Wie gut waren die Hinweise auf meiner Strecke?** Auch nach einer freien Fahrt könnte das Handy einen kurzen Bericht aus dem Arbeitsspeicher zeigen.
 
-Der Rückblick könnte zeigen, an welchen Kreuzungen die Prognose meist zu früh oder zu spät lag. Fehlende Messungen würden getrennt gezählt. Für die Auswertung genügen lokale Werte pro Signalgruppe. Die gefahrene Strecke müsste nicht gespeichert werden.
+> **8 von 10 Wechseln auf 4 s genau** · im Mittel 2,3 s Abweichung
+>
+> 2 weitere ohne Prognose · 3 ohne spätere Bestätigung
+
+* Pro Wechsel und Vorlaufzeit nur eine angezeigte Prognose zählen. Grünbeginn, Gelbbeginn und den Countdown bis Rot getrennt bewerten. Bei einem Grünfenster prüfen, ob die vorhergesagte Ankunft tatsächlich in die gemeldete Grünphase fiel.
+* Nach dem Passieren einer Kreuzung bei laufender Fahrt noch kurz auf die Bestätigung warten. Sonst würden vor allem lange Stopps in die Statistik eingehen. Bleibt der Wechsel unbekannt, die Lücke ausweisen.
+* Bei einer auffälligen Abweichung die Richtung nennen, etwa **„Grün kam 6 s später“**. Der [bisherige Test mit Hamburger Meldungen](forecast.md#vergleich-mit-gespeicherten-meldungen-aus-hamburg) liefert dafür eine Grundlage. Er bildet keine tatsächlich gefahrene Strecke ab.
 
 ### Wie viel Zeit habe ich gespart?
 
-Der Rückblick könnte die gemessene Fahrzeit mit zwei Werten vergleichen. Ein Beispiel mit erfundenen Zahlen zeigt den Unterschied.
+Der [Zielverlauf](../README.md#daten-und-datenschutz) zählt Routenstarts und Übergaben an Google Maps. Für den Zeitvergleich müsste PrioCar zusätzlich Abfahrt und Ankunft feststellen. Im Zweifel die Ankunft im Stand bestätigen lassen. **Pause** auf der Medienkarte wechselt lediglich zur normalen Benachrichtigung.
 
-| Vergleich | Dauer | Ergebnis bei 25 min Fahrzeit |
+| Vergleich bei 25 min tatsächlicher Fahrzeit | Bezugswert | Aussage im Bericht |
 |---|---:|---|
 | Google Maps bei Abfahrt | 28 min | 3 min früher als erwartet |
-| Eigene vergleichbare Fahrten ohne Ampelhinweise | 27 min | Geschätzt 2 min gespart |
+| Median von 12 ähnlichen Fahrten ohne Ampelhinweise | 27 min | Geschätzt 2 min kürzer als üblich |
 
-**Vergleich mit Google Maps.** Bei der Abfahrt die verkehrsabhängige Fahrzeit für dieselbe Strecke festhalten und bei Ankunft die tatsächlich vergangene Zeit einschließlich der Rotphasen abziehen. Eine unterwegs aktualisierte Ankunftszeit würde bereits Teile der Fahrt berücksichtigen. Bei einer anderen Route, einem Zwischenstopp oder einer fehlenden Startprognose entfällt der Vergleich. Ändert sich der Verkehr, kann die Fahrt auch ohne Ampelhinweise kürzer oder länger ausfallen.
+**Bei Abfahrt** die erste Schätzung für dieselbe Strecke samt Quelle festhalten. Die [laufende Ankunftszeit](#8-ankunftszeit-am-ziel-mit-ampelwartezeiten) darf sie nie überschreiben. Bis zur Ankunft zählen auch Rotphasen. Bei abgebrochener Fahrt, Umweg, Zwischenstopp oder ungeklärter Ankunft entfällt der automatische Vergleich.
 
-[Google Maps öffnen](https://developers.google.com/maps/documentation/urls/get-started) liefert PrioCar keine Fahrzeit zurück. Für eine automatische Abfrage käme die [Google Routes API mit Verkehrsdaten](https://developers.google.com/maps/documentation/routes/config_trade_offs) infrage. Dafür müsste die [Abrechnung aktiviert](https://developers.google.com/maps/documentation/routes/usage-and-billing) sein. Diese Option wäre freiwillig. Alternativ könnte man die angezeigte Dauer vor der Fahrt im Stand eingeben.
+**Wie kommt die Google-Schätzung in den Bericht?**
 
-**Persönlicher Vergleich ohne Google-Schlüssel.** Auf häufig gefahrenen Strecken könnte man vor der Abfahrt freiwillig zwischen Fahrten mit und ohne Ampelhinweise wechseln. Die Ampeln selbst bleiben natürlich Teil beider Fahrten. Als Vergleich dient die mittlere Fahrzeit (Median) ohne Hinweise bei ähnlicher Verkehrslage, gleichem Streckenverlauf, vergleichbarem Wochentag und ähnlicher Abfahrtszeit. Der Bericht würde die Zahl der Vergleichsfahrten und ihre typische Zeitspanne nennen. So ließe sich auch erkennen, ob die Abweichung im normalen Schwankungsbereich liegt.
+* Die [externe Maps-App](navigation.md#in-google-maps-fahren) erhält das Ziel und liefert keine Fahrzeit zurück. Die Dauer könnte man vor der Abfahrt im Stand eintragen.
+* Für die integrierte Navigation lässt sich der Schlüssel bereits unter **Fahrt & Daten → [Google Maps in PrioCar](navigation.md#google-in-priocar-einrichten)** einrichten. Zuerst prüfen, ob PrioCar die angezeigte Schätzung übernehmen und speichern kann und darf.
+* Eine zusätzliche [Verkehrsabfrage über die Routes API](https://developers.google.com/maps/documentation/routes/config_trade_offs) wäre separat freizuschalten und zunächst aus. Den Zugang in der App einrichten und getrennt prüfen. Ein geheimer Serverschlüssel gehört ausschließlich auf den Server. Vor der ersten Abfrage die übermittelten Ortsdaten und [möglichen Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) erklären. Bei Ausfall bleibt die manuelle Eingabe verfügbar.
 
-Bei längeren Fahrten als erwartet wird die zusätzliche Zeit ausgewiesen. Fehlen passende Vergleichsfahrten, erscheint **Noch keine Vergleichsbasis**. Die beiden Ergebnisse werden getrennt angezeigt und nie addiert. Für den persönlichen Vergleich würden nur nach Zustimmung lokale, löschbare Fahrtzusammenfassungen mit Streckenkennung gespeichert.
+**Für den persönlichen Vergleich** könnte man auf Wunsch Fahrten mit und ohne Ampelhinweise abwechseln. Nur ähnliche Strecken, Wochentage, Abfahrtszeiten und Verkehrslagen vergleichen. Anzahl und übliche Spanne der Fahrzeiten nennen, auch längere Fahrten ausweisen. Bei zu wenigen Fahrten steht **Noch keine Vergleichsbasis**. Eine frühere Ankunft allein belegt keine Zeitersparnis durch PrioCar. Die beiden Ergebnisse bleiben getrennt.
 
-### Optionalen API-Schlüssel später in der App eintragen
-
-Unter **Fahrt & Daten → Google-Dienste → API-Schlüssel eingeben** soll sich ein eigener Schlüssel nachtragen, prüfen, ersetzen und löschen lassen. Dafür soll weder ein neuer Build noch eine Neuinstallation nötig sein. Die schlüssellose Karte, der persönliche Vergleich und die manuelle Zeitangabe bleiben auch ohne Schlüssel verfügbar.
-
-* **Beim Einrichten** zeigt die App getrennt an, ob die Google-Karte und die Fahrzeitabfrage verfügbar sind. Der Kartenschlüssel allein belegt keinen Zugriff auf die Routes API. Vor der ersten Abfrage erklärt die App, welche Daten an Google gehen und wann Kosten entstehen können. Die automatische Abfrage bei Abfahrt ist zunächst aus.
-* **Bei einer fehlenden Freischaltung, einem ungültigen Schlüssel oder einem erschöpften Kontingent** bleibt die Fahrtanzeige aktiv. Der Bericht weist auf den fehlenden Google-Vergleich hin und bietet die manuelle Eingabe an.
-* **Für die Umsetzung** nur passend eingeschränkte Schlüssel akzeptieren, die Eingabe verdecken, lokale Schlüssel mit dem Android Keystore schützen und aus Protokollen, Backups und Exporten ausschließen. Wenn ein Dienst einen geheimen Serverschlüssel erfordert, soll dieser auf einem geschützten Server bleiben. In der App würde man dann den Zugang zu diesem Dienst einrichten. [Sicherheitshinweise von Google](https://developers.google.com/maps/api-security-best-practices)
+Erst nach ausdrücklicher Zustimmung kurze Fahrtzusammenfassungen mit Streckenkennung lokal speichern. Sie lassen sich jederzeit löschen. Zielverlauf und [Lernen an Kreuzungen](#9-aus-früheren-fehlprognosen-lernen) bleiben davon unabhängig.
 
 ## 4. Reicht mein jetziges Tempo?
 
-**Bei 30 km/h in 12 s an der Linie · voraussichtlich Grün** wäre die kurze Antwort bei 100 m Abstand. PrioCar könnte die Ankunft bei unverändertem Tempo mit dem Grünfenster vergleichen. Wenn es knapp wird, würde **Wechsel möglich** die Unsicherheit deutlich machen. Bei Rot wäre besonders hilfreich, wie lange man bei gleichbleibendem Tempo voraussichtlich noch warten müsste.
+**Heute** zeigt das Handy je nach Datenlage einen [Tempobereich, einen Durchschnitt einschließlich Halt oder ein Vergleichstempo](forecast.md#so-liest-du-die-zahlen). In einzelnen Fällen steht dort schon **bei gleichem Tempo**. Neu wäre eine direkte Einschätzung für die Ankunft bei unveränderter Geschwindigkeit.
 
-Das würde die Geschwindigkeitsanzeige ergänzen. Ein Durchschnitt einschließlich Halt kann sehr niedrig sein, obwohl es sinnvoll ist, einen normalen Stopp einzuplanen. Bei schlechtem GPS, während eines Halts und bei stark wechselndem Tempo wäre keine genaue Ankunftszeit sinnvoll.
+Bei **100 m Abstand** und 30 km/h dauert es rund 12 s bis zur Haltelinie. Beginnt das geschätzte Grün in 20 s, könnte das Handy **„An der Linie in 12 s · etwa 8 s Wartezeit“** zeigen. Das setzt freie Fahrt bis zur Linie voraus. Die Anzeige bleibt auch ohne Ziel nutzbar.
 
 ### Dezente Hintergrundfarbe auf der Android-Auto-Medienkarte
 
-Der **Hintergrund** könnte auf einen Blick zeigen, ob das aktuelle Tempo für Grün reicht. Der kleine **Ampelpunkt** zeigt weiterhin die zuletzt gemeldete Farbe. So kann der Punkt gerade rot sein und der Hintergrund bereits leicht grün, wenn die Ampel voraussichtlich vor der Ankunft umschaltet.
+Der **Punkt** zeigt weiterhin die zuletzt gemeldete Ampelfarbe. Die **Tönung** betrifft nur die erwartete Ankunft. Bei Rot kann der Hintergrund also schon leicht grün sein, wenn die Ampel voraussichtlich vor der Ankunft umschaltet.
 
-| Dezente Tönung | Was die Karte damit sagen würde |
-|---|---|
-| Grün | Bei gleichbleibendem Tempo liegt die Ankunft samt Zeit- und Entfernungspuffer im geschätzten Grünfenster. |
-| Gelb bis Bernstein | Es wird knapp. Kleine Abweichungen könnten die Ankunft aus dem Grünfenster verschieben. |
-| Orange | Das aktuelle Tempo passt voraussichtlich nicht zum Grünfenster. Bei einer zu frühen Ankunft könnte ruhiges Ausrollen helfen. Bei einer zu späten Ankunft einen Halt einplanen. |
-| Neutral | Für eine Aussage fehlen frische Daten, eine eindeutige Zufahrt oder ein ausreichend gleichmäßiges Tempo. |
+| Tönung im Ampelbereich | Kurzer Hinweis | Wann? |
+|---|---|---|
+| Grün | Passt voraussichtlich | Die gesamte Ankunftsspanne liegt mit Puffer innerhalb des Grünfensters. |
+| Bernstein | Wechsel möglich | Die Spanne berührt den Anfang oder das Ende des Fensters. |
+| Orange | Halt einplanen | Die Ankunft liegt voraussichtlich vor Grün oder nach Grünende. |
+| Neutral | Keine Einschätzung | Das Tempo schwankt, die Zufahrt ist unklar oder die Daten reichen nicht aus. |
 
-Die Tönung wäre ein Hinweis zur **Ankunft an der nächsten Haltelinie**, keine Aufforderung zum Beschleunigen und keine Freigabe zur Weiterfahrt. Bei 100 m und 30 km/h wären es etwa zwölf Sekunden bis zur Linie. Beginnt das geschätzte Grün in fünf Sekunden und dauert noch lange genug an, könnte die Karte bereits einen grünen Hintergrund zeigen. Endet es ungefähr bei Ankunft, wäre der Hintergrund bernsteinfarben.
+* Für alle Ansichten dieselbe Ankunftsspanne aus tatsächlichem Tempo, Weg zur Linie und Ortungsgenauigkeit berechnen. Mit dem gepufferten Grünfenster vergleichen. Der Countdown [Bis Rot](android-auto.md#so-liest-du-die-anzeige) schließt Gelb ein. Für die Ankunft zählt der Beginn von Gelb. Das gerundete Mindesttempo und **Ø inkl. Halt** lassen keinen direkten Schluss auf die Ankunft zu.
+* Auf der Karte am Handy reicht eine Zeile. Türkis, Gold und Grau behalten ihre Bedeutung für die Temposchätzung. In [Medienkarte und Widget](android-auto.md#medienkarte-und-widget) nur den Ampelbereich der Grafik tönen. Ein kleines Symbol macht die Aussage auch ohne Farbe lesbar. Zahlen, goldenes **≈** und optionale Kamerazeile bleiben unverändert. PrioCar Navi könnte das Symbol am Ampelfeld übernehmen.
+* Die [Benachrichtigung und der Medienplayer auf dem Handy](android-auto.md#auf-dem-handy-ohne-android-auto) könnten den kurzen Hinweis als Text zeigen, wenn Platz ist. Android kann das Bild beschneiden. Bei kleinen Schwankungen Flackern vermeiden, bei Datenverlust oder [Stop-and-go](#6-stop-and-go-erkennen) sofort neutral werden.
 
-Die Tönung sollte nur den Ampelbereich der Grafik betreffen. Zahlen, Kamerabereich und der goldene Hinweis **≈** bleiben lesbar. Ein kleines Formzeichen könnte die Aussage auch ohne Farberkennung vermitteln. Bei einer knappen Grenze verhindert ein kurzer stabiler Verlauf ein Flackern. Bei Datenverlust verschwindet die Tönung sofort. Für die spätere Umsetzung müsste man prüfen, wie die Medienvorschau im jeweiligen Fahrzeug die Farben wiedergibt.
+**Gelb beginnt in 10 s, Rot in 13 s.** Bei einer Ankunft in 12 s darf die Anzeige trotz laufendem Countdown kein passendes Grün signalisieren. Nie für Grün beschleunigen.
 
 ## 5. Mit einem Tipp in den Arbeitsweg starten
 
-Ein Kurzbefehl **Zur Arbeit** auf dem Startbildschirm könnte die PrioCar-Fahrtanzeige starten und das gespeicherte Ziel an Google Maps übergeben. So würde eine Zieleingabe reichen. Für die Heimfahrt gäbe es einen zweiten Kurzbefehl.
+**Heute** gibt es [Zuhause, Arbeit, gespeicherte, häufige und letzte Ziele](../README.md#ziele-speichern-und-wiederfinden) auf dem Handy und in PrioCar Navi. Auf dem Handy öffnet ein Tipp die Vorschau. Im Auto startet die Auswahl bereits die Standardroute.
 
-Wenn Google Maps einen anderen Weg wählt, kennt PrioCar diese Abweichung nicht automatisch. Die App sollte sich an der tatsächlich gefahrenen Strecke orientieren und bei unklarer Abbiegerichtung keine Ampel raten.
+Neu wären zwei Kurzbefehle **Zur Arbeit** und **Nach Hause** auf dem Android-Startbildschirm. Im Stand einmal den gewünschten [Navigationsmodus](navigation.md) festlegen. Zur Wahl stehen die Standardroute, die eingerichtete Google-Navigation auf dem Handy und die externe Maps-App.
+
+Für externe Navigation wäre **Fahrtanzeige vor Maps starten** eine passende Option direkt in der Zielvorschau. PrioCar prüft im Vordergrund die Berechtigungen und wartet auf den Start der Anzeige. Scheitert er, kann man bewusst ohne Anzeige fortfahren. Der Medienplatz bleibt für Musik frei. Google Maps berechnet den Weg selbst.
+
+**Nach einem Umzug** soll der Kurzbefehl die neue Adresse verwenden. Dazu beim Antippen die aktuelle Zuordnung aus den [gespeicherten Orten](../lib/drive/places.dart) lesen. Geänderte Ziele einmal bestätigen lassen, bei gelöschten die Auswahl öffnen. Auch bei einem Anbieterwechsel die Fahrt höchstens einmal im aktiven Verlauf zählen.
 
 ## 6. Stop-and-go erkennen
 
-**Grün, aber die Schlange steht noch.** Wer 80 m vor der Linie steht und bereits mehrfach kurz angefahren ist, braucht eine andere Einschätzung als bei freier Fahrt. PrioCar könnte an den eigenen Geschwindigkeitsänderungen erkennen, wann eine Rechnung mit konstanter Geschwindigkeit wenig aussagt.
+**Grün, aber die Schlange steht noch.** Wer 80 m vor der Linie mehrmals anfährt und wieder hält, sieht im Idealfall **„80 m · stockender Verkehr“**. Eine ständig springende Ankunftszeit hilft hier wenig.
 
-Bis die Fahrt wieder gleichmäßig läuft, würden die letzte Ampelfarbe, die Entfernung und ein klar gekennzeichneter Vergleichswert im Vordergrund stehen. Aus dem eigenen GPS lässt sich die Zahl der wartenden Fahrzeuge nicht sicher bestimmen.
+* Aus den letzten zuverlässigen GPS-Messungen erkennen, ob das Auto vor derselben Linie mehrmals kurz anfährt und hält. Einzelne Positionssprünge im Stand ignorieren.
+* Bei stockendem Verkehr die Entfernung, die frisch gemeldete Ampelfarbe und auf dem Handy das graue Vergleichstempo anzeigen. Tönung und Ton aussetzen. Aus dem eigenen Tempo lässt sich keine Schlangenlänge ableiten.
+* Erst nach gleichmäßiger Weiterfahrt die Ankunft wieder berechnen. Beim Wechsel der Zufahrt oder nach einem GPS-Ausfall das bisherige Bewegungsmuster verwerfen. Dazu braucht es keinen gespeicherten Fahrtverlauf.
 
 ## 7. Die ruhigere Route wählen
 
-Schon vor der Abfahrt zwei Wege vergleichen. Ein Beispiel wäre **22 min · etwa 5 Stopps** gegenüber **23 min · etwa 2 Stopps**. So könnte man bei fast gleicher Fahrzeit die Strecke mit weniger Anhalten wählen.
+**Lohnt sich eine Minute Umweg für drei Stopps weniger?** Bei ähnlich gut erfassten Strecken könnte die Zielvorschau die Wahl erleichtern.
 
-Für die erste Kreuzung könnte die aktuelle Meldung einfließen. Für weiter entfernte Ampeln wären typische Wartezeiten zur jeweiligen Tageszeit hilfreicher. Damit der Weg mit weniger Messstellen nicht automatisch besser aussieht, müsste die Abdeckung beider Strecken sichtbar sein.
+| Standardroute | Dauer | Erwartete Stopps | Ampeln mit Schätzung |
+|---|---:|---:|---:|
+| Über die Hauptstraße | 22 min | etwa 5 | 9 von 10 bekannten |
+| Am Kanal entlang | 23 min | etwa 2 | 8 von 9 bekannten |
+
+PrioCar wertet bisher [eine OSRM-Route](../lib/drive/route.dart) aus. Auf dem Handy ließen sich auf Wunsch Alternativen abfragen. Die gewählte Standardroute könnte PrioCar Navi wie bisher übernehmen.
+
+Für die erste Ampel die aktuelle Meldung nutzen, sofern sie zur Zufahrt passt. Für spätere Kreuzungen aus vergleichbaren Beobachtungen zur selben Tageszeit die Wahrscheinlichkeit eines Halts schätzen. Die Summe ergibt die erwartete Zahl der Stopps an den erfassten Ampeln. Eine Strecke außerhalb der Abdeckung hat eine unbekannte Zahl von Stopps. Bei großen Datenlücken oder ähnlich unsicheren Ergebnissen nur Fahrzeit und Entfernung vergleichen.
 
 ## 8. Ankunftszeit am Ziel mit Ampelwartezeiten
 
-PrioCar könnte aus der Dauer der geplanten Route eine eigene Ankunftsspanne ableiten, etwa **08:31–08:34 Uhr**. Das funktioniert auch ohne Google-Schlüssel, sofern der verwendete Routendienst Fahrzeiten liefert. Die App müsste sie beim Einlesen der Route übernehmen.
+**Heute** übernimmt PrioCar die Dauer der Standardroute von OSRM und schätzt die Restzeit proportional zur verbleibenden Strecke. [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi) gibt diese Schätzung an Android Auto weiter. In der integrierten Google-Navigation zeigt Google die Ankunftszeit selbst an.
 
-Bei jeder nächsten Ampel würde PrioCar prüfen, ob der erwartete Halt länger oder kürzer als üblich ausfällt. Nur diese Differenz würde die Ankunftszeit verändern. Dadurch würden Wartezeiten, die schon in der Fahrzeit enthalten sind, nicht doppelt zählen. Wenn die übliche Wartezeit unbekannt ist, bleibt die ursprüngliche Fahrzeit bestehen. Die Schätzung bei Abfahrt bleibt für den [Rückblick](#3-rückblick-nach-der-fahrt) separat erhalten.
+Als Erstes könnte die Ankunft auf der Standardkarte des Handys neben der Reststrecke stehen. Die Schätzung bei Abfahrt für den [Rückblick](#3-rückblick-nach-der-fahrt) festhalten. Bei verlassener Route die Zeit ausblenden, nach der Neuberechnung die laufende Anzeige aktualisieren.
+
+Danach die Restzeit möglichst je Streckenabschnitt bestimmen. Ein Kilometer auf einer Nebenstraße kostet oft mehr Zeit als ein Kilometer auf einer Schnellstraße. Anhand tatsächlich beobachteter Abweichungen ließe sich eine Spanne wie **08:31–08:34 Uhr** ableiten.
+
+Sind in der Restzeit für diese Zufahrt üblicherweise 20 s Wartezeit enthalten und heute 35 s zu erwarten, beträgt die Korrektur zunächst +15 s. Bei jeder Aktualisierung nur die verbleibende Verzögerung berücksichtigen, damit die bereits verstrichene Wartezeit nur einmal zählt. Nach der Haltelinie entfällt die Korrektur. Ist der bereits enthaltene Anteil unbekannt, bleibt die Basisschätzung bestehen.
 
 ## 9. Aus früheren Fehlprognosen lernen
 
-**An dieser Kreuzung endet Grün morgens oft früher.** PrioCar könnte je Fahrtrichtung und Tageszeit lokal vergleichen, was es erwartet hat und wann die Ampel tatsächlich umgeschaltet hat. Bei wiederholten Abweichungen könnte es den angezeigten Zeitbereich vergrößern oder die Prognose als unsicher kennzeichnen.
+**Heute** erkennt die [Live-Prognose](../lib/drive/forecast.dart) aus den letzten Schaltungen bereits wechselnde Phasenlängen und manche Änderungen des Schaltplans. Neu wäre die Auswertung wiederholter Fahrten an derselben Kreuzung.
 
-Ein Beispiel sind Ampeln mit kurzen und verlängerten Grünphasen. Wenn bei einem frischen Abruf die kurze Variante bereits vorüber ist und weiterhin Grün gemeldet wird, könnten frühere lange Phasen die verbleibende Zeit besser beschreiben. Bei ausbleibenden Meldungen darf die App keine Verlängerung annehmen. Alte Erfahrungswerte sollten nach einem Wechsel des Schaltplans verfallen.
+Auf dem **Arbeitsweg** erwartet PrioCar morgens Grün in 20 s. Bei fünf Besuchen kommt Grün nach 24, 23, 25, 24 und 24 s. Der typische Fehler beträgt +4 s. Bei den nächsten Fahrten könnte die App prüfen, ob eine etwas spätere Prognose besser trifft. Für die Gegenrichtung, die Linksabbiegerspur und den Abend fehlen noch eigene Beobachtungen.
 
 ### Lokale Datenbank für wiederkehrende Fahrten
 
-**Ein Beispiel vom Arbeitsweg.** An derselben Ampel sagt PrioCar morgens wiederholt Grün in 20 Sekunden voraus. Die tatsächlichen Wechsel liegen nach 24, 23, 25, 24 und 24 Sekunden. Der typische Fehler beträgt hier vier Sekunden. Wenn sich das Muster bei weiteren Fahrten bestätigt, könnte die App ihre Prognose für diese Zufahrt am Morgen vorsichtig nach hinten verschieben. Für die Gegenrichtung, die Linksabbiegerspur und den Abend gilt daraus noch keine Korrektur.
+1. **Besuche unterscheiden.** Für eine eindeutig erkannte Zufahrt Kreuzung, Signalgruppe, Fahrtrichtung, Wochentagsgruppe und grobes Zeitfenster festhalten. Gleiche Schaltungen aus mehreren Datenströmen anhand von Kreuzung, Gruppe, Phase und Schaltzeitpunkt zusammenführen. Ein Halt mit vielen Bildschirmaktualisierungen zählt als ein Besuch.
+2. **Fehler messen.** Je Vorlaufzeit die ursprüngliche Prognose und den später bestätigten Schaltzeitpunkt wie im [Rückblick](#3-rückblick-nach-der-fahrt) vergleichen. Die Verzögerung bis zum eigenen Anfahren separat betrachten. GPS, ein unveränderter Abruf und ausbleibende Meldungen belegen weder einen Wechsel noch eine Grünverlängerung.
+3. **Vorsichtig anpassen.** Den Median der Abweichungen mit Vorzeichen bilden. Bei wenigen Beobachtungen nur schwach korrigieren, bei starker Streuung die Unsicherheit erhöhen. Neuere Besuche stärker gewichten. Bei geändertem Schaltplan die Korrektur zurücksetzen.
+4. **An späteren Tagen prüfen.** Original und Korrektur zunächst parallel berechnen. Für dieselben neuen Fälle den absoluten Fehler und den Anteil verwertbarer Schätzungen vergleichen. Die Korrektur nur übernehmen, wenn der Fehler sinkt. Zu früh angekündigtes Grün und zu spät angekündigtes Gelb dürfen jeweils nicht häufiger vorkommen. Bei Verschlechterung zur Live-Prognose zurückkehren.
+5. **Nur echte Begegnungen einbeziehen.** Das Hamburg-Beispiel, unklare Zufahrten und die zur Entwicklung verwendeten [Hamburger Testdaten](forecast.md#vergleich-mit-gespeicherten-meldungen-aus-hamburg) ausschließen. Bei fehlenden Live-Daten bleibt die aktuelle Phase unbekannt.
 
-**Was ein Besuch beitragen könnte**
+Unter **Fahrt & Daten → Lernen auf diesem Gerät** könnte pro Kreuzung **„18 Besuche · mittlerer Fehler von 5 auf 3 s gesunken“** stehen. Lernen wäre zunächst ausgeschaltet. Die lokale Datenbank käme ohne Adressen, genaue Pendelzeiten und GPS-Spuren aus, bliebe von Backups ausgeschlossen und würde alte Werte automatisch verwerfen. Einzelne Kreuzungen oder alle Lerndaten ließen sich löschen.
 
-| Beobachtung | Verwendung |
-|---|---|
-| Kreuzung, Signalgruppe, Zufahrt und Fahrtrichtung | Verschiedene Ampeln und Abbieger getrennt auswerten. |
-| Wochentagsgruppe und Zeitfenster | Berufsverkehr, Abend und Wochenende auseinanderhalten. |
-| Gemeldete Phase, bisherige Dauer und Prognose beim Annähern | Später überprüfen, welche Vorhersage tatsächlich vorlag. |
-| Tatsächlicher Wechsel laut nachfolgender Meldung und Alter der Daten | Fehler je Wechselrichtung in Sekunden bestimmen. Eine fehlende Meldung bleibt unbekannt. |
-| Eigene Wartezeit, Stopps und Zeit zwischen Grün und Anfahren | Verzögerungen beim Anfahren getrennt untersuchen. Sie können etwa durch eine Warteschlange entstehen. |
+## 10. Die richtige Einfahrt merken
 
-**Wie das Lernen funktionieren könnte**
+**Die Adresse stimmt, aber die Tiefgarage liegt in der Seitenstraße.** Heute kann man beide Punkte als [eigene Orte speichern](../README.md#ziele-speichern-und-wiederfinden). Bequemer wäre eine zweite Zielposition direkt bei **Arbeit**.
 
-1. Bei einer eindeutig erkannten Zufahrt die Ausgangsprognose und die angepasste Prognose festhalten. Pro Besuch und Signalwechsel nur eine vergleichbare Vorhersage je Vorlaufzeit werten. Die laufende Aktualisierung der Anzeige darf aus einem Halt keine hundert Beobachtungen machen.
-2. Erst nach einem bestätigten Wechsel die Prognose mit dem gemeldeten Schaltzeitpunkt vergleichen. Den Empfangszeitpunkt nur zur Prüfung der Datenqualität verwenden. Die Bewegung des Autos allein verrät nicht, wann die Ampel grün wurde. Simulierte Fahrten, unklare Zuordnungen und veraltete Daten ausschließen.
-3. Anfangs die bisherige Live-Prognose weiterverwenden. Bei genügend unabhängigen Besuchen den typischen vorzeichenbehafteten Fehler je Signalgruppe und Zeitfenster mit einem robusten Median bestimmen. Neue Erfahrungen stärker gewichten. Eine kleine Stichprobe darf das Ergebnis nur wenig beeinflussen.
-4. Beide Verfahren bei späteren Besuchen parallel bewerten. Eine Korrektur nur übernehmen, wenn sie bei neuen Fahrten den absoluten Zeitfehler senkt und die Zahl zu früh angekündigter Grünwechsel nicht erhöht. Bei stark streuenden Fehlern lieber die Unsicherheit sichtbar erhöhen. Ein geänderter Schaltplan oder anhaltend schlechtere Ergebnisse setzen die Korrektur zurück.
-5. Die lokalen Werte ergänzen frische Meldungen. Bei einem Ausfall des Datenstroms kann aus früheren Arbeitswegen keine aktuelle Ampelfarbe abgeleitet werden.
+Im Stand die Einfahrt durch langes Drücken auf der Karte markieren oder vor Ort die aktuelle Position übernehmen. In der Vorschau die beiden Punkte **Adresse** und **Einfahrt** zeigen. Wer immer zur Garage fährt, kann die Einfahrt als Standard für den [Kurzbefehl](#5-mit-einem-tipp-in-den-arbeitsweg-starten) und PrioCar Navi festlegen.
 
-**Bedienung und Datenschutz.** Gedacht ist eine freiwillige, zunächst ausgeschaltete Funktion unter **Fahrt & Daten → Lernen auf diesem Gerät**. Eine lokale Datenbank, etwa SQLite, könnte pro Zufahrt die Zahl der verwertbaren Besuche, die typische Abweichung und die Wirkung der Korrektur anzeigen. Zum Beispiel **18 Besuche · mittlerer Fehler von 5 auf 3 s gesunken**. Einzelne Kreuzungen oder alle Lerndaten ließen sich löschen. Die App sollte keine vollständigen GPS-Spuren, Adressen oder genauen Pendelzeiten dauerhaft ablegen. Die Daten bleiben auf dem Gerät, werden von Backups ausgeschlossen und veralten automatisch.
+An den gewählten Routendienst geht der ausgewählte Zielpunkt. Unter **Häufig** bleibt es ein Ort. Wird die Einfahrt gelöscht, gilt wieder die Adresse. Bei einer neuen Arbeitsadresse die bisherige Einfahrt verwerfen. Dafür braucht die App keine automatische Aufzeichnung von Parkpositionen.
