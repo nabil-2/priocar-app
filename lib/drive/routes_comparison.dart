@@ -23,7 +23,7 @@ bool _ready(Drive d, TripReport? trip) {
       route != null &&
       identical(route, trip.route) &&
       !d.working &&
-      d.stoppedForComparison &&
+      d.readyForComparison &&
       !d.demo &&
       !d.googleMap &&
       !trip.free &&
@@ -168,12 +168,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
   }
 
   Future<void> _delete() async {
-    if (_busy ||
-        !d.parked ||
-        !await _confirm(delete: true) ||
-        !mounted ||
-        !d.parked ||
-        _busy) {
+    if (_busy || !await _confirm(delete: true) || !mounted || _busy) {
       return;
     }
     setState(() => _busy = true);
@@ -311,7 +306,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
           ),
         if (_saved)
           TextButton(
-            onPressed: !_busy && d.parked ? _delete : null,
+            onPressed: !_busy ? _delete : null,
             child: const Text('Routes-Schlüssel löschen'),
           ),
       ],

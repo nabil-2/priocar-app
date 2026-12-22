@@ -428,7 +428,7 @@ class _Projection {
     }
     return {
       'road': road,
-      'canFocus': fresh && !google && drive.garage.projectedAvailable,
+      'canFocus': fresh && !google && drive.garage.canProjectPreview,
       'panel': fresh ? drive.panel : const <String, Object>{},
       'located': located,
       'fresh': fresh && !google,

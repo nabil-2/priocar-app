@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
 import 'drive.dart';
 import 'drive_view.dart';
 import 'route.dart';
+import 'route_overview.dart';
 import 'signals.dart';
 
 typedef _Pin = ({
@@ -27,10 +28,66 @@ typedef _View = ({
 class RoadScene {
   final _driver = DriveView();
   bool northUp = false, follow = true, _force = true;
+  double? _manualZoom;
+  RouteOverview? _overview;
+  RouteOverview? get overview => _overview;
+  bool _fit = false;
+  double? _fitMeters;
+  var _viewport = (
+    width: 360.0,
+    height: 480.0,
+    top: 0.0,
+    bottom: 0.0,
+    right: 0.0,
+  );
+  bool viewport(
+    double width,
+    double height,
+    double top,
+    double bottom,
+    double right,
+  ) {
+    final next = (
+      width: width,
+      height: height,
+      top: top,
+      bottom: bottom,
+      right: right,
+    );
+    if (_viewport == next) return false;
+    _viewport = next;
+    if (!_fit) return false;
+    _force = true;
+    return true;
+  }
+
+  void showOverview(RouteOverview mode) {
+    _overview = mode;
+    _fit = true;
+    follow = false;
+    _force = true;
+  }
+
+  // The native renderer handles the pinch. Resume following at its chosen
+  // scale once its fingers lift, even if the latest GPS fix hasn't moved.
+  bool zoom(double delta) {
+    if (!delta.isFinite || _view == null) return false;
+    if (!follow) {
+      if (_overview != null) explore();
+      return false;
+    }
+    if (delta.abs() > .001) {
+      _manualZoom = ((_manualZoom ?? _view!.zoom) + delta).clamp(5.0, 21.0);
+    }
+    _force = true;
+    return true;
+  }
+
   bool? _demo;
   Vehicle? _avatar;
   VehiclePaint? _paint;
   bool? _focus;
+  bool _slowOrbit = false;
   double? _speedMps;
   DateTime? _speedFix;
   int? _vehicleLights, _vehicleDoors;
@@ -49,6 +106,7 @@ class RoadScene {
     _avatar = null;
     _paint = null;
     _focus = null;
+    _slowOrbit = false;
     _speedMps = null;
     _speedFix = null;
     _vehicleLights = null;
@@ -60,12 +118,19 @@ class RoadScene {
     _view = null;
     _pin = null;
     _pins = const [];
-    recenter();
+    recenter(resetZoom: true);
   }
 
-  void explore() => follow = false;
+  void explore() {
+    follow = false;
+    _fit = false;
+    _force = false;
+  }
 
-  void recenter({bool toggle = false}) {
+  void recenter({bool toggle = false, bool resetZoom = false}) {
+    if (resetZoom) _manualZoom = null;
+    _overview = null;
+    _fit = false;
     if (toggle) northUp = !northUp;
     follow = true;
     _force = true;
@@ -80,6 +145,8 @@ class RoadScene {
       return null;
     }
     _focus = false;
+    final wasSlow = _slowOrbit;
+    _slowOrbit = false;
     _speedMps = 0;
     _speedFix = null;
     _vehicleLights = 0;
@@ -87,6 +154,7 @@ class RoadScene {
     _approachingStop = false;
     return {
       'focus': false,
+      if (wasSlow) 'slowOrbit': false,
       'speedMps': 0.0,
       'approachingStop': false,
       'vehicleLights': 0,
@@ -107,9 +175,12 @@ class RoadScene {
     _demo = d.demo;
     final pinChanged = _pin != pending;
     _pin = pending;
-    if (pinChanged || changedMode) {
+    final route = d.route;
+    if (pinChanged || changedMode || (_overview != null && route == null)) {
+      recenter();
       follow = pending == null;
-      _force = true;
+    } else if (_overview != null && route != _route) {
+      showOverview(_overview!);
     }
     final row = <String, Object>{};
     final avatar = d.garage.vehicle;
@@ -176,6 +247,11 @@ class RoadScene {
       row['focusTop'] = focusTop;
       row['focusBottom'] = focusBottom;
     }
+    final slow = focus && d.garage.slowOrbit;
+    if (_slowOrbit != slow || first && focus) {
+      _slowOrbit = slow;
+      row['slowOrbit'] = slow;
+    }
     if (_focus != focus) {
       _focus = focus;
       row['focus'] = focus;
@@ -195,7 +271,7 @@ class RoadScene {
         : null;
     final ahead = !northUp && pose != null && pose.oriented;
     final targetPin = !follow && pending != null;
-    final _View next = targetPin
+    _View next = targetPin
         ? (
             point: pending.point,
             zoom: 16.0,
@@ -205,11 +281,46 @@ class RoadScene {
           )
         : (
             point: pose?.point ?? d.here ?? hamburg,
-            zoom: pose?.zoom ?? 14.0,
+            zoom: _manualZoom ?? pose?.zoom ?? 14.0,
             tilt: ahead ? pose.tilt : 0.0,
             bearing: ahead ? pose.bearing : 0.0,
             ahead: ahead,
           );
+    // Never resend the complete geometry on each fix. The native map
+    // already holds it and switches between full and remaining via tail.
+    final full = _overview == RouteOverview.full;
+    final path = full || remaining == null ? route?.points : remaining;
+    final meters = remaining == null ? null : progress?.meters;
+    if (_fit && path != null && path.isNotEmpty) {
+      // Cap frequent refits on long routes. Always fit on resize/reroute.
+      final refit =
+          !full &&
+          meters != _fitMeters &&
+          (_fitMeters == null ||
+              meters == null ||
+              (_fitMeters! - meters).abs() >= (meters * .015).clamp(5, 120));
+      if (_force || refit) {
+        final size = _viewport;
+        final fit = fitRouteOverview(
+          path,
+          width: size.width,
+          height: size.height,
+          top: size.top,
+          bottom: size.bottom,
+          right: size.right,
+          left: 10,
+        );
+        next = (
+          point: fit.point,
+          zoom: fit.zoom,
+          tilt: 0.0,
+          bearing: 0.0,
+          ahead: false,
+        );
+        _fitMeters = meters;
+        _force = true;
+      }
+    }
     if (_force || (follow && pose != null && next != _view)) {
       row['camera'] = <Object>[
         next.point.latitude,
@@ -227,7 +338,6 @@ class RoadScene {
       _force = false;
     }
 
-    final route = d.route;
     if (first || route != _route) {
       final points = route?.points ?? const <LatLng>[];
       final geometry = Float64List(points.length * 2);
@@ -240,8 +350,8 @@ class RoadScene {
       _progress = null;
     }
     final tail = (
-      length: remaining?.length ?? -1,
-      head: remaining?.firstOrNull,
+      length: full ? -1 : remaining?.length ?? -1,
+      head: full ? null : remaining?.firstOrNull,
     );
     if (route != null && tail != _progress) {
       row['tail'] = [tail.length, tail.head?.latitude, tail.head?.longitude];

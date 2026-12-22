@@ -11,6 +11,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Log
@@ -42,14 +43,25 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     private var frame: RoadFrame? = null
     private var panel: PanelFrame? = null
     private var night = false
-    private var zoomOffset = 0.0
-    private var browsing: RoadCamera? = null
+    private val controls = ProjectionCamera()
+    private val drag = ProjectionDrag()
+    private var waitingForScale = false
+    private var lastOrbitDrag = -1L
+    private val pan = Runnable {
+        waitingForScale = false
+        moveMap()
+    }
+    var mapAction = CarMapAction.FOLLOW
+        private set
     private var lastCamera: RoadCamera? = null
     private var closed = false
-    // The projected surface owns the decision to orbit. A phone frame can
-    // request a static view at a red light but can never start an orbit.
-    private var stationary = false
+    // A deliberate press belongs only to this display. Shared automatic
+    // events (route boundaries, live signals) still require a stop.
+    private var fresh = false
+    private val stationary get() = fresh && (frame?.speedMps ?: Double.MAX_VALUE) <= 1.5 / 3.6
     private var manual = false
+    private var rolling = false
+    private val endRolling = Runnable { dismissFocus() }
     private var dismissed = false
     var focused = false
         private set
@@ -57,23 +69,26 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         private set
     var focusVersion = 0L
         private set
-    var onFocusChanged: (() -> Unit)? = null
-    private val finishOrbit = Runnable { dismissFocus() }
+    var onActionsChanged: (() -> Unit)? = null
     private val expireFocus = Runnable {
-        stationary = false
+        fresh = false
+        orbitOff()
         render()
     }
 
     private fun orbitOff() {
-        main.removeCallbacks(finishOrbit)
+        main.removeCallbacks(endRolling)
+        if (manual || focused) cancelPan()
         manual = false
+        rolling = false
     }
 
-    /** Called only by the host's ParkedOnlyOnClickListener. */
     fun startOrbit() {
         if (closed || !canOrbit || focused) return
+        cancelPan()
         manual = true
-        main.postDelayed(finishOrbit, 11000)
+        rolling = !stationary
+        if (rolling) main.postDelayed(endRolling, 10000)
         render()
     }
 
@@ -89,7 +104,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         canOrbit = allowed
         focused = show
         focusVersion++
-        onFocusChanged?.invoke()
+        onActionsChanged?.invoke()
     }
 
     private val clearPanel = Runnable {
@@ -173,15 +188,16 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     }
 
     @JvmOverloads
-    fun update(frame: RoadFrame?, panel: PanelFrame?, night: Boolean, canFocus: Boolean = false) {
+    fun update(frame: RoadFrame?, panel: PanelFrame?, night: Boolean, canFocus: Boolean = false,
+               fullRoute: List<RoadPoint> = emptyList()) {
         if (closed) return
         main.removeCallbacks(expireFocus)
         if (frame?.focus != true) dismissed = false
         if (frame?.avatar != this.frame?.avatar) orbitOff()
-        stationary = canFocus && frame?.camera != null && frame.speedMps in 0.0..(1.5 / 3.6) &&
+        fresh = canFocus && frame?.camera != null && frame.speedMps in 0.0..100.0 &&
             frame.avatar in AvatarMesh.models && frame.pins.any { it.id == "car" }
-        if (stationary) main.postDelayed(expireFocus, 2200)
-        else orbitOff()
+        if (fresh) main.postDelayed(expireFocus, 2200)
+        if (!fresh || manual && !rolling && (frame?.speedMps ?: 0.0) > 1.5 / 3.6) orbitOff()
         main.removeCallbacks(clearPanel)
         main.removeCallbacks(clearPosition)
         if (night != this.night) dropMap()
@@ -190,11 +206,20 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         this.panel = panel?.takeIf { this.frame != null }
         if (this.panel != null) main.postDelayed(clearPanel, 2200)
         if (this.frame != null) main.postDelayed(clearPosition, 7000)
-        else browsing = null
+        else {
+            cancelPan()
+            controls.recenter(resetZoom = false)
+        }
+        controls.routes(if (this.frame != null) fullRoute else emptyList(),
+            this.frame?.route.orEmpty())
         render()
     }
 
-    private fun render() {
+    private fun render(scaling: Boolean = false) {
+        if (mapAction != controls.action) {
+            mapAction = controls.action
+            onActionsChanged?.invoke()
+        }
         val content = root ?: return
         val data = frame
         val input = data?.camera
@@ -209,7 +234,9 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
             focusState(false, false)
             return
         }
-        val camera = browsing ?: input.copy(zoom = (input.zoom + zoomOffset).coerceIn(5.0, 21.0))
+        val density = content.resources.displayMetrics.density
+        val bounds = if (controls.overview) layer.closeViewport() ?: layer.viewport() else layer.viewport()
+        val camera = controls.camera(input, bounds.width() / density, bounds.height() / density)
         val map = road ?: run {
             val events = object : RoadEvents {
                 override fun gesture() {}
@@ -226,54 +253,100 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
             }
         }
         map.view.visibility = View.VISIBLE
-        val closeArea = if (stationary && browsing == null) layer.closeViewport() else null
+        val closeArea = if (fresh && controls.following) layer.closeViewport() else null
         if (closeArea == null) orbitOff()
-        val show = closeArea != null && (manual || (data.focus && !dismissed))
+        val show = closeArea != null && (manual || (stationary && data.focus && !dismissed))
+        if (focused && !show) cancelPan()
         val changed = show != focused
         focusState(closeArea != null, show)
-        map.viewport(if (show) checkNotNull(closeArea) else layer.viewport())
+        // Capture the current camera before easing into the narrower orbit
+        // viewport. Moving to the new padding first would jump past the badge.
+        map.viewport(if (show) checkNotNull(closeArea) else bounds, deferPosition = show)
         // A countdown-only update must not restart an in-flight camera ease.
         // Copy the entire decoded frame so speed survives camera-less deltas.
         val command = camera.takeUnless { it == lastCamera && !changed }
-        map.render(data.copy(camera = command, focus = show, parkedOrbit = show && manual,
+        map.render(data.copy(camera = if (scaling) command?.copy(animate = false) else command,
+            route = controls.route, focus = show,
+            slowOrbit = show && (if (manual) !rolling else data.slowOrbit),
+            approachingStop = closeArea != null && data.approachingStop && !dismissed,
             focusTop = 0f, focusBottom = 0f))
         lastCamera = camera
     }
 
-    fun zoom(delta: Double) {
+    fun zoom(delta: Double) = zoom(delta, scaling = false)
+
+    private fun zoom(delta: Double, scaling: Boolean) {
         if (closed || !delta.isFinite()) return
+        cancelPan()
+        if (delta == 0.0) return
+        val view = lastCamera ?: frame?.camera ?: return
         dismissFocus()
-        val centre = browsing
-        if (centre != null) {
-            browsing = centre.copy(zoom = (centre.zoom + delta).coerceIn(5.0, 21.0))
-        } else {
-            val base = frame?.camera?.zoom ?: return
-            zoomOffset = (base + zoomOffset + delta).coerceIn(5.0, 21.0) - base
-        }
-        render()
+        controls.zoom(view, delta)
+        render(scaling)
     }
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
-        if (scaleFactor > 0) zoom(log2(scaleFactor.toDouble()))
+        // Ignore the pinch midpoint. It describes the fingers, not a new
+        // destination for the tracking camera.
+        if (scaleFactor > 0) zoom(log2(scaleFactor.toDouble()), scaling = true)
+    }
+
+    override fun onClick(x: Float, y: Float) {
+        if (focused && !closed) dismissFocus()
     }
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
-        if (!distanceX.isFinite() || !distanceY.isFinite()) return
+        if (closed || lastCamera == null) return
+        val now = SystemClock.uptimeMillis()
+        // Keep the pinch grace period for the first movement of a drag.
+        // Once rotating, forward even fine adjustments at the host's rate.
+        val rotating = focused && lastOrbitDrag >= 0 && now - lastOrbitDrag < 200
+        val slop = if (controls.detached || rotating) 0f else 6f * dpi / 160f
+        if (!drag.add(distanceX, distanceY, now, slop)) return
+        when {
+            controls.detached || rotating -> moveMap()
+            !waitingForScale -> waitingForScale = main.postDelayed(pan, 64)
+        }
+    }
+
+    private fun cancelPan() {
+        main.removeCallbacks(pan)
+        waitingForScale = false
+        lastOrbitDrag = -1L
+        drag.clear()
+    }
+
+    private fun moveMap() {
+        val (dx, dy) = drag.take() ?: return
         if (focused) {
+            // SurfaceCallback reports scroll distances, opposite to the
+            // finger's travel. Both are in pixels of the projected surface.
+            if (canOrbit && road?.rotateOrbit(-dx, -dy) == true) {
+                lastOrbitDrag = SystemClock.uptimeMillis()
+                return
+            }
             dismissFocus()
             return
         }
         val view = lastCamera ?: return
-        val point = road?.panTarget(distanceX, distanceY) ?: return
-        if (point.lat !in -85.0..85.0 || point.lon !in -180.0..180.0) return
-        browsing = view.copy(target = point, animate = false)
+        val point = road?.panTarget(dx, dy) ?: return
+        controls.pan(view, point)
         render()
     }
 
-    fun recenter() {
+    fun cycle() {
+        if (closed) return
+        cancelPan()
         dismissFocus()
-        browsing = null
-        zoomOffset = 0.0
+        controls.cycle()
+        render()
+    }
+
+    @JvmOverloads
+    fun recenter(resetZoom: Boolean = true) {
+        cancelPan()
+        dismissFocus()
+        controls.recenter(resetZoom)
         render()
     }
 
@@ -288,6 +361,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     }
 
     private fun detach(keep: Surface? = null) {
+        cancelPan()
         orbitOff()
         focusState(false, false)
         dropMap()
@@ -306,12 +380,13 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     fun close() {
         closed = true
-        onFocusChanged = null
+        onActionsChanged = null
         main.removeCallbacks(expireFocus)
         main.removeCallbacks(clearPanel)
         main.removeCallbacks(clearPosition)
         panel = null
         frame = null
+        controls.routes(emptyList(), emptyList())
         detach()
     }
 }

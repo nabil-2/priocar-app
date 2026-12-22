@@ -1,5 +1,17 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.21.0
+
+* Alle 506 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` fand keine Probleme.
+* 77 Tests auf dem Android-16-Emulator prüften unter anderem Gesten, die Kartenansichten in Android Auto, die Bremslichtdarstellung und die Übernahme der [Lerndaten](reports.md#lernen-an-kreuzungen) in SQLite. Die Datenbanktests verwendeten bis zu 2.305 Messwerte. Bei der Übernahme eines simulierten Altbestands blieben alle 1.800 Einträge von 100 Kreuzungen erhalten. Die Flutter-Tests prüften auch einen längeren Besuchsabstand, eine Änderung des Schaltplans, Einzel- und Gesamtlöschung sowie die Wiederholung fehlgeschlagener Schreibvorgänge.
+* Die Sperre der Fahrzeugauswahl ließ sich bei simulierten 19 km/h in 2.20.0 reproduzieren. In 2.21.0 gelang bei simulierten GPS-Bewegungen der Wechsel vom Pfeil zum Porsche und zum gelben Ferrari. Beim Zoomen blieb die Karte zentriert, nach dem Verschieben erschien das Fadenkreuz.
+* Auf einer 3,8 km langen OSRM-Route zum Berliner Tor wurden der Fahrzeugpunkt, die [gesamte Route und die Reststrecke](navigation.md#zoom-und-routenübersicht) nach 1,1 km im Hochformat geprüft. Die Rückkehr zur Fahransicht und die Gesamtansicht im Querformat wurden ebenfalls auf dem Emulator geprüft.
+* Die Beleuchtung aller zehn Modelle wurde mit `node tools/garage/check-lights.cjs` geprüft. Der [Bildvergleich](vehicles.md#bremslicht) verwendet dieselben Kamerapositionen mit ein- und ausgeschaltetem Bremslicht. Nach der ersten Sichtprüfung wurden die Bremsleuchten für Tageslicht überarbeitet und die 16 Kontrollbilder in Tag- und Nachtansicht erneut gerendert.
+* Die Mindestbreite der Modelle in der Fahransicht wurde bei 81 Zoomstufen mit drei Pixeldichten, zehn Fahrzeugen und beiden Kartenmaßstäben geprüft. Zusätzlich wurden fünf Stufen in der Hamburger Kartenansicht gerendert. Die 3D-Kamera wurde mit zwei Fingerbewegungen, Loslassen, kurzem Antippen und Rückkehr zur vorherigen Kartenneigung getestet. Die Aufnahmen zeigen den Golf bei Tageslicht im Hochformat und den G 63 nachts im Querformat. Auch die Winkelberechnung beim Wechsel über Nord und bei 180° wurde geprüft.
+* Im Android-16-Emulator wurde die langsame 3D-Ansicht mit dem Golf per Rundpfeil ohne Ziel und ohne Fahrtanzeige geöffnet. Bei 0 km/h blieb der gewählte Winkel über das frühere Zeitlimit hinaus erhalten. Ein Tipp auf die Karte brachte die Fahransicht zurück. Im [AndroidX-Testhost](../tools/projection_test/#androidx-testhost) funktionierten Start und erneute Verbindung ohne sichtbare Handy-App.
+* Die signierte APK (Build `22100`) wurde als Update über 2.20.0 installiert. Beide Signaturen wurden mit demselben Zertifikat geprüft. Die projizierte Karte wurde mit 800 × 480 und 1280 × 720 Pixeln getestet. Der [Projektionstest](../tools/projection_test/) prüfte beide Routenübersichten, die Nahansicht vor dem Anfahren, den zehnsekündigen manuellen Aufruf während simulierter Bewegung und das Ende bei fehlender Position. Im Nachtmodus blieb der gewählte Blickwinkel nach dem Ziehen länger als zwölf Sekunden erhalten.
+* Die Prüfungen basieren auf simulierten Fahrdaten. Eine Testfahrt mit einem echten Auto, einem echten Android-Auto-Host und einer freigeschalteten Google-Karte steht aus.
+
 ## Version 2.20.0
 
 * Alle 472 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` fand keine Probleme.

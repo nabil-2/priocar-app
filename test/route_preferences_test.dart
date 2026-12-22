@@ -455,7 +455,7 @@ void main() {
       },
     );
 
-    testWidgets('controls cannot change options while moving or calculating', (
+    testWidgets('route options remain editable in motion while idle', (
       tester,
     ) async {
       drive.setRoutePreferences(_all);
@@ -465,16 +465,17 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: RouteOptionsPage(drive, key: ValueKey(busy))),
         );
-        expect(find.textContaining('Im Stand'), findsOneWidget);
+        expect(find.textContaining('Im Stand'), findsNothing);
         expect(
           tester
               .widgetList<SwitchListTile>(find.byType(SwitchListTile))
-              .map((w) => w.onChanged),
-          [null, null, null],
+              .every((w) => (w.onChanged == null) == busy),
+          isTrue,
         );
         await tap(tester, 'Schnellste Route');
+        expect(drive.routePreferences.bits, busy ? 15 : 14);
         drive.setRoutePreferences(const RoutePreferences());
-        expect(drive.routePreferences.bits, 15);
+        expect(drive.routePreferences.bits, busy ? 15 : 0);
       }
     });
   });

@@ -38,7 +38,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var latest: RoadFrame? = null
     private var pendingCamera: RoadCamera? = null
     private var movingTo: RoadPoint? = null
-    private var gesturing = false
+    private val gesturing: Boolean get() = host.gestures?.active == true
     private var positioned = false
     private var ahead = false
     private var padding = 0
@@ -113,20 +113,35 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             isCompassEnabled = false
         }
         ready.setOnMarkerClickListener { true }
+        host.gestures = RoadGestures(host, events, {
+            var pose: RoadGestures.Pose? = null
+            guarded {
+                if (positioned) ready.cameraPosition.let {
+                    pose = RoadGestures.Pose(it.zoom.toDouble(), it.bearing.toDouble(), it.tilt.toDouble())
+                }
+            }
+            pose
+        }) {
+            pendingCamera = null
+            movingTo = null
+            avatar.gesture()
+        }
         ready.setOnCameraMoveStartedListener { reason ->
             if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) guarded {
-                gesturing = true
-                pendingCamera = null
+                host.gestures?.begin()
                 movingTo = null
-                avatar.gesture()
                 updateCar(ready)
-                events.gesture()
             }
         }
-        ready.setOnCameraMoveListener { guarded { updateCar(ready) } }
+        ready.setOnCameraMoveListener {
+            guarded {
+                host.gestures?.moving()
+                updateCar(ready)
+            }
+        }
         ready.setOnCameraIdleListener {
             guarded {
-                gesturing = false
+                host.gestures?.idle()
                 movingTo = null
                 if (!avatar.active) avatar.ready()
                 updateCar(ready)
@@ -262,11 +277,11 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         val camera = ready.cameraPosition
         // Keep the billboard facing the actual heading throughout map rotation.
         val angle = car.data.rotation.toFloat() - camera.bearing
-        val point = if (movingTo == car.data.point) camera.target else car.data.point.coords()
+        val point = if (!gesturing && movingTo == car.data.point) camera.target else car.data.point.coords()
         if (avatar.selected) {
             val night = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             avatar.place(project(point), camera.bearing.toDouble(), camera.tilt.toDouble(),
-                night == Configuration.UI_MODE_NIGHT_YES, camera.zoom.toDouble())
+                night == Configuration.UI_MODE_NIGHT_YES, camera.zoom.toDouble(), google = true)
         }
         car.show(!avatar.hasPixels)
         if (car.renderedRotation != angle) {
@@ -290,6 +305,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         map?.let(::updateCar)
     }
     override fun pause() = guarded(cleanup = true) {
+        host.gestures?.reset()
         avatar.pause()
         native?.onPause()
     }
@@ -301,6 +317,8 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
 
     override fun destroy() {
         if (destroyed) return
+        host.gestures?.reset()
+        host.gestures = null
         avatar.dispose()
         guarded(cleanup = true) { native?.onDestroy() }
         destroyed = true

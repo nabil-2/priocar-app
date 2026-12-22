@@ -94,14 +94,14 @@ class RoadAvatarTest {
         assertEquals(1.0, timer.progress(870_000_000L), 0.0)
     }
 
-    @Test fun deltaFramesRetainFocusButCannotAuthorizeAParkedOrbit() {
+    @Test fun deltaFramesRetainFocusAndDefaultToTheSignalOrbit() {
         val phone = RoadFrames()
         val projection = RoadFrames()
         val initial = phone.decode(packet)
         val car = projection.decode(packet, retainCamera = true)
         assertTrue(initial.focus)
         assertTrue(car.focus)
-        assertFalse(car.parkedOrbit)
+        assertFalse(car.slowOrbit)
         assertEquals("rs6", car.avatar)
         assertEquals(initial.pins, car.pins)
         val delta = phone.decode(mapOf("focusTop" to 0.0))
@@ -114,7 +114,7 @@ class RoadAvatarTest {
         assertFalse(phone.decode(mapOf("focus" to false)).focus)
         val stillDriving = projection.decode(emptyMap<String, Any>(), retainCamera = true)
         assertTrue(stillDriving.focus)
-        assertFalse(stillDriving.parkedOrbit)
+        assertFalse(stillDriving.slowOrbit)
         assertSame(car.camera, stillDriving.camera)
         assertEquals("rs6", stillDriving.avatar)
         assertEquals("arrow", RoadFrames().decode(emptyMap<String, Any>()).avatar)
@@ -157,10 +157,10 @@ class RoadAvatarTest {
         assertEquals(0.0, w.speed, 0.0)
         val frames = RoadFrames()
         val approach = frames.decode(mapOf("speedMps" to 1.25, "approachingStop" to true,
-            "parkedOrbit" to true))
+            "slowOrbit" to true))
         assertEquals(1.25, approach.speedMps, .00001)
         assertTrue(approach.approachingStop)
-        assertFalse(approach.parkedOrbit)
+        assertFalse(approach.slowOrbit)
         assertEquals(0.0, frames.decode(mapOf("speedMps" to -1.0)).speedMps, 0.0)
     }
 
@@ -185,6 +185,67 @@ class RoadAvatarTest {
         }
         assertEquals(0.0, VehicleCamera.orbit(0.0), .001)
         assertEquals(360.0, VehicleCamera.orbit(8.75), .001)
+    }
+
+    @Test fun zoomedBodyCoversTheDisplayedLaneEvenOnAShortSplitScreen() {
+        for (dp in listOf(1f, 1.75f, 3f)) {
+            assertEquals(17.7 * dp, VehicleCamera.lanePixels(19.0, dp), .01)
+            assertEquals(39.365 * dp, VehicleCamera.lanePixels(20.0, dp), .01)
+            assertEquals(78.73 * dp, VehicleCamera.lanePixels(21.0, dp), .01)
+            for ((id, size) in VehicleCamera.sizes) for (google in listOf(false, true)) {
+                var last = 0.0
+                for (i in 0..80) {
+                    val zoom = 17 + i / 20.0
+                    val ppm = VehicleCamera.pixelsPerMetre(53.55, zoom, dp)
+                    val diameter = VehicleCamera.navigationDiameter(size, dp, zoom, ppm,
+                        google, 175.0 * dp, 0.0)
+                    val body = diameter * VehicleCamera.NORMALIZED_RADIUS * size.bodyWidth / size.length
+                    assertTrue("$id at $zoom", body >= VehicleCamera.lanePixels(zoom, dp))
+                    assertTrue("$id at $zoom", diameter >= last)
+                    last = diameter
+                    val closeUp = VehicleCamera.navigationDiameter(size, dp, zoom, ppm,
+                        google, 175.0 * dp, 1.0)
+                    assertEquals(VehicleCamera.diameter(56.0 * dp, 175.0 * dp,
+                        size.length * ppm / VehicleCamera.NORMALIZED_RADIUS, 1.0), closeUp, .001)
+                }
+            }
+        }
+    }
+
+    @Test fun indefiniteOrbitKeepsConstantSpeedOnBothScreens() {
+        assertEquals(0.0, VehicleCamera.slowOrbit(0.0), .00001)
+        assertEquals(5.0, VehicleCamera.slowOrbit(2.0), .00001)
+        for (t in listOf(2.0, 10.0, 100.0, 7200.0)) {
+            assertEquals(360.0, VehicleCamera.slowOrbit(t + 72) - VehicleCamera.slowOrbit(t), .001)
+        }
+        val input = packet + ("slowOrbit" to true)
+        val phone = RoadFrames()
+        assertTrue(phone.decode(input).slowOrbit)
+        assertTrue(phone.decode(emptyMap<String, Any>()).slowOrbit)
+        assertFalse(phone.decode(mapOf("focus" to false)).slowOrbit)
+        assertFalse(phone.decode(mapOf("focus" to true)).slowOrbit)
+        assertTrue(RoadFrames().decode(input, retainCamera = true).slowOrbit)
+    }
+
+    @Test fun rotateFromActualPoseClampPitchAndCrossNorthWithoutAJump() {
+        val angle = OrbitAngle(350.0, 55.0).drag(40f, 90f, 360f, 240f)
+        assertEquals(10.0, angle.bearing, .001)
+        assertEquals(25.0, angle.pitch, .001)
+        assertEquals(60.0, angle.drag(0f, -300f, 360f, 240f).pitch, .001)
+        assertEquals(0.0, angle.drag(0f, 300f, 360f, 240f).pitch, .001)
+        assertEquals(angle, angle.drag(Float.NaN, 0f, 360f, 240f))
+    }
+
+    @Test fun returnDoesNotReverseWhenHeadingMovesAcrossTheOppositeAngle() {
+        for (start in 0 until 360) {
+            val turn = ReturnTurn(start.toDouble())
+            assertEquals(179.0, turn.towards((start + 179.0) % 360), .001)
+            assertEquals(181.0, turn.towards((start + 181.0) % 360), .001)
+            assertEquals(180.0, turn.towards((start + 180.0) % 360), .001)
+            val other = ReturnTurn(start.toDouble())
+            assertEquals(-179.0, other.towards((start + 181.0) % 360), .001)
+            assertEquals(-181.0, other.towards((start + 179.0) % 360), .001)
+        }
     }
 
     @Test fun zoomAcrossNorthAndAntimeridianTakesTheShortArc() {
@@ -268,6 +329,8 @@ class RoadAvatarTest {
             controller.pause()
             controller.dispose()
             assertNull(host.closeFocus)
+            assertNull(host.dragFocus)
+            assertNull(host.dismissFocus)
         }
     }
 }

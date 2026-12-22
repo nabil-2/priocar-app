@@ -32,6 +32,7 @@ import 'signals.dart';
 export 'paint_catalog.dart';
 
 part 'garage.dart';
+part 'brake_lights.dart';
 part 'vehicle_paints.dart';
 part 'projection.dart';
 part 'vehicle_assist.dart';
@@ -101,7 +102,7 @@ class Drive extends ChangeNotifier {
   RoutePreferences get routePreferences => services.preferences;
 
   void setRoutePreferences(RoutePreferences next) {
-    if (working || _disposed || !parked) return;
+    if (working || _disposed) return;
     _changedRouting = true;
     services.preferences = next;
     _prefs?.setInt('routeOptions.v1', next.bits);
@@ -144,9 +145,9 @@ class Drive extends ChangeNotifier {
           ? null
           : at.add(Duration(milliseconds: (arrival.seconds * 1000).round())),
     );
-    if (previous != null && previous.arrived) _vehicle.arrived();
-    if (previous != null && previous.arrived && garage.available) {
-      garage.show();
+    if (previous != null && previous.arrived) {
+      _vehicle.arrived();
+      if (garage.available || garage.projectedAvailable) garage._trip();
     }
   }
 
@@ -333,10 +334,30 @@ class Drive extends ChangeNotifier {
   }
 
   void _clearVehicleFeed() {
+    _brakeLights.reset();
     _clearVehicleSpeed();
     _lampDeadline?.cancel();
     _lampDeadline = null;
     _lamps = null;
+  }
+
+  late final _brakeLights = _BrakeLights(() {
+    if (!_disposed && garage.car) notifyListeners();
+  });
+
+  void _sampleBrakeLights({double gpsError = 0}) {
+    if (!garage._reliable || _unsafeStop) {
+      _brakeLights.reset();
+      return;
+    }
+    final vehicle = usingVehicleSpeed;
+    _brakeLights.sample(
+      vehicle ? _vehicleReading!.at : _fix!,
+      kmh / 3.6,
+      vehicle ? 0 : gpsError,
+      vehicle,
+      now,
+    );
   }
 
   /// Visual only. Low bits are left, right, brake and dipped headlights.
@@ -344,13 +365,17 @@ class Drive extends ChangeNotifier {
   /// Indicators do not choose a lane or arm a reminder.
   int get vehicleLights {
     final lamps = _lamps;
-    if (lamps == null || demo || !_active || _fix == null || _googleGuidance) {
-      return 0;
-    }
     final at = now;
-    final age = at.difference(lamps.at);
-    if (age.isNegative || age >= _vehicleLifetime || !_freshFix(at)) return 0;
-    return lamps.mask;
+    if (demo || !_active || _googleGuidance || !_freshFix(at)) return 0;
+    var mask = 0;
+    if (lamps != null) {
+      final age = at.difference(lamps.at);
+      if (!age.isNegative && age < _vehicleLifetime) mask = lamps.mask;
+    }
+    // A real brake switch is authoritative, including a reported off.
+    // Without one, leave bit 16 clear to preserve automatic night lighting.
+    if (mask & 16 != 0 || !garage._reliable || _unsafeStop) return mask;
+    return _brakeLights.lit(at, usingVehicleSpeed) ? mask | 4 : mask;
   }
 
   void _receiveVehicleLights(Object? raw) {
@@ -386,6 +411,7 @@ class Drive extends ChangeNotifier {
     if (raw is num && raw.isFinite && raw >= 0 && raw * 3.6 <= 350) {
       final speed = raw.toDouble() * 3.6;
       _vehicleReading = (kmh: speed, at: at);
+      _sampleBrakeLights();
       _vehicleDeadline = Timer(
         _vehicleLifetime,
         () => _receiveVehicleSpeed(null),
@@ -398,6 +424,8 @@ class Drive extends ChangeNotifier {
       }
     } else if (previous == null) {
       return;
+    } else {
+      _brakeLights.reset();
     }
     if (_fix == null || !_freshFix(at)) return;
     // Speed changes can interrupt a stop or steady approach between fixes.
@@ -428,6 +456,7 @@ class Drive extends ChangeNotifier {
   void setGoogleGuidance(bool active) {
     if (_disposed || _googleGuidance == active) return;
     _googleGuidance = active;
+    _brakeLights.reset();
     if (active) garage.dismiss();
     if (!active) sdkEnded();
     if (!active && _guidance != null) guidancePath(null);
@@ -504,6 +533,8 @@ class Drive extends ChangeNotifier {
 
   bool get parked => demo || (!_unsafeStop && (!located || kmh < 4));
   bool get stoppedForComparison => visible && _stationaryFix;
+  bool get readyForComparison =>
+      visible && readyForRoute && accuracy > 0 && accuracy <= 12;
   bool get _stationaryFix =>
       !demo &&
       located &&
@@ -679,6 +710,10 @@ class Drive extends ChangeNotifier {
         case 'vehicleElectric':
         case 'vehicleDoors':
           _vehicle.receive(call.method, call.arguments);
+        case 'vehicleSpeedHandoff':
+          _brakeLights.reset();
+          _clearVehicleSpeed();
+          _receiveVehicleSpeed(call.arguments);
         case 'vehicleSpeed':
           _receiveVehicleSpeed(call.arguments);
         case 'vehicleLampState':
@@ -700,6 +735,7 @@ class Drive extends ChangeNotifier {
           if (reverse is! bool) return;
           if (reverse == _reverse) return;
           _reverse = reverse;
+          _brakeLights.reset();
           if (demo || !_active) return;
           _vehicle.interruption();
           approach = null;
@@ -886,6 +922,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _loseFix(String reason) {
+    _brakeLights.reset();
     _vehicle.interruption();
     reports.interrupt();
     _fix = null;
@@ -1240,6 +1277,7 @@ class Drive extends ChangeNotifier {
                   ? p.heading % 360
                   : null;
               accuracy = p.accuracy;
+              _sampleBrakeLights(gpsError: p.speedAccuracy);
               // A stationary GPS fix has no new bearing. Reuse an approach
               // only near the last matched point, on the same route.
               if (heading != null) {
@@ -1493,13 +1531,7 @@ class Drive extends ChangeNotifier {
   bool get readyForRoute => _active && !_disposed && !reversing && _canMatch;
 
   bool get canCompare =>
-      readyForRoute &&
-      visible &&
-      (demo || _speedKnown) &&
-      parked &&
-      !_googleGuidance &&
-      !googleMap &&
-      !working;
+      readyForRoute && visible && !_googleGuidance && !googleMap && !working;
 
   Future<History> comparisonSignal(int stream) {
     if (!live || !canCompare) throw const RouteException('Abfrage beendet.');
@@ -1553,7 +1585,7 @@ class Drive extends ChangeNotifier {
           !demo &&
           (destination == null || !PlaceLibrary.same(goal, destination!)) &&
           needsFuelStop(vehicleRangeMeters, result.totalMeters) &&
-          (fromCar || review != null && visible && parked && speedKnown)) {
+          (fromCar || review != null && visible)) {
         final reviewed = fromCar
             ? await _projection.lowRange(origin, goal, result, token)
             : await review!(origin, result);

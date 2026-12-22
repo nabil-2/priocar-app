@@ -44,6 +44,10 @@ function checkLights({data, id, vs, fs}) {
   const preview = render(0,0,1,15);
   const dipped = render(0,24,1,15);
   const brake = render(0,28,1,15);
+  // A speed-derived brake leaves the measured-lamps bit clear. It must
+  // brighten the rear exactly like measured braking with the beams on.
+  const inferred = render(0,4,1,15);
+  if (!inferred.every((v,i)=>v===brake[i])) throw Error(id + ' inferred brake mismatch');
   const turn = render(0,25,1,15);
   if (!preview.every((v,i)=>v===dipped[i])) throw Error(id + ' night fallback mismatch');
   const mid = render(0,16,1,15,[.5,0,.5,1]);

@@ -9,6 +9,7 @@ import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/map.dart' show navigationLink;
 import 'package:priobike/drive/road_scene.dart';
 import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/route_overview.dart';
 import 'package:priobike/drive/signals.dart';
 
 const _start = LatLng(53.55, 9.99);
@@ -184,6 +185,165 @@ void main() {
       ]);
     },
   );
+
+  test(
+    'a pinch changes follow zoom immediately and retains it across fixes',
+    () {
+      expect(scene.zoom(1), isFalse);
+      d.fix(_start);
+      final initial = _camera(scene.frame(d, null)!)[2] as double;
+      expect(scene.zoom(double.nan), isFalse);
+      expect(scene.frame(d, null), isNull);
+      expect(scene.zoom(-1.5), isTrue);
+      final pinch = scene.frame(d, null)!;
+      expect(pinch.keys, ['camera']);
+      expect(_camera(pinch)[2], closeTo(initial - 1.5, 1e-8));
+      expect(scene.follow, isTrue);
+      expect(scene.frame(d, null), isNull);
+
+      d.fix(_mid, speed: 90);
+      final moving = _camera(scene.frame(d, null)!);
+      expect(moving.take(2), _coords(_mid));
+      expect(moving[2], closeTo(initial - 1.5, 1e-8));
+      expect(moving.skip(3).take(3), [90.0, 50.0, true]);
+      expect(scene.zoom(0), isTrue);
+      expect(_camera(scene.frame(d, null)!), moving);
+      expect(scene.zoom(100), isTrue);
+      expect(_camera(scene.frame(d, null)!)[2], 21);
+      expect(scene.zoom(-100), isTrue);
+      expect(_camera(scene.frame(d, null)!)[2], 5);
+      scene.recenter(resetZoom: true);
+      d.fix(_bend);
+      expect(_camera(scene.frame(d, null)!)[2], closeTo(initial, 1e-8));
+    },
+  );
+
+  test(
+    'full and remaining views reuse the path and resume the chosen follow zoom',
+    () {
+      d.fix(_mid);
+      d.navigateToGoal();
+      expect(scene.viewport(320, 180, 24, 36, 66), isFalse);
+      scene.frame(d, null);
+      scene.zoom(-2);
+      final manual = _camera(scene.frame(d, null)!)[2];
+      List<Object> fitted(Iterable<LatLng> points) {
+        final fit = fitRouteOverview(
+          points,
+          width: 320,
+          height: 180,
+          top: 24,
+          bottom: 36,
+          left: 10,
+          right: 66,
+        );
+        return [..._coords(fit.point), fit.zoom, 0.0, 0.0, false];
+      }
+
+      scene.showOverview(RouteOverview.full);
+      final full = scene.frame(d, null)!;
+      expect(scene.follow, isFalse);
+      expect(scene.overview, RouteOverview.full);
+      expect(full['tail'], [-1, null, null]);
+      expect(full.containsKey('path'), isFalse);
+      expect(_camera(full).take(6), fitted(d.route!.points));
+      d.fix(_after);
+      final live = scene.frame(d, null)!;
+      expect(live.keys, ['pins']);
+      expect(_pin(live, 'car').skip(1).take(2), _coords(_after));
+
+      scene.showOverview(RouteOverview.remaining);
+      final rest = scene.frame(d, null)!;
+      expect(scene.overview, RouteOverview.remaining);
+      expect(rest['tail'], [2, ..._coords(_after)]);
+      expect(rest.containsKey('path'), isFalse);
+      expect(_camera(rest).take(6), fitted(d.progress!.remaining));
+      expect(_camera(rest)[2], greaterThan(_camera(full)[2] as double));
+      expect(scene.frame(d, null), isNull);
+
+      scene.showOverview(RouteOverview.full);
+      expect(scene.frame(d, null)!['tail'], [-1, null, null]);
+      scene.recenter();
+      final resumed = scene.frame(d, null)!;
+      expect(scene.overview, isNull);
+      expect(scene.follow, isTrue);
+      expect(resumed['tail'], [2, ..._coords(_after)]);
+      expect(_camera(resumed).take(6), [
+        ..._coords(_after),
+        manual,
+        90.0,
+        50.0,
+        true,
+      ]);
+      expect(resumed.containsKey('path'), isFalse);
+    },
+  );
+
+  test(
+    'remaining view refits for progress, reroutes and insets without GPS jitter',
+    () {
+      d.fix(_mid);
+      d.navigateToGoal();
+      scene.frame(d, null);
+      scene.showOverview(RouteOverview.remaining);
+      final initial = _camera(scene.frame(d, null)!);
+      d.fix(const LatLng(53.55, 9.99021));
+      final slight = scene.frame(d, null)!;
+      expect(slight.containsKey('tail'), isTrue);
+      expect(slight.containsKey('camera'), isFalse);
+      d.fix(_after);
+      final advanced = scene.frame(d, null)!;
+      expect(_camera(advanced).take(2), isNot(initial.take(2).toList()));
+      expect(advanced['tail'], [2, ..._coords(_after)]);
+      expect(scene.viewport(480, 300, 10, 70, 50), isTrue);
+      final resized = scene.frame(d, null)!;
+      expect(resized.keys, ['camera']);
+      expect(scene.viewport(480, 300, 10, 70, 50), isFalse);
+      expect(scene.frame(d, null), isNull);
+      expect(scene.viewport(480, 300, 60, 20, 10), isTrue);
+      final shifted = scene.frame(d, null)!;
+      expect(shifted.keys, ['camera']);
+      expect(_camera(shifted)[0], greaterThan(_camera(resized)[0] as double));
+      expect(_camera(shifted)[1], lessThan(_camera(resized)[1] as double));
+      d.navigateToGoal();
+      final rerouted = scene.frame(d, null)!;
+      expect(rerouted['path'], hasLength(6));
+      expect(rerouted['tail'], [2, ..._coords(_after)]);
+      expect(_camera(rerouted).take(6), _camera(shifted).take(6).toList());
+      expect(scene.overview, RouteOverview.remaining);
+    },
+  );
+
+  for (final mode in RouteOverview.values) {
+    test('panning the ${mode.name} overview stays manual until route end', () {
+      d.fix(_mid);
+      d.navigateToGoal();
+      scene.frame(d, null);
+      scene.showOverview(mode);
+      scene.frame(d, null);
+      scene.explore();
+      expect(scene.zoom(1), isFalse);
+      expect(scene.viewport(700, 300, 10, 30, 30), isFalse);
+      d.fix(_after);
+      final pan = scene.frame(d, null)!;
+      expect(pan.containsKey('camera'), isFalse);
+      expect(pan.containsKey('path'), isFalse);
+      expect(scene.overview, mode);
+      expect(scene.follow, isFalse);
+      if (mode == RouteOverview.remaining) {
+        expect(pan['tail'], [2, ..._coords(_after)]);
+      } else {
+        expect(pan.containsKey('tail'), isFalse);
+      }
+      d.stopRoute();
+      final stopped = scene.frame(d, null)!;
+      expect(scene.overview, isNull);
+      expect(scene.follow, isTrue);
+      expect(stopped['path'], isEmpty);
+      expect(_camera(stopped).take(2), _coords(_after));
+      expect(_pins(stopped).single.first, 'car');
+    });
+  }
 
   test(
     'accepting a destination sends the complete path once then trims its leading segment',

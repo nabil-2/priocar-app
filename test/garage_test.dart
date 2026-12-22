@@ -430,6 +430,7 @@ void main() {
       expect(d.parked, isFalse);
       expect(d.garage.available, isFalse);
       expect(d.garage.projectedAvailable, isFalse);
+      expect(d.garage.canProjectPreview, isFalse);
       await fix(t, 1, known: false);
       d.garage.show();
       expect(d.garage.focused, isTrue);
@@ -437,6 +438,7 @@ void main() {
       await vehicle(true, name: 'vehicleReverse');
       expect(d.garage.focused, isFalse);
       expect(d.garage.projectedAvailable, isFalse);
+      expect(d.garage.canProjectPreview, isFalse);
       await vehicle(false, name: 'vehicleReverse');
       expect(d.garage.available, isTrue);
       expect(d.garage.focused, isFalse);
@@ -445,11 +447,16 @@ void main() {
       expect(frames.last['canFocus'], true);
       await vehicle(6.0);
       await t.pump(const Duration(milliseconds: 500));
-      expect(frames.last['canFocus'], false);
+      expect(d.garage.projectedAvailable, isFalse);
+      expect(d.garage.canProjectPreview, isTrue);
+      expect(frames.last['canFocus'], true);
       expect(frames.last['road']['speedMps'], 6.0);
       await vehicle(null);
       expect(d.speedKnown, isFalse);
       expect(d.garage.projectedAvailable, isFalse);
+      expect(d.garage.canProjectPreview, isFalse);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['canFocus'], false);
       d.dispose();
     },
   );
@@ -519,6 +526,206 @@ void main() {
     },
   );
 
+  group('deceleration brake lights', () {
+    Future<void> advance(WidgetTester t, int millis) async {
+      final elapsed = Duration(milliseconds: millis);
+      d.now = d.now.add(elapsed);
+      await t.pump(elapsed);
+    }
+
+    testWidgets('GPS lights both screens and a timer clears the last frame', (
+      t,
+    ) async {
+      final projected = <int>[];
+      messenger.setMockMethodCallHandler(projection, (call) async {
+        if (call.method == 'ready') return true;
+        if (call.method == 'frame') {
+          final road = (call.arguments as Map)['road'] as Map?;
+          if (road?['vehicleLights'] case final int bits) projected.add(bits);
+        }
+        return null;
+      });
+      await start(t);
+      d.garage.select(Vehicle.rs6);
+      final phone = RoadScene();
+      int? lights([Place? preview]) =>
+          phone.frame(d, preview, phone: true)?['vehicleLights'] as int?;
+      await fix(t, 0, speed: 12);
+      expect(lights(), 0);
+      await advance(t, 1000);
+      await fix(t, 1, speed: 10);
+      expect(lights(), 4);
+      expect(lights(_goal), 0);
+      expect(lights(), 4);
+      await advance(t, 500);
+      expect(projected.last, 4);
+      await advance(t, 899);
+      expect(d.vehicleLights, 4);
+      // Repainting and projection polls must not renew this visual cue.
+      final changes = <int>[];
+      d.addListener(() => changes.add(d.vehicleLights));
+      await advance(t, 1);
+      expect(changes, contains(0));
+      expect(lights(), 0);
+      expect(d.speedKnown, isTrue);
+      await advance(t, 100);
+      expect(projected.last, 0);
+      d.dispose();
+    });
+
+    testWidgets(
+      'legacy bits combine, measured brake off and on take priority',
+      (t) async {
+        await start(t);
+        d.garage.select(Vehicle.golf6r);
+        await fix(t, 0, speed: 12);
+        await fix(t, 1, speed: 10);
+        expect(d.vehicleLights, 4);
+        await vehicle(9, name: 'vehicleLights');
+        expect(d.vehicleLights, 13);
+        await vehicle(0, name: 'vehicleLampState');
+        expect(d.vehicleLights, 16);
+        await fix(t, 2, speed: 8);
+        expect(d.vehicleLights, 16);
+        await vehicle(6, name: 'vehicleLampState');
+        await fix(t, 3, speed: 11);
+        expect(d.vehicleLights, 22);
+        await vehicle(null, name: 'vehicleLampState');
+        expect(d.vehicleLights, 0);
+        d.dispose();
+      },
+    );
+
+    testWidgets('jitter, duplicate timestamps, data gaps and missing speed', (
+      t,
+    ) async {
+      await start(t);
+      d.garage.select(Vehicle.gt3rs);
+      await fix(t, 0, speed: 12);
+      await fix(t, 1, speed: 11.95);
+      expect(d.vehicleLights, 0);
+      await fix(t, 1, speed: 8);
+      expect(d.vehicleLights, 0);
+      await fix(t, 5, speed: 5);
+      expect(d.vehicleLights, 0);
+      await fix(t, 6, speed: 12);
+      await fix(t, 7, speed: 10);
+      expect(d.vehicleLights, 4);
+      await fix(t, 8, known: false);
+      expect(d.vehicleLights, 0);
+      await fix(t, 9, speed: 6);
+      expect(d.vehicleLights, 0);
+      await fix(t, 10, speed: 4);
+      expect(d.vehicleLights, 4);
+      await fix(t, 11, speed: 7);
+      expect(d.vehicleLights, 0);
+      await fix(t, 12, speed: 5);
+      expect(d.vehicleLights, 4);
+      await vehicle(true, name: 'vehicleReverse');
+      expect(d.vehicleLights, 0);
+      await vehicle(false, name: 'vehicleReverse');
+      expect(d.vehicleLights, 0);
+      d.dispose();
+    });
+
+    testWidgets('each car starts with fresh samples and steady speed expires', (
+      t,
+    ) async {
+      await start(t);
+      await fix(t, 0, speed: 14);
+      await fix(t, 1, speed: 12);
+      expect(d.vehicleLights, 0);
+      d.garage.select(Vehicle.rs3);
+      await fix(t, 2, speed: 10);
+      expect(d.vehicleLights, 0);
+      await fix(t, 3, speed: 8);
+      expect(d.vehicleLights, 4);
+      d.garage.select(Vehicle.rs6);
+      expect(d.vehicleLights, 0);
+      await vehicle(12.0);
+      await advance(t, 500);
+      await vehicle(10.0);
+      expect(d.vehicleLights, 4);
+      for (var i = 0; i < 15; i++) {
+        await advance(t, 100);
+        await vehicle(10.0);
+      }
+      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.vehicleLights, 0);
+      d.dispose();
+    });
+
+    testWidgets('switching from host to CAN speed never simulates braking', (
+      t,
+    ) async {
+      await start(t);
+      d.garage.select(Vehicle.rs6);
+      await fix(t, 0, known: false);
+      await vehicle(13.0);
+      await advance(t, 500);
+      await vehicle(10.0, name: 'vehicleSpeedHandoff');
+      expect(d.vehicleLights, 0);
+      expect(d.kmh, closeTo(36, .01));
+      await advance(t, 500);
+      await vehicle(9.0);
+      expect(d.vehicleLights, 4);
+      for (var i = 1; i <= 3; i++) {
+        await advance(t, 100);
+        await vehicle(9 + i * .06);
+      }
+      expect(d.vehicleLights, 0);
+      d.dispose();
+    });
+
+    testWidgets('GPS and vehicle readings never form a mixed speed pair', (
+      t,
+    ) async {
+      await start(t);
+      d.garage.select(Vehicle.rs7);
+      await fix(t, 0, speed: 18);
+      await advance(t, 1000);
+      await vehicle(12.0);
+      expect(d.vehicleLights, 0);
+      await fix(t, 1, speed: 4);
+      expect(d.vehicleLights, 0);
+      await advance(t, 1000);
+      await vehicle(10.0);
+      expect(d.vehicleLights, 4);
+      await vehicle(null);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.vehicleLights, 0);
+      await fix(t, 3, speed: 3);
+      expect(d.vehicleLights, 0);
+      d.dispose();
+    });
+
+    testWidgets(
+      'fast CAN samples accumulate and stale position clears lights',
+      (t) async {
+        await start(t);
+        d.garage.select(Vehicle.spider);
+        await fix(t, 0, known: false);
+        await vehicle(12.0);
+        for (var i = 1; i <= 10; i++) {
+          await advance(t, 100);
+          await vehicle(12 - i * .2);
+        }
+        expect(d.vehicleLights, 4);
+        await advance(t, 300);
+        await vehicle(12.0);
+        expect(d.vehicleLights, 0);
+        await advance(t, 700);
+        await vehicle(10.0);
+        expect(d.vehicleLights, 4);
+        await advance(t, 250);
+        expect(d.located, isTrue);
+        expect(d.speedKnown, isFalse);
+        expect(d.vehicleLights, 0);
+        d.dispose();
+      },
+    );
+  });
+
   testWidgets('night mode follows host changes and clears on disconnect', (
     t,
   ) async {
@@ -565,6 +772,86 @@ void main() {
     },
   );
 
+  for (final trigger in [
+    'manual without route',
+    'trip start',
+    'trip end',
+    'route start',
+    'route end',
+  ]) {
+    testWidgets('stationary $trigger keeps a slow phone orbit past 10s', (
+      t,
+    ) async {
+      await start(t);
+      await fix(t, 0);
+      d.garage.select(Vehicle.rs6);
+      if (trigger.startsWith('trip')) {
+        expect(await d.startTrip(), isTrue);
+        if (trigger == 'trip end') {
+          d.garage.dismiss();
+          d.stopTrip();
+        }
+      } else if (trigger.startsWith('route')) {
+        expect(await d.navigate(_goal), isNull);
+        if (trigger == 'route end') {
+          d.garage.dismiss();
+          d.stopRoute();
+        }
+      } else {
+        expect(d.route, isNull);
+        expect(d.tripActive, isFalse);
+        d.garage.show();
+      }
+
+      final phone = RoadScene();
+      final first = phone.frame(d, null, phone: true)!;
+      expect(first['focus'], true);
+      expect(first['slowOrbit'], true);
+      for (var i = 1; i <= 12; i++) {
+        await t.pump(const Duration(seconds: 1));
+        await fix(t, i);
+        expect(d.garage.focused, isTrue, reason: 'second $i');
+        expect(d.garage.slowOrbit, isTrue, reason: 'second $i');
+      }
+      expect(d.projecting, isFalse);
+      final host = RoadScene().frame(d, null)!;
+      expect(host['focus'], false);
+      expect(host['slowOrbit'], isNot(true));
+
+      if (trigger == 'route start') {
+        await fix(t, 13, speed: 4);
+      } else {
+        d.garage.dismiss();
+      }
+      expect(d.garage.slowOrbit, isFalse);
+      final exit = phone.frame(d, null, phone: true)!;
+      expect(exit['focus'], false);
+      expect(exit['slowOrbit'], false);
+      d.dispose();
+    });
+  }
+
+  testWidgets(
+    'explicit moving preview is local and never starts automatically',
+    (t) async {
+      await start(t);
+      d.garage.select(Vehicle.rs7);
+      await fix(t, 0, speed: 10);
+      expect(d.garage.focused, isFalse);
+      expect(d.garage.canPreview, isTrue);
+      d.garage.show();
+      expect(d.garage.focused, isTrue);
+      expect(d.garage.slowOrbit, isFalse);
+      expect(d.garage.projectedAvailable, isFalse);
+      await fix(t, 1, speed: 9);
+      expect(d.garage.focused, isTrue);
+      expect(d.garage.projectedFocus, isFalse);
+      await fix(t, 2, known: false);
+      expect(d.garage.focused, isFalse);
+      d.dispose();
+    },
+  );
+
   testWidgets(
     'no focus on cold start, unknown speed or stale fixes, exit on motion or background',
     (t) async {
@@ -590,6 +877,7 @@ void main() {
       d.now = _at(8);
       await t.pump(const Duration(seconds: 3));
       expect(d.garage.focused, isFalse);
+      expect(d.garage.slowOrbit, isFalse);
       await fix(t, 9);
       expect(d.garage.focused, isFalse);
       d.garage.show();
@@ -669,6 +957,7 @@ void main() {
       }
       expect(d.reports.last?.arrived, isTrue);
       expect(d.garage.focused, isTrue);
+      expect(d.garage.slowOrbit, isTrue);
       d.garage.dismiss();
       d.stopRoute();
       expect(d.garage.focused, isFalse);
@@ -850,6 +1139,83 @@ void main() {
     );
   }
 
+  for (final event in ['trip', 'route']) {
+    testWidgets(
+      'AA slow orbit at stationary $event boundaries with phone hidden',
+      (t) async {
+        final road = <Object?, Object?>{};
+        bool? canFocus;
+        messenger.setMockMethodCallHandler(projection, (call) async {
+          if (call.method == 'ready') return true;
+          if (call.method == 'frame') {
+            canFocus = call.arguments['canFocus'] as bool;
+            road.addAll(call.arguments['road'] as Map);
+          }
+          return null;
+        });
+        Future<void> request(String method, [Object? data]) async {
+          await messenger.handlePlatformMessage(
+            projection.name,
+            projection.codec.encodeMethodCall(MethodCall(method, data)),
+            (reply) => expect(projection.codec.decodeEnvelope(reply!), isNull),
+          );
+        }
+
+        await start(t);
+        expect(d.projecting, isTrue);
+        d.garage.select(Vehicle.rs6);
+        // The foreground trip request can complete before the first GPS fix.
+        if (event == 'trip') expect(await d.startTrip(), isTrue);
+        d.active(false);
+        await fix(t, 0);
+        if (event == 'route') {
+          await request('route', {
+            'name': _goal.name,
+            'lat': 53.502,
+            'lon': 10.0,
+          });
+          expect(d.route, isNotNull);
+        }
+        void expectSlow() {
+          expect(d.garage.focused, isFalse);
+          expect(d.garage.projectedFocus, isTrue);
+          expect(canFocus, isTrue);
+          expect(road['focus'], true);
+          expect(road['slowOrbit'], true);
+        }
+
+        for (var i = 1; i <= 12; i++) {
+          await t.pump(const Duration(seconds: 1));
+          await fix(t, i);
+          expectSlow();
+        }
+        await fix(t, 13, speed: 4);
+        await t.pump(const Duration(milliseconds: 500));
+        expect(d.garage.projectedFocus, isFalse);
+        expect(canFocus, isTrue);
+        expect(road['focus'], false);
+        expect(road['slowOrbit'], false);
+
+        await fix(t, 14);
+        expect(d.garage.projectedFocus, isFalse);
+        if (event == 'trip') {
+          d.stopTrip();
+        } else {
+          await request('stop');
+          expect(d.route, isNull);
+        }
+        await t.pump(const Duration(milliseconds: 500));
+        expectSlow();
+        d.now = _at(17);
+        await t.pump(const Duration(milliseconds: 500));
+        expect(d.garage.projectedFocus, isFalse);
+        expect(canFocus, isFalse);
+        expect(road['focus'], false);
+        d.dispose();
+      },
+    );
+  }
+
   testWidgets(
     'AA independently receives stationary red, speed and expiry with the phone backgrounded',
     (t) async {
@@ -864,8 +1230,12 @@ void main() {
       d.garage.select(Vehicle.lc70);
       await fix(t, 0);
       d.garage.show();
-      expect(RoadScene().frame(d, null)!['focus'], false);
+      expect(d.garage.slowOrbit, isTrue);
+      final projected = RoadScene().frame(d, null)!;
+      expect(projected['focus'], false);
+      expect(projected['slowOrbit'], isNot(true));
       d.active(false);
+      expect(d.garage.slowOrbit, isFalse);
       expect(d.stoppedForComparison, isFalse);
       await fix(t, 1, speed: 3);
       await fix(t, 2, speed: 1.75);
@@ -894,10 +1264,13 @@ void main() {
       expect(d.garage.projectedFocus, isTrue);
       await t.pump(const Duration(milliseconds: 500));
       expect(frames.last['road']['focus'], true);
+      expect(frames.last['road']['slowOrbit'], isNot(true));
       expect(frames.last['canFocus'], true);
       await fix(t, 6, speed: 4);
       await t.pump(const Duration(milliseconds: 500));
-      expect(frames.last['canFocus'], false);
+      expect(d.garage.projectedAvailable, isFalse);
+      expect(d.garage.canProjectPreview, isTrue);
+      expect(frames.last['canFocus'], true);
       expect(frames.last['road']['focus'], false);
       expect(frames.last['road']['speedMps'], closeTo(4, .001));
       d.now = _at(9);
@@ -922,6 +1295,7 @@ void main() {
       for (var i = 2; i < 15; i++) {
         signal(i, phase: i < 14 ? Phase.red : Phase.green);
         expect(d.garage.focused, isTrue, reason: 'second $i');
+        expect(d.garage.slowOrbit, isFalse);
       }
       d.kmh = 4;
       signal(15);
@@ -993,7 +1367,7 @@ void main() {
         }
         await tap('Porsche 911 GT3 RS');
         expect(d.garage.vehicle, Vehicle.gt3rs);
-        await tap('3D-Ansicht im Stand');
+        await tap('Automatische 3D-Ansicht');
         expect(find.byType(SwitchListTile), findsNWidgets(2));
         expect(d.garage.hold && d.garage.onRed, isTrue);
         await tap('Bis zum Anfahren zeigen');
@@ -1048,6 +1422,8 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(frames.first['focus'], true);
+      expect(d.garage.slowOrbit, isFalse);
+      expect(frames.first['slowOrbit'], isNot(true));
       Future<void> send(String event) async {
         await messenger.handlePlatformMessage(
           road.name,

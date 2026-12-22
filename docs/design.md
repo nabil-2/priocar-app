@@ -1,6 +1,6 @@
-# PrioCar 2.15.0 auf dem Handy
+# PrioCar 2.21.0 auf dem Handy
 
-Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen, die Lackierung ändern und die Nahansicht konfigurieren](vehicles.md).
+Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen, die Lackierung ändern und die Nahansicht konfigurieren](vehicles.md). Auf dem Handy und auf Android-Radios mit direkt installierter App bleiben die Einstellungen auch bei Bewegung bedienbar. **Als Fahrer nimm Änderungen vor der Fahrt oder bei sicher abgestelltem Fahrzeug vor.** In [Android Auto](android-auto.md) gelten die Vorgaben des Fahrzeugs und des Systems.
 
 ## Kartenmarkierungen
 
@@ -51,6 +51,8 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 **Mit Route** steht die nächste Anweisung oben. Unten siehst du die verbleibende Strecke und die geschätzte Ankunft. Tippe auf die Reststrecke oder die Lupe, um ein anderes Ziel zu suchen. Das Lesezeichen speichert den Ort, **×** beendet die Route. Im [Menü **⋮**](screens/phone-options.png) siehst du das aktuelle Ziel und bei einer lokal berechneten Route den Zusatz **Offline**.
 
+**Routenübersicht** zeigt auf der Standardkarte wahlweise den ganzen Weg oder den verbleibenden Abschnitt. **Zurück zur Navigation** stellt die bisherige Fahransicht wieder her. Beim [Zoomen mit zwei Fingern](navigation.md#zoom-und-routenübersicht) folgt die Karte weiter deiner Position, beim Verschieben bleibt der Ausschnitt stehen.
+
 **Kartendaten** erscheinen beim Laden der Standardkarte für fünf Sekunden. Auf der Route öffnet **⋮ → Kartendaten** die Quellen und Lizenzen. Ohne Route findest du sie unter **Fahrt & Daten → Standort & Dienste**. Die [Hinweise von OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Interactive_maps) beschreiben das Ausblenden der Quellenzeile.
 
 <img src="screens/phone-landscape.png" width="92%" alt="Querformat mit Karte links, Abbiegehinweis, Ampeldaten und Routentasten rechts">
@@ -61,7 +63,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 * **Standort verwenden** öffnet die freie Fahrt. Zum Kennenlernen kannst du **Hamburg ausprobieren** wählen. Dabei ist die Position simuliert. Über **Zum GPS** wechselst du zurück. Das Beispiel kann echte Online-Anfragen auslösen.
 * **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Während der Eingabe durchsucht PrioCar die Orte auf deinem Gerät. Bestätige eine Adresse mit **Suchen**, um die Online-Suche zu starten. Unter **Aus Google Maps übernehmen** findest du die Anleitung zum Teilen eines Orts. Du kannst einen Punkt auch auf der Karte gedrückt halten.
-* In der Vorschau kannst du den Ort speichern, im Stand [Routen vergleichen](route-options.md) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
+* In der Vorschau kannst du den Ort speichern, [Routen vergleichen](route-options.md) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
 * **In Google Maps starten** öffnet die separate Maps-App. Wenn du dabei die Fahrtanzeige nutzen möchtest, tippe vor dem Start auf den Pfeil neben der Schaltfläche und aktiviere [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten). Diese Option erscheint bei ausgeschaltetem Beispiel und inaktiver Fahrtanzeige. Die Auswahl gilt für dieses Ziel. GPS bleibt während der Fahrtanzeige aktiv.
 
 ## Einstellungen und Rückblick
@@ -72,7 +74,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 | Abschnitt | Funktionen |
 |---|---|
-| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
+| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
 | Kameras | [Anzeige und Datenquelle](../README.md#kameras) |
 | Auswertung | [Fahrtrückblick und lokales Lernen](reports.md) |
@@ -94,9 +96,9 @@ Die öffentliche Version 2.12.1 zeigt beim Einschalten die Hinweise zur Datenque
 
 ### Rückblick
 
-Der Fahrtrückblick enthält nach der Fahrt die wichtigsten Ergebnisse. **Prognosen im Detail** führt zu den Einzelheiten, wenn Beobachtungen vorliegen. Das Speichern der Fahrtzeiten und das Lernen aus wiederholten Fahrten sind unabhängig voneinander und anfangs ausgeschaltet.
+Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Beide Speicheroptionen sind anfangs aus. [Lerndaten](reports.md#lernen-an-kreuzungen) bleiben ab 2.21.0 lokal, bis du sie löschst. Für [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) gelten weiterhin höchstens 240 Einträge und 180 Tage.
 
-Die Fahransichten zeigen Version 2.13.0 auf einem Android-16-Emulator. Einzelne Ansichten zur Einrichtung und zum Rückblick stammen aus älteren Versionen. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Fahransichten zeigen Version 2.13.0 auf einem Android-16-Emulator. Die Ansicht zum lokalen Lernen stammt aus Version 2.10.0. Die neue Routenübersicht und die heutige Speicherregel für Lerndaten sind darauf noch nicht zu sehen. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zielvorschau im Vergleich
 

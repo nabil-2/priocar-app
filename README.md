@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2200)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2210)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,7 +8,13 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Spurwahl, Routen und Fahrzeuge in 2.20.0
+## Neu in 2.21.0
+
+* **[Rundfahrt in 3D](docs/vehicles.md#nahansicht-auf-handy-und-android-radio)** mit frei wählbarem Blickwinkel auf dem Handy und in Android Auto, auch ohne Route. In der Fahransicht wächst dein Modell beim Zoomen mit der Straße. Die Bremslichter reagieren auf Verzögerungen.
+* **[Kartenansicht](docs/navigation.md#zoom-und-routenübersicht)** mit dauerhaftem Zoom und zwei Übersichten für die gesamte Fahrt oder den restlichen Weg. Erst wenn du die Karte verschiebst, bleibt sie stehen.
+* **[Lernen an Kreuzungen](docs/reports.md#lernen-an-kreuzungen)** behält ältere Beobachtungen und gewichtet neue stärker. Du kannst gespeicherte Beobachtungen selbst löschen.
+
+## Spurwahl und Routen
 
 Unter **Fahrt & Daten → [Routenoptionen](docs/route-options.md)** wählst du die schnellste oder kürzeste Strecke und kannst Mautstraßen, Autobahnen und Fähren meiden. Die Standardkarte schätzt die Fahrzeit ohne Live-Verkehr. Die integrierte Google-Navigation kann Verkehr einbeziehen.
 
@@ -28,13 +34,17 @@ Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW
 
 ## Fahrzeuge in 3D
 
-Seit Version 2.19.0 hat jedes der zehn Modelle **sechs Lackierungen**. Wähle im Stand unter **Fahrt & Daten → Fahrzeug** ein Auto und tippe auf ein Farbfeld. PrioCar merkt sich die Auswahl für jedes Auto auf diesem Gerät. Sie gilt auch für die animierte Nahansicht und für Android Auto. [Alle Farben ansehen](docs/vehicles.md#lackierungen)
+Seit Version 2.19.0 hat jedes der zehn Modelle **sechs Lackierungen**. Unter **Fahrt & Daten → Fahrzeug** kannst du Modell und Lackierung auch bei laufender Navigation wechseln. PrioCar merkt sich die Auswahl für jedes Auto auf diesem Gerät. Sie gilt auch für die animierte Nahansicht und für Android Auto. [Alle Farben ansehen](docs/vehicles.md#lackierungen)
 
-Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Rundblick können nahe Hauswände den Lichtschein auffangen. Mit passenden Messwerten wechseln Blinker und Bremslicht am Modell mit dem Fahrzeug. Ohne Lichtsignal verwendet die Nachtansicht eine simulierte Beleuchtung.
+Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Rundblick können nahe Hauswände den Lichtschein auffangen. Seit Version 2.21.0 leuchten die [Bremslichter](docs/vehicles.md#bremslicht) beim Verzögern auch ohne Verbindung zum Auto auf. PrioCar nutzt dafür das Fahrzeugtempo oder GPS. Meldet das Auto den Zustand der Bremslichter, übernimmt das Modell ihn direkt.
 
 Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als Dreitürer mit blauer Standardlackierung, silbernen Talladega-Felgen und mittigem Doppelendrohr.
 
-Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [zehn 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
+**360° auch ohne Route.** Wähle ein 3D-Modell und tippe am Handy oder Android-Radio auf den Rundpfeil **Fahrzeug ansehen**. In [PrioCar Navi auf Android Auto](docs/android-auto.md#nahansicht) heißt die Taste **360°**. Im Stand braucht die Kamera rund 72 Sekunden für eine Runde. Sie dreht sich ohne Zeitlimit weiter, bis du anfährst, die Ortung veraltet oder du die Ansicht schließt. Bei einer Standardroute startet der Rundblick im Stand auch automatisch zu Beginn und am Ende. Eine während der Fahrt manuell geöffnete Nahansicht dauert bei gültigen Standort- und Tempodaten höchstens zehn Sekunden.
+
+**Blickwinkel wählen.** Ziehe in der Nahansicht mit einem Finger seitlich zum Drehen oder nach oben und unten zum Neigen. Nach dem Loslassen bleibt der Winkel erhalten. Ein Tipp auf die Karte oder **Zur Karte** in Android Auto bringt dich sanft zurück zur Fahransicht. Die Bedienung in Android Auto hängt vom Fahrzeugdisplay ab. Zum Ausprobieren im geparkten Auto eignet sich **Hamburg ausprobieren** auf dem Handy.
+
+Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Den automatischen Rundblick [bei Rot und das Warten bis zum Anfahren](docs/vehicles.md#an-einer-roten-ampel) kannst du einzeln einstellen. Die aktive Routenführung im Google Navigation SDK verwendet ihre eigene Ansicht.
 
 <img src="assets/garage/gt3rs.webp" width="23%" alt="Porsche 911 GT3 RS"> <img src="assets/garage/spider.webp" width="23%" alt="Offener Ferrari 458 Spider"> <img src="assets/garage/lc70.webp" width="23%" alt="Toyota Land Cruiser 70 mit Schnorchel"> <img src="assets/garage/golf6r.webp" width="23%" alt="Blauer VW Golf 6 R">
 
@@ -68,7 +78,9 @@ Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest
 
 Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** ein eigener Schlüssel einfügen. Die [integrierte Google-Navigation](docs/navigation.md) braucht einen für das **Navigation SDK for Android** freigeschalteten Schlüssel. Google erlaubt das SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies) und [kann pro Ziel abrechnen](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing). Ohne Schlüssel bleiben die Standardkarte mit OSRM oder Valhalla und die Übergabe an die separate Google-Maps-App verfügbar.
 
-Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Ziehen pausiert das Folgen, das Fadenkreuz zentriert wieder.
+Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebst du die Karte in der Fahransicht, pausiert das Folgen. Das Fadenkreuz zentriert wieder.
+
+Während der Navigation öffnet das Routensymbol die **Routenübersicht**. Wähle **Gesamte Route** ab dem Start oder **Restliche Route** ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
 
 **In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und wähle [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten). [Details zu den Karten und zur Einrichtung](docs/navigation.md)
 
@@ -144,7 +156,7 @@ Beim Update bleiben gültige Einstellungen erhalten. Ist eine zuvor gewählte Qu
 
 PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Gerät. Die App zeichnet keine GPS-Spuren auf und benötigt kein Konto. Die Zielvorschläge stammen aus PrioCar selbst. Es gibt keine Synchronisierung mit einem Google-Konto. Die Liste der Suchtreffer bleibt im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
 
-* **Fahrtrückblick** hält die aktuelle und letzte Auswertung im Arbeitsspeicher. Auf Wunsch speichert PrioCar Zusammenfassungen von Standardfahrten bis zu 180 Tage und Lerndaten zu einzelnen Zufahrten bis zu 90 Tage. Beides kann Rückschlüsse auf deine Wege erlauben. [Inhalt, Aufbewahrung und Löschen](docs/reports.md#zeitvergleiche-und-datenschutz)
+* **Fahrtrückblick** hält die aktuelle und letzte Auswertung im Arbeitsspeicher. Auf Wunsch speichert PrioCar Zusammenfassungen von Standardfahrten bis zu 180 Tage und Lerndaten zu einzelnen Zufahrten ohne Ablaufdatum. Die Messwerte bleiben lokal, bis du sie löschst. Neuere Beobachtungen zählen bei der Prognose stärker. Beides kann Rückschlüsse auf deine Wege erlauben. [Inhalt, Aufbewahrung und Löschen](docs/reports.md#zeitvergleiche-und-datenschutz)
 * **Google-Fahrzeit mit Verkehr** sendet nach Bestätigung einmalig Start und Ziel an Google. Für diese optionale [Abfrage](docs/reports.md#google-fahrzeit-mit-verkehr) brauchst du einen eigenen Routes-API-Schlüssel. Es können [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) entstehen. Die manuelle Zeitangabe funktioniert ohne Schlüssel.
 * **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen, eine Einfahrt, die Zuordnung zu Zuhause oder Arbeit und die Auswahl für den Kurzbefehl. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
 * **Fahrt fortsetzen und Parkplatz** verwenden denselben Schalter wie der Zielverlauf. Ein unterbrochenes Ziel steht bis zu 24 Stunden zur Auswahl. Beim Trennen einer erkannten Fahrzeugverbindung nach einem gemessenen Halt kann PrioCar einen einzelnen Parkplatz für bis zu 48 Stunden vormerken. Beim Ausschalten oder Löschen des Verlaufs entfernt die App beide Einträge.

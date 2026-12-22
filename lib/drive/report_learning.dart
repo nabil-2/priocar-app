@@ -37,21 +37,26 @@ typedef _Probe = ({
 /// frozen with the information available before its target transition.
 class _Evidence {
   _Evidence(List<_Sample> samples, _Kind kind) {
+    var total = 0.0;
     for (final s in samples) {
       final proposed = s.trial;
       if (proposed == null) continue;
       final corrected = s.value - proposed;
       tested++;
-      before += s.value.abs();
-      after += corrected.abs();
+      final weight = _weight(s, samples.last.day);
+      total += weight;
+      before += weight * s.value.abs();
+      after += weight * corrected.abs();
       bool premature(double error) =>
           kind == _Kind.green ? error > 0 : error < 0;
       if (premature(s.value)) dangerousBefore++;
       if (premature(corrected)) dangerousAfter++;
     }
     if (tested > 0) {
-      before /= tested;
-      after /= tested;
+      if (total > 0) {
+        before /= total;
+        after /= total;
+      }
     }
   }
   int tested = 0, dangerousBefore = 0, dangerousAfter = 0;
@@ -60,9 +65,14 @@ class _Evidence {
       tested >= 4 && after + .25 < before && dangerousAfter <= dangerousBefore;
 }
 
-double _weightedMedian(List<_Sample> samples, int day) {
+// Anchor weights to the newest sample, not the current date. Time away
+// from a junction alone must not erase the correction or underflow a sum.
+double _weight(_Sample sample, int newest) =>
+    math.pow(.5, (newest - sample.day) / 30).toDouble();
+
+double _weightedMedian(List<_Sample> samples) {
   final ranked = [...samples]..sort((a, b) => a.value.compareTo(b.value));
-  double weight(_Sample row) => math.pow(.5, (day - row.day) / 30).toDouble();
+  double weight(_Sample row) => _weight(row, samples.last.day);
   var half = ranked.fold<double>(0, (total, row) => total + weight(row)) / 2;
   for (final row in ranked) {
     half -= weight(row);
@@ -123,10 +133,18 @@ class JunctionLearning {
 }
 
 class SignalLearning extends ChangeNotifier {
-  SignalLearning._(this._owner);
+  SignalLearning._(this._owner, this._database);
   final TripReports _owner;
+  final MethodChannel? _database;
   static const _key = 'junctionLearning.v1';
+
+  // Keep the entire history in SQLite. Live calculations only need a short
+  // window from the current signal plan, and the UI needs lifetime totals.
   final _rows = <_Bucket, List<_Sample>>{};
+  final _totals = <String, JunctionLearning>{};
+  // Legacy preferences codec is also used with an injected in-memory store.
+  final _legacyRows = <List<Object?>>[];
+  final _pending = Queue<(String, Object?)>();
   bool _on = false, _failed = false, _loaded = false;
   bool get enabled => _on;
   bool get failed => _failed;
@@ -135,87 +153,110 @@ class SignalLearning extends ChangeNotifier {
   _StopVisit? _visit;
   int _today() => _day(_owner._clock());
 
-  List<JunctionLearning> get junctions {
-    final results = <String, JunctionLearning>{};
-    final today = _today();
-    _rows.forEach((key, rows) {
-      for (final s in rows) {
-        if (s.day > today || today - s.day > 90) continue;
-        final id = key.move.junction;
-        (results[id] ??= JunctionLearning(id))._add(key, s);
+  List<JunctionLearning> get junctions =>
+      _totals.values.toList()..sort((a, b) => b.visits.compareTo(a.visits));
+
+  void _restore(List row, int today) {
+    if (row case [
+      String junction,
+      String group,
+      String from,
+      String to,
+      int slot,
+      int kind,
+      int lead,
+      int day,
+      num value,
+      final trial,
+      final cycle,
+    ]) {
+      if (day > today ||
+          slot < 0 ||
+          slot > 23 ||
+          kind < 0 ||
+          kind >= _Kind.values.length ||
+          lead < -1 ||
+          lead > 2 ||
+          !value.isFinite ||
+          value.abs() > 300 ||
+          trial != null &&
+              (trial is! num || !trial.isFinite || trial.abs() > 300) ||
+          cycle != null && (cycle is! int || cycle <= 0 || cycle > 300) ||
+          [
+            junction,
+            group,
+            from,
+            to,
+          ].any((s) => s.length > 48 || s.contains('\x00'))) {
+        return;
       }
-    });
-    return results.values.toList()
-      ..sort((a, b) => b.visits.compareTo(a.visits));
+      final move = (
+        junction: junction,
+        group: group,
+        from: from,
+        to: to,
+        slot: slot,
+      );
+      _add(
+        (move: move, kind: _Kind.values[kind], lead: lead),
+        (
+          day: day,
+          value: value.toDouble(),
+          trial: (trial as num?)?.toDouble(),
+          cycle: cycle as int?,
+        ),
+      );
+    }
   }
 
   Future<void> _load() async {
     try {
       final text = await _owner._read(_key);
-      if (text == null) return;
-      final data = jsonDecode(text);
+      final data = text == null
+          ? {'enabled': false, 'rows': []}
+          : jsonDecode(text);
       if (data case {'enabled': bool enabled, 'rows': List rows}) {
         final today = _today();
-        int loaded = 0;
-        for (final row in rows.reversed.take(1800).toList().reversed) {
-          if (row case [
-            String junction,
-            String group,
-            String from,
-            String to,
-            int slot,
-            int kind,
-            int lead,
-            int day,
-            num value,
-            final trial,
-            final cycle,
-          ]) {
-            if (day > today ||
-                day < today - 90 ||
-                slot < 0 ||
-                slot > 23 ||
-                kind < 0 ||
-                kind >= _Kind.values.length ||
-                lead < -1 ||
-                lead > 2 ||
-                !value.isFinite ||
-                value.abs() > 300 ||
-                trial != null &&
-                    (trial is! num || !trial.isFinite || trial.abs() > 300) ||
-                cycle != null && (cycle is! int || cycle <= 0 || cycle > 300) ||
-                [junction, group, from, to].any((s) => s.length > 48)) {
-              continue;
-            }
-            final movement = (
-              junction: junction,
-              group: group,
-              from: from,
-              to: to,
-              slot: slot,
-            );
-            final key = (move: movement, kind: _Kind.values[kind], lead: lead);
-            final list = _rows[key] ??= [];
-            if (list.isNotEmpty && list.last.day >= day) continue;
-            list.add((
-              day: day,
-              value: value.toDouble(),
-              trial: (trial as num?)?.toDouble(),
-              cycle: cycle as int?,
-            ));
-            loaded++;
+        final database = _database;
+        if (database == null) {
+          for (final row in rows.whereType<List>()) {
+            _restore(row, today);
           }
+          _on = enabled;
+        } else {
+          // The migration and its marker commit in one transaction. If the
+          // process closes before removing v1, a retry cannot reimport it.
+          final active = await database.invokeMethod<bool>('open', data);
+          if (active == null) throw StateError('Missing learning settings');
+          var cursor = 0;
+          while (true) {
+            final page = await database.invokeListMethod<List>('page', cursor);
+            if (page == null) throw StateError('Missing learning samples');
+            if (page.isEmpty) break;
+            for (final row in page) {
+              final id = row.first as int;
+              if (id <= cursor) throw StateError('Invalid learning cursor');
+              cursor = id;
+              _restore(row.sublist(1), today);
+            }
+          }
+          if (text != null &&
+              !await (await SharedPreferences.getInstance()).remove(_key)) {
+            throw StateError('Could not remove migrated data');
+          }
+          _on = active;
         }
-        _on = enabled;
-        if (loaded != rows.length) _save();
+        _loaded = true;
       } else {
         _failed = true;
       }
     } catch (_) {
+      // Never replace an unreadable history with a partially loaded one.
       _failed = true;
-      _on = false;
+      _rows.clear();
+      _legacyRows.clear();
+      _totals.clear();
     } finally {
-      _loaded = true;
       _notify();
     }
   }
@@ -224,30 +265,26 @@ class SignalLearning extends ChangeNotifier {
     if (!_owner._disposed) notifyListeners();
   }
 
-  void _save() {
+  void _save(String operation, Object? args) {
+    final database = _database;
+    if (database != null) _pending.add((operation, args));
     _owner._queue = _owner._queue.then((_) async {
       try {
-        final list = [
-          for (final entry in _rows.entries)
-            for (final s in entry.value)
-              [
-                entry.key.move.junction,
-                entry.key.move.group,
-                entry.key.move.from,
-                entry.key.move.to,
-                entry.key.move.slot,
-                entry.key.kind.index,
-                entry.key.lead,
-                s.day,
-                s.value,
-                s.trial,
-                s.cycle,
-              ],
-        ];
-        _failed = !await _owner._write(
-          _key,
-          jsonEncode({'enabled': _on, 'rows': list}),
-        );
+        if (database == null) {
+          _failed = !await _owner._write(
+            _key,
+            jsonEncode({'enabled': _on, 'rows': _legacyRows}),
+          );
+        } else {
+          // Retry failed writes in order so an older insert cannot undo a
+          // later deletion. Inserts are idempotent on movement, kind and day.
+          while (_pending.isNotEmpty) {
+            final (method, argument) = _pending.first;
+            await database.invokeMethod<void>(method, argument);
+            _pending.removeFirst();
+          }
+          _failed = false;
+        }
       } catch (_) {
         _failed = true;
       }
@@ -260,7 +297,7 @@ class SignalLearning extends ChangeNotifier {
     _revision++;
     _visit = null;
     _on = value;
-    _save();
+    _save('enabled', value);
     _notify();
   }
 
@@ -271,7 +308,9 @@ class SignalLearning extends ChangeNotifier {
     _rows.removeWhere(
       (k, _) => junction == null || k.move.junction == junction,
     );
-    _save();
+    _totals.removeWhere((id, _) => junction == null || id == junction);
+    _legacyRows.removeWhere((row) => junction == null || row.first == junction);
+    _save('clear', junction);
     _notify();
   }
 
@@ -283,38 +322,49 @@ class SignalLearning extends ChangeNotifier {
 
   void _record(_Bucket key, _Sample sample) {
     if (!_on || !_loaded || _owner._disposed) return;
+    final row = _add(key, sample);
+    if (row == null) return;
+    _save('append', [row]);
+    _notify();
+  }
+
+  // Rebuild using the same rules as live recording. A detected plan
+  // change retires calibration evidence, never the saved observation.
+  List<Object?>? _add(_Bucket key, _Sample sample) {
     final rows = _rows[key] ??= [];
-    if (rows.isNotEmpty && rows.last.day >= sample.day) return;
+    if (rows.isNotEmpty && rows.last.day >= sample.day) return null;
+    final move = key.move;
+    final row = <Object?>[
+      move.junction,
+      move.group,
+      move.from,
+      move.to,
+      move.slot,
+      key.kind.index,
+      key.lead,
+      sample.day,
+      sample.value,
+      sample.trial,
+      sample.cycle,
+    ];
+    if (_database == null) _legacyRows.add(row);
+    (_totals[move.junction] ??= JunctionLearning(
+      move.junction,
+    ))._add(key, sample);
     if (_differentPlan(rows, sample.cycle)) rows.clear();
     rows.add(sample);
     if (rows.length > 18) rows.removeAt(0);
     // Two consecutive large residuals in the same direction suggest a
     // change even when cycle lengths themselves are too variable to compare.
     if (key.kind != _Kind.stop && key.lead >= 0 && rows.length >= 6) {
-      final previous = _weightedMedian(
-        rows.sublist(0, rows.length - 2),
-        sample.day,
-      );
+      final previous = _weightedMedian(rows.sublist(0, rows.length - 2));
       final a = rows[rows.length - 2].value - previous,
           b = sample.value - previous;
       if (a.abs() >= 6 && b.abs() >= 6 && a.sign == b.sign) {
         rows.removeRange(0, rows.length - 2);
       }
     }
-    int count = 0;
-    _rows.removeWhere((_, list) {
-      list.removeWhere((s) => s.day < sample.day - 90);
-      count += list.length;
-      return list.isEmpty;
-    });
-    if (count > 1800) {
-      final oldest = _rows.keys.reduce(
-        (a, b) => _rows[a]!.last.day <= _rows[b]!.last.day ? a : b,
-      );
-      _rows.remove(oldest);
-    }
-    _save();
-    _notify();
+    return row;
   }
 
   _Probe? _probe(Lane lane, History? h, DateTime now) {
@@ -333,15 +383,19 @@ class SignalLearning extends ChangeNotifier {
     );
     final day = _day(now), cycle = _cycle(h);
     final samples = (_rows[key] ?? const <_Sample>[])
-        .where((s) => s.day < day && day - s.day <= 90)
+        .where((s) => s.day < day)
         .toList();
     double? trial;
     bool unstable = false, apply = false;
     if (raw != null && samples.length >= 4 && !_differentPlan(samples, cycle)) {
-      final median = _weightedMedian(samples, day);
-      unstable =
-          samples.where((s) => (s.value - median).abs() > 4).length * 3 >=
-          samples.length;
+      final median = _weightedMedian(samples);
+      var outliers = 0.0, total = 0.0;
+      for (final s in samples) {
+        final w = _weight(s, samples.last.day);
+        total += w;
+        if ((s.value - median).abs() > 4) outliers += w;
+      }
+      unstable = outliers * 3 >= total;
       // Only delay predicted green and only advance predicted amber. Never
       // widen a green interval or postpone the deadline for crossing a line.
       if (!unstable && (kind == _Kind.green ? median >= 1 : median <= -1)) {
@@ -423,15 +477,17 @@ class SignalLearning extends ChangeNotifier {
     final day = _day(when);
     final key = (move: _movement(lane, when), kind: _Kind.stop, lead: 0);
     final samples = (_rows[key] ?? const <_Sample>[])
-        .where((s) => day >= s.day && day - s.day <= 90)
+        .where((s) => day >= s.day)
         .toList();
     if (samples.length < 4) return null;
-    return (
-      probability: samples.where((s) => s.value > 0).length / samples.length,
-      wait:
-          samples.fold<double>(0, (total, s) => total + s.value) /
-          samples.length,
-    );
+    var stops = 0.0, wait = 0.0, total = 0.0;
+    for (final s in samples) {
+      final w = _weight(s, samples.last.day);
+      total += w;
+      if (s.value > 0) stops += w;
+      wait += w * s.value;
+    }
+    return (probability: stops / total, wait: wait / total);
   }
 }
 

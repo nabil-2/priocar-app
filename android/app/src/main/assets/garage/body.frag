@@ -67,6 +67,14 @@ vec4 glint() {
     tint = mix(tint,vec3(1.,.47,.03),amber);
     vec2 p = vPosition.xy;
     float d = dot(p,p);
+    if (night < .5) {
+        // Sunlight hides the long red reflection, but a small bright core
+        // over each rear lens is still visible at navigation scale.
+        float level = facing * (1.-front) * vehicleLights.z;
+        float center = exp(-62.*sq(p.x)-120.*sq(p.y));
+        float a = level*(.84*center+.28*exp(-23.*d))*(1.-smoothstep(.2,.6,d));
+        return vec4(mix(tint,vec3(1.,.32,.19),center*.54*(1.-amber))*min(1.,a),min(1.,a));
+    }
     float halo = .31*exp(-5.4*d) + .36*exp(-29.*d);
     float streak = .31*exp(-4.*sq(p.x)-450.*sq(p.y));
     float core = exp(-95.*d);
@@ -251,7 +259,7 @@ void main() {
         bool led = vFinish.y > .6 && vColor.b > .9;
         bool amber = vColor.g > .3 && vColor.b < .2;
         bool rear = vWorld.z > .55 && vColor.g < .2 && vWorld.y > .8;
-        bool brake = rear && (vFinish.y > .6 || lampLayout > .5 || vWorld.y > 1.5);
+        bool brake = rear && !amber;
         bool head = led && vWorld.z < -.55;
         float turn = vWorld.x < 0. ? vehicleLights.x : vehicleLights.y;
         bool combined = !lc && side > .59 && (led || (brake && vWorld.y < 1.45));

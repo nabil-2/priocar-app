@@ -109,8 +109,12 @@ internal class VehicleInputs(
         val live = snapshot(now)
         val old = previous
         previous = live
-        if (old == null || old.source != live.source || old.at != live.at || old.mps != live.mps)
-            channel.invokeMethod("vehicleSpeed", live.mps)
+        if (old == null || old.source != live.source || old.at != live.at || old.mps != live.mps) {
+            // Different speed sources may use different offsets. Don't
+            // interpret a handoff between the host and CAN as braking.
+            val handoff = old?.mps != null && live.mps != null && old.source != live.source
+            channel.invokeMethod(if (handoff) "vehicleSpeedHandoff" else "vehicleSpeed", live.mps)
+        }
         if (old == null || old.reverse != live.reverse)
             channel.invokeMethod("vehicleReverse", live.reverse == true)
         if (old == null || old.night != live.night)

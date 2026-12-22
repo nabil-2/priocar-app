@@ -1,4 +1,4 @@
-# Fahrzeugdaten in PrioCar 2.20.0
+# Fahrzeugdaten in PrioCar 2.21.0
 
 PrioCar wählt die Datenquelle automatisch. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** siehst du im Stand, welche Signale ankommen und wie aktuell sie sind. Die Übersicht funktioniert auch direkt auf einem Android-Radio. Es gibt keinen Schalter für die Betriebsart.
 
@@ -24,7 +24,7 @@ Das aktuelle Tempo des Fahrzeugdienstes hat Vorrang. Bleibt es für 2,2 Sekunden
 * **Tempo** fließt in Ampelprognose, Stopperkennung und Raddrehung ein. Bei der freien Fahrt ohne aktive Zielführung kann ein einzelner Blinker zwei plausible Fahrbeziehungen desselben Knotens unterscheiden. Dafür müssen die Fahrtrichtung und eine Ortungsgenauigkeit von höchstens 12 m vorliegen. Eine solche Zuordnung bleibt ein Hinweis. Sie löst weder Ampelton noch Nahansicht noch Lernen aus.
 * **Kurze GPS-Lücken** kann die Standardkarte bei laufender Route, aktuellem Fahrzeugtempo und gemessener Drehrate überbrücken. Zwischen 2,2 und 7 Sekunden nach dem letzten genauen Standort bewegt sich nur das geschätzte Kartensymbol, höchstens 85 m weit und bis 25 m vor einem Manöver oder Ziel. Die Schätzung endet bei unplausibler Richtung, über 18 m Unsicherheit oder nach 500 ms ohne aktuelle Messung. Damit werden weder der Routenfortschritt noch Ampeln oder Warnungen fortgeschrieben.
 * **Rückwärtsgang** pausiert Fahrhinweise, Ampelton und Nahansicht. Die Route bleibt erhalten. Die App steuert weder die Rückfahrkamera noch das Fahrzeug.
-* **Licht** kann die direkt installierte App abdunkeln. Fehlt ein Innenraumsignal, nutzt sie dafür nach Möglichkeit das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten. In der [3D-Ansicht](vehicles.md#licht-bei-nacht) ändern gemeldete Blinker, Bremse und Abblendlicht die Beleuchtung. Bei Nacht simuliert das Modell das Abblendlicht, solange keine Messung vorliegt. Eine ausdrückliche Aus-Meldung hat Vorrang.
+* **Licht** kann die direkt installierte App abdunkeln. Fehlt ein Innenraumsignal, nutzt sie dafür nach Möglichkeit das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten. In der [3D-Ansicht](vehicles.md#licht-bei-nacht) ändern gemeldete Blinker, Bremse und Abblendlicht die Beleuchtung. Bei Nacht simuliert das Modell das Abblendlicht, solange keine Messung vorliegt. Eine ausdrückliche Aus-Meldung hat Vorrang. Fehlt der Lampenstatus, kann das [Bremslicht](vehicles.md#bremslicht) am Modell bei sinkender Geschwindigkeit aufleuchten. Diese Schätzung betrifft nur die Darstellung. Sie liefert keine Information über das Bremspedal.
 
 ## Türen und Heckklappe
 

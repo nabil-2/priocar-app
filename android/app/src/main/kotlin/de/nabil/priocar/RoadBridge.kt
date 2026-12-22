@@ -32,12 +32,13 @@ data class RoadFrame @JvmOverloads constructor(
     val avatar: String = "arrow", val focus: Boolean = false,
     val focusTop: Float = 0f, val focusBottom: Float = 0f,
     val speedMps: Double = 0.0, val approachingStop: Boolean = false,
-    val parkedOrbit: Boolean = false, val vehicleLights: Int = 0,
+    val slowOrbit: Boolean = false, val vehicleLights: Int = 0,
     val vehiclePaint: Int = 0, val vehicleDoors: Int = 0
 )
 
 interface RoadEvents {
     fun gesture()
+    fun zoom(delta: Double) {}
     fun choose(lat: Double, lon: Double)
     fun failure()
     fun loaded()
@@ -57,29 +58,77 @@ interface RoadSurface {
 /**
  * A platform view can receive down, move and up events late in a batch.
  * Use input timestamps and travel distance, so a delayed swipe cannot drop
- * a destination pin. All events still reach the SDK for pan and pinch.
+ * a destination pin. Outside the close-up, the SDK owns pan and pinch.
  */
 class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    internal var gestures: RoadGestures? = null
     private var start: Long? = null
     internal var closeFocus: (() -> Boolean)? = null
+    internal var dismissFocus: (() -> Unit)? = null
+    internal var dragFocus: ((dx: Float, dy: Float) -> Unit)? = null
     private var consumed = false
+    private var focusPointer = -1
+    private var dragging = false
     private var x = 0f
     private var y = 0f
+
+    private fun moveFocus(px: Float, py: Float) {
+        if (focusPointer < 0) return
+        val dx = px - x
+        val dy = py - y
+        if (!dx.isFinite() || !dy.isFinite()) {
+            focusPointer = -1
+            return
+        }
+        if (!dragging && dx * dx + dy * dy <= slop * slop) return
+        dragging = true
+        x = px
+        y = py
+        if (dx != 0f || dy != 0f) dragFocus?.invoke(dx, dy)
+    }
+
+    private fun focusTouch(event: MotionEvent) {
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            focusPointer = event.getPointerId(0)
+            dragging = false
+            x = event.x
+            y = event.y
+            return
+        }
+        // Once a second finger appears, swallow the rest of the gesture.
+        // Never reinterpret a different pointer's position as an orbit delta.
+        if (event.pointerCount != 1 || action == MotionEvent.ACTION_POINTER_DOWN ||
+            action == MotionEvent.ACTION_POINTER_UP || event.getPointerId(0) != focusPointer ||
+            closeFocus?.invoke() != true) focusPointer = -1
+        if (focusPointer >= 0 && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
+            for (i in 0 until event.historySize) {
+                moveFocus(event.getHistoricalX(i), event.getHistoricalY(i))
+            }
+            moveFocus(event.x, event.y)
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            val tap = action == MotionEvent.ACTION_UP && focusPointer >= 0 && !dragging &&
+                event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+            consumed = false
+            focusPointer = -1
+            if (tap) dismissFocus?.invoke()
+        }
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             start = null
             consumed = closeFocus?.invoke() == true
         }
-        // Consume the whole dismissal gesture. The SDK must never receive
-        // a stray finger-up, nor should a long press select a destination.
+        // The entire stream belongs to the close-up even if it ends while
+        // the finger is down. Neither gestures nor pins can reach the map.
         if (consumed) {
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                consumed = false
-            }
+            focusTouch(event)
             return true
         }
+        gestures?.touch(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 start = event.eventTime
@@ -101,6 +150,11 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
             }
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL) gestures?.scroll()
+        return super.dispatchGenericMotionEvent(event)
     }
 }
 
@@ -148,6 +202,7 @@ private class RoadBridge(
     }
 
     override fun gesture() = send("gesture")
+    override fun zoom(delta: Double) = send("zoom", delta)
     override fun choose(lat: Double, lon: Double) = send("choose", listOf(lat, lon))
     override fun failure() { state = "failed"; send("failed") }
     override fun loaded() { state = "loaded"; send("loaded") }
@@ -182,6 +237,7 @@ internal class RoadFrames {
     private var lastCamera: RoadCamera? = null
     private var avatar = "arrow"
     private var focus = false
+    private var slowOrbit = false
     private var focusTop = 0f
     private var focusBottom = 0f
     private var speedMps = 0.0
@@ -191,6 +247,7 @@ internal class RoadFrames {
     private var vehicleDoors = 0
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
+    val fullRoute: List<RoadPoint> get() = geometry
     private var remaining = emptyList<RoadPoint>()
 
     fun decode(data: Map<*, *>, retainCamera: Boolean = false): RoadFrame {
@@ -234,6 +291,8 @@ internal class RoadFrames {
             }
         }
         (data["focus"] as? Boolean)?.let { focus = it }
+        (data["slowOrbit"] as? Boolean)?.let { slowOrbit = it }
+        if (!focus) slowOrbit = false
         fun inset(key: String) = (data[key] as? Number)?.toFloat()?.takeIf { it.isFinite() && it >= 0f }
         inset("focusTop")?.let { focusTop = it }
         inset("focusBottom")?.let { focusBottom = it }
@@ -249,11 +308,12 @@ internal class RoadFrames {
             vehicleLights = (data["vehicleLights"] as? Number)?.toInt()?.takeIf { it in 0..31 } ?: 0
         }
         (data["approachingStop"] as? Boolean)?.let { approachingStop = it }
-        // Each screen owns its focus state. A parked animation can only
-        // be requested by the Android Auto host, never through this channel.
+        // Phone and projection have separate delta streams. A tap remains
+        // local to one display, while trip and signal events reach both.
         return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
             avatar, focus, focusTop, focusBottom, speedMps, approachingStop,
-            vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors)
+            vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors,
+            slowOrbit = slowOrbit)
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

@@ -27,8 +27,7 @@ enum Vehicle {
 }
 
 /// Own the stop once per Drive, independently of platform view recreation.
-/// The car display has its own stationary view. Phone-initiated shots must
-/// never inadvertently start a camera animation on Android Auto.
+/// The two displays share automatic events and own their manual controls.
 class Garage {
   Garage._(this._drive);
   final Drive _drive;
@@ -83,6 +82,7 @@ class Garage {
 
   void select(Vehicle value) {
     _chosen = true;
+    _drive._brakeLights.reset();
     _vehicle = value;
     _drive._prefs?.setString('vehicle', value.name);
     _cancel();
@@ -122,6 +122,12 @@ class Garage {
       _drive.here != null &&
       (_drive.demo || _drive.stoppedForComparison);
 
+  // A moving preview is always explicit and local to the display.
+  // Both screens require a confirmed stop for automatic close-ups.
+  bool get canPreview =>
+      available || (_drive.visible && _reliable && !_drive._unsafeStop);
+  bool _rollingPreview = false;
+
   bool get projectedAvailable =>
       car &&
       !_drive._disposed &&
@@ -129,8 +135,13 @@ class Garage {
       !_drive._googleGuidance &&
       _drive._stationaryFix;
 
+  bool _bookend = false;
+
+  bool get canProjectPreview =>
+      _drive.projecting && _reliable && !_drive._unsafeStop;
+
   bool get projectedFocus =>
-      projectedAvailable && _signal != null && _started != null;
+      projectedAvailable && (_bookend || _signal != null) && _started != null;
 
   bool get _reliable =>
       car &&
@@ -254,9 +265,21 @@ class Garage {
   ({Lane lane, DateTime stop, DateTime red})? _signal;
   DateTime? _consumedStop;
   Timer? _timeout;
-  bool get focused => _started != null && available;
+  bool get focused =>
+      _started != null && (available || _rollingPreview && canPreview);
+
+  // A deliberately opened stationary view and the trip bookends have
+  // no timer. Automatic traffic-light views keep their own phase rules.
+  bool get slowOrbit =>
+      _started != null &&
+      _signal == null &&
+      !_drive.demo &&
+      !_rollingPreview &&
+      (available || _bookend && projectedAvailable);
 
   void _cancel() {
+    _rollingPreview = false;
+    _bookend = false;
     _timeout?.cancel();
     _timeout = null;
     _waiting = null;
@@ -275,23 +298,28 @@ class Garage {
   }
 
   void show() {
-    if (!available) return;
-    _trip();
+    if (!canPreview) return;
+    _cancel();
+    _rollingPreview = !available;
+    _started = _drive.now;
     _drive._emit();
   }
 
   // Call with the new route/position already committed, before the next emit.
   void _trip({bool firstFix = false}) {
-    _waiting = null;
-    if (!available) {
+    _cancel();
+    if (!available && !projectedAvailable) {
       // The explicit Fahrtanzeige action can itself start GPS. Only its
       // first reading may qualify, never a later stop along the way.
-      if (firstFix && car && _drive.visible && _drive._fix == null) {
+      if (firstFix &&
+          car &&
+          (_drive.visible || _drive.projecting) &&
+          _drive._fix == null) {
         _waiting = _drive.now;
       }
       return;
     }
-    _signal = null;
+    _bookend = true;
     _started = _drive.now;
   }
 
@@ -301,11 +329,15 @@ class Garage {
       _cancel();
       return;
     }
-    if (!_drive.visible && _signal == null) _cancel();
+    if (!_drive.visible &&
+        (_signal == null && !_bookend && _waiting == null ||
+            !_drive.projecting)) {
+      _cancel();
+    }
     if (_waiting case final requested?) {
       final elapsed = _drive.now.difference(requested);
       if (!_drive.tripActive ||
-          !_drive.visible ||
+          (!_drive.visible && !_drive.projecting) ||
           _drive._googleGuidance ||
           elapsed.isNegative ||
           elapsed >= const Duration(seconds: 8)) {
@@ -316,17 +348,19 @@ class Garage {
         _trip();
       }
     }
-    if (!available && !projectedAvailable) {
+    if (!available && !projectedAvailable && !(_rollingPreview && canPreview)) {
       _cancel();
       return;
     }
     final now = _drive.now;
     final history = _drive.current;
-    if (_onRed && !_drive.demo) _checkLight(now, history);
+    if (_onRed && !_drive.demo && !_rollingPreview && !slowOrbit) {
+      _checkLight(now, history);
+    }
     final start = _started;
     if (start == null) return;
     final elapsed = now.difference(start);
-    final holding = _signal != null && _hold;
+    final holding = slowOrbit || _signal != null && _hold;
     if (elapsed.isNegative || (!holding && elapsed >= _duration)) {
       _cancel();
       return;

@@ -1,0 +1,114 @@
+package de.nabil.priocar
+
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class LearningStoreTest {
+    // Use a fresh directory, even if the installed app already has a learning database.
+    private fun fixture(block: (() -> LearningStore) -> Unit) {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(app.noBackupFilesDir, "learning-test-" + UUID.randomUUID())
+        check(dir.mkdir())
+        try {
+            block { LearningStore(app, "${dir.name}/test.db") }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun row(day: Long, id: String = "fixture", value: Double = 3.25) =
+        listOf<Any?>(id, "signal", "in", "out", 4, 0, 1, day, value, null, null)
+
+    private fun options(vararg rows: List<*>, enabled: Boolean = true) =
+        mapOf("enabled" to enabled, "rows" to rows.toList())
+
+    @Suppress("UNCHECKED_CAST")
+    private fun LearningStore.readPage(after: Number = 0) =
+        request("page", after) as List<List<Any?>>
+
+    @Test fun failedImportRollsBackAndSubsequentOpensNeverRestoreDeletedSamples() = fixture { db ->
+        val migration = options(row(1), row(2), row(3))
+        db().use { store ->
+            store.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_second BEFORE INSERT ON samples
+                WHEN NEW.day=2 BEGIN SELECT RAISE(ABORT, 'fixture'); END
+            """.trimIndent())
+            assertThrows(SQLiteException::class.java) { store.request("open", migration) }
+            assertTrue(store.readPage().isEmpty())
+            store.writableDatabase.execSQL("DROP TRIGGER reject_second")
+        }
+        db().use { store ->
+            assertEquals(true, store.request("open", migration))
+            assertEquals(listOf(1L, 2L, 3L), store.readPage().map { it[8] })
+            assertNull(store.request("enabled", false))
+            assertNull(store.request("clear", null))
+        }
+        db().use { store ->
+            assertEquals(false, store.request("open", migration))
+            assertTrue(store.readPage().isEmpty())
+            assertNull(store.request("enabled", true))
+            assertEquals(true, store.request("open", options(row(4), enabled = false)))
+            assertTrue(store.readPage().isEmpty())
+        }
+    }
+
+    @Test fun orderedPagesKeepYearsOfDataAcrossReopenAndSelectiveDeletion() = fixture { db ->
+        val rows = List(2305) { row(it.toLong() + 1, if (it % 2 == 0) "x'?" else "other") }
+        db().use { store ->
+            assertEquals(true, store.request("open", mapOf("enabled" to true, "rows" to rows.take(1900))))
+            assertNull(store.request("append", rows.drop(1900)))
+            assertNull(store.request("append", rows))
+        }
+        db().use { store ->
+            assertEquals(true, store.request("open", options(row(9000), enabled = false)))
+            var last = 0L
+            var count = 0
+            while (true) {
+                val batch = store.readPage(last)
+                if (batch.isEmpty()) break
+                assertEquals(minOf(512, rows.size - count), batch.size)
+                for (entry in batch) {
+                    val cursor = entry.first() as Long
+                    assertTrue(cursor > last)
+                    last = cursor
+                    assertEquals(rows[count++], entry.drop(1))
+                }
+            }
+            assertEquals(rows.size, count)
+            assertNull(store.request("clear", "x'?"))
+            assertEquals(true, store.request("open", options(*rows.toTypedArray())))
+            assertTrue(store.readPage().all { it[1] == "other" })
+            assertNull(store.request("append", listOf(row(1, "x'?"))))
+            assertEquals(row(1, "x'?"), store.readPage(last).single().drop(1))
+            assertNull(store.request("clear", "other"))
+            assertEquals(1, store.readPage().size)
+        }
+    }
+
+    @Test fun bucketIdentityNullFieldsAndMalformedBatches() = fixture { db ->
+        db().use { store ->
+            val sample = row(10).toMutableList().apply { set(9, -1.5); set(10, 72) }
+            val bad = row(12, value = Double.NaN)
+            assertEquals(true, store.request("open", options(sample, bad, row(10, value = 2.0))))
+            assertEquals(sample, store.readPage().single().drop(1))
+            val variants = listOf<Any?>("two", "other", "left", "right", 17, 1, 2, 11L)
+                .mapIndexed { index, value -> row(10).toMutableList().apply { set(index, value) } }
+            assertNull(store.request("append", variants))
+            assertEquals(variants, store.readPage().drop(1).map { it.drop(1) })
+            assertThrows(IllegalArgumentException::class.java) {
+                store.request("append", listOf(row(15), bad))
+            }
+            assertEquals(9, store.readPage().size)
+            assertThrows(IllegalArgumentException::class.java) { store.request("clear", false) }
+            assertThrows(IllegalArgumentException::class.java) { store.request("page", -1) }
+            assertEquals(9, store.readPage().size)
+        }
+    }
+}

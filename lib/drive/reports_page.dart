@@ -29,14 +29,8 @@ String _label(Phase phase) => switch (phase) {
 };
 
 class ReportsPage extends StatefulWidget {
-  const ReportsPage(
-    this.reports, {
-    required this.parked,
-    this.routesComparison,
-    super.key,
-  });
+  const ReportsPage(this.reports, {this.routesComparison, super.key});
   final TripReports reports;
-  final bool Function() parked;
   final Widget? routesComparison;
 
   @override
@@ -45,7 +39,6 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   TripReports get reports => widget.reports;
-  bool parked() => widget.parked();
 
   @override
   void initState() {
@@ -56,16 +49,16 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _manual(BuildContext context) async {
-    if (!parked()) return;
     final trip = reports.current;
+    if (trip?.departure != null) return;
     final minutes = await showDialog<int>(
       context: context,
       builder: (_) => _Minutes(reports.manualSeconds),
     );
     if (!context.mounted ||
-        !parked() ||
         minutes == null ||
-        reports.current != trip) {
+        reports.current != trip ||
+        trip?.departure != null) {
       return;
     }
     reports.setManual(minutes == 0 ? null : minutes * 60.0);
@@ -73,7 +66,7 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Future<void> _finish(BuildContext context) async {
     final trip = reports.current;
-    if (trip == null || !parked()) return;
+    if (trip == null) return;
     final arrived = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -98,10 +91,7 @@ class _ReportsPageState extends State<ReportsPage> {
         ],
       ),
     );
-    if (arrived != null &&
-        context.mounted &&
-        parked() &&
-        reports.current == trip) {
+    if (arrived != null && context.mounted && reports.current == trip) {
       reports.finish(DateTime.now().toUtc(), arrived: arrived);
     }
   }
@@ -138,7 +128,7 @@ class _ReportsPageState extends State<ReportsPage> {
         listenable: reports,
         builder: (context, _) {
           final last = reports.last, current = reports.current;
-          final ready = parked() && current?.departure == null;
+          final ready = current?.departure == null;
           final manual = reports.manualSeconds;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -153,10 +143,10 @@ class _ReportsPageState extends State<ReportsPage> {
                             ? 'Messung ab dem Losfahren.'
                             : current.route != null
                             ? 'Die Messung endet beim Halt am Ziel.'
-                            : 'Am Ziel im Stand abschließen.',
+                            : 'Am Ziel manuell abschließen.',
                       ),
                       FilledButton.tonal(
-                        onPressed: parked() ? () => _finish(context) : null,
+                        onPressed: () => _finish(context),
                         child: const Text(
                           'Rückblick abschließen',
                           textAlign: TextAlign.center,
@@ -257,7 +247,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       subtitle: Text(
                         ready
                             ? 'Einmalig für den Zeitvergleich'
-                            : 'Nur im Stand vor dem Losfahren',
+                            : 'Nur vor der Abfahrt änderbar',
                       ),
                       enabled: ready,
                       onTap: ready ? () => _manual(context) : null,

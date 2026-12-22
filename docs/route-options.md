@@ -2,9 +2,11 @@
 
 ## Routenoptionen festlegen
 
-Öffne im Stand **Fahrt & Daten → Routenoptionen**. In der Zielvorschau kannst du auch direkt auf die aktuelle Auswahl neben dem Reglersymbol tippen. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert.
+Öffne **Fahrt & Daten → Routenoptionen**. In der Zielvorschau kannst du auch direkt auf die aktuelle Auswahl neben dem Reglersymbol tippen. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert. Während der Berechnung kannst du die Optionen nicht ändern.
 
 <img src="screens/route-options.png" width="32%" alt="Kürzeste Strecke mit Vermeidung von Mautstraßen und Autobahnen">
+
+Die Aufnahme der Routenoptionen stammt aus PrioCar 2.20.0.
 
 * **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**.
 * **Kürzeste Strecke** bevorzugt weniger Kilometer. Das kann über kleinere Straßen führen und länger dauern.
@@ -21,7 +23,7 @@ Wählst du zum Beispiel **Kürzeste Strecke** und **Autobahnen** unter **Vermeid
 
 ## Eine Route auswählen
 
-Wähle im Stand auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Fahne zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg.
+Wähle auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Hat sich dein Standort seit dem Abruf um mehr als 35 m verschoben, starte den Vergleich neu. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Fahne zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg.
 
 <img src="screens/compare-routes.png" width="32%" alt="Routen über Fruchtallee oder Ludwig-Erhard-Straße mit zu wenigen Messwerten für einen Vergleich der Stopps">
 
@@ -32,10 +34,14 @@ Im Beispiel aus PrioCar 2.13.0 vom 22. Dezember 2026 dauern beide Wege nach Eims
 Aktiviere **Live-Ampeln** in **Fahrt & Daten** unter **Ampeln**. PrioCar prüft die erkannten Haltelinien auf jeder Alternative. Bei ausreichenden Daten kannst du unter den Routen **Geschätzte Ampelstopps** aufklappen. Pro Vergleich berücksichtigt die App für den Abruf bis zu acht verschiedene Signalgruppen über alle Wege, höchstens zwei gleichzeitig. Die Vorschau startet keine laufende Überwachung der Wege.
 
 * Für die erste Ampel kann eine klare Prognose bei sofortiger Abfahrt zählen. Die Ankunft muss weniger als 45 Sekunden entfernt sein und mit fünf Sekunden Spielraum in Grün oder in das noch laufende Rot fallen.
-* Für weitere Schätzungen verwendet die App den Anteil eigener Halte an der entsprechenden Zufahrt, wenn du [lokales Lernen](reports.md#lernen-an-kreuzungen) aktiviert hast und genügend Werte vorliegen. Sonst kann für die nächsten zehn Fahrminuten der Zeitanteil ohne Grün aus drei hinreichend gleichmäßigen Umläufen als Näherung dienen.
+* Für weitere Schätzungen verwendet die App den nach Aktualität gewichteten Anteil eigener Halte an der entsprechenden Zufahrt, wenn du [lokales Lernen](reports.md#lernen-an-kreuzungen) aktiviert hast und genügend Werte vorliegen. Sonst kann für die nächsten zehn Fahrminuten der Zeitanteil ohne Grün aus drei hinreichend gleichmäßigen Umläufen als Näherung dienen.
 * Die Summe dieser Anteile ergibt die erwarteten Ampelstopps. Ein Beispiel mit drei Schätzungen von 0,7, 0,8 und 0,6 ergibt gerundet zwei Stopps. Unbekannte Ampeln bleiben offen. Staus, Fußgänger und spätere Änderungen des Schaltplans können den tatsächlichen Verlauf verändern.
 
 Für die [Anzeige der Stoppzahlen](../lib/drive/stop_comparison.dart) müssen auf **jedem** Weg wenigstens zwei und mindestens 75 % der bekannten Ampeln auswertbar sein. Die Anteile dürfen sich höchstens um 15 Prozentpunkte unterscheiden. Bei Lücken im Katalog von mehr als 1,2 km oder Wegen über 60 km entfällt die Stoppzahl. Außerhalb der [Ampelabdeckung](signals.md) bleiben die normalen Routen verfügbar.
+
+## Strecke auf der Karte ansehen
+
+Die [Routenübersicht](navigation.md#zoom-und-routenübersicht) zeigt nach dem Start wahlweise die gesamte oder die restliche Strecke. Die Navigation läuft in beiden Ansichten weiter. In [Android Auto](android-auto.md#karte-in-android-auto-bedienen) wechselt die vierte Kartentaste zwischen den Ansichten.
 
 ## Spurwahl
 

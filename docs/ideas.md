@@ -1,8 +1,8 @@
-# Die zehn Ideen in PrioCar 2.8.0
+# Die zehn ursprünglichen Ideen in PrioCar
 
 Die [zehn Fahrzeugfunktionen ab Version 2.18.0](vehicle-ideas.md) ergänzen die ursprünglichen Ideen.
 
-Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/priocar-app/blob/306cedf9f42c9046a0279a81b9a40e9b1118b867/docs/ideas.md) sind in Version 2.8.0 enthalten. Zum Ausprobieren genügt die Standardkarte ohne API-Schlüssel. Der [Prüfbericht](checks.md#version-280) beschreibt die Tests und ihre Grenzen.
+Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/priocar-app/blob/306cedf9f42c9046a0279a81b9a40e9b1118b867/docs/ideas.md) sind seit Version 2.8.0 enthalten. Die Hinweise hier gelten für 2.21.0. Zum Ausprobieren genügt die Standardkarte ohne API-Schlüssel. Der [Prüfbericht](checks.md#version-280) beschreibt die Tests und ihre Grenzen.
 
 | Wann? | Funktion | Wo finde ich sie? |
 |---|---|---|
@@ -22,7 +22,7 @@ Aktiviere im Stand **Fahrt & Daten → Ton bei Grün**. Der [kurze Ton](arrival.
 
 ## 3. Rückblick nach der Fahrt
 
-**Fahrt & Daten → Fahrtrückblick** zeigt die gemessene Fahrzeit und den [Vergleich von Prognosen mit späteren Schaltungen](reports.md#ampeln-auswerten). Auch bei freier Fahrt kannst du im Stand den Rückblick abschließen. Fehlende Prognosen und fehlende Bestätigungen werden getrennt gezählt.
+**Fahrt & Daten → Fahrtrückblick** zeigt die gemessene Fahrzeit und den [Vergleich von Prognosen mit späteren Schaltungen](reports.md#ampeln-auswerten). Bei freier Fahrt wählst du am Ziel **Rückblick abschließen**. Fehlende Prognosen und fehlende Bestätigungen werden getrennt gezählt.
 
 ### Wie viel Zeit habe ich gespart?
 
@@ -49,7 +49,7 @@ Wenn du vor derselben Ampel wiederholt anfährst und hältst, meldet PrioCar [st
 
 ## 7. Die ruhigere Route wählen
 
-Tippe nach der Zielauswahl im Stand auf **Routen vergleichen**. Bei mehreren Wegen zeigt PrioCar den Verlauf, die Dauer, die Strecke und bei ausreichender Abdeckung die [geschätzten Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp). Fehlende Beobachtungen zählen nie als freie Fahrt.
+Tippe nach der Zielauswahl auf **Routen vergleichen**. Bei mehreren Wegen zeigt PrioCar den Verlauf, die Dauer, die Strecke und bei ausreichender Abdeckung die [geschätzten Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp). Fehlende Beobachtungen zählen nie als freie Fahrt.
 
 ## 8. Ankunftszeit am Ziel mit Ampelwartezeiten
 
@@ -61,7 +61,7 @@ Die [Ankunftszeit](route-options.md#ankunftszeit-am-ziel) basiert auf den einzel
 
 ### Lokale Datenbank für wiederkehrende Fahrten
 
-Die App speichert begrenzte Tageswerte zu Schaltfehlern und Halten für höchstens 90 Tage. Kreuzungskennungen können Rückschlüsse auf deine Wege erlauben. Du kannst [einzelne Kreuzungen oder alle Lerndaten löschen](reports.md#daten-löschen). Der Zielverlauf und die Vergleichsfahrten haben eigene Schalter.
+PrioCar bewahrt Tageswerte zu Schaltfehlern und Halten auf dem Gerät auf, bis du sie löschst. Für die Schätzung zählen je Gruppe bis zu 18 der jüngsten Werte. Ein Wert von 30 Tagen vor der letzten Beobachtung zählt halb so viel wie diese. Kreuzungskennungen können Rückschlüsse auf deine Wege erlauben. Du kannst [einzelne Kreuzungen oder alle Lerndaten löschen](reports.md#daten-löschen). Der Zielverlauf und die Vergleichsfahrten haben eigene Schalter.
 
 ## 10. Die richtige Einfahrt merken
 

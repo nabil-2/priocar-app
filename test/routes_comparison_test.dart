@@ -36,7 +36,7 @@ class _Drive extends Drive {
   @override
   DateTime now = DateTime.utc(2026, 12, 22, 12);
   @override
-  bool stoppedForComparison = true;
+  bool readyForComparison = true;
   void publish() => notifyListeners();
 }
 
@@ -81,11 +81,7 @@ void main() {
       MaterialApp(
         theme: driveTheme(report ? Brightness.dark : Brightness.light),
         home: report
-            ? ReportsPage(
-                d.reports,
-                parked: () => true,
-                routesComparison: RoutesComparison(d),
-              )
+            ? ReportsPage(d.reports, routesComparison: RoutesComparison(d))
             : Scaffold(body: RoutesComparison(d)),
       ),
     );
@@ -160,13 +156,13 @@ void main() {
   );
 
   testWidgets(
-    'movement, manual entry and detour invalidate an open confirmation',
+    'loss of location, manual entry and detour invalidate an open confirmation',
     (tester) async {
       await start(tester);
       await tap(tester, ask);
-      d.stoppedForComparison = false;
+      d.readyForComparison = false;
       d.publish();
-      d.stoppedForComparison = true;
+      d.readyForComparison = true;
       d.publish();
       await tap(tester, confirm);
       expect(sent(), isEmpty);

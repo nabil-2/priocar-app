@@ -52,7 +52,7 @@ class _FuelState extends State<_FuelPage> {
   bool get _valid =>
       mounted &&
       (widget.warn && widget.route != null
-          ? d.readyForRoute && d.visible && d.parked && d.speedKnown
+          ? d.readyForRoute && d.visible
           : d.canCompare) &&
       !d.demo &&
       identical(_original, d.route) &&
@@ -315,7 +315,7 @@ class _FuelState extends State<_FuelPage> {
             ),
             const SizedBox(height: 12),
             if (!_valid)
-              const Text('Im Stand mit aktuellem GPS erneut planen.')
+              const Text('Mit aktuellem Standort erneut planen.')
             else if (_range case final range?) ...[
               if (_route != null) ..._details(range),
               if (_busy) const LinearProgressIndicator(),

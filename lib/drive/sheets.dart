@@ -585,7 +585,6 @@ class SettingsPage extends StatelessWidget {
                   'Fahrtrückblick',
                   (_) => ReportsPage(
                     d.reports,
-                    parked: () => d.parked,
                     routesComparison: RoutesComparison(d),
                   ),
                 ),
@@ -703,6 +702,10 @@ class _DrivingGuide extends StatelessWidget {
           SectionLabel('Karte bedienen'),
           Text(
             'Tippe auf den Zielnamen, um die Routentasten ein- oder auszublenden. Das Fadenkreuz zentriert die Karte. 2D zeigt Norden oben, 3D folgt deiner Fahrtrichtung.',
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Beim Zoomen folgt die Karte weiter deinem Standort. Verschieben pausiert die Verfolgung. Über das Routensymbol siehst du die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
           Text(

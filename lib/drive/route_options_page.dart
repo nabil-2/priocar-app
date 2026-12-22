@@ -12,7 +12,7 @@ class RouteOptionsPage extends StatelessWidget {
         listenable: drive,
         builder: (context, _) {
           final selected = drive.routePreferences;
-          final enabled = drive.parked && !drive.working;
+          final enabled = !drive.working;
           void update(int bits) =>
               drive.setRoutePreferences(RoutePreferences.restore(bits));
           Widget mode(
@@ -48,8 +48,7 @@ class RouteOptionsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              if (!enabled)
-                const _SettingsNote('Im Stand vor dem Routenstart ändern.'),
+              if (!enabled) const _SettingsNote('Route wird berechnet …'),
               const SectionLabel('Bevorzugte Route'),
               GroupPanel(
                 children: [

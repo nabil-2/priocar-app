@@ -484,7 +484,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final canDrive = d.located;
     final approach = d.approach;
     final showWarnings = canDrive && d.warnings && d.warning != null;
-    final resume = selection == null && d.parked && !d.reversing && d.visible
+    final resume = selection == null && !d.reversing && d.visible
         ? d.resumeGoal
         : null;
     final quiet =

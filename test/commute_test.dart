@@ -150,10 +150,13 @@ void main() {
     },
   );
 
-  testWidgets('pinning contains only the tag and stores opt-in locally', (
+  testWidgets('shortcut setup works in motion and pins only the tag', (
     tester,
   ) async {
     setup();
+    drive
+      ..here = hamburg
+      ..kmh = 36;
     await drive.places.save(office, tag: PlaceTag.work);
     await tester.pumpWidget(MaterialApp(home: SettingsPage(drive)));
     await tester.pumpAndSettle();

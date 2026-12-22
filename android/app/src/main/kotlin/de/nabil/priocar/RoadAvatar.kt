@@ -14,18 +14,39 @@ internal data class MapAim(
     val point: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,
     val top: Double, val bottom: Double, val left: Double = 0.0, val right: Double = 0.0
 ) {
-    fun towards(end: MapAim, t: Double): MapAim {
+    fun towards(end: MapAim, t: Double, turn: Double = wrapDegrees(end.bearing - bearing)): MapAim {
         if (t >= 1.0) return end
         fun mix(a: Double, b: Double) = a + (b - a) * t
         fun angle(a: Double, b: Double) = a + wrapDegrees(b - a) * t
         return MapAim(
             RoadPoint(mix(point.lat, end.point.lat), wrapDegrees(angle(point.lon, end.point.lon))),
-            mix(zoom, end.zoom), angle(bearing, end.bearing), mix(tilt, end.tilt),
+            mix(zoom, end.zoom), bearing + turn * t, mix(tilt, end.tilt),
             mix(top, end.top), mix(bottom, end.bottom), mix(left, end.left), mix(right, end.right)
         )
     }
 
-    private fun wrapDegrees(value: Double) = ((value + 180) % 360 + 360) % 360 - 180
+}
+
+private fun wrapDegrees(value: Double) = ((value + 180) % 360 + 360) % 360 - 180
+
+/** Keep an exit on the same side of the car even if the live heading
+ * oscillates across the point opposite the selected view. */
+internal class ReturnTurn(private val from: Double) {
+    private var delta = 0.0
+    fun towards(bearing: Double): Double {
+        delta += wrapDegrees(bearing - from - delta)
+        return delta
+    }
+}
+
+internal data class OrbitAngle(val bearing: Double, val pitch: Double) {
+    fun drag(dx: Float, dy: Float, width: Float, height: Float): OrbitAngle {
+        if (!dx.isFinite() || !dy.isFinite() || width <= 0f || height <= 0f) return this
+        // Drag the visible side of the model with the finger. MapLibre and
+        // the vehicle share a lens, including the 60 degree pitch ceiling.
+        return OrbitAngle(wrapDegrees(bearing + 180.0 * dx / width),
+            (pitch - 80.0 * dy / height).coerceIn(0.0, 60.0))
+    }
 }
 
 /** Use the display's presentation clock, independent of how late the UI
@@ -90,8 +111,14 @@ internal class RoadAvatar(
     private var requested = Mode.FOLLOW
     private var mode = Mode.FOLLOW
     private var projected = false
-    private var parked = false
-    private var orbitPermitted = false
+    private var slowRequested = false
+    private var slow = false
+    private var dockX = 0f
+    private var dockY = 0f
+    private var dockSize = 0f
+    private var manual: OrbitAngle? = null
+    private var returning: ReturnTurn? = null
+    private var exitSeconds = .82
     private val viewport = Rect()
     private val wheels = WheelTravel()
     private var dismissed = false
@@ -128,15 +155,31 @@ internal class RoadAvatar(
 
     init {
         host.addOnAttachStateChangeListener(this)
-        host.closeFocus = {
-            val consume = active || (requested != Mode.FOLLOW && !dismissed)
-            if (consume && !closing && !dismissed) {
+        host.closeFocus = { active || (requested != Mode.FOLLOW && !dismissed) }
+        host.dragFocus = { dx, dy -> rotate(dx, dy) }
+        host.dismissFocus = {
+            if (!closing && !dismissed) {
                 dismissed = true
                 reconcile()
-                events.gesture()
+                // A tap during the small approach zoom cancels only that
+                // effect. Only an actual close-up needs dismissing in Dart.
+                if (requested == Mode.CLOSE) events.gesture()
             }
-            consume
         }
+    }
+
+    /** A drag takes over from the frame actually visible, even part way
+     * through the entrance. It never pans the map away from the vehicle. */
+    internal fun rotate(dx: Float, dy: Float): Boolean {
+        if (!enabled || disposed || !active || mode != Mode.CLOSE || dismissed ||
+            !selected) return false
+        if (!dx.isFinite() || !dy.isFinite() || (dx == 0f && dy == 0f)) return false
+        val angle = manual ?: snapshot()?.let { OrbitAngle(it.bearing, it.tilt) } ?: return false
+        val width = (host.width - safeLeft() - safeRight()).toFloat().coerceIn(96f * dp, 520f * dp)
+        val height = (host.height - insetTop() - insetBottom()).coerceIn(96f * dp, 440f * dp)
+        manual = angle.drag(dx, dy, width, height)
+        ready()
+        return true
     }
 
     private fun time() = frameTimeMillis ?: SystemClock.uptimeMillis()
@@ -163,16 +206,16 @@ internal class RoadAvatar(
         bottom = frame.focusBottom * dp
         val speed = if (selected) frame.speedMps else 0.0
         wheels.sample(time(), speed)
-        parked = projected && frame.parkedOrbit
+        slowRequested = frame.slowOrbit
         requested = when {
             !selected -> Mode.FOLLOW
-            frame.focus && speed <= .42 -> Mode.CLOSE
-            !projected && frame.approachingStop && speed <= 2.25 -> Mode.APPROACH
+            frame.focus -> Mode.CLOSE
+            frame.approachingStop && speed <= 2.25 -> Mode.APPROACH
             else -> Mode.FOLLOW
         }
         if (requested == Mode.FOLLOW) dismissed = false
         reconcile()
-        if (wheels.rolling(time()) && !projected) schedule()
+        if (wheels.rolling(time())) schedule()
     }
 
     fun gesture() {
@@ -185,25 +228,31 @@ internal class RoadAvatar(
     private fun reconcile() {
         if (!enabled || disposed || !host.isAttachedToWindow || host.height == 0 || host.width == 0) return
         val next = if (dismissed) Mode.FOLLOW else requested
-        if (next == mode && (next != Mode.CLOSE || parked == orbitPermitted)) return
+        if (next == mode) return
         val actual = snapshot() ?: return
         if (!active) {
+            dockSize = 0f
             initial = actual
             firstPixel = lastPixel
         }
         start = actual
         val pullAway = next == Mode.FOLLOW && mode == Mode.CLOSE && !dismissed &&
-            wheels.speed in .42..3.0 && !projected
+            wheels.speed in .42..3.0
+        val wasManual = manual != null
+        manual = null
         mode = next
+        slow = next == Mode.CLOSE && slowRequested
+        returning = if (closing) ReturnTurn(actual.bearing) else null
+        val turn = abs(wrapDegrees((road?.bearing ?: initial?.bearing ?: actual.bearing) - actual.bearing))
+        exitSeconds = if (wasManual) .82 + .44 * (turn / 180).pow(2) else .82
         fromAmount = amount
         val duration = when {
             pullAway -> 1.22
-            closing -> if (wheels.speed > 3.0) .45 else .82
+            closing -> if (wheels.speed > 3.0) .45 else exitSeconds
             mode == Mode.APPROACH -> 1.35
             else -> 1.68 - .5 * fromAmount
         }
         timing.begin(nanos(), duration, if (pullAway) .18 else 0.0)
-        orbitPermitted = parked
         schedule()
     }
 
@@ -222,7 +271,7 @@ internal class RoadAvatar(
     private fun advance(frameNanos: Long) {
         if (disposed || !enabled || !host.isAttachedToWindow) return
         val now = time()
-        val rolling = !projected && wheels.rolling(now)
+        val rolling = wheels.rolling(now)
         val origin = start
         if (origin == null) {
             // On a normal map the icon is small. Only update the wheel pose,
@@ -236,13 +285,12 @@ internal class RoadAvatar(
             return
         }
         val elapsed = timing.elapsed(frameNanos)
-        val animate = (frameTimeNanos != null || ValueAnimator.areAnimatorsEnabled()) &&
-            (!projected || orbitPermitted)
+        val animate = frameTimeNanos != null || ValueAnimator.areAnimatorsEnabled()
         // Show the first turns of the wheels as the vehicle starts to creep.
         // On rapid acceleration, invalid GPS or manual dismissal return promptly.
         if (closing) {
             if (wheels.speed > 3.0) timing.expedite(frameNanos, .45)
-            else if (!rolling || wheels.speed < .42) timing.expedite(frameNanos, .82)
+            else if (!rolling || wheels.speed < .42) timing.expedite(frameNanos, exitSeconds)
         }
         val t = if (animate) timing.progress(frameNanos) else 1.0
         val ease = t * t * (3 - 2 * t)
@@ -254,6 +302,7 @@ internal class RoadAvatar(
         amount = fromAmount + (endAmount - fromAmount) * ease.toFloat()
         val normal = road
         val car = driver
+        val angle = manual
         val target = when {
             closing || car == null || !selected -> if (normal == null) initial ?: origin else MapAim(
                 normal.target, normal.zoom, normal.bearing, normal.tilt,
@@ -266,14 +315,16 @@ internal class RoadAvatar(
                 val width = usable()
                 val bearing = when {
                     approaching -> normal?.bearing ?: origin.bearing
+                    angle != null -> angle.bearing
                     !animate -> car.rotation + 38.0
+                    slow -> origin.bearing + VehicleCamera.slowOrbit(elapsed)
                     else -> origin.bearing + VehicleCamera.orbit(elapsed)
                 }
                 // A gentle push toward the narrower end-on views. Move the
                 // physical map camera too, keeping the contact patches fixed.
                 val endOn = cos(Math.toRadians(bearing - car.rotation)).pow(2)
                 val push = if (approaching || !animate) 1.0 else 1 + .067 * endOn
-                val pitch = if (approaching) 55.0 else 60.0 - 4.0 * endOn
+                val pitch = angle?.pitch ?: if (approaching) 55.0 else 60.0 - 4.0 * endOn
                 val zoom = VehicleCamera.zoom(car.point.lat, width * push / dp, size.length)
                 val rise = width * push * .705 * size.midHeight / size.length * sin(Math.toRadians(pitch))
                 // During final braking keep the view facing along the route.
@@ -291,13 +342,18 @@ internal class RoadAvatar(
             firstPixel = null
             signal?.visibility = View.INVISIBLE
         }
-        move(origin.towards(target, ease))
+        val turn = returning?.towards(target.bearing)
+        val pose = if (turn == null) origin.towards(target, ease) else origin.towards(target, ease, turn)
+        // The finger controls only the angles. The zoom, vehicle position
+        // and padding keep completing the original move without a restart.
+        move(if (angle == null) pose else pose.copy(
+            bearing = (angle.bearing + 360) % 360, tilt = angle.pitch))
         if (finished) {
             host.postOnAnimation {
                 if (!active && !disposed && enabled && host.isAttachedToWindow) refresh()
             }
         }
-        if (rolling || (!finished && animate && (t < 1 || mode == Mode.CLOSE))) schedule()
+        if (rolling || (!finished && animate && (t < 1 || mode == Mode.CLOSE && angle == null))) schedule()
     }
 
     private fun safe() = !viewport.isEmpty && viewport.right <= host.width && viewport.bottom <= host.height
@@ -319,7 +375,7 @@ internal class RoadAvatar(
 
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */
-    fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0) {
+    fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0, google: Boolean = false) {
         val car = driver
         if (!enabled || disposed || !selected || car == null || !host.isAttachedToWindow) {
             hideModel()
@@ -328,8 +384,8 @@ internal class RoadAvatar(
         val normal = 56f * dp
         val dimensions = VehicleCamera.sizes.getValue(id)
         val ppm = VehicleCamera.pixelsPerMetre(car.point.lat, zoom, dp)
-        val diameter = VehicleCamera.diameter(normal.toDouble(), usable() * .94,
-            ppm * dimensions.length / VehicleCamera.NORMALIZED_RADIUS, amount.toDouble()).toFloat()
+        val diameter = VehicleCamera.navigationDiameter(dimensions, dp, zoom, ppm, google,
+            usable() * .94, amount.toDouble()).toFloat()
         if (pixel == null || !pixel.x.isFinite() || !pixel.y.isFinite() ||
             host.width <= 0 || host.height <= 0 || pixel.x < -diameter || pixel.y < -diameter ||
             pixel.x > host.width + diameter || pixel.y > host.height + diameter) {
@@ -360,7 +416,8 @@ internal class RoadAvatar(
         val pitch = Math.toRadians(tilt)
         val centre = dimensions.midHeight / dimensions.length
         val rise = projected * centre * sin(pitch) / (1 + 2 * centre * cos(pitch) * perspective)
-        view.pose(id, pixel.x, pixel.y - (rise * amount).toFloat(), diameter, (car.rotation - bearing).toFloat(),
+        val anchor = max(amount, 1f - normal / diameter)
+        view.pose(id, pixel.x, pixel.y - (rise * anchor).toFloat(), diameter, (car.rotation - bearing).toFloat(),
             tilt.toFloat(), night, perspective, wheels.distance(time()), vehicleLights, vehiclePaint, vehicleDoors)
     }
 
@@ -374,7 +431,10 @@ internal class RoadAvatar(
         }
         val space = host.height - insetTop() - insetBottom()
         // Short maps have a horizontal row of controls at bottom right.
-        val size = min(min(96f * dp, space * .35f), (space - 48f * dp) * .85f)
+        // The projected map regains the area behind the badge on exit.
+        // Keep the signal at its last dock until it eases back to its pin.
+        val keepDock = closing && projected && dockSize > 0f
+        val size = if (keepDock) dockSize else min(min(96f * dp, space * .35f), (space - 48f * dp) * .85f)
         if (size < 22f * dp) {
             signal?.visibility = View.INVISIBLE
             return false
@@ -384,8 +444,13 @@ internal class RoadAvatar(
             host.addView(it, FrameLayout.LayoutParams((54 * dp).roundToInt(), (96 * dp).roundToInt()))
         }
         val t = (amount * 1.5f).coerceAtMost(1f)
-        val x = host.width - safeRight() - size * .43f
-        val y = insetTop() + size * .61f
+        if (!keepDock) {
+            dockX = host.width - safeRight() - size * .43f
+            dockY = insetTop() + size * .61f
+            dockSize = size
+        }
+        val x = dockX
+        val y = dockY
         val point = if (closing) pixel else firstPixel ?: pixel
         val fromX = point?.x?.takeIf { it.isFinite() }?.coerceIn(-size, host.width + size) ?: x
         val fromY = point?.y?.takeIf { it.isFinite() }?.coerceIn(-size, host.height + size) ?: y
@@ -431,6 +496,10 @@ internal class RoadAvatar(
     fun dispose() {
         disposed = true
         host.closeFocus = null
+        host.dragFocus = null
+        host.dismissFocus = null
+        manual = null
+        returning = null
         host.removeOnAttachStateChangeListener(this)
         display.removeFrameCallback(tick)
         model?.onReady = null

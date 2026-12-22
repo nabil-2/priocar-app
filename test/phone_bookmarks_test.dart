@@ -369,9 +369,10 @@ void main() {
   });
 
   testWidgets(
-    'map entrance is independent of the address and both count once',
+    'map entrance can be edited in motion and shares the address history',
     (tester) async {
       await show(tester);
+      drive.kmh = 36;
       await share(tester);
       await tester.tap(find.byTooltip('Ort speichern'));
       await tester.pumpAndSettle();
@@ -407,9 +408,10 @@ void main() {
   );
 
   testWidgets(
-    'parked GPS can add an optional arrival without changing the address',
+    'a moving GPS fix can add an optional arrival without changing the address',
     (tester) async {
       await show(tester);
+      drive.kmh = 36;
       await share(tester);
       await tester.tap(find.byTooltip('Ort speichern'));
       await tester.pumpAndSettle();

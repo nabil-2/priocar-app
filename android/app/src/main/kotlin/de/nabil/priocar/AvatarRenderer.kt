@@ -329,7 +329,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
             glDisable(GL_CULL_FACE)
             glDisable(GL_BLEND)
         }
-        if (pose.night && power != LampPowers.OFF) bloom()
+        if ((pose.night && power != LampPowers.OFF) || power.brake > 0f) bloom()
         check(glGetError() == GL_NO_ERROR && eglSwapBuffers(display,window))
     }
 

@@ -92,7 +92,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     fun open(initial: CarDestination?) {
         queued = initial
-        map.onFocusChanged = { if (!closed) invalidate() }
+        map.onActionsChanged = { if (!closed) invalidate() }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) { speed.sync(mayAsk = true) }
             override fun onPause(owner: LifecycleOwner) { map.dismissFocus() }
@@ -223,7 +223,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             turn = null
             simulation = null
             reviewFrame = null
-            map.recenter()
+            map.recenter(resetZoom = false)
         }
         if (!active && !busy) clearReview()
         if (reviewPending && active && road != null && (!busy || changedRoute)) {
@@ -255,11 +255,13 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             }
         }
         val next = info?.let(CarTurn::read)
-        // The host can allow a parked action only after the phone has a
-        // fresh, accurate, stationary fix. Never use a review or stale frame.
-        val stationary = data["canFocus"] == true && fresh && !busy && !blocked &&
+        // Keep previews tied to a real live position on both displays.
+        val canPreview = data["canFocus"] == true && fresh && !busy && !blocked &&
             replay == null && !reviewPending && (!active || next != null && !next.offRoute)
-        map.update(road, panel, carContext.isDarkMode, stationary)
+        // The channel sends the complete polyline only when a route changes.
+        // On the following ticks the normal road frame contains its live tail.
+        val whole = if (next != null && !next.offRoute) frames.fullRoute else emptyList()
+        map.update(road, panel, carContext.isDarkMode, canPreview, whole)
         val metresLeft = (info?.get("remaining") as? Number)?.toDouble()
         if (next != null && !next.offRoute && metresLeft != null && metresLeft in 0.0..12.0 &&
             next.kind == androidx.car.app.navigation.model.Maneuver.TYPE_DESTINATION) {
@@ -388,6 +390,21 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, id)).build())
         .setOnClickListener { onClick() }.build()
 
+    private fun cameraAction(): Action {
+        val action = map.mapAction
+        val id = routeId
+        val ticket = requestId
+        val resource = when (action) {
+            CarMapAction.FULL -> R.drawable.car_route
+            CarMapAction.REMAINING -> R.drawable.car_remaining
+            CarMapAction.FOLLOW -> R.drawable.car_center
+        }
+        return icon(resource) {
+            if (!closed && ready && !working && id == routeId && ticket == requestId &&
+                action == map.mapAction) map.cycle()
+        }
+    }
+
     private fun button(label: String, onClick: () -> Unit): Action {
         // A host can retain click delegates after the template has changed.
         val id = routeId
@@ -403,22 +420,15 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     private fun vehicleAction(): Action {
         val version = map.focusVersion
-        val ticket = requestId
-        val id = routeId
         if (map.focused) return button("Zur Karte") {
             if (version == map.focusVersion) map.dismissFocus()
         }
-        // Keep the parked wrapper on the actual action delegate. Wrapping it
-        // in the generic button handler would hide the restriction from AA.
-        return Action.Builder().setTitle("360°").setOnClickListener(
-            ParkedOnlyOnClickListener.create {
-                if (!closed && ready && !routing && !stopping && ticket == requestId &&
-                    id == routeId && version == map.focusVersion &&
-                    lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
-                    map.startOrbit()
-                }
+        return button("360°") {
+            if (ready && !routing && !stopping && version == map.focusVersion &&
+                lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                map.startOrbit()
             }
-        ).build()
+        }
     }
 
     override fun onGetTemplate(): Template {
@@ -446,7 +456,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             template.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN)
                 .addAction(icon(R.drawable.car_plus) { map.zoom(1.0) })
                 .addAction(icon(R.drawable.car_minus) { map.zoom(-1.0) })
-                .addAction(icon(R.drawable.car_center) { map.recenter() }).build())
+                .addAction(cameraAction()).build())
         } else if (!working) {
             actions.addAction(button("Erneut prüfen") {
                 ProjectionLocation.enable(carContext)

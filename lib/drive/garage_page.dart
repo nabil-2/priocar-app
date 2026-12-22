@@ -48,7 +48,6 @@ class _GaragePageState extends State<GaragePage> {
         : null;
     final options = _Options(drive);
     final models = _Models(drive, (vehicle) {
-      if (!drive.parked) return;
       if (vehicle != garage.vehicle) garage.select(vehicle);
       // Where the picker cannot stay pinned, reveal it even for the last
       // car in the list. In landscape the model grid keeps its own position.
@@ -86,14 +85,6 @@ class _GaragePageState extends State<GaragePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!drive.parked)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Änderungen nur im Stand',
-                style: TextStyle(color: context.muted),
-              ),
-            ),
           if (pinned && picker != null) picker,
           Expanded(
             child: !split
@@ -252,15 +243,12 @@ class _PaintPickerState extends State<_PaintPicker> {
                               child: _Swatch(
                                 choice,
                                 selected: choice == paint,
-                                onTap: drive.parked
-                                    ? () {
-                                        if (drive.parked &&
-                                            car == garage.vehicle &&
-                                            garage.paint != choice) {
-                                          garage.setPaint(choice);
-                                        }
-                                      }
-                                    : null,
+                                onTap: () {
+                                  if (car == garage.vehicle &&
+                                      garage.paint != choice) {
+                                    garage.setPaint(choice);
+                                  }
+                                },
                               ),
                             ),
                         ],
@@ -343,13 +331,13 @@ class _Options extends StatelessWidget {
         if (!garage.car)
           const ListTile(
             leading: Icon(Icons.threesixty_rounded),
-            title: Text('3D-Ansicht im Stand'),
+            title: Text('Automatische 3D-Ansicht'),
             subtitle: Text('Wähle ein Auto und seine Lackierung.'),
           )
         else
           ExpansionTile(
             leading: Icon(Icons.threesixty_rounded, color: context.accent),
-            title: const Text('3D-Ansicht im Stand'),
+            title: const Text('Automatische 3D-Ansicht'),
             subtitle: Text(
               garage.onRed && drive.live
                   ? 'Bei Start, Ziel und Rot'
@@ -366,18 +354,18 @@ class _Options extends StatelessWidget {
                       : 'Erfordert Live-Ampeln',
                 ),
                 value: garage.onRed,
-                onChanged: drive.parked ? garage.setOnRed : null,
+                onChanged: garage.setOnRed,
               ),
               SwitchListTile(
                 title: const Text('Bis zum Anfahren zeigen'),
                 subtitle: const Text('Auch wenn die Ampel schon grün ist'),
                 value: garage.hold,
-                onChanged: drive.parked && garage.onRed ? garage.setHold : null,
+                onChanged: garage.onRed ? garage.setHold : null,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: Text(
-                  'Im Stand mit GPS öffnet der Rundpfeil auf der Handykarte die Nahansicht für 10 Sekunden. Tippe auf die Karte, um sie zu beenden. Achte immer auf die echte Ampel.',
+                  'Im Stand startet der Rundpfeil auch ohne Route eine langsame Rundfahrt bis zum Anfahren. Ziehe mit einem Finger für den Blickwinkel. Ein Tipp auf die Karte beendet die Ansicht.',
                   style: TextStyle(color: context.muted),
                 ),
               ),
@@ -424,7 +412,7 @@ class _Models extends StatelessWidget {
                                 ? null
                                 : garage.paintFor(vehicle),
                             selected: garage.vehicle == vehicle,
-                            onTap: drive.parked ? () => select(vehicle) : null,
+                            onTap: () => select(vehicle),
                           ),
                         ),
                     ],

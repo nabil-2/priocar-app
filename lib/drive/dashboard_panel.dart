@@ -339,7 +339,7 @@ class _DestinationPanelState extends State<DestinationPanel> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
-                  onPressed: busy || !d.parked
+                  onPressed: busy
                       ? null
                       : () => Navigator.push(
                           context,

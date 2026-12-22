@@ -12,6 +12,7 @@ import 'drive.dart';
 import 'places.dart';
 import 'road_scene.dart';
 import 'route.dart';
+import 'route_overview.dart';
 import 'sheets.dart';
 import 'signals.dart';
 
@@ -449,10 +450,13 @@ class _RoadMapState extends State<RoadMap> {
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
+        case 'zoom':
+          final delta = call.arguments;
+          if (delta is num && scene.zoom(delta.toDouble())) _send();
         case 'gesture':
           if (scene.focused) {
             d.garage.dismiss();
-          } else if (scene.follow) {
+          } else if (scene.follow || scene.overview != null) {
             setState(scene.explore);
           }
         case 'choose':
@@ -507,14 +511,19 @@ class _RoadMapState extends State<RoadMap> {
 
   void _center({bool toggle = false}) {
     d.garage.dismiss();
-    setState(() => scene.recenter(toggle: toggle));
+    setState(
+      () => scene.recenter(
+        toggle: toggle,
+        resetZoom: !toggle && scene.overview == null,
+      ),
+    );
     _send();
   }
 
   void _focus() {
     if (scene.focused) {
       d.garage.dismiss();
-    } else if (d.garage.available && widget.pending == null) {
+    } else if (d.garage.canPreview && widget.pending == null) {
       setState(scene.recenter);
       d.garage.show();
     }
@@ -538,7 +547,14 @@ class _RoadMapState extends State<RoadMap> {
           onPlatformViewCreated: _attach,
         );
 
-  Widget _mapControls(bool horizontal, bool vehicle) {
+  void _overview(RouteOverview mode) {
+    if (!mounted || d.route == null || widget.pending != null) return;
+    d.garage.dismiss();
+    setState(() => scene.showOverview(mode));
+    _send();
+  }
+
+  Widget _mapControls(bool horizontal, bool vehicle, bool overviewButton) {
     Widget separator() => horizontal
         ? SizedBox(
             height: 28,
@@ -549,6 +565,31 @@ class _RoadMapState extends State<RoadMap> {
             child: Divider(height: 1, color: context.hairline),
           );
     final buttons = [
+      if (overviewButton) ...[
+        PopupMenuButton<RouteOverview>(
+          tooltip: 'Routenübersicht',
+          icon: Icon(
+            Icons.route_outlined,
+            color: scene.overview != null
+                ? context.accent
+                : context.primaryText,
+          ),
+          onSelected: _overview,
+          itemBuilder: (_) => [
+            for (final mode in RouteOverview.values)
+              CheckedPopupMenuItem(
+                value: mode,
+                checked: scene.overview == mode,
+                child: Text(
+                  mode == RouteOverview.full
+                      ? 'Gesamte Route'
+                      : 'Restliche Route',
+                ),
+              ),
+          ],
+        ),
+        separator(),
+      ],
       if (vehicle) ...[
         IconButton(
           tooltip: scene.focused ? 'Zurück zur Karte' : 'Fahrzeug ansehen',
@@ -560,28 +601,36 @@ class _RoadMapState extends State<RoadMap> {
         ),
         separator(),
       ],
-      IconButton(
-        tooltip: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
-        onPressed: () => _center(toggle: true),
-        icon: Text(
-          scene.northUp ? '3D' : '2D',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: context.primaryText,
+      if (scene.overview == null) ...[
+        IconButton(
+          tooltip: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
+          onPressed: () => _center(toggle: true),
+          icon: Text(
+            scene.northUp ? '3D' : '2D',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: context.primaryText,
+            ),
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.25),
           ),
-          textScaler: MediaQuery.textScalerOf(
-            context,
-          ).clamp(maxScaleFactor: 1.25),
         ),
-      ),
-      separator(),
+        separator(),
+      ],
       IconButton(
-        tooltip: 'Zentrieren',
+        tooltip: scene.overview == null
+            ? 'Zentrieren'
+            : 'Zurück zur Navigation',
         onPressed: _center,
         icon: Icon(
-          scene.follow ? Icons.navigation_rounded : Icons.my_location,
-          color: scene.follow ? context.accent : context.primaryText,
+          scene.follow || scene.overview != null
+              ? Icons.navigation_rounded
+              : Icons.my_location,
+          color: scene.follow || scene.overview != null
+              ? context.accent
+              : context.primaryText,
         ),
       ),
     ];
@@ -631,22 +680,40 @@ class _RoadMapState extends State<RoadMap> {
       final top = _top;
       final bottom = _bottom;
       final space = bounds.maxHeight - top - bottom;
+      final overviewButton =
+          widget.pending == null && (d.route?.points.length ?? 0) > 1;
+      final extra = overviewButton && scene.overview == null ? 49.0 : 0.0;
       final vehicle =
           widget.pending == null &&
-          d.garage.available &&
-          (space >= 158 || bounds.maxWidth >= 166);
+          scene.overview == null &&
+          d.garage.canPreview &&
+          (space >= 158 + extra || bounds.maxWidth >= 166 + extra);
       // The focused renderer places its enlarged signal at the upper right.
       // Reserve room for it without moving the controls on entry or exit.
-      final short = space < (vehicle && bounds.maxWidth >= 166 ? 258 : 110);
+      final short =
+          space <
+          (vehicle && bounds.maxWidth >= 166 + extra ? 258 : 110) + extra;
       final speedFits =
-          space >= 60 && (!short || bounds.maxWidth >= (vehicle ? 255 : 206));
+          space >= 60 &&
+          (!short || bounds.maxWidth >= (vehicle ? 255 : 206) + extra);
       // Keep the controls fixed throughout the fade. On small maps put the
       // credits above the speed/centering controls when there is room.
       final left = speedFits ? 80.0 : 6.0;
       final right = space >= 48
-          ? (short ? (vehicle ? 166.0 : 117.0) : 68.0)
+          ? (short ? (vehicle ? 166.0 : 117.0) + extra : 68.0)
           : 6.0;
       final above = bounds.maxWidth - left - right < 180 && space >= 82;
+      if (scene.viewport(
+        bounds.maxWidth,
+        bounds.maxHeight,
+        top + 8,
+        bottom + (short ? 54 : 26),
+        short ? 10 : 66,
+      )) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _send();
+        });
+      }
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -723,7 +790,7 @@ class _RoadMapState extends State<RoadMap> {
             Positioned(
               right: 14,
               bottom: bottom,
-              child: _mapControls(short, vehicle),
+              child: _mapControls(short, vehicle, overviewButton),
             ),
             if (speedFits &&
                 d.located &&

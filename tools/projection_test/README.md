@@ -12,7 +12,11 @@ Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei 
 
 Mit `PRIOCAR_TEST_VEHICLE=1 tools/projection_test/run.sh` wählst du den roten 458 Spider. Für den blauen Golf 6 R verwende `PRIOCAR_TEST_VEHICLE=golf6r tools/projection_test/run.sh`. Mit `PRIOCAR_TEST_VEHICLE=golf6r-red tools/projection_test/run.sh` prüfst du denselben Golf in Rot auf der Karte und in der Nahansicht. Der Test prüft die jeweilige Karosseriefarbe an der erwarteten Position im unteren Kartenbereich bei beiden Bildschirmgrößen. Standardmäßig bleibt der Navigationspfeil ausgewählt.
 
-Im Fahrzeugtest entstehen zwei weitere Aufnahmen mit verkleinerter sichtbarer Kartenfläche. `projection-800x480-focus.png` zeigt die feste Nahansicht an einer roten Ampel. Für `projection-1280x720-focus.png` simuliert der Test nachts den Aufruf der 360°-Ansicht nach der Parkfreigabe. Die Instrumentierung überprüft die vergrößerte Karosserie, die Ampelanzeige, das Schließen bei Rot und die Rückkehr zur Fahransicht bei Bewegung. Die Parkfreigabe selbst muss separat im Android-Auto-Host geprüft werden.
+Der Fahrzeugtest schaltet außerdem über die Routentaste von der Fahransicht zur gesamten Strecke, dann zur Reststrecke und zurück. Er prüft für beide Displaygrößen, dass die beiden Übersichten unterschiedliche Bilder liefern. Die Dateien tragen die Endungen `-full.png` und `-remaining.png`. Die Strecke vor dem aktuellen Fahrzeugpunkt ist simuliert.
+
+Die Nahaufnahmen zeigen die verkleinerte sichtbare Kartenfläche. `projection-800x480-focus.png` zeigt die automatische Kamerafahrt beim simulierten Halt an einer roten Ampel. Für `projection-1280x720-focus.png` startet der Test nachts die langsame 360°-Ansicht im Stand. Über `onScroll` zieht er anschließend nach links und unten. Für `projection-1280x720-rotated.png` prüft er zwölf Sekunden nach dem Loslassen, dass die Nahansicht geöffnet bleibt und sich das Bild geändert hat. Dabei sendet er weiter aktuelle Positionsmeldungen im Stand.
+
+Beim simulierten Anfahren mit 4 m/s endet die Nahansicht. Eine automatische Anforderung darf sie während der Fahrt nicht erneut öffnen. Der Test simuliert dann einen Tipp auf **360°** und prüft nachts das Zeitlimit von zehn Sekunden. Fehlen verlässliche Fahrdaten, muss sich die Ansicht schließen. Ein weiterer Tipp darf sie dann nicht erneut öffnen. Welche Bedienelemente der Android-Auto-Host tatsächlich anbietet, lässt sich mit diesem Test nicht überprüfen.
 
 ## AndroidX-Testhost
 

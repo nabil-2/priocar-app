@@ -192,7 +192,7 @@ function vehicleStudio(canvas,vs,fs){
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
     }
-    if(night && (powers || mask!==16)) {
+    if((night && (powers || mask!==16)) || (powers ? powers[2] > 0 : (mask & 4))) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);

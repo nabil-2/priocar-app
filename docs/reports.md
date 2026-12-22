@@ -6,7 +6,7 @@
 
 PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fahrzeit. Auf einer Standardroute müssen für die automatische Ankunft noch höchstens 15 m Strecke verbleiben. Der Standort muss bei höchstens 12 m gemeldeter Ungenauigkeit innerhalb von 20 m um das Routenende liegen. Die App wartet auf sechs Sekunden unter 2 km/h ohne erkannte Haltelinie in den nächsten 30 m. Sie wertet dann den Beginn des Halts als Ankunft. Die integrierte Google-Navigation kann die Ankunft selbst melden.
 
-Bei freier Fahrt oder nach Übergabe an eine externe App im Stand **Rückblick abschließen** wählen. **Ankunft bestätigen** gilt für dieselbe Strecke ohne Umweg und Zwischenstopp. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
+Bei freier Fahrt oder nach Übergabe an eine externe App am Ziel **Rückblick abschließen** wählen. **Ankunft bestätigen** gilt für dieselbe Strecke ohne Umweg und Zwischenstopp. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
 
 Nach 15 Minuten ohne verwertbare Position endet eine freie Messung beim nächsten Aufruf oder bei einer neuen Fahrt mit der letzten bekannten Messzeit. Sie erhält keine bestätigte Ankunft. So bleibt die Eingabe für die nächste Fahrt frei.
 
@@ -27,7 +27,7 @@ Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Sc
 
 ## Zeitvergleiche und Datenschutz
 
-Die erste OSRM-Zeit und eine verfügbare Google-Zeit bleiben von der laufenden Ankunftsschätzung getrennt. Externes Google Maps liefert über den Ziel-Link keine Dauer zurück. Du kannst im Stand die ursprüngliche Dauer in Minuten für eine Fahrt eintragen. Bei einer geänderten Route, einem erkannten längeren Zwischenstopp, einer größeren Messlücke oder unbestätigter Ankunft entfällt der Vergleich. Nicht jeder Zwischenstopp ist erkennbar.
+Die erste Fahrzeitschätzung der Standardroute und eine verfügbare Google-Zeit bleiben von der laufenden Ankunftsschätzung getrennt. Externes Google Maps liefert über den Ziel-Link keine Dauer zurück. Die ursprüngliche Dauer kannst du vor der Abfahrt in Minuten eintragen. Sobald die Messung läuft, bleiben Vergleichszeit und Verkehrslage für diese Fahrt fest. Bei einer geänderten Route, einem erkannten längeren Zwischenstopp, einer größeren Messlücke oder unbestätigter Ankunft entfällt der Vergleich. Nicht jeder Zwischenstopp ist erkennbar.
 
 Nur der aktuelle und der letzte Rückblick bleiben im Arbeitsspeicher. **Rückblick verwerfen** löscht die letzte Auswertung. Die Google-Zeit wird nie dauerhaft gespeichert. Die [Zielhistorie](../README.md#daten-und-datenschutz) ist unabhängig davon.
 
@@ -35,7 +35,7 @@ Unter **Eigene Vergleichsfahrten** ist **Fahrtzeiten lokal speichern** anfangs a
 
 Für diesen Vergleich zählen dieselbe aus der Route abgeleitete Streckenkennung, Werktag von Montag bis Freitag oder Wochenende, dasselbe lokale Zweistundenfenster und dieselbe gewählte Verkehrslage. Die Kennung entsteht aus gerundeten Kartenpunkten. Auch kleine Änderungen am Routenverlauf können eine Zuordnung verhindern. Sie ist kein Anonymitätsschutz.
 
-Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendertag, Zeitfenster, Verkehrslage, Dauer, OSRM-Schätzung und Einstellung der Ampelhinweise. Werte über 180 Tage werden beim Laden und bei neuen Einträgen verworfen. Es werden keine Ortsnamen oder GPS-Spuren in diese Liste geschrieben. Ausschalten pausiert die Erfassung. **Vergleichsfahrten löschen** entfernt die Zusammenfassungen.
+Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendertag, Zeitfenster, Verkehrslage, Dauer, anfänglicher Fahrzeitschätzung und Einstellung der Ampelhinweise. Werte über 180 Tage werden beim Laden und bei neuen Einträgen verworfen. Es werden keine Ortsnamen oder GPS-Spuren in diese Liste geschrieben. Ausschalten pausiert die Erfassung. **Vergleichsfahrten löschen** entfernt die Zusammenfassungen.
 
 ## Google-Fahrzeit mit Verkehr
 
@@ -43,29 +43,33 @@ Für einen Vergleich ohne Schlüssel wähle im Abschnitt **Vor der Abfahrt** die
 
 Auf einer Standardroute kannst du stattdessen eine einzelne Fahrzeit mit Verkehr von Google abrufen.
 
-1. Starte im Stand auf der Standardkarte eine Route und bleibe am Start. Öffne **⋮ → Fahrt & Daten → Fahrtrückblick**. **Routes API einrichten** erscheint bei genauer aktueller Position vor dem Losfahren, solange noch keine Vergleichszeit vorliegt.
+1. Starte eine Standardroute. Öffne vor der Abfahrt **⋮ → Fahrt & Daten → Fahrtrückblick**. **Routes API einrichten** erscheint, solange die erste Vergleichszeit noch fehlt. Die aktuelle GPS-Position muss höchstens 50 m vom Routenstart entfernt sein und die gemeldete Ungenauigkeit darf höchstens 12 m betragen.
 2. Richte in Google Cloud einen separaten Schlüssel für die Routes API ein. Prüfe [Kosten und Kontingente](https://developers.google.com/maps/documentation/routes/usage-and-billing) und die [Beschränkungen für die Android-App](https://developers.google.com/maps/api-security-best-practices#secure-direct-mobile). Paketname und SHA-1 der installierten App stehen im Dialog. Prüfe, dass andere Apps abgewiesen werden. Verwende keinen Serverschlüssel. Der Schlüssel für die integrierte Navigation bleibt getrennt.
 3. Füge den Schlüssel ein und wähle **Lokal speichern**. Er wird verschlüsselt auf dem Gerät abgelegt. Damit wird noch keine Fahrzeit angefordert.
 4. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Die Anfrage kann Kosten verursachen. Die App fordert nur Dauer und Entfernung an. Sie wiederholt den Abruf weder während der Fahrt noch bei einem Fehler automatisch.
 5. Mit **Routes-Schlüssel löschen** entfernst du den Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
 
-Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft bei stark abweichender Entfernung, veraltetem Standort oder verspäteter Antwort den Vergleich. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Ein manueller Vergleich bleibt möglich, wenn kein Wert übernommen wurde.
+Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft den Vergleich bei stark abweichender Streckenlänge, veraltetem Standort oder nach der Abfahrt. Das gilt auch bei mehr als 15 m Abstand zur angefragten Startposition oder mehr als zwölf Sekunden Wartezeit. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Ein manueller Vergleich bleibt möglich, wenn kein Wert übernommen wurde.
 
 ## Lernen an Kreuzungen
 
-<img src="screens/junction-learning.png" width="32%" alt="Lokales Lernen ist vor der ersten Aktivierung ausgeschaltet">
+<img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen ist ausgeschaltet. Die Erklärung zur Gewichtung neuer Messungen ist aufgeklappt.">
+
+**Ab 2.21.0 bleiben Lerndaten auf diesem Gerät, bis du sie löschst.** Beim Update übernimmt PrioCar die noch vorhandenen Werte und die Einstellung einmalig in eine lokale [SQLite-Datenbank](../android/app/src/main/kotlin/de/nabil/priocar/LearningStore.kt). Bereits gelöschte Werte lassen sich nicht wiederherstellen.
 
 Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Der Schalter ist anfangs aus und unabhängig von den Vergleichsfahrten. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
 
-Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Anzeige fasst die Tageswerte je Kreuzung zusammen.
+Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Übersicht zählt alle gespeicherten Tageswerte je Kreuzung ohne Gewichtung.
 
-1. Nach vier passenden Tagen ermittelt PrioCar aus den vorangegangenen Fehlern einen gewichteten Median. Nach 30 Tagen halbiert sich das Gewicht eines Werts. Die Korrektur startet abgeschwächt und bleibt auf sechs Sekunden begrenzt.
-2. Der Vorschlag läuft zunächst nur zum Vergleich mit. Frühestens nach vier weiteren bestätigten Tagen kommt eine Korrektur infrage. Die mittlere absolute Abweichung muss für dieselben neuen Prognosen um mehr als eine Viertelsekunde sinken. Zu früh erwartetes Grün und zu spät erwartetes Gelb dürfen jeweils nicht häufiger werden.
-3. Die Korrektur kann Grün nur später und Gelb nur früher ansetzen. Bei großer Streuung, einer Verschlechterung oder einem erkennbaren Wechsel des Schaltplans hat die Live-Schätzung Vorrang. Beim Ausfall der Live-Meldung gibt es keine persönliche Ersatzprognose. Die Ampel vor Ort entscheidet.
+Für die [Berechnung](../lib/drive/report_learning.dart) zählen je Gruppe die jüngsten 18 passenden Tageswerte des aktuellen Schaltplans oder alle passenden Werte, falls es weniger sind. Die neueste Beobachtung hat volles Gewicht. Ein 30 Tage älterer Wert zählt halb, ein 60 Tage älterer zu einem Viertel. Eine längere Pause allein ändert die Schätzung nicht. Das gilt auch für die Wahrscheinlichkeit eines Halts und die übliche Wartezeit.
+
+1. Nach vier passenden Tagen ermittelt PrioCar aus den vorangegangenen Fehlern einen gewichteten Median. Die Korrektur startet abgeschwächt und bleibt auf sechs Sekunden begrenzt.
+2. Der Vorschlag läuft zunächst nur zum Vergleich mit. Frühestens nach vier weiteren bestätigten Tagen kommt eine Korrektur infrage. Die gewichtete mittlere absolute Abweichung muss für dieselben neuen Prognosen um mehr als eine Viertelsekunde sinken. Zu früh erwartetes Grün und zu spät erwartetes Gelb dürfen jeweils nicht häufiger werden.
+3. Die Korrektur kann Grün nur später und Gelb nur früher ansetzen. Bei großer Streuung oder einer Verschlechterung hat die Live-Schätzung Vorrang. Nach einem erkannten Wechsel des Schaltplans muss sich die Korrektur neu bewähren. Die früheren Messungen bleiben im Archiv. Beim Ausfall der Live-Meldung gibt es keine persönliche Ersatzprognose. Die Ampel vor Ort entscheidet.
 
 Für die Haltestatistik muss die Zuordnung spätestens 35 m vor der Linie beginnen und bis auf 12 m reichen. Ein Halt zählt ab zwei Sekunden unter 2 km/h bis zur Weiterfahrt mit mindestens 4 km/h. Der Abstand zwischen Grün und Anfahren wird gesondert berechnet. Ab vier vollständigen Tageswerten stehen der Anteil mit Halt und die mittlere Wartezeit einschließlich Fahrten ohne Halt zur Verfügung. Weder der Grund für einen Stopp noch die Länge einer möglichen Schlange ist damit bekannt.
 
-Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer und Haltewerte. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die App schließt ihre Daten von Android-Backups aus. Beim Laden und bei neuen Beobachtungen verwirft PrioCar Werte, die älter als 90 Tage sind. Es bleiben höchstens 18 Tageswerte pro Kategorie und insgesamt höchstens 1.800 Stichproben.
+Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer und Haltewerte. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung. Die Frist von 180 Tagen betrifft nur die [Vergleichsfahrten](#zeitvergleiche-und-datenschutz).
 
 ## Daten löschen
 

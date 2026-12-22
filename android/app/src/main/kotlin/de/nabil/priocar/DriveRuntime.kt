@@ -41,6 +41,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     private val offline = OfflineBridge(app, messenger)
+    private val learning = LearningBridge(app, messenger)
     private val picker = Factory()
     private val road = Factory()
     private val guidance = Factory()
@@ -188,6 +189,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
                 current = null
                 device.close()
                 offline.close()
+                learning.close()
                 car.setMethodCallHandler(null)
                 phone.setMethodCallHandler(null)
                 engine.destroy()

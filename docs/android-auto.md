@@ -1,6 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.19.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.21.0
 
-PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). Die [Lackierung](vehicles.md#lackierungen) wählst du im Stand am Handy unter **Fahrt & Daten → Fahrzeug**. Sie bleibt auch in der [Nahansicht im Stand](#nahansicht-im-stand) erhalten. Wenn die passende Live-Ampel bekannt ist, erscheint daneben ihr Signal.
+PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). Die [Lackierung](vehicles.md#lackierungen) wählst du am Handy unter **Fahrt & Daten → Fahrzeug**. Sie bleibt auch in der [Nahansicht](#nahansicht) erhalten. Wenn die passende Live-Ampel bekannt ist, erscheint daneben ihr Signal.
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
@@ -38,13 +38,23 @@ Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.13.0 vom 22. Dezember 202
 
 Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
 
-### Nahansicht im Stand
+### Karte in Android Auto bedienen
 
-Wähle auf dem Handy unter **Fahrt & Daten → Fahrzeug** ein Modell. Mit **Bei Rot einblenden** zeigt PrioCar Navi nach einem erkannten Halt an einer passenden roten Live-Ampel das Fahrzeug aus einem festen Blickwinkel. Die Ampelfarbe wird weiter aktualisiert. Beachte immer die Ampel auf der Straße.
+Mit **+** und **−** änderst du den Maßstab, während die Karte dem Fahrzeug folgt. Die vierte Kartentaste wechselt bei aktiver Route von der Fahransicht zur **gesamten Route**, dann zur **restlichen Route** und zurück zur **Fahransicht** mit dem vorherigen Maßstab. Das Symbol zeigt die jeweils nächste Aktion. Ohne verbleibenden Abschnitt entfällt die zweite Übersicht.
 
-Im geparkten Auto kannst du mit **360°** die Umgebung deines Fahrzeugs auf der Karte ungefähr elf Sekunden lang aus verschiedenen Blickwinkeln ansehen. [Android Auto prüft vor dem Start, ob das Fahrzeug geparkt ist](https://developer.android.com/reference/androidx/car/app/model/ParkedOnlyOnClickListener). Bei ausgeschalteten Systemanimationen bleibt der Blickwinkel fest. Die [Animationsregeln für Auto-Apps](https://developer.android.com/docs/quality-guidelines/car-app-quality) gelten auch im Vollbild.
+Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das Fadenkreuz bringt dich wieder zum Fahrzeug. Welche Tasten und Gesten verfügbar sind, bestimmt Android Auto. Auf dem Handy gibt es dafür ein [eigenes Menü](navigation.md#zoom-und-routenübersicht).
 
-**Zur Karte** beendet die Nahansicht. Auch beim Anfahren, bei fehlender aktueller Ortung und beim Verschieben oder Zoomen kehrt die Karte zur normalen Ansicht zurück. Die Nahansicht braucht ausreichend Platz neben den Hinweisen. Auf sehr kleinen Kartenausschnitten und bei einer anstehenden Neuberechnung bleibt die Fahransicht erhalten.
+### Nahansicht
+
+Wähle am Handy unter **Fahrt & Daten → Fahrzeug** ein 3D-Modell. In **PrioCar Navi** öffnet **360°** die Nahansicht auch ohne Route. Bei einer Standardroute startet sie im Stand auch automatisch zu Beginn und am Ende der Route. Die Kamera braucht rund 72 Sekunden für eine Runde und dreht sich weiter, bis du anfährst, die Ortung veraltet oder du **Zur Karte** wählst. Dann gleitet sie zurück in die Fahransicht.
+
+Eine während der Fahrt manuell geöffnete Ansicht dauert bei aktueller, genauer Position und gültigem Tempo höchstens zehn Sekunden. **Bei Rot einblenden** startet den Rundblick automatisch beim erkannten Halt vor einer passenden Live-Ampel. **Bis zum Anfahren zeigen** hält ihn auch bei Grün offen, solange du stehst und die Daten aktuell bleiben. [Beide Optionen](vehicles.md#an-einer-roten-ampel) sind anfangs eingeschaltet. Beachte immer die Ampel auf der Straße.
+
+**Blickwinkel im geparkten Auto einstellen.** Ziehe in der Nahansicht mit einem Finger seitlich, um das Fahrzeug von einer anderen Seite zu sehen. Ziehe nach oben oder unten, um die Neigung zu ändern. Nach dem Loslassen hält die Kamera den gewählten Winkel. Die Geste funktioniert nur, wenn der Android-Auto-Host Scrollbewegungen an die App weiterleitet.
+
+**Wenn die Taste fehlt**, wechsle aus der Routenübersicht zurück in die Fahransicht oder zentriere die Karte mit dem Fadenkreuz. Die Nahansicht braucht ausreichend Platz neben den Fahrhinweisen. Der Host bestimmt, welche Tasten erscheinen. Bei ausgeschalteten Systemanimationen entfällt die automatische Kamerafahrt.
+
+**Einschränkung der privaten Version.** Googles [Qualitätsanforderung SA-1 für Auto-Apps](https://developer.android.com/docs/quality-guidelines/car-app-quality) lässt als Ausnahme nur fahrrelevante Canvas-Animationen im geparkten Fahrzeug zu. Diese Ausnahme deckt den animierten Rundblick während der Fahrt oder beim Halt an einer roten Ampel nicht ab. Der Host kann die Funktion sperren und Google Play die Verteilung der App einschränken.
 
 ### Was muss das Radio unterstützen?
 
@@ -61,14 +71,14 @@ Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/androi
 1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Im Hamburg-Beispiel zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy in Version 2.6.2](screens/car-setup.png)
 2. Das Smartphone mit Android Auto verbinden. Im App-Menü **PrioCar Navi** wählen. Über die Apps-Schaltfläche oder das App-Symbol zur großen Ansicht wechseln. Die verfügbare Fläche bestimmt das Auto. **Fahrtanzeige starten** ist hierzu nicht erforderlich.
 3. Ohne Ziel folgt die Karte der Fahrt. Unter **Ziel suchen** erscheinen bis zu fünf Vorschläge aus [deinen Orten und deinem Zielverlauf](../README.md#ziele-speichern-und-wiederfinden). Wähle eine Zeile mit **Route starten**, um die Route direkt zu berechnen. Beim Tippen filtert PrioCar die lokalen Vorschläge. Eine bestätigte Suche nutzt je nach Verbindung und Einstellung Photon oder den lokalen Suchindex. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
-4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
+4. Bei Bedarf [den Kartenausschnitt ändern](#karte-in-android-auto-bedienen). Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
 5. **Route beenden** führt zur freien Fahrt zurück. **Schließen** beendet die Ansicht. Eine separat gestartete Medienkarte oder Fahrtanzeige lässt sich unabhängig davon beenden.
 
 Wenn Android nur den ungefähren Standort freigegeben hat, öffne auf dem Handy **Einstellungen öffnen → Berechtigungen → Standort** und aktiviere den genauen Standort. Die Bezeichnungen hängen vom Hersteller ab.
 
 Bei einer GPS-Unterbrechung pausieren die Abbiegehinweise und Ansagen. **Route beenden** bleibt verfügbar. Sobald wieder ein aktueller Standort vorliegt, setzt PrioCar die Führung fort. **Abbrechen** verwirft eine im Auto gestartete Neuberechnung und lässt die bisherige Route bestehen. Eine Berechnung vom Handy lässt sich dort mit **Verwerfen** abbrechen.
 
-PrioCar Navi nutzt die Standardkarte. Online kommen Suchergebnisse von Photon und Routen von OSRM. Lade [Offlinekarten](offline.md) vor der Fahrt auf dem Handy. Im Offline-Modus stehen im Auto dieselben gespeicherten Kartenausschnitte und die lokale Autoroutenberechnung mit BRouter zur Verfügung. PrioCar schätzt die [Restzeit je Streckenabschnitt](route-options.md#ankunftszeit-am-ziel). Bei genügend eigenen Vergleichsfahrten und bestätigten Halten kann die nächste Ampel die Ankunftszeit verändern. Der Host erhält einen einzelnen Zeitwert. Aktuelle Staudaten sind in der Standardroute nicht enthalten. Die Routenwahl, **Routen vergleichen** und die Anzeige für mehrere Ampeln findest du auf dem Handy. Im Auto kannst du weiterhin ein Ziel auswählen oder die bereits laufende Standardroute nutzen. Bei gespeicherten Orten gilt die bevorzugte [Einfahrt](commute.md#eine-einfahrt-statt-der-hausadresse-wählen). Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
+PrioCar Navi nutzt die Standardkarte. Online kommen Suchergebnisse von Photon und Routen je nach [Routenoptionen](route-options.md) von OSRM oder Valhalla. Lade [Offlinekarten](offline.md) vor der Fahrt auf dem Handy. Im Offline-Modus stehen im Auto dieselben gespeicherten Kartenausschnitte und die lokale Autoroutenberechnung mit BRouter zur Verfügung. PrioCar schätzt die [Restzeit je Streckenabschnitt](route-options.md#ankunftszeit-am-ziel). Bei genügend eigenen Vergleichsfahrten und bestätigten Halten kann die nächste Ampel die Ankunftszeit verändern. Der Host erhält einen einzelnen Zeitwert. Aktuelle Staudaten sind in der Standardroute nicht enthalten. Die Routenwahl, **Routen vergleichen** und die Anzeige für mehrere Ampeln findest du auf dem Handy. Im Auto kannst du weiterhin ein Ziel auswählen oder die bereits laufende Standardroute nutzen. Bei gespeicherten Orten gilt die bevorzugte [Einfahrt](commute.md#eine-einfahrt-statt-der-hausadresse-wählen). Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
 
 Während einer Sitzung können Standort und die gewählten Datenquellen bei gesperrtem Telefon aktiv bleiben. Bei fehlender Standortfreigabe oder gesperrtem Dienst PrioCar im Stand am Handy öffnen und **Erneut prüfen** im Auto antippen. Veraltete Werte verschwinden. Unterstützte Kombiinstrumente erhalten eine eigene Karte ohne Warnkarte. Ein Test in einem realen Fahrzeug steht aus.
 

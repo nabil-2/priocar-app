@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -171,10 +174,17 @@ class TripReports extends ChangeNotifier {
     Future<String?> Function(String)? read,
     Future<bool> Function(String, String)? write,
     DateTime Function()? clock,
+    MethodChannel? learningDatabase,
   }) : _read = read ?? _fromPrefs,
        _write = write ?? _toPrefs,
        _clock = clock ?? DateTime.now {
-    learning = SignalLearning._(this);
+    learning = SignalLearning._(
+      this,
+      learningDatabase ??
+          (read == null && write == null && Platform.isAndroid
+              ? const MethodChannel('priocar/learning')
+              : null),
+    );
     ready = Future.wait([_load(), learning._load()]).then((_) {});
     _queue = ready;
   }

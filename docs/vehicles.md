@@ -1,6 +1,12 @@
-# Fahrzeuge in PrioCar 2.20.0
+# Fahrzeuge in PrioCar 2.21.0
 
-Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+Öffne über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+
+## Größe auf der Karte
+
+Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Als Mindestbreite der Karosserie dient ungefähr die Breite eines auf der Karte dargestellten Fahrstreifens, soweit der Platz reicht. PrioCar schätzt diesen Wert aus der Kartendarstellung. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
+
+Das gilt auf dem Handy, auf Android-Radios mit direkt installierter App und in PrioCar Navi auf Android Auto. Der Navigationspfeil bleibt unverändert. Beim Übergang zur 360°-Nahansicht passt PrioCar das Fahrzeug wieder an den Kartenmaßstab und die hinterlegten Modellmaße an.
 
 ## Innenraum und Türen
 
@@ -20,7 +26,7 @@ Die Anzeige richtet sich nach dem gewählten Modell. Meldet das Auto zum Beispie
 
 ## Lackierungen
 
-Tippe im Stand auf eines der sechs Farbfelder beim gewählten Modell. Die Vorschau und das Auto auf der Karte übernehmen die Farbe sofort. Der Haken markiert die Auswahl. PrioCar merkt sich die Lackierung für jedes Modell einzeln auf diesem Gerät. Sie gilt auch für die 360°-Ansicht und Android Auto. Beim Wechsel zum Navigationspfeil bleiben die Farben gespeichert.
+Tippe auf eines der sechs Farbfelder beim gewählten Modell. Die Vorschau und das Auto auf der Karte übernehmen die Farbe sofort. Der Haken markiert die Auswahl. PrioCar merkt sich die Lackierung für jedes Modell einzeln auf diesem Gerät. Sie gilt auch für die 360°-Ansicht und Android Auto. Beim Wechsel zum Navigationspfeil bleiben die Farben gespeichert.
 
 <img src="screens/paint-ferrari.png" width="32%" alt="Der offene Ferrari 458 Spider mit ausgewählter gelber Lackierung."> <img src="screens/paint-golf.png" width="32%" alt="Beim Golf 6 R ist Rot ausgewählt.">
 
@@ -49,11 +55,21 @@ Drei Bilder aus der Nachtfahrt mit [simulierten Fahrzeugdaten](../android/app/sr
 
 Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei aktiver Nahansicht prüft die Standardkarte außerdem die Umrisse naher Gebäude. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen. Bei der Google-Kartenvorschau gibt es keine Fassadenbeleuchtung.
 
-Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Fehlen Messwerte, verwendet die Nachtkarte am Modell simuliertes Abblendlicht. Bremslicht und Blinker reagieren auf empfangene Signale. Der gewählte Navigationspfeil bleibt unverändert.
+Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Fehlen Messwerte, verwendet die Nachtkarte am Modell simuliertes Abblendlicht. Blinker folgen dem Signal des Autos. Der gewählte Navigationspfeil bleibt unverändert.
 
 <img src="screens/vehicle-wall-off.png" width="46%" alt="Der Golf mit ausgeschaltetem Abblendlicht vor einer dunklen Hauswand."> <img src="screens/vehicle-wall-on.png" width="46%" alt="Scheinwerferlicht auf der Straße und an der Gebäudefassade.">
 
 [Vergleich mit demselben Golf](../android/app/src/androidTest/java/de/nabil/priocar/FacadeMapTest.kt) in der Kartenansicht des Android-Emulators, Version 2.18.0. Die simulierte Position liegt vor einer Fassade der Hamburger Karte. Links meldet das Fahrzeug ausgeschaltetes Licht, rechts eingeschaltetes Abblendlicht.
+
+## Bremslicht
+
+Bei allen zehn Autos leuchten die Bremslichter beim Verzögern auf. Die Funktion ist auf dem Handy, auf dem Android-Radio und in Android Auto automatisch aktiv, sobald du ein 3D-Modell ausgewählt hast.
+
+Wenn das Auto den Zustand der Bremslichter meldet, gilt dieser auch beim Ausrollen oder im Stand. Ohne dieses Signal erkennt PrioCar eine deutliche Abnahme des Fahrzeugtempos oder ersatzweise des GPS-Tempos. Das kann auch bei Motorbremsung passieren. Das Modell blendet die Lichter beim Beschleunigen oder nach 1,4 Sekunden ohne weitere Verzögerung wieder aus. Kleine Schwankungen, ungenaue Messungen und der Wechsel der Geschwindigkeitsquelle sollen kein Aufleuchten auslösen.
+
+<img src="screens/brake-before.png" width="48%" alt="Rücklicht des Golf bei Nacht."> <img src="screens/brake-slowing.png" width="48%" alt="Bremsleuchten des Golf mit rotem Licht auf der Straße.">
+
+Links das Rücklicht, rechts das Bremslicht bei unverändertem Abblendlicht. [Simulierte Beleuchtung](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) in der Hamburger Kartenansicht des Android-Emulators, Version 2.21.0.
 
 ## VW Golf 6 R
 
@@ -77,13 +93,25 @@ PrioCar 2.17.0 im Android-16-Emulator. Die Demo simuliert Standort und Tempo. Be
 
 ## Nahansicht auf Handy und Android-Radio
 
-Die folgenden Aufnahmen mit dem 458 Spider zeigen die Version 2.15.0.
+Wähle unter **Fahrt & Daten → Fahrzeug** ein 3D-Modell. Tippe auf der Karte auf den Rundpfeil **Fahrzeug ansehen**. Das funktioniert auch ohne Route. In [PrioCar Navi auf Android Auto](android-auto.md#nahansicht) heißt die Taste **360°**.
+
+* **Im Stand** dreht sich die Kamera langsam um das Auto. Eine Runde dauert rund 72 Sekunden. Bei einer Standardroute startet der Rundblick auch automatisch, wenn du beim Start oder am Ende der Route stehst. Die Ansicht hat kein Zeitlimit. Sie endet, wenn du anfährst, die Ortung veraltet oder du sie schließt.
+* **Während der Fahrt** dauert eine manuell geöffnete Nahansicht höchstens zehn Sekunden. Dafür müssen eine aktuelle, genaue Position und ein verlässliches Tempo vorliegen. Fällt die Ortung aus, kehrt die Kamera früher zurück. Eine verpasste Startansicht holt PrioCar unterwegs nicht nach.
+* **Bei Rot** gelten eigene [Einstellungen für den Ampelstopp](#an-einer-roten-ampel). Die vergrößerte Ampel zeigt die letzte verfügbare Meldung. Fehlt die Farbinformation, leuchtet keine Lampe. Maßgeblich ist die Ampel auf der Straße.
+
+**Blickwinkel wählen.** Ziehe in der Nahansicht mit einem Finger nach links oder rechts, um das Auto von einer anderen Seite zu sehen. Mit einer Bewegung nach oben oder unten änderst du die Neigung. Nach dem Loslassen hält die Kamera diesen Blickwinkel, bis du erneut ziehst oder die Nahansicht endet. Ein kurzer Tipp auf die Karte oder **×** bringt dich mit einem weichen Übergang zurück zur Fahransicht. Probiere die Gesten im geparkten Auto aus.
+
+<img src="screens/orbit-start.png" width="48%" alt="Langsame Rundfahrt mit dem G 63 bei Nacht von hinten."> <img src="screens/orbit-drag.png" width="48%" alt="Nach der Wischbewegung ist der G 63 von der Seite und von oben zu sehen.">
+
+Kartenansicht von PrioCar 2.21.0 im Android-Emulator mit simuliertem Standort und Licht in Hamburg. Beide Bilder zeigen dasselbe Fahrzeug vor und nach einer Wischbewegung.
+
+<img src="screens/vehicle-idle.png" width="31%" alt="Der Golf in der 3D-Ansicht im Stand ohne laufende Navigation.">
+
+Ohne Route und mit simuliertem GPS in PrioCar 2.21.0. Das Kreuz über dem 2D-Schalter beendet den Rundblick.
+
+Zum Ausprobieren ohne GPS wähle **Hamburg ausprobieren**. Die Demo zeigt eine kurze Kamerafahrt, die du mit dem Rundpfeil wiederholen kannst. Die folgenden Aufnahmen mit dem 458 Spider stammen aus Version 2.15.0, noch vor der manuellen Winkelwahl.
 
 <img src="screens/vehicle-picker.png" width="31%" alt="Auswahl der Fahrzeuge"> <img src="screens/vehicle-stop.png" width="31%" alt="Beide Einstellungen für den Halt bei Rot sind aktiv"> <img src="screens/vehicle-demo.png" width="31%" alt="Die Kamera zeigt den offenen Ferrari mit einer Ampel im Hamburg-Beispiel">
-
-1. Wähle ein Auto und starte **Hamburg ausprobieren**. Die Kamera fährt in die Karte hinein und um das Fahrzeug herum. Mit der Taste **Fahrzeug ansehen** über dem 2D-Schalter kannst du die Ansicht wiederholen. Tippe auf die Karte oder **×**, um sie zu verlassen.
-2. Bei echten Fahrten brauchst du dafür auf dem Handy eine frische, hinreichend genaue GPS-Position und eine bestätigte Geschwindigkeit im Stand. Bei Routenstart und Ankunft, beim Beenden einer Route und auf Tastendruck ist die Nahansicht ungefähr zehn Sekunden lang zu sehen. Bei Bewegung oder ausbleibender Ortung kehrt die Karte zur normalen Ansicht zurück. Eine verpasste Eröffnungsansicht wird während der Fahrt nicht nachgeholt.
-3. Bei einer passenden Ampel zeigt das vergrößerte Signal in der Ecke die letzte verfügbare Meldung. Fehlt die Farbinformation, leuchtet keine Lampe. Die reale Ampel ist maßgeblich.
 
 <img src="screens/vehicle-landscape.png" width="82%" alt="Roter Spider beim Rundblick im Querformat. Rechts oben bleibt das aktuelle Signal zu sehen.">
 
@@ -93,22 +121,34 @@ Die Aufnahmen zeigen den Android-16-Emulator. Im Hamburg-Beispiel sind Standort 
 
 ## An einer roten Ampel
 
-Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Metern vor der roten Ampel oder dem Routenziel schon etwas näherkommen. Der Rundblick beginnt erst im Stand. Beim langsamen Anrollen bleibt das Fahrzeug kurz groß im Bild, bei schnellerer Fahrt kehrt die Karte zügiger zur normalen Ansicht zurück.
+Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Metern vor der roten Ampel oder dem Routenziel schon etwas näherkommen. Der automatische Rundblick beginnt erst im Stand. Beim langsamen Anrollen bleibt das Fahrzeug kurz groß im Bild, bei schnellerer Fahrt kehrt die Karte zügiger zur normalen Ansicht zurück.
 
-Öffne im Fahrzeugmenü **3D-Ansicht im Stand**. Beide Schalter sind nach der ersten Fahrzeugwahl eingeschaltet.
+Öffne im Fahrzeugmenü **Automatische 3D-Ansicht**. Beide Schalter sind nach der ersten Fahrzeugwahl eingeschaltet.
 
 * **Bei Rot einblenden** startet die Ansicht einmal pro Halt. Dafür muss PrioCar die Zufahrt erkennen, eine aktuelle Rotmeldung haben und mindestens zwei Sekunden Stillstand zwischen 1 und 60 Metern vor der Haltelinie messen. Bei erkannter Warteschlange bleibt die normale Karte sichtbar.
-* **Bis zum Anfahren zeigen** hält die Ansicht auch über Rot-Gelb und Grün hinweg offen, solange du stehst und die Daten aktuell bleiben. Ausgeschaltet gilt auch bei Rot die normale Dauer. Bei einem Wechsel der Zufahrt, veralteten Daten oder einer unerwarteten Signalfolge endet diese automatische Ansicht.
+* **Bis zum Anfahren zeigen** hält die Ansicht auch über Rot-Gelb und Grün hinweg offen, solange du stehst und die Daten aktuell bleiben. Schaltest du diese Option aus, endet die automatische Nahansicht bei Rot nach spätestens zehn Sekunden. Bei einem Wechsel der Zufahrt, veralteten Daten oder einer unerwarteten Signalfolge endet sie früher.
 
 ## Android Auto
 
+<img src="screens/auto-orbit.png" width="82%" alt="Roter Golf von der Seite nach einer Wischbewegung auf der projizierten Karte mit grüner Ampel und Blitzerhinweis.">
+
+PrioCar 2.21.0 im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Nach dem Ziehen blieb der Golf auch über zwölf Sekunden später im gewählten Winkel sichtbar.
+
+Auf der [Karte von PrioCar Navi](android-auto.md#nahansicht) dreht sich die Kamera auch beim automatischen Ampelstopp. Mit **Zur Karte** beendest du die Nahansicht. Welche Tasten und Gesten verfügbar sind, hängt vom Fahrzeugdisplay ab. Zum Ändern des Blickwinkels muss Android Auto die Wischbewegungen an PrioCar weitergeben. Bei wenig Platz haben die Fahrhinweise Vorrang.
+
+Bei direkter Installation auf einem Android-Radio gilt die Handybedienung. Während einer aktiven Routenführung im Google Navigation SDK verwendet Google seine eigene Fahransicht. Bei ausgeschalteten Systemanimationen bleibt die automatische Kamerafahrt aus.
+
+### Frühere Ansichten
+
+Die folgenden Aufnahmen zeigen frühere Versionen. Damals blieb der Blickwinkel bei Rot fest und die Kamerafahrt setzte eine Parkfreigabe voraus.
+
 <img src="screens/cabin-auto-day.png" width="48%" alt="3D-Fahrzeug mit modelliertem Innenraum auf der Tageskarte von PrioCar Navi."> <img src="screens/cabin-auto.png" width="48%" alt="3D-Fahrzeug in der Nachtansicht von PrioCar Navi.">
 
-PrioCar 2.20.0 im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Links sieht man den festen Blickwinkel beim Halt an einer roten Ampel auf dem 800 × 480 Pixel großen Display. Rechts läuft die Kamerafahrt bei Nacht mit simulierter Parkfreigabe in 1280 × 720 Pixeln. Je nach Lichteinfall und Blickwinkel sind die Sitze hinter den getönten Scheiben unterschiedlich gut sichtbar.
+PrioCar 2.20.0 im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Links siehst du den Halt an einer roten Ampel in 800 × 480 Pixeln, rechts die Nachtansicht in 1280 × 720 Pixeln. Je nach Lichteinfall und Blickwinkel sind die Sitze hinter den getönten Scheiben unterschiedlich gut sichtbar.
 
 <img src="screens/paint-auto-day.png" width="48%" alt="Roter Golf 6 R beim simulierten Ampelstopp in Android Auto."> <img src="screens/paint-auto.png" width="48%" alt="Roter Golf 6 R mit Abblendlicht bei Nacht in der Android-Auto-Kartenfläche.">
 
-Der [Projektionstest](../tools/projection_test/) der signierten Version 2.19.0 zeigt den Golf in Rot. Links ist der Blickwinkel beim Halt an der roten Ampel fest, rechts läuft die Kamerafahrt mit simulierter Parkfreigabe. Die Position und die Ampeln sind simuliert.
+Der [Projektionstest](../tools/projection_test/) der signierten Version 2.19.0 zeigt den rot lackierten Golf bei Tag und bei Nacht. Position und Ampeln sind simuliert.
 
 <img src="screens/golf-light-drive.png" width="48%" alt="Der Golf mit Abblendlicht auf der nächtlichen Route."> <img src="screens/golf-light.png" width="48%" alt="Der Golf mit zwei Lichtkegeln in der 3D-Nahansicht bei Nacht.">
 
@@ -123,10 +163,6 @@ Die drei älteren Golf-Aufnahmen stammen aus 2.17.0. Die Beispiele mit dem 458 S
 <img src="screens/vehicle-auto-focus.png" width="48%" alt="Halt bei Rot aus einem festen Blickwinkel"> <img src="screens/vehicle-auto-parked.png" width="48%" alt="Geparkter 458 Spider bei Nacht aus der 360°-Ansicht">
 
 Die Aufnahmen zeigen die Kartenfläche der signierten App im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Bedienelemente ergänzt das Fahrzeug. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
-
-Die [Karte in Android Auto](android-auto.md#nahansicht-im-stand) übernimmt deine Auswahl. An einer roten Ampel bleibt der Blickwinkel der Nahansicht fest und die Ampelfarbe wird aktualisiert. Der Rundblick über **360°** ist nur verfügbar, wenn Android Auto den Wagen als geparkt erkennt. Auf kleinen Kartenflächen haben die Fahrhinweise Vorrang. Mit **Zur Karte** beendest du die Nahansicht.
-
-Bei direkter Installation auf einem geeigneten Android-Radio gilt die Handyansicht. Bei aktiver Routenführung im Google Navigation SDK zeichnet Google die eigene Position und das Ziel. Bei deaktivierten Systemanimationen bleibt die Nahansicht auf einem festen Blickwinkel.
 
 ## Wie die Modelle entstehen
 

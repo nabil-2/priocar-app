@@ -61,10 +61,6 @@ Future<PlaceEntry?> resolveCommute(
   }
   var entry = library.tagged(tag);
   if (!configure && entry?.commute != null) return entry;
-  if (!d.parked) {
-    notice('Bitte den Kurzbefehl im Stand einrichten.');
-    return null;
-  }
   if (entry == null) {
     await Navigator.push<void>(
       context,
@@ -81,7 +77,7 @@ Future<PlaceEntry?> resolveCommute(
     useSafeArea: true,
     builder: (_) => _CommuteEditor(d, target, configure),
   );
-  if (mode == null || !context.mounted || !current() || !d.parked) return null;
+  if (mode == null || !context.mounted || !current()) return null;
   final ok = await library.configureCommute(target, mode);
   if (!context.mounted || !current()) return null;
   final confirmed = library.tagged(tag);
@@ -234,7 +230,7 @@ class _CommuteSettings extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             Text(
-              'Im Stand einrichten. Eine neue Adresse musst du erneut bestätigen.',
+              'Eine neue Adresse musst du erneut bestätigen.',
               style: TextStyle(color: context.muted),
             ),
             for (final tag in [PlaceTag.home, PlaceTag.work]) ...[

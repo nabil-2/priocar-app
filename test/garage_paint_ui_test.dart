@@ -121,20 +121,26 @@ void main() {
     );
   });
 
-  testWidgets('departing locks both the paint and model controls', (t) async {
+  testWidgets('paint, car and options still respond after departure', (
+    t,
+  ) async {
     final drive = await open(t);
     const car = Vehicle.gt3rs;
     await choose(t, car);
     final other = car.paints.last;
     drive.depart();
     await t.pumpAndSettle();
-    expect(find.text('Änderungen nur im Stand'), findsOneWidget);
+    expect(find.text('Änderungen nur im Stand'), findsNothing);
     final node = t.getSemantics(find.bySemanticsLabel(other.label));
-    expect(node.flagsCollection.isEnabled, isFalse);
+    expect(node.flagsCollection.isEnabled, isTrue);
     await t.tap(find.byTooltip(other.label));
     await t.pumpAndSettle();
-    expect(drive.garage.paint, car.paints.first);
+    expect(drive.garage.paint, other);
     await choose(t, Vehicle.spider);
-    expect(drive.garage.vehicle, car);
+    expect(drive.garage.vehicle, Vehicle.spider);
+    await choose(t, car);
+    expect(drive.garage.paint, other);
+    await choose(t, Vehicle.arrow);
+    expect(drive.garage.vehicle, Vehicle.arrow);
   });
 }

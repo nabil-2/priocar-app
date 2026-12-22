@@ -362,7 +362,7 @@ void main() {
       r.observe(day, accuracy: 3, kmh: 12);
       r.observe(at(20), accuracy: 3);
       r.finish(at(20), arrived: true);
-      final page = ReportsPage(r, parked: () => true);
+      final page = ReportsPage(r);
       for (final mode in [Brightness.light, Brightness.dark]) {
         final theme = driveTheme(mode);
         await tester.pumpWidget(MaterialApp(theme: theme, home: page));
@@ -399,10 +399,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: driveTheme(),
-          home: ReportsPage(r, parked: () => true),
-        ),
+        MaterialApp(theme: driveTheme(), home: ReportsPage(r)),
       );
       await tester.pumpAndSettle();
       expect(find.text('Google Maps'), findsOneWidget);
@@ -428,6 +425,28 @@ void main() {
     },
   );
 
+  testWidgets('a pending manual estimate cannot be added after departure', (
+    tester,
+  ) async {
+    final r = TripReports.memory(clock: () => at(5));
+    await r.ready;
+    r.start(day, route: route());
+    await tester.pumpWidget(MaterialApp(home: ReportsPage(r)));
+    final tile = find.widgetWithText(ListTile, 'Google-Fahrzeit eintragen');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '28');
+    r.observe(at(5), accuracy: 3, kmh: 12);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    expect(r.current!.departure, at(5));
+    expect(r.current!.google, isNull);
+    expect(tester.widget<ListTile>(tile).enabled, isFalse);
+    expect(find.text('Nur vor der Abfahrt änderbar'), findsOneWidget);
+  });
+
   testWidgets('manual time and free drive end work on a small phone', (
     tester,
   ) async {
@@ -435,9 +454,7 @@ void main() {
     tester.view.physicalSize = const Size(300, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(home: ReportsPage(r, parked: () => true)),
-    );
+    await tester.pumpWidget(MaterialApp(home: ReportsPage(r)));
     final button = find.text('Google-Fahrzeit eintragen');
     await tester.scrollUntilVisible(button, 150);
     await tester.pumpAndSettle();
@@ -452,7 +469,7 @@ void main() {
     for (int elapsed = 1500; elapsed >= 0; elapsed -= 20) {
       r.observe(
         finish.subtract(Duration(seconds: elapsed)),
-        kmh: elapsed == 0 ? 0 : 12,
+        kmh: 12,
         accuracy: 3,
       );
     }

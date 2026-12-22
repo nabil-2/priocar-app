@@ -15,7 +15,7 @@ class _EntranceEditor extends StatelessWidget {
   final bool busy;
 
   void select(BuildContext context, LatLng? point) {
-    if (point == null || !drive.parked) return;
+    if (point == null) return;
     if (!validEntrance(original, point)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -43,7 +43,6 @@ class _EntranceEditor extends StatelessWidget {
     listenable: drive,
     builder: (context, _) {
       final current = entrance;
-      final enabled = !busy && drive.parked;
       return ExpansionTile(
         tilePadding: EdgeInsets.zero,
         leading: Icon(Icons.local_parking_rounded, color: context.accent),
@@ -51,9 +50,7 @@ class _EntranceEditor extends StatelessWidget {
         shape: const Border(),
         collapsedShape: const Border(),
         title: Text(current == null ? 'Einfahrt merken' : 'Einfahrt'),
-        subtitle: !drive.parked
-            ? const Text('Im Stand bearbeiten')
-            : current == null
+        subtitle: current == null
             ? null
             : Text(
                 [
@@ -63,19 +60,19 @@ class _EntranceEditor extends StatelessWidget {
               ),
         children: [
           OutlinedButton.icon(
-            onPressed: enabled ? () => mark(context) : null,
+            onPressed: busy ? null : () => mark(context),
             icon: const Icon(Icons.add_location_alt_outlined),
             label: const Text('Auf Karte markieren'),
           ),
           if (drive.located && !drive.demo)
             TextButton.icon(
-              onPressed: enabled
-                  ? () {
+              onPressed: busy
+                  ? null
+                  : () {
                       if (drive.located && !drive.demo) {
                         select(context, drive.here);
                       }
-                    }
-                  : null,
+                    },
               icon: const Icon(Icons.my_location),
               label: const Text('Aktuellen Standort übernehmen'),
             ),
@@ -85,7 +82,7 @@ class _EntranceEditor extends StatelessWidget {
               title: const Text('Als Standard verwenden'),
               subtitle: const Text('Für Kurzbefehle und Android Auto'),
               value: current.preferred,
-              onChanged: !enabled
+              onChanged: busy
                   ? null
                   : (value) => onChanged((
                       point: current.point,
@@ -94,7 +91,7 @@ class _EntranceEditor extends StatelessWidget {
             ),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: context.signalRed),
-              onPressed: enabled ? () => onChanged(null) : null,
+              onPressed: busy ? null : () => onChanged(null),
               icon: const Icon(Icons.delete_outline),
               label: const Text('Einfahrt entfernen'),
             ),
@@ -131,7 +128,6 @@ class _EntranceMapState extends State<_EntranceMap> {
             children: [
               Expanded(
                 child: RoadMap(widget.drive, (point) {
-                  if (!widget.drive.parked) return;
                   setState(
                     () => pin = validEntrance(widget.address, point.point)
                         ? point
@@ -147,15 +143,13 @@ class _EntranceMapState extends State<_EntranceMap> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        !widget.drive.parked
-                            ? 'Bitte im Stand markieren.'
-                            : pin == null
+                        pin == null
                             ? 'Markiert ist die Adresse. Einfahrt gedrückt halten.'
                             : 'Einfahrt · ${_coordinates(pin!.point)}',
                       ),
                       const SizedBox(height: 8),
                       FilledButton(
-                        onPressed: pin == null || !widget.drive.parked
+                        onPressed: pin == null
                             ? null
                             : () => Navigator.pop(context, pin!.point),
                         child: const Text('Punkt übernehmen'),

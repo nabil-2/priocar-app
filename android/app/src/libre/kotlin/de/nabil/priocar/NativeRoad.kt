@@ -133,15 +133,33 @@ class NativeRoad(
             road.setMaxZoomPreference(23.5)
             road.setMaxPitchPreference(60.0)
             road.gesturesManager.standardGestureDetector.setIsLongpressEnabled(false)
-            road.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+            if (phone) {
+                host.gestures = RoadGestures(host, events, {
+                    if (!placed || destroyed) null else road.cameraPosition.let {
+                        RoadGestures.Pose(it.zoom, it.bearing, it.tilt)
+                    }
+                }) {
                     camera = null
                     avatar.gesture()
-                    events.gesture()
                 }
             }
-            road.addOnCameraMoveListener { placeOverlays() }
-            road.addOnCameraIdleListener { placeOverlays() }
+            road.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    if (phone) host.gestures?.begin() else {
+                        camera = null
+                        avatar.gesture()
+                        events.gesture()
+                    }
+                }
+            }
+            road.addOnCameraMoveListener {
+                host.gestures?.moving()
+                placeOverlays()
+            }
+            road.addOnCameraIdleListener {
+                host.gestures?.idle()
+                placeOverlays()
+            }
             camera?.let { position(it) }
             avatar.ready()
             loadStyle(road)
@@ -208,12 +226,16 @@ class NativeRoad(
     }
 
     /** Host template insets are in physical pixels on the projected display. */
-    internal fun viewport(area: Rect) {
+    internal fun viewport(area: Rect, deferPosition: Boolean = false) {
         if (viewport == area) return
         viewport.set(area)
         avatar.viewport(area)
-        if (!avatar.active) camera?.let { position(it.copy(animate = false)) }
+        if (!deferPosition && !avatar.active) camera?.let { position(it.copy(animate = false)) }
     }
+
+    internal fun rotateOrbit(dx: Float, dy: Float): Boolean =
+        !phone && !destroyed && latest?.focus == true &&
+            avatar.rotate(dx, dy)
 
     internal fun panTarget(dx: Float, dy: Float): RoadPoint? {
         val road = map ?: return null
@@ -225,7 +247,7 @@ class NativeRoad(
     }
 
     private fun snapshot(): MapAim? {
-        if (!placed || destroyed) return null
+        if (!placed || destroyed || host.gestures?.active == true) return null
         val current = map?.cameraPosition ?: return null
         val p = current.target ?: return null
         val padding = current.padding
@@ -246,7 +268,7 @@ class NativeRoad(
 
     private fun position(command: RoadCamera) {
         val road = map ?: return
-        if (surface.height == 0 || surface.width == 0) return
+        if (surface.height == 0 || surface.width == 0 || host.gestures?.active == true) return
         // MapLibre uses a 512 px world at z0. Google uses 256 px.
         val bounds = Rect(0, 0, surface.width, surface.height)
         // During display rotation the previous host insets can be outside
@@ -311,7 +333,8 @@ class NativeRoad(
         val current = road.cameraPosition
         headlights?.update(latest, pin, avatar.active && avatar.hasPixels && current.zoom >= 18)
         if (pin == null) return
-        val point = if (!avatar.active && camera?.target == pin.point) current.target else null
+        val point = if (!avatar.active && host.gestures?.active != true &&
+            camera?.target == pin.point) current.target else null
         val pixel = road.projection.toScreenLocation(point ?: LatLng(pin.point.lat,pin.point.lon))
         avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0)
         car.x = pixel.x - car.drawable.intrinsicWidth / 2f
@@ -326,6 +349,7 @@ class NativeRoad(
         placeOverlays()
     }
     override fun pause() {
+        host.gestures?.reset()
         avatar.pause()
         surface.onPause()
     }
@@ -333,6 +357,8 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        host.gestures?.reset()
+        host.gestures = null
         headlights = null
         avatar.dispose()
         map = null

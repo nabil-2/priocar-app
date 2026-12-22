@@ -69,7 +69,7 @@ class LearningPage extends StatelessWidget {
                               'PrioCar prüft Ampelprognosen und schätzt, wie oft du an einer Zufahrt hältst.',
                             ),
                             const _Note(
-                              'Signalgruppe, Zufahrt, Tag, Zeitfenster, Prognosefehler und Haltezeiten bleiben bis zu 90 Tage lokal. Keine Adressen oder GPS-Spuren.',
+                              'Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler und Haltezeiten bleiben auf diesem Gerät, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
                             ),
                             if (!learning.enabled && items.isNotEmpty)
                               Text(
@@ -82,7 +82,7 @@ class LearningPage extends StatelessWidget {
                               'Nur echte Fahrten mit Live-Ampeln und eindeutiger Zufahrt zählen. Das Hamburg-Beispiel bleibt außen vor.',
                             ),
                             _Note(
-                              'Je Zufahrt und Zeitfenster zählt jeder Tag einmal. Eine Korrektur muss sich an späteren Tagen bewähren.',
+                              'Je Zufahrt und Zeitfenster zählt jeder Tag einmal. Neuere Messungen wiegen stärker. Ändert sich der Schaltplan, muss sich die Korrektur erneut bewähren.',
                             ),
                             _Note(
                               'Sie darf Grün später und Gelb früher ansetzen. Die gemeldete Farbe bleibt unverändert.',

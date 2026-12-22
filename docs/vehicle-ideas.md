@@ -1,6 +1,6 @@
 # Verbindung zum Auto
 
-Stand 2.18.0. PrioCar prüft die verfügbaren Signale automatisch. Die zehn Vorschläge sind je nach Hardware und Betriebsart nutzbar. Die [Übersicht der Fahrzeugdaten](vehicle-inputs.md) beschreibt Voraussetzungen, Grenzen und die Darstellung im Stand.
+Stand 2.21.0. PrioCar prüft die verfügbaren Signale automatisch. Die zehn Vorschläge sind je nach Hardware und Betriebsart nutzbar. Die [Übersicht der Fahrzeugdaten](vehicle-inputs.md) beschreibt Voraussetzungen, Grenzen und die Darstellung im Stand.
 
 Bei **Android Auto** läuft die App auf dem Handy. Das Radio entscheidet mit, welche Daten es an Android Auto liefert. Bei **direkter Installation** läuft die App auf dem Android-Radio. Ein eingebauter CAN-Decoder kann Werte für die vorinstallierte Fahrzeuganzeige liefern, ohne anderen Apps Zugriff zu geben.
 
@@ -17,7 +17,9 @@ Bei **Android Auto** läuft die App auf dem Handy. Das Radio entscheidet mit, we
 | 7. **Fahrt fortsetzen und Parkplatz** | Offenes Ziel in der Suche anbieten. Nach Fahrt und Halt beim Trennen die Parkposition lokal vormerken. | Dieselbe Funktion mit erkennbarer Verbindung. Der Zielverlauf steuert beide Vorschläge. |
 | 8. **Reichweite bis zum Ziel** | Bei knapper gemeldeter Reichweite einen Tank- oder Ladestopp prüfen und vor dem Start bestätigen. | Bei verfügbarer Restreichweite über Android Automotive OS. Mehrere Stationen und Fahrstrecken lassen sich vor der Auswahl prüfen. |
 | 9. **Tag und Nacht** | Der Host gibt das Farbschema vor. | Systemdesign, Innenraumhelligkeit oder empfangenes Abblendlicht. |
-| 10. **Licht am 3D-Modell** | [Beleuchtete Modelle](vehicles.md#licht-bei-nacht) mit festem Blickwinkel beim Ampelstopp. Die Rundfahrt setzt eine Parkfreigabe voraus. | Lichtkegel, Rücklichter und bei passenden Signalen Blinker und Bremslicht. Die App zeigt gemeldete offene Türen im Stand an. |
+| 10. **Licht am 3D-Modell** | [Beleuchtete Modelle](vehicles.md#licht-bei-nacht) mit festem Blickwinkel beim Ampelstopp. Die Rundfahrt setzt eine Parkfreigabe voraus. | Lichtkegel, Rücklichter und bei passenden Signalen Blinker. Die App zeigt gemeldete offene Türen im Stand an. |
+
+Die Bremsleuchten am [Modell](vehicles.md) folgen auf beiden Anzeigen dem gemeldeten Schaltzustand. Fehlt das Signal, leuchten sie kurz auf, wenn Fahrzeugtempo oder GPS eine deutliche Verzögerung zeigen.
 
 ## Grenzen und Vorbereitung
 

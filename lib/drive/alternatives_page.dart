@@ -376,7 +376,7 @@ class _AlternativesState extends State<AlternativesPage> {
                     label: Text(
                       _valid
                           ? 'Route ${_selected + 1} starten'
-                          : 'Im Stand mit GPS auswählen',
+                          : 'Mit aktuellem Standort erneut auswählen',
                       textAlign: TextAlign.center,
                     ),
                   ),

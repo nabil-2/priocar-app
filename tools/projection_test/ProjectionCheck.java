@@ -43,7 +43,7 @@ public final class ProjectionCheck extends Instrumentation {
     private String vehicle;
     private int bodyColor;
     private Class<?> container, renderer;
-    private Method update, stationaryUpdate;
+    private Method update, focusUpdate;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
@@ -225,6 +225,7 @@ public final class ProjectionCheck extends Instrumentation {
             }
         }
         boolean live() { return badge > 300 && signal >= 5 && route > 12 && goal > 8 && camera > 8; }
+        boolean closeUp() { return badge > 300 && signal >= 5 && largeBody >= 500; }
         boolean cleared(int area) { return badge < 20 && route < 5 && goal == 0 && camera == 0 && waiting > area / 6; }
         @Override public String toString() {
             return "badge=" + badge + " signal=" + signal + " route=" + route
@@ -245,9 +246,9 @@ public final class ProjectionCheck extends Instrumentation {
                 boolean initial = nextUpdate == start;
                 main(() -> {
                     if (close) {
-                        stationaryUpdate.invoke(projection, frame, panel, night, true);
-                        // Simulate only the callback after host approval. This
-                        // instrumentation is not connected to a car or host.
+                        focusUpdate.invoke(projection, frame, panel, night, true);
+                        // Day uses the red-light trigger. At night the test
+                        // invokes the explicit button action only once.
                         if (night && initial) renderer.getMethod("startOrbit").invoke(projection);
                         check((boolean) renderer.getMethod("getFocused").invoke(projection), "No close-up");
                     } else update.invoke(projection, frame, panel, night);
@@ -259,7 +260,7 @@ public final class ProjectionCheck extends Instrumentation {
                     Bitmap current = copy(image);
                     last = new Counts(current, night, "golf6r".equals(vehicle) && bodyColor == 0);
                     boolean expected = clear ? last.cleared(current.getWidth() * current.getHeight())
-                        : close ? now - start > 2400 && last.badge > 300 && last.signal >= 5 && last.largeBody >= 500
+                        : close ? now - start > 2400 && last.closeUp()
                         : last.live() && (vehicle == null || last.body >= 14);
                     if (expected) {
                         if (candidate != null) candidate.recycle();
@@ -294,6 +295,148 @@ public final class ProjectionCheck extends Instrumentation {
         return ids;
     }
 
+    // Exercise both overview choices through the same map action as the host.
+    private void overviews(String size, ImageReader reader, Object frame, Object panel, boolean night) throws Exception {
+        Method set = renderer.getMethod("update", type("RoadFrame"), type("PanelFrame"),
+            boolean.class, boolean.class, List.class);
+        Method next = renderer.getMethod("cycle");
+        List<Object> all = Arrays.asList(point(53.54910, 9.97990), point(53.54845, 9.98312),
+            point(53.547504, 9.987369), point(53.54737, 9.98841), point(53.54709, 9.99016),
+            point(53.54698, 9.99102), point(53.54688, 9.99225));
+        Bitmap previous = null;
+        for (String mode : new String[]{"full", "remaining"}) {
+            main(() -> {
+                set.invoke(projection, frame, panel, night, false, all);
+                next.invoke(projection);
+            });
+            Bitmap shot = null;
+            long started = SystemClock.elapsedRealtime();
+            while (SystemClock.elapsedRealtime() - started < 1800) {
+                try (Image image = reader.acquireLatestImage()) {
+                    if (image != null) {
+                        if (shot != null) shot.recycle();
+                        shot = copy(image);
+                    }
+                }
+                SystemClock.sleep(65);
+            }
+            check(shot != null, "Missing " + mode + " projection");
+            if (previous != null) {
+                check(!previous.sameAs(shot), "Route overview did not change");
+                previous.recycle();
+            }
+            publish(size + "-" + mode, shot);
+            previous = shot;
+        }
+        previous.recycle();
+        main(() -> next.invoke(projection));
+    }
+
+    private Bitmap rotateStopped(ImageReader reader, Object stopped, Object panel, Bitmap before)
+            throws Exception {
+        Method scroll = renderer.getMethod("onScroll", float.class, float.class);
+        Method focused = renderer.getMethod("getFocused");
+        main(() -> {
+            focusUpdate.invoke(projection, stopped, panel, true, true);
+            check((boolean) focused.invoke(projection), "Stationary orbit ended before drag");
+        });
+        // Host distances are opposite to the finger. Drag left and down, with
+        // several updates beyond the pinch grace period, then let go.
+        for (int step = 0; step < 6; step++) {
+            main(() -> scroll.invoke(projection, 60f, -18f));
+            SystemClock.sleep(28);
+            try (Image ignored = reader.acquireLatestImage()) { /* drain in-flight frames */ }
+        }
+        long start = SystemClock.elapsedRealtime();
+        // Hold the stationary view beyond the former 11 s limit. Keep the
+        // synthetic fix fresh throughout without requesting another orbit.
+        final long holdMillis = 12000;
+        long nextUpdate = start;
+        Counts last = null;
+        while (SystemClock.elapsedRealtime() - start < holdMillis + 2400) {
+            long now = SystemClock.elapsedRealtime();
+            if (now >= nextUpdate) {
+                main(() -> {
+                    check((boolean) focused.invoke(projection),
+                        "Stationary orbit ended " + (now - start) + " ms after host drag");
+                    focusUpdate.invoke(projection, stopped, panel, true, true);
+                });
+                nextUpdate = now + 550;
+            }
+            try (Image image = reader.acquireLatestImage()) {
+                if (image != null && now - start >= holdMillis) {
+                    Bitmap rotated = copy(image);
+                    last = new Counts(rotated, true, "golf6r".equals(vehicle) && bodyColor == 0);
+                    if (last.closeUp() && !before.sameAs(rotated)) {
+                        main(() -> check((boolean) focused.invoke(projection), "Rotated view lost focus"));
+                        trace.append("Stationary drag held for ").append(now - start)
+                            .append(" ms ").append(last).append('\n');
+                        return rotated;
+                    }
+                    rotated.recycle();
+                }
+            }
+            SystemClock.sleep(65);
+        }
+        throw new AssertionError("Missing rotated close-up after host scroll, last " + last);
+    }
+
+    private void movingOrbit(ImageReader reader, Object panel, boolean night) throws Exception {
+        Method focused = renderer.getMethod("getFocused");
+        Method available = renderer.getMethod("getCanOrbit");
+        Method startOrbit = renderer.getMethod("startOrbit");
+        Object moving = scene(night, false, 4.0);
+        main(() -> {
+            if (night) {
+                check((boolean) focused.invoke(projection), "Stationary orbit ended before motion");
+            }
+            // Pulling away ends a stationary orbit. A stale red-light request
+            // cannot then start another, even with a valid moving fix.
+            focusUpdate.invoke(projection, moving, panel, night, true);
+            check(!(boolean) focused.invoke(projection), "Stationary orbit survived motion");
+            focusUpdate.invoke(projection, scene(night, true, 4.0), panel, night, true);
+            check(!(boolean) focused.invoke(projection), "Automatic orbit opened in motion");
+            check((boolean) available.invoke(projection), "Missing manual orbit with valid speed");
+            focusUpdate.invoke(projection, moving, panel, night, true);
+            startOrbit.invoke(projection);
+            check((boolean) focused.invoke(projection), "Explicit moving orbit did not open");
+        });
+
+        // Test the full timeout once. Keep fresh fixes coming and drain the
+        // surface so neither the location deadline nor a full queue ends it.
+        long start = SystemClock.elapsedRealtime();
+        long nextUpdate = start;
+        while (SystemClock.elapsedRealtime() - start < (night ? 10800 : 450)) {
+            long now = SystemClock.elapsedRealtime();
+            if (now >= nextUpdate) {
+                main(() -> {
+                    focusUpdate.invoke(projection, moving, panel, night, true);
+                    if (now - start < 9400) {
+                        check((boolean) focused.invoke(projection), "Moving orbit ended early");
+                    }
+                });
+                nextUpdate = now + 550;
+            }
+            try (Image ignored = reader.acquireLatestImage()) { /* drain */ }
+            SystemClock.sleep(65);
+        }
+        main(() -> {
+            if (night) {
+                check(!(boolean) focused.invoke(projection), "Moving orbit exceeded ten seconds");
+                check((boolean) available.invoke(projection), "Moving fix unexpectedly expired");
+                startOrbit.invoke(projection);
+            }
+            check((boolean) focused.invoke(projection), "No moving orbit before loss of fix");
+            focusUpdate.invoke(projection, moving, panel, night, false);
+            check(!(boolean) focused.invoke(projection), "Orbit survived loss of eligibility");
+            check(!(boolean) available.invoke(projection), "Manual orbit remained available");
+            startOrbit.invoke(projection);
+            check(!(boolean) focused.invoke(projection), "Orbit reopened with invalid fix");
+        });
+        trace.append(night ? "Timed moving orbit and loss of eligibility verified\n"
+            : "Manual moving orbit and loss of eligibility verified\n");
+    }
+
     private void screen(int w, int h, int dpi, boolean night) throws Exception {
         String size = w + "x" + h;
         trace.append(size).append(night ? " night\n" : " day\n");
@@ -314,6 +457,7 @@ public final class ProjectionCheck extends Instrumentation {
                 publish(size, shot);
                 shot.recycle();
                 if (vehicle != null) {
+                    overviews(size, reader, frame, panel, night);
                     // Simulate a host reserving part of the landscape map.
                     main(() -> {
                         renderer.getMethod("onVisibleAreaChanged", Rect.class)
@@ -323,21 +467,23 @@ public final class ProjectionCheck extends Instrumentation {
                     });
                     Object stopped = scene(night, !night, 0.0);
                     Bitmap detail = capture(reader, stopped, panel, night, true);
+                    Bitmap rotated = night ? rotateStopped(reader, stopped, panel, detail) : null;
                     publish(size + "-focus", detail);
                     detail.recycle();
-                    main(() -> {
-                        if (!night) {
+                    if (rotated != null) {
+                        publish(size + "-rotated", rotated);
+                        rotated.recycle();
+                    }
+                    if (!night) {
+                        main(() -> {
                             renderer.getMethod("dismissFocus").invoke(projection);
-                            stationaryUpdate.invoke(projection, stopped, panel, night, true);
+                            focusUpdate.invoke(projection, stopped, panel, night, true);
                             check(!(boolean) renderer.getMethod("getFocused").invoke(projection),
                                 "Auto close-up returned after dismissal");
-                        }
-                        // A speed sample takes precedence over stale permission.
-                        stationaryUpdate.invoke(projection, scene(night, true, 4.0), panel, night, true);
-                        check(!(boolean) renderer.getMethod("getFocused").invoke(projection),
-                            "Close-up survived movement");
-                        check(!(boolean) renderer.getMethod("getCanOrbit").invoke(projection),
-                            "Manual orbit available while moving");
+                        });
+                    }
+                    movingOrbit(reader, panel, night);
+                    main(() -> {
                         renderer.getMethod("onVisibleAreaChanged", Rect.class)
                             .invoke(projection, new Rect(0, 0, w, h));
                         renderer.getMethod("onStableAreaChanged", Rect.class)
@@ -372,7 +518,7 @@ public final class ProjectionCheck extends Instrumentation {
         container = app.getClassLoader().loadClass(CAR + "SurfaceContainer");
         renderer = type("ProjectionMap");
         update = renderer.getMethod("update", type("RoadFrame"), type("PanelFrame"), boolean.class);
-        if (vehicle != null) stationaryUpdate = renderer.getMethod("update", type("RoadFrame"),
+        if (vehicle != null) focusUpdate = renderer.getMethod("update", type("RoadFrame"),
             type("PanelFrame"), boolean.class, boolean.class);
         main(() -> projection = renderer.getConstructor(Context.class).newInstance(app));
         try {

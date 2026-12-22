@@ -8,6 +8,7 @@ import android.hardware.display.DisplayManager
 import android.media.ImageReader
 import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
 import android.view.TextureView
 import android.view.ViewGroup
 import android.view.Window
@@ -17,16 +18,19 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 /**
  * Optional site footage. Requires the debug app, its instrumentation APK and
- * available Hamburg map tiles. Skip unless explicitly requested via -e film.
+ * available Hamburg map tiles. Skip unless explicitly requested via -e film
+ * or a preview flag.
  *
  *     adb shell am instrument -w -e class de.nabil.priocar.AvatarFilmTest -e film day \
  *       de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
@@ -39,7 +43,19 @@ import java.util.concurrent.atomic.AtomicLong
  * take before the next replaces cache/film/000.jpg ... 959.jpg.
  * Optional -e pick 345,421 captures just those orbit frames with the full
  * approach speed history. Optional -e settleMs 450 increases real wait
- * per frame without changing playback speed. Label this as a demo with map
+ * per frame without changing playback speed. Use -e brakePreview on or off
+ * for matched frames without measured lights (automatic night lighting).
+ *
+ *     adb shell am instrument -w -e class de.nabil.priocar.AvatarFilmTest -e zoomPreview true \
+ *       de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
+ *     adb exec-out run-as de.nabil.priocar tar -C cache -cf - zoom-preview > zoom-preview.tar
+ *
+ * Preview files 000..004.jpg show zoom 17.85, 19, 20, 20.5, 21. Default
+ * golf6r-day-portrait. Optional -e car g63 -e film night -e landscape true.
+ * Substitute -e touchPreview true for the one-finger orbit preview in
+ * cache/touch-preview/. Frames 002..005 are the automatic angle, two
+ * separate drags and a hands-off hold. Frames 006..011 show tap to return.
+ * Label this as a demo with map
  * attribution on the publishing page. Vehicle movement and the
  * phases are scripted. No live signal, GPS, Flutter controls or screen capture.
  */
@@ -50,6 +66,7 @@ class AvatarFilmTest {
     private val loaded = AtomicLong()
     private val failed = AtomicBoolean()
     private var illuminate = false
+    private var brakePreview: Int? = null
     private val mapFrame = AtomicLong()
     private val mapTexture = AtomicLong()
     private val carFrame = AtomicLong()
@@ -57,6 +74,79 @@ class AvatarFilmTest {
     // Recorded on the eastbound carriageway approaching Kleiner Burstah.
     private val here = RoadPoint(53.547365, 9.988268)
     private val stopLine = RoadPoint(53.5473703, 9.9884062)
+    private val zoomLevels = doubleArrayOf(17.85, 19.0, 20.0, 20.5, 21.0)
+    private var zoomPreview = false
+    private var touchPreview = false
+    private val preview get() = zoomPreview || touchPreview
+    private val touchTimes = longArrayOf(0, 200, 2300, 2580, 2860, 3760, 4000, 4200, 4400, 4600, 4800, 5500)
+    private val touchPoses = mutableListOf<CameraPosition>()
+    private var dismissals = 0
+
+    private fun follow(id: String, zoom: Double): RoadFrame {
+        // Midpoint of the recorded eastbound Willy-Brandt-Straße segment
+        // (53.547478, 9.987456) to (53.547333, 9.988389). Leave pavement
+        // and markings visible without a route stroke, signal or orbit.
+        val centre = RoadPoint(53.5474055, 9.9879225)
+        val bearing = 104.65
+        val camera = RoadCamera(centre, zoom, bearing, 50.0, ahead = true, animate = false)
+        val car = RoadPin("car", centre, "car", 5, bearing)
+        return RoadFrame(camera, listOf(car), emptyList(), avatar = id)
+    }
+
+    // Send real Android pointer packets directly to the presentation's
+    // RoadTouch. No device input, Flutter platform view or GPS is required.
+    private fun finger(road: NativeRoad, ms: Long, dx: Float = 0f, dy: Float = 0f) {
+        val view = road.view
+        val moves = if (dx == 0f && dy == 0f) 0 else 8
+        val duration = 20L * (moves + 1)
+        val down = SystemClock.uptimeMillis() - duration
+        for (i in 0..moves + 1) {
+            val action = when (i) {
+                0 -> MotionEvent.ACTION_DOWN
+                moves + 1 -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val t = if (moves == 0) 0f else i.coerceAtMost(moves).toFloat() / moves
+            road.avatar.frameTimeMillis = ms - duration + i * 20L
+            val event = MotionEvent.obtain(down, down + i * 20L, action,
+                view.width * (.5f + dx * t), view.height * (.5f + dy * t), 0)
+            try {
+                check(view.dispatchTouchEvent(event)) { "Unconsumed orbit touch at $ms" }
+            } finally {
+                event.recycle()
+            }
+            if (action == MotionEvent.ACTION_MOVE) road.avatar.ready()
+        }
+    }
+
+    private fun touchFrame(road: NativeRoad, id: String, index: Int) {
+        val ms = touchTimes[index]
+        when (index) {
+            3 -> finger(road, ms, .31f, .21f)
+            4 -> finger(road, ms, -.17f, -.09f)
+            6 -> finger(road, ms)
+        }
+        road.avatar.frameTimeMillis = ms
+        road.render(follow(id, zoomLevels.first()).copy(focus = index in 1..5,
+            slowOrbit = InstrumentationRegistry.getArguments().getString("slowOrbit") == "true"))
+    }
+
+    private fun verifyTouch() {
+        fun angle(i: Int, j: Int) = abs((touchPoses[i].bearing - touchPoses[j].bearing +
+            900.0) % 360.0 - 180.0)
+        val before = touchPoses[2]
+        val first = touchPoses[3]
+        val second = touchPoses[4]
+        val held = touchPoses[5]
+        val end = touchPoses.last()
+        check(dismissals == 1) { "Expected only the tap to dismiss, got $dismissals" }
+        check(angle(2, 3) > 5 && first.tilt < before.tilt - 2) { "First drag did not change yaw and pitch" }
+        check(angle(3, 4) > 5 && second.tilt > first.tilt + 1) { "Reverse drag did not change the view" }
+        check(angle(4, 5) < .5 && abs(second.tilt - held.tilt) < .5) { "Manual angle drifted" }
+        check(touchPoses[8].zoom < held.zoom && touchPoses[8].zoom > end.zoom) { "No eased return" }
+        check(angle(0, 11) < .1 && abs(end.tilt - 50) < .1 &&
+            abs(end.zoom + 1 - zoomLevels.first()) < .02) { "Follow camera did not recover" }
+    }
 
     private fun scene(id: String, ms: Long, first: Boolean = false): RoadFrame {
         val phase = when {
@@ -81,7 +171,7 @@ class AvatarFilmTest {
             focusTop = 18f, focusBottom = 18f, speedMps = speed,
             // The night demo drives the same measured-lamp path as a real
             // receiver. Brake under deceleration and signal before pulling away.
-            vehicleLights = if (!illuminate) 0 else
+            vehicleLights = brakePreview ?: if (!illuminate) 0 else
                 16 or (if (ms >= 350L) 8 else 0) or
                 (if (ms in 400L until 13300L) 4 else 0) or
                 (if (ms in 8800L until 14700L && (ms - 8800L) % 720L < 355L) 1 else 0),
@@ -89,7 +179,7 @@ class AvatarFilmTest {
     }
 
     private val events = object : RoadEvents {
-        override fun gesture() = Unit
+        override fun gesture() { if (touchPreview) dismissals++ }
         override fun choose(lat: Double, lon: Double) = Unit
         override fun failure() { failed.set(true) }
         override fun loaded() { loaded.set(now()) }
@@ -190,10 +280,11 @@ class AvatarFilmTest {
 
     private fun take(road: NativeRoad, frames: Frames, dir: File, id: String, wait: Long, from: Int, step: Int) {
         warmup(road, frames)
-        val pick = InstrumentationRegistry.getArguments().getString("pick")?.split(',')
+        val pick = if (preview) null else InstrumentationRegistry.getArguments().getString("pick")?.split(',')
             ?.map { it.trim().toInt().also { n -> require(n in 315..812) } }?.toSet()
         var lastRoad: Int? = null
-        for (index in 0 until 960) {
+        val count = if (zoomPreview) zoomLevels.size else if (touchPreview) touchTimes.size else 960
+        for (index in 0 until count) {
             // When resuming a capture, initialise the orbit at its original
             // timestamp before seeking to the saved portion of the timeline.
             val ms = (index * 1000L + 30L) / 60L
@@ -216,14 +307,17 @@ class AvatarFilmTest {
             instrumentation.runOnMainSync {
                 previousMap = mapTexture.get()
                 previousCar = carFrame.get()
-                road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
-                road.render(scene(id, ms))
+                if (touchPreview) touchFrame(road, id, index) else {
+                    road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
+                    road.render(if (zoomPreview) follow(id, zoomLevels[index]) else scene(id, ms))
+                }
                 map.triggerRepaint()
             }
             val minimum = now() + wait
             // Stationary bookends and the last sub-tenth-degree change may
             // have no new SurfaceTexture buffer because poses are quantised.
-            val moving = ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
+            val moving = if (touchPreview) index in 2..4 || index in 7..10 else if (zoomPreview) index != 0 else
+                ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
             var afterTextures = -1
             var confirmed = false
             while (true) {
@@ -267,30 +361,71 @@ class AvatarFilmTest {
                 SystemClock.sleep(8)
             }
             check(!failed.get() && road.avatar.hasPixels) { "Renderer failed at frame " + index }
+            if (touchPreview) {
+                instrumentation.runOnMainSync {
+                    val camera = map.cameraPosition
+                    touchPoses.add(camera)
+                    Log.i("AvatarFilm", "touch $index bearing=${camera.bearing} tilt=${camera.tilt} zoom=${camera.zoom + 1}")
+                    if (index == touchTimes.lastIndex) check(!road.avatar.active) { "Orbit still active" }
+                }
+                frames.write(dir, index)
+                continue
+            }
+            if (zoomPreview) {
+                instrumentation.runOnMainSync {
+                    // The Dart zoom uses a 256 px world, MapLibre uses 512.
+                    val camera = map.cameraPosition
+                    check(!road.avatar.active && kotlin.math.abs(camera.zoom + 1 - zoomLevels[index]) < .02 &&
+                        kotlin.math.abs(camera.tilt - 50) < .1) { "Unexpected follow pose at $index: $camera" }
+                }
+                frames.write(dir, index)
+                Log.i("AvatarFilm", "$dir frame $index follow zoom ${zoomLevels[index]}")
+                continue
+            }
             lastRoad = if (index in 314..812) frames.roadSignature() else null
             if (pick?.contains(index) ?: (index >= from && index % step == 0)) frames.write(dir, index)
             if (index % 20 == 0) Log.i("AvatarFilm", id + " frame " + index + "/960")
         }
+        if (touchPreview) verifyTouch()
     }
 
     @Test fun capture() {
         val args = InstrumentationRegistry.getArguments()
         val mode = args.getString("film")
-        assumeTrue(mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
+        zoomPreview = args.getString("zoomPreview") == "true"
+        touchPreview = args.getString("touchPreview") == "true"
+        require(!(zoomPreview && touchPreview)) { "Select one preview per run" }
+        assumeTrue(preview || mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
+        brakePreview = when (args.getString("brakePreview")) {
+            "on" -> 4
+            "off" -> 0
+            null -> null
+            else -> error("brakePreview must be on or off")
+        }
         illuminate = mode == "lamps"
         val night = mode == "night" || illuminate
-        val id = when (mode) {
+        val id = if (preview) {
+            (args.getString("car") ?: args.getString("vehicle") ?: "golf6r").also {
+                require(it in AvatarMesh.models) { "Unknown car $it" }
+            }
+        } else when (mode) {
             "night" -> "gt3rs"
             "golf", "lamps" -> "golf6r"
             else -> "spider"
         }
-        val wait = (args.getString("settleMs")?.toLongOrNull() ?: 110L).coerceIn(65L, 3000L)
-        val dir = File(app.cacheDir, "film")
+        val defaultWait = if (zoomPreview) 900L else if (touchPreview) 550L else 110L
+        val wait = (args.getString("settleMs")?.toLongOrNull() ?: defaultWait).coerceIn(65L, 3000L)
+        val wide = args.getString("landscape") == "true"
+        val dir = if (preview) {
+            val theme = if (night) "night" else "day"
+            val aspect = if (wide) "landscape" else "portrait"
+            val kind = if (touchPreview) "touch-preview" else "zoom-preview"
+            File(app.cacheDir, "$kind/$id-$theme-$aspect")
+        } else File(app.cacheDir, "film")
         check(dir.isDirectory || dir.mkdirs())
         val displays = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        val wide = args.getString("landscape") == "true"
         val width = if (wide) 1280 else 720
         val height = if (wide) 720 else 1344
         val dpi = if (wide) 240 else 304
@@ -318,11 +453,12 @@ class AvatarFilmTest {
                     presentation.show()
                     road.start()
                     road.resume()
-                    road.render(scene(id, 0L, first = true))
+                    road.render(if (preview) follow(id, zoomLevels.first()) else scene(id, 0L, first = true))
                 }
                 val from = args.getString("from")?.toIntOrNull()?.coerceIn(0, 815) ?: 0
                 val step = args.getString("step")?.toIntOrNull()?.coerceIn(1, 60) ?: 1
-                take(checkNotNull(renderer), Frames(reader), dir, id, wait, from, step)
+                take(checkNotNull(renderer), Frames(reader), dir, id, wait,
+                    if (preview) 0 else from, if (preview) 1 else step)
             } finally {
                 try {
                     instrumentation.runOnMainSync {

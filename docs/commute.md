@@ -6,13 +6,13 @@
 
 Die Aufnahmen zeigen PrioCar 2.8.0 vom 22. Dezember 2026 im Android-16-Emulator. Rechts siehst du die per Kurzbefehl gestartete Standardroute. Die Position und der Arbeitsort sind Beispiele in Hamburg. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-1. Öffne im Stand **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Tippe auf **Kurzbefehle** und wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
+1. Öffne **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Tippe auf **Kurzbefehle** und wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
 2. Prüfe den Zielpunkt. Wähle **Standardroute**, [Google-Navigation in PrioCar](navigation.md) oder **Externe Google-Maps-App** und tippe auf **Speichern**.
 3. Tippe auf **Zum Startbildschirm hinzufügen** und bestätige im Android-Launcher. Auf unterstützten Geräten kannst du auch das PrioCar-Symbol gedrückt halten und den Kurzbefehl auf den Startbildschirm ziehen.
 
-Ein Tipp auf den Kurzbefehl öffnet PrioCar und startet den gewählten Weg. Ist eine andere Navigation aktiv, beende sie zuerst. Beim ersten Aufruf eines noch nicht eingerichteten Kurzbefehls fragt PrioCar nach Ziel und Anbieter. Fehlendes GPS oder eine nicht verfügbare Google-Integration können den automatischen Start verhindern. Die App wechselt dann nicht eigenständig zu einem anderen Anbieter. Bleibt die Zielvorschau nach dem Antippen offen, prüfe die Position und tippe bei der Standardroute im Stand auf **Route starten**.
+Ein Tipp auf den Kurzbefehl öffnet PrioCar und startet den gewählten Weg. Ist eine andere Navigation aktiv, beende sie zuerst. Beim ersten Aufruf eines noch nicht eingerichteten Kurzbefehls fragt PrioCar nach Ziel und Anbieter. Fehlendes GPS oder eine nicht verfügbare Google-Integration können den automatischen Start verhindern. Die App wechselt dann nicht eigenständig zu einem anderen Anbieter. Bleibt die Zielvorschau nach dem Antippen offen, prüfe die Position und tippe bei der Standardroute auf **Route starten**.
 
-Die Standardroute übermittelt Start und Ziel an OSRM bei FOSSGIS. Die integrierte Google-Navigation setzt eine gültige Einrichtung voraus und kann Kosten pro Ziel verursachen. Die externe Maps-App erhält die Zielkoordinaten und berechnet ihren eigenen Weg. Für die Standardroute und die Übergabe an Maps ist kein eigener Google-Schlüssel nötig.
+Online übermittelt die Standardroute Start und Ziel je nach [Routenoptionen](route-options.md) an OSRM oder Valhalla bei FOSSGIS. [Offline](offline.md) berechnet PrioCar die Strecke auf dem Gerät. Die integrierte Google-Navigation setzt eine gültige Einrichtung voraus und kann Kosten pro Ziel verursachen. Die externe Maps-App erhält die Zielkoordinaten und berechnet ihren eigenen Weg. Für die Standardroute und die Übergabe an Maps ist kein eigener Google-Schlüssel nötig.
 
 ## Fahrtanzeige vor Maps starten
 
@@ -25,7 +25,7 @@ Die Fahrtanzeige aktiviert GPS im Hintergrund. Live-Werte und eingeschaltete Kam
 ## Eine Einfahrt statt der Hausadresse wählen
 
 1. Öffne das Lesezeichen neben dem Ort, etwa unter **Ziel suchen → Alle Orte & Verlauf → Gespeichert**.
-2. Öffne **Einfahrt merken**. Wähle im Stand **Auf Karte markieren**, halte die Einfahrt auf der Karte gedrückt und tippe auf **Punkt übernehmen**. Stehst du schon dort, kannst du stattdessen **Aktuellen Standort übernehmen** wählen.
+2. Öffne **Einfahrt merken**. Wähle **Auf Karte markieren**, halte die Einfahrt auf der Karte gedrückt und tippe auf **Punkt übernehmen**. Bist du bereits dort, kannst du mit aktueller GPS-Position **Aktuellen Standort übernehmen** wählen.
 3. Mit **Als Standard verwenden** fahren die Kurzbefehle und gespeicherte Ziele in PrioCar Navi direkt zur Einfahrt. Tippe auf **Speichern**. Bei einer manuellen Auswahl auf dem Handy kannst du in der Vorschau zwischen **Adresse** und **Einfahrt** wechseln. Auf der Karte siehst du die jeweils ausgewählte Position.
 4. Zum Löschen öffne wieder das Lesezeichen und wähle **Einfahrt → Einfahrt entfernen → Speichern**. Bei der nächsten Auswahl gilt die Adresse. Eine bereits gestartete Route bleibt bestehen.
 
@@ -33,4 +33,4 @@ Die Fahrtanzeige aktiviert GPS im Hintergrund. Live-Werte und eingeschaltete Kam
 
 Speichere die neue Adresse als **Zuhause** oder **Arbeit**. Die bisherige Adresse bleibt ein Favorit, die zugehörige Einfahrt wird entfernt. Die nächste Verwendung des Kurzbefehls verlangt eine Bestätigung, auch wenn du die Standardposition zwischen Adresse und Einfahrt wechselst. Bei einer gelöschten Zuordnung öffnet sich die Zielauswahl.
 
-Die Kurzbefehle im Launcher enthalten nur die Zuordnung zu Zuhause oder Arbeit. PrioCar liest die Adresse jeweils auf dem Gerät nach. Es gibt keine automatische Aufzeichnung von Parkpositionen. Adresse und Einfahrt zählen im [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) als ein Ort. Ein Wechsel des Anbieters in derselben Zielvorschau erzeugt keinen zweiten Start.
+Die Kurzbefehle im Launcher enthalten nur die Zuordnung zu Zuhause oder Arbeit. PrioCar liest die Adresse jeweils auf dem Gerät nach. Die Einfahrt bleibt unabhängig vom zuletzt erkannten [Parkplatz](vehicle-inputs.md) gespeichert. Adresse und Einfahrt zählen im [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) als ein Ort. Ein Wechsel des Anbieters in derselben Zielvorschau erzeugt keinen zweiten Start.

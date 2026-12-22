@@ -6,20 +6,21 @@ import kotlin.math.*
  * Normal navigation deliberately uses a legible marker. Between the two views
  * let the ground catch up with the marker, then scale it with the road. */
 internal object VehicleCamera {
-    data class Dimensions(val length: Double, val midHeight: Double)
+    data class Dimensions(val length: Double, val midHeight: Double, val bodyWidth: Double)
 
-    // Same bounds as the vertex shader. Verified against each packaged mesh.
+    // The width is the painted body, excluding the tips of the mirrors and
+    // spoilers. The first two bounds also drive the parked camera and shader.
     val sizes = mapOf(
-        "bodo" to Dimensions(5.178, 0.604),
-        "g63" to Dimensions(5.111, 0.899),
-        "golf6r" to Dimensions(4.212, 0.679),
-        "gt3rs" to Dimensions(4.658, 0.629),
-        "lc70" to Dimensions(5.088, 0.914),
-        "rs3" to Dimensions(4.381, 0.656),
-        "rs6" to Dimensions(4.995, 0.664),
-        "rs7" to Dimensions(5.009, 0.654),
-        "s63" to Dimensions(5.459, 0.697),
-        "spider" to Dimensions(4.658, 0.554),
+        "bodo" to Dimensions(5.178, 0.604, 2.00),
+        "g63" to Dimensions(5.111, 0.899, 1.82),
+        "golf6r" to Dimensions(4.212, 0.679, 1.77),
+        "gt3rs" to Dimensions(4.658, 0.629, 1.94),
+        "lc70" to Dimensions(5.088, 0.914, 1.68),
+        "rs3" to Dimensions(4.381, 0.656, 1.86),
+        "rs6" to Dimensions(4.995, 0.664, 1.94),
+        "rs7" to Dimensions(5.009, 0.654, 1.94),
+        "s63" to Dimensions(5.459, 0.697, 1.95),
+        "spider" to Dimensions(4.658, 0.554, 1.94),
     )
     private const val WORLD = 40075016.68557849
     const val NORMALIZED_RADIUS = .815f
@@ -36,6 +37,42 @@ internal object VehicleCamera {
     fun pixelsPerMetre(latitude: Double, zoom: Double, density: Float) =
         density * 256.0 * 2.0.pow(zoom) / circumference(latitude)
 
+    // The standard style paints a two-lane main road. "street-border"
+    // at MapLibre z19 spans 78.73 dp and doubles at each subsequent zoom.
+    // The camera uses Google zoom (one higher). Extend this conservative
+    // bound through the crossover with the normal marker around z19.
+    fun lanePixels(zoom: Double, density: Float): Double {
+        val z = (zoom - 1).coerceIn(16.0, 21.5)
+        val road = when {
+            z < 18 -> 20 + 15.4 * (2.0.pow(z - 16) - 1) / 3
+            z < 19 -> 35.4 + (78.73 - 35.4) * (2.0.pow(z - 18) - 1)
+            else -> 78.73 * 2.0.pow(z - 19)
+        }
+        return density * road * .5
+    }
+
+    fun navigationDiameter(size: Dimensions, density: Float, zoom: Double,
+                           pixelsPerMetre: Double, google: Boolean, limit: Double,
+                           amount: Double): Double {
+        val normal = 56.0 * density
+        val physical = pixelsPerMetre * size.length / NORMALIZED_RADIUS
+        val actual = diameter(normal, limit, physical, amount)
+        // The orbit uses real model metres. Keep the whole car in proportion
+        // in navigation and blend back to true scale only for the close-up.
+        if (amount >= 1.0) return actual
+        val lane = lanePixels(zoom, density)
+        val width = if (google) max(lane, pixelsPerMetre * 3.75) else lane
+        val diameterPerPixel = 1.08 * size.length / (size.bodyWidth * NORMALIZED_RADIUS)
+        // The orbit's safe rectangle can be short on a split display. It
+        // mustn't shrink the marker below a lane through the full manual
+        // zoom range. Bound overzoom and extreme Mercator magnification.
+        val ceiling = max(limit, lanePixels(21.0, density) * diameterPerPixel)
+        val minDiameter = min(width * diameterPerPixel, ceiling)
+        val u = ((amount - .52) / .48).coerceIn(0.0, 1.0)
+        val mix = u * u * (3 - 2 * u)
+        return actual + max(0.0, minDiameter - actual) * (1 - mix)
+    }
+
     fun diameter(normal: Double, limit: Double, actual: Double, amount: Double): Double {
         if (amount <= 0.0) return normal
         // Blend smoothly across the crossover instead of scaling a 56 dp
@@ -48,6 +85,14 @@ internal object VehicleCamera {
 
     // Smooth angular velocity on arrival at the close-up, then one complete
     // orbit and a gentle slowdown if the driver is still waiting at red.
+    // One circuit in 72 seconds after an eased two-second launch. This
+    // stays continuous even after hours parked. Only the angle is wrapped.
+    fun slowOrbit(seconds: Double): Double {
+        val t = seconds.coerceAtLeast(0.0)
+        val u = min(t / 2.0, 1.0)
+        return 5.0 * (if (t >= 2.0) t - 1.0 else t * u * u * (1 - u / 2.0))
+    }
+
     fun orbit(seconds: Double): Double {
         val angle = sweep(seconds)
         // Ease past the side profiles. The phase correction and its first

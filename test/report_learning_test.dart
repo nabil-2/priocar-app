@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,23 @@ void observe(
     ], truth),
   );
   r.finish(truth);
+}
+
+class _Storage {
+  final records = <String, String>{};
+
+  Future<TripReports> open(int n) async {
+    final reports = TripReports(
+      clock: () => day(n),
+      read: (key) async => records[key],
+      write: (key, value) async {
+        records[key] = value;
+        return true;
+      },
+    );
+    await reports.ready;
+    return reports;
+  }
 }
 
 void main() {
@@ -222,12 +240,16 @@ void main() {
       expect(r.correction(lane, cycle(evening), evening), isNull);
       final weekend = DateTime(2026, 1, 24, 8, 15).toUtc();
       expect(r.correction(lane, cycle(weekend), weekend), isNull);
-      final old = now.add(const Duration(days: 98));
-      expect(r.correction(lane, cycle(old), old), isNull);
+      final later = now.add(const Duration(days: 364));
+      expect(
+        r.correction(lane, cycle(later), later),
+        const Duration(seconds: 4),
+      );
       observe(r, 8, -2);
       expect(r.correction(lane, cycle(day(9)), day(9)), isNull);
       observe(r, 9, -2);
-      expect(r.learning.junctions.single.visits, 2);
+      expect(r.correction(lane, cycle(day(10)), day(10)), isNull);
+      expect(r.learning.junctions.single.visits, 10);
     },
   );
 
@@ -289,6 +311,26 @@ void main() {
     }
     expect(r.stopProbability(lane, day(4)), isNull);
   });
+  void pass(TripReports r, int n, {required bool stopped}) {
+    final t = day(n);
+    for (int second = 0; second <= 6; second++) {
+      final time = t.add(Duration(seconds: second));
+      final h = History([
+        SignalEvent(t, stopped ? Phase.red : Phase.green),
+        if (stopped && second >= 4)
+          SignalEvent(t.add(const Duration(seconds: 4)), Phase.green),
+      ], time);
+      r.observe(
+        time,
+        accuracy: 3,
+        kmh: stopped && second >= 2 && second < 6 ? 0 : 20,
+        approach: Approach(lane, second == 6 ? 9 : 50),
+        history: h,
+      );
+    }
+    r.finish(t.add(const Duration(seconds: 7)));
+  }
+
   test(
     'stop probability includes no-stop trips, restart delay stays separate',
     () async {
@@ -296,27 +338,13 @@ void main() {
       await r.ready;
       r.learning.setEnabled(true);
       for (int n = 0; n < 4; n++) {
-        final t = day(n);
-        final stopped = n.isEven;
-        for (int second = 0; second <= 6; second++) {
-          final time = t.add(Duration(seconds: second));
-          final h = History([
-            SignalEvent(t, stopped ? Phase.red : Phase.green),
-            if (stopped && second >= 4)
-              SignalEvent(t.add(const Duration(seconds: 4)), Phase.green),
-          ], time);
-          r.observe(
-            time,
-            accuracy: 3,
-            kmh: stopped && second >= 2 && second < 6 ? 0 : 20,
-            approach: Approach(lane, second == 6 ? 9 : 50),
-            history: h,
-          );
-        }
-        r.finish(t.add(const Duration(seconds: 7)));
+        pass(r, n, stopped: n.isEven);
       }
-      expect(r.stopProbability(lane, day(4)), .5);
-      expect(r.usualWait(lane, day(4)), 2);
+      // Each four-second stop is one day older than its paired free pass.
+      // With a 30-day half-life, the weighted share is 1 / (1 + 2^(1/30)).
+      const share = .4942240304450829;
+      expect(r.stopProbability(lane, day(4)), closeTo(share, 1e-8));
+      expect(r.usualWait(lane, day(4)), closeTo(4 * share, 1e-8));
       expect(r.learning.junctions.single.restart, 2);
       r.learning.setEnabled(false);
       expect(r.stopProbability(lane, day(4)), isNull);
@@ -325,43 +353,134 @@ void main() {
   );
 
   test(
-    'local samples omit names and geometry, expire, and support individual and full deletion',
+    'only new observations change stop estimates, lifetime counts stay raw',
     () async {
-      final storage = <String, String>{};
-      TripReports create([int n = 10]) => TripReports(
-        clock: () => day(n),
-        read: (key) async => storage[key],
-        write: (key, value) async {
-          storage[key] = value;
-          return true;
-        },
-      );
-      final r = create();
+      final r = TripReports.memory(clock: () => day(261));
       await r.ready;
       r.learning.setEnabled(true);
-      observe(r, 0, 4);
-      observe(r, 1, 4, movement: catalog.lanes.last);
+      for (int n = 0; n < 4; n++) {
+        pass(r, n, stopped: n.isEven);
+      }
+      final probability = r.stopProbability(lane, day(4))!;
+      final wait = r.usualWait(lane, day(4))!;
+      expect(r.stopProbability(lane, day(260)), closeTo(probability, 1e-10));
+      expect(r.usualWait(lane, day(260)), closeTo(wait, 1e-10));
+
+      pass(r, 260, stopped: true);
+      expect(r.stopProbability(lane, day(260)), greaterThan(.99));
+      expect(r.usualWait(lane, day(260)), greaterThan(3.96));
+      final summary = r.learning.junctions.single;
+      expect(summary.passed, 5);
+      expect(summary.stops, 3);
+      expect(summary.restart, 2);
+    },
+  );
+
+  test(
+    'local samples omit names and geometry and persist until individually or fully deleted',
+    () async {
+      final storage = _Storage();
+      final r = await storage.open(10);
+      r.learning.setEnabled(true);
+      for (var i = 0; i < 8; i++) {
+        observe(r, i, 4);
+      }
+      observe(r, 8, 4, movement: catalog.lanes.last);
+      r.learning.setEnabled(false);
       await r.settled;
-      expect(storage.values.single, isNot(contains('Avenue')));
-      expect(storage.values.single, isNot(contains('53.51')));
-      expect(storage.values.single, isNot(contains('08:15')));
-      final loaded = create();
-      await loaded.ready;
+      final saved = storage.records.values.single;
+      expect(saved, isNot(contains('Avenue')));
+      expect(saved, isNot(contains('53.51')));
+      expect(saved, isNot(contains('08:15')));
+      final loaded = await storage.open(260);
+      final now = day(260);
+      expect(loaded.learning.enabled, isFalse);
       expect(loaded.learning.junctions, hasLength(2));
+      expect(loaded.learning.junctions.first.visits, 8);
+      expect(loaded.correction(lane, cycle(now), now), isNull);
+      loaded.learning.setEnabled(true);
+      expect(
+        loaded.correction(lane, cycle(now), now),
+        const Duration(seconds: 4),
+      );
       loaded.learning.clear('1');
+      expect(loaded.correction(lane, cycle(now), now), isNull);
       await loaded.settled;
-      final after = create();
-      await after.ready;
+      final after = await storage.open(520);
       expect(after.learning.junctions.single.id, '2');
-      final expired = create(80);
-      await expired.ready;
-      expect(expired.learning.junctions, isEmpty);
-      await expired.settled;
       after.learning.clear();
       await after.settled;
-      final empty = create();
-      await empty.ready;
+      final empty = await storage.open(520);
       expect(empty.learning.junctions, isEmpty);
+    },
+  );
+
+  test(
+    'a changed cycle retains earlier measurements without reusing their validation',
+    () async {
+      final storage = _Storage();
+      final r = await storage.open(9);
+      r.learning.setEnabled(true);
+      for (var i = 0; i < 8; i++) {
+        observe(r, i, 4);
+      }
+      // Both cycles predict the switch in the same 10–30 second bucket.
+      observe(r, 8, 4, period: 78);
+      await r.settled;
+      final loaded = await storage.open(9);
+      final now = day(9);
+      expect(loaded.learning.junctions.single.measured, 9);
+      expect(loaded.correction(lane, cycle(now, period: 78), now), isNull);
+    },
+  );
+
+  test(
+    'one movement retains more than 18 days across a year-long gap',
+    () async {
+      final storage = _Storage();
+      final r = await storage.open(25);
+      r.learning.setEnabled(true);
+      for (var i = 0; i < 25; i++) {
+        observe(r, i, 4);
+      }
+      expect(r.learning.junctions.single.measured, 25);
+      await r.settled;
+      final next = await storage.open(285);
+      expect(next.learning.junctions.single.visits, 25);
+      observe(next, 285, 4);
+      await next.settled;
+      final after = await storage.open(286);
+      expect(after.learning.junctions.single.measured, 26);
+      expect(after.learning.junctions.single.visits, 26);
+    },
+  );
+
+  test(
+    'loading and appending preserve more than 1,800 local observations',
+    () async {
+      final storage = _Storage();
+      final r = await storage.open(1);
+      r.learning.setEnabled(true);
+      observe(r, 0, 4);
+      await r.settled;
+
+      // Expand a real serialized observation to avoid thousands of disk writes.
+      final key = storage.records.keys.single;
+      final data = jsonDecode(storage.records[key]!) as Map<String, dynamic>;
+      final first = (data['rows'] as List).single as List;
+      data['rows'] = [
+        for (int id = 1; id <= 1801; id++) [id.toString(), ...first.skip(1)],
+      ];
+      storage.records[key] = jsonEncode(data);
+      final loaded = await storage.open(1);
+      expect(loaded.learning.junctions, hasLength(1801));
+      observe(loaded, 1, 4);
+      await loaded.settled;
+      final after = await storage.open(2);
+      final junctions = after.learning.junctions;
+      expect(junctions, hasLength(1801));
+      expect(junctions.singleWhere((j) => j.id == '1').visits, 2);
+      expect(junctions.fold<int>(0, (n, j) => n + j.measured), 1802);
     },
   );
 
@@ -419,7 +538,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('90 Tage'), findsOneWidget);
+      expect(find.textContaining('bis du sie löschst'), findsOneWidget);
+      expect(find.textContaining('90 Tage'), findsNothing);
       expect(find.textContaining('Lernen ist aus'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Mit Korrektur'), 180);
       await tester.pumpAndSettle();
@@ -444,7 +564,8 @@ void main() {
         home: LearningPage(r, catalog: catalog),
       ),
     );
-    final retention = find.textContaining('90 Tage');
+    final retention = find.textContaining('bis du sie löschst');
+    expect(find.textContaining('90 Tage'), findsNothing);
     expect(
       tester.widget<Text>(retention).style?.color,
       theme.colorScheme.onSurfaceVariant,
