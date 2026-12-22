@@ -117,30 +117,27 @@ internal class RoutesBridge(
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_ACTION_DONE
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             isSaveEnabled = false
-            hint = "Separater Routes-API-Schlüssel"
+            setHint(R.string.routes_key_hint)
         }
         val confirmed = CheckBox(activity).apply {
-            text = "Ich habe die Android- und API-Beschränkungen geprüft."
+            setText(R.string.routes_confirm)
         }
         val fields = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (20 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, 0)
             addView(TextView(activity).apply {
-                text = "In Google Cloud nur die Routes API und diese Android-App zulassen. " +
-                    "Prüfe, dass andere Apps abgewiesen werden. Verwende einen eigenen Schlüssel " +
-                    "für diese Abfrage. Er bleibt verschlüsselt auf dem Gerät.\n\n" +
-                    app.packageName + "\nSHA-1\n" + cert
+                text = activity.getString(R.string.routes_instructions, app.packageName, cert)
                 setTextIsSelectable(true)
             })
             addView(keyBox)
             addView(confirmed)
         }
         val prompt = AlertDialog.Builder(activity)
-            .setTitle("Google Maps · Routes API")
+            .setTitle(R.string.routes_title)
             .setView(ScrollView(activity).apply { addView(fields) })
-            .setNegativeButton("Abbrechen") { d, _ -> d.cancel() }
-            .setPositiveButton("Lokal speichern", null)
+            .setNegativeButton(R.string.routes_cancel) { d, _ -> d.cancel() }
+            .setPositiveButton(R.string.routes_save, null)
             .setOnCancelListener { if (!closed) result.success("cancelled") }
             .setOnDismissListener { keyBox.text.clear(); dialog = null }
             .create()
@@ -153,7 +150,7 @@ internal class RoutesBridge(
         save.setOnClickListener {
             val value = keyBox.text.toString().trim()
             if (!ProtectedKey.syntax.matches(value)) {
-                keyBox.error = "39 Zeichen mit AIza am Anfang erwartet"
+                keyBox.error = activity.getString(R.string.routes_key_invalid)
             } else {
                 prompt.dismiss()
                 work(result) {

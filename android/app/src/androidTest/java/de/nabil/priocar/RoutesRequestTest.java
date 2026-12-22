@@ -16,6 +16,13 @@ import static org.junit.Assert.*;
 /** Synthetic fixtures only. Does not read the user's keys or connect to Google. */
 @RunWith(AndroidJUnit4.class)
 public class RoutesRequestTest {
+    @Test public void instructionsShowTheAppAndCertificateOnSeparateLines() {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String instructions = app.getString(R.string.routes_instructions, app.getPackageName(), "AA:BB:CC");
+        assertTrue(instructions.contains("Routes API"));
+        assertTrue(instructions.endsWith("\n" + app.getPackageName() + "\nSHA-1\nAA:BB:CC"));
+    }
+
     @Test public void minimizedTrafficRequestAndBoundedResponse() throws Exception {
         Map<String, Object> input = new HashMap<>();
         input.put("lat", 53.5);

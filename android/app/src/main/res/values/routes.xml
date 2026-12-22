@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_title">Google Maps · Routes API</string>
+    <string name="routes_instructions">In Google Cloud nur die Routes API und diese Android-App zulassen. Prüfe, dass andere Apps abgewiesen werden. Verwende einen eigenen Schlüssel für diese Abfrage. Er bleibt verschlüsselt auf dem Gerät.\n\n%1$s\nSHA-1\n%2$s</string>
+    <string name="routes_key_hint">Separater Routes-API-Schlüssel</string>
+    <string name="routes_confirm">Ich habe die Android- und API-Beschränkungen geprüft.</string>
+    <string name="routes_save">Lokal speichern</string>
+    <string name="routes_cancel">Abbrechen</string>
+    <string name="routes_key_invalid">39 Zeichen mit AIza am Anfang erwartet</string>
+</resources>
