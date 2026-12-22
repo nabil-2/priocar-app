@@ -14,6 +14,7 @@ import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
 import 'google_messages.dart';
+import 'green_chime.dart';
 import 'phone_estimate.dart';
 import 'places.dart';
 import 'reports.dart';
@@ -128,6 +129,16 @@ class Drive extends ChangeNotifier {
   late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
+  final _chime = GreenChime();
+  bool _chimeChosen = false;
+  bool greenChime = false;
+  void setGreenChime(bool enabled) {
+    _chimeChosen = true;
+    greenChime = enabled;
+    _prefs?.setBool('greenChime', enabled);
+    _emit();
+  }
+
   bool _sourceChosen = false, _liveChosen = false, _capChosen = false;
   StreamSubscription<Position>? _gps;
   StreamSubscription<ServiceStatus>? _status;
@@ -318,7 +329,14 @@ class Drive extends ChangeNotifier {
   }
 
   void _emit() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    _chime.update(
+      enabled: greenChime && _active && !demo && live,
+      motion: greenChime ? approachState : const ApproachState(),
+      history: current,
+      now: now,
+    );
+    notifyListeners();
   }
 
   Future<void> start() async {
@@ -354,6 +372,11 @@ class Drive extends ChangeNotifier {
         _persistSource();
       } else {
         _selectSource(_prefs!.getBool('warnings') ?? false, mode);
+      }
+      if (_chimeChosen) {
+        _prefs!.setBool('greenChime', greenChime);
+      } else {
+        greenChime = _prefs!.getBool('greenChime') ?? false;
       }
       if (_liveChosen) {
         _prefs!.setBool('lights', live);

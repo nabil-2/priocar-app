@@ -390,6 +390,15 @@ class SettingsPage extends StatelessWidget {
               value: d.live,
               onChanged: d.setLive,
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ton bei Grün'),
+              subtitle: const Text(
+                'Nur im Stand bei einer frisch gemeldeten Umschaltung. Ampel vor Ort prüfen.',
+              ),
+              value: d.greenChime,
+              onChanged: d.live || d.greenChime ? d.setGreenChime : null,
+            ),
             if (d.catalog case final catalog?)
               ListTile(
                 contentPadding: EdgeInsets.zero,

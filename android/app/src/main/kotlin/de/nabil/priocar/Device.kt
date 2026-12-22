@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
 
 class Device(private val app: Context, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
+    private val chime = GreenTone(app)
     var phone: Activity? = null
         set(value) {
             field = value
@@ -34,6 +35,10 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         PanelHub.onStop = { channel.invokeMethod("tripStopped", null) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "greenChime" -> {
+                    (call.arguments as? Number)?.toLong()?.let(chime::play)
+                    result.success(null)
+                }
                 "preview" -> preview.execute {
                     val frame = PanelFrame.read(call.arguments as Map<*, *>)
                     val stream = java.io.ByteArrayOutputStream()
@@ -161,6 +166,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         else null
 
     fun close() {
+        chime.close()
         PanelHub.onStop = null
         TripService.disable(app)
         channel.setMethodCallHandler(null)

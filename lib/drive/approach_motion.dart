@@ -32,13 +32,14 @@ class ApproachState {
     this.steady = false,
     this.arrival,
     this.stoppedSince,
+    this.fix,
     this.lane,
     this.meters,
   });
 
   final bool queued, steady;
   final LineArrival? arrival;
-  final DateTime? stoppedSince;
+  final DateTime? stoppedSince, fix;
   final Lane? lane;
   final double? meters;
 }
@@ -212,6 +213,7 @@ class ApproachMotion {
       steady: _steady,
       arrival: arrival,
       stoppedSince: _still,
+      fix: fix,
       lane: _lane,
       meters: _meters,
     );
