@@ -17,6 +17,20 @@ class _Drive extends Drive {
   _Drive() : super(places: PlaceLibrary.memory());
   bool running = false;
   int started = 0;
+  bool foreground = true;
+  @override
+  bool get visible => foreground;
+  @override
+  void active(bool active) => foreground = active;
+  @override
+  bool get located => here != null;
+  final navigated = <Place>[];
+  @override
+  Future<String?> navigate(Place goal) async {
+    navigated.add(goal);
+    return null;
+  }
+
   @override
   bool get tripActive => running;
   @override
@@ -222,6 +236,69 @@ void main() {
       expect(urls, hasLength(1));
       expect(drive.running, isFalse);
       expect(drive.started, 0);
+    },
+  );
+
+  testWidgets(
+    'standard shortcut arriving before Flutter resumes starts once and only in the foreground',
+    (tester) async {
+      setup();
+      await drive.places.save(office, tag: PlaceTag.work);
+      await drive.places.configureCommute(
+        drive.places.tagged(PlaceTag.work)!,
+        CommuteMode.standard,
+      );
+      const shares = MethodChannel('priocar/maps_share');
+      messenger.setMockMethodCallHandler(shares, (call) async => null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method == 'create') return 1;
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(shares, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+      });
+      await tester.pumpWidget(PrioCar(drive));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Fahrt & Daten'));
+      await tester.pumpAndSettle();
+      final state =
+          tester.state(find.byType(Dashboard, skipOffstage: false))
+              as WidgetsBindingObserver;
+      void launch() {
+        unawaited(
+          messenger.handlePlatformMessage(
+            commute.name,
+            commute.codec.encodeMethodCall(const MethodCall('launch', 'work')),
+            (_) {},
+          ),
+        );
+      }
+
+      state.didChangeAppLifecycleState(AppLifecycleState.paused);
+      launch();
+      await tester.pump();
+      state.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      state.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Kurzbefehle'), findsOneWidget);
+      state.didChangeAppLifecycleState(AppLifecycleState.paused);
+      launch();
+      await tester.pump();
+      expect(drive.navigated, isEmpty);
+      state.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      drive.here = const LatLng(53.497, 9.91);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      state.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(drive.navigated.single.point, office.point);
+      expect(urls, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     },
   );
 

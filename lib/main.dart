@@ -86,6 +86,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Drive get d => widget.drive;
   late final StreamSubscription<String> incoming;
   late final CommuteLauncher _shortcuts;
+  ({PlaceTag tag, int ticket, DateTime at})? _pendingShortcut;
   int _selection = 0;
   MapsDestination? _afterGuidance;
   PhoneDestination? _selected;
@@ -105,6 +106,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   Future<void> _commute(PlaceTag tag) async {
     if (!mounted) return;
+    // Android can dispatch the launcher action in onPostResume before the
+    // Flutter window has focus. Wait for this foreground transition only.
+    if (!d.visible) {
+      _pendingShortcut = (tag: tag, ticket: _selection, at: d.now);
+      return;
+    }
+    _pendingShortcut = null;
     final busy =
         _guidanceOpen ||
         d.destination != null ||
@@ -291,9 +299,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) d.active(true);
+    if (state == AppLifecycleState.resumed) {
+      d.active(true);
+      final shortcut = _pendingShortcut;
+      _pendingShortcut = null;
+      if (shortcut != null && shortcut.ticket == _selection) {
+        final age = d.now.difference(shortcut.at);
+        if (!age.isNegative && age < const Duration(seconds: 3)) {
+          unawaited(_commute(shortcut.tag));
+        }
+      }
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _pendingShortcut = null;
       d.active(false);
     }
   }
