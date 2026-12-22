@@ -1,4 +1,6 @@
-# PrioCar 2.13.0 auf dem Handy
+# PrioCar 2.14.0 auf dem Handy
+
+Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen und die Nahansicht konfigurieren](vehicles.md).
 
 ## Kartenmarkierungen
 
@@ -70,7 +72,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 | Abschnitt | Funktionen |
 |---|---|
-| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md) und [Kurzbefehle](commute.md) |
+| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
 | Kameras | [Anzeige und Datenquelle](../README.md#kameras) |
 | Auswertung | [Fahrtrückblick und lokales Lernen](reports.md) |

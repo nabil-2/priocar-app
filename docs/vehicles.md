@@ -1,0 +1,40 @@
+# Fahrzeuge in PrioCar 2.14.0
+
+Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+
+| Porsche 911 GT3 RS | Ferrari 458 Spider mit offenem Verdeck | Toyota Land Cruiser 70 mit Schnorchel |
+|---|---|---|
+| ![GT3 RS](../assets/garage/gt3rs.webp) | ![458 Spider](../assets/garage/spider.webp) | ![Land Cruiser 70](../assets/garage/lc70.webp) |
+| **Mercedes-AMG G 63** | **Mercedes-AMG S 63** | **BRABUS BODO** |
+| ![G 63](../assets/garage/g63.webp) | ![S 63](../assets/garage/s63.webp) | ![BODO](../assets/garage/bodo.webp) |
+| **Audi RS 3** | **Audi RS 6** | **Audi RS 7** |
+| ![RS 3](../assets/garage/rs3.webp) | ![RS 6](../assets/garage/rs6.webp) | ![RS 7](../assets/garage/rs7.webp) |
+
+## Nahansicht auf dem Handy
+
+<img src="screens/vehicle-picker.png" width="31%" alt="Auswahl der Fahrzeuge"> <img src="screens/vehicle-stop.png" width="31%" alt="Beide Einstellungen für den Halt bei Rot sind aktiv"> <img src="screens/vehicle-demo.png" width="31%" alt="Die Kamera zeigt den offenen Ferrari mit einer Ampel im Hamburg-Beispiel">
+
+1. Wähle ein Auto und starte **Hamburg ausprobieren**. Die Kamera fährt in die Karte hinein und um das Fahrzeug herum. Mit der Taste **Fahrzeug ansehen** über dem 2D-Schalter kannst du die Ansicht wiederholen. Tippe auf die Karte oder **×**, um sie zu verlassen.
+2. Bei echten Fahrten brauchst du dafür auf dem Handy eine frische, hinreichend genaue GPS-Position und eine bestätigte Geschwindigkeit im Stand. Bei Routenstart und Ankunft, beim Beenden einer Route und auf Tastendruck ist die Nahansicht ungefähr zehn Sekunden lang zu sehen. Bei Bewegung oder ausbleibender Ortung kehrt die Karte zur normalen Ansicht zurück. Eine verpasste Eröffnungsansicht wird während der Fahrt nicht nachgeholt.
+3. Bei einer passenden Ampel zeigt das vergrößerte Signal in der Ecke die letzte verfügbare Meldung. Fehlt die Farbinformation, leuchtet keine Lampe. Die reale Ampel ist maßgeblich.
+
+Die Aufnahmen zeigen den Android-16-Emulator. Im Hamburg-Beispiel sind Standort und Tempo simuliert, die Schaltmeldungen kommen aus Hamburg. Die App dreht die tatsächliche Karte um die angezeigte Position. Die Standardkarte verwendet auch offline verfügbare Gebäudeumrisse und vereinfachte Höhen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## An einer roten Ampel
+
+Öffne im Fahrzeugmenü **3D-Ansicht im Stand**. Beide Schalter sind nach der ersten Fahrzeugwahl eingeschaltet.
+
+* **Bei Rot einblenden** startet die Ansicht einmal pro Halt. Dafür muss PrioCar die Zufahrt erkennen, eine aktuelle Rotmeldung haben und mindestens zwei Sekunden Stillstand zwischen 1 und 60 Metern vor der Haltelinie messen. Bei erkannter Warteschlange bleibt die normale Karte sichtbar.
+* **Bis zum Anfahren zeigen** hält die Ansicht auch über Rot-Gelb und Grün hinweg offen, solange du stehst und die Daten aktuell bleiben. Ausgeschaltet gilt auch bei Rot die normale Dauer. Bei einem Wechsel der Zufahrt, veralteten Daten oder einer unerwarteten Signalfolge endet diese automatische Ansicht.
+
+## Android Auto
+
+<img src="screens/vehicle-auto-day.png" width="48%" alt="Helle Android-Auto-Karte mit dem roten Ferrari vor einer roten Ampel"> <img src="screens/vehicle-auto.png" width="48%" alt="Nachtkarte mit dem 458 Spider und einer grünen Ampel">
+
+Die beiden Aufnahmen zeigen die Kartenfläche der signierten App im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Bedienelemente ergänzt das Fahrzeug. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+Die [Karte in Android Auto](android-auto.md) übernimmt das ausgewählte Fahrzeug in der normalen Fahransicht. Die Kamerafahrt bleibt auf dem Handy. Bei aktiver Routenführung im Google Navigation SDK zeichnet Google die eigene Position und das Ziel. Bei deaktivierten Systemanimationen bleibt die Nahansicht auf einem festen Blickwinkel.
+
+## Wie die Modelle entstehen
+
+Die [Modellbauwerkzeuge](../tools/garage/) erzeugen die neun eigenen Nachbildungen. Formen, Abmessungen und Ausstattung sind angenähert. Der Spider hat ein offenes Cockpit mit Sitzen, Mittelkonsole und Lenkrad. Bei geschlossenen Fahrzeugen ist die Verglasung von außen dunkel und undurchsichtig. Lack, Glas, Metall, Reifen und Leuchten verwenden unterschiedliche Materialwerte. Beim Drehen ändern sich Reflexe und Lichtkanten. Die Beleuchtung ist synthetisch und hängt auch vom Tag- oder Nachtdesign der Karte ab.

@@ -27,7 +27,11 @@ data class RoadCamera(
     val target: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,
     val ahead: Boolean, val animate: Boolean
 )
-data class RoadFrame(val camera: RoadCamera?, val pins: List<RoadPin>, val route: List<RoadPoint>)
+data class RoadFrame @JvmOverloads constructor(
+    val camera: RoadCamera?, val pins: List<RoadPin>, val route: List<RoadPoint>,
+    val avatar: String = "arrow", val focus: Boolean = false,
+    val focusTop: Float = 0f, val focusBottom: Float = 0f
+)
 
 interface RoadEvents {
     fun gesture()
@@ -55,10 +59,24 @@ interface RoadSurface {
 class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var start: Long? = null
+    internal var closeFocus: (() -> Boolean)? = null
+    private var consumed = false
     private var x = 0f
     private var y = 0f
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            start = null
+            consumed = closeFocus?.invoke() == true
+        }
+        // Consume the whole dismissal gesture. The SDK must never receive
+        // a stray finger-up, nor should a long press select a destination.
+        if (consumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                consumed = false
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 start = event.eventTime
@@ -159,6 +177,10 @@ private class RoadBridge(
 /** Consume the delta format from RoadScene for either independent display. */
 internal class RoadFrames {
     private var lastCamera: RoadCamera? = null
+    private var avatar = "arrow"
+    private var focus = false
+    private var focusTop = 0f
+    private var focusBottom = 0f
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
     private var remaining = emptyList<RoadPoint>()
@@ -187,7 +209,14 @@ internal class RoadFrames {
             }
         }
         if (camera != null) lastCamera = camera
-        return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining)
+        (data["avatar"] as? String)?.let { avatar = it }
+        (data["focus"] as? Boolean)?.let { focus = it }
+        fun inset(key: String) = (data[key] as? Number)?.toFloat()?.takeIf { it.isFinite() && it >= 0f }
+        inset("focusTop")?.let { focusTop = it }
+        inset("focusBottom")?.let { focusBottom = it }
+        // A projected frame retains the last camera, never a phone close-up.
+        return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
+            avatar, focus && !retainCamera, focusTop, focusBottom)
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

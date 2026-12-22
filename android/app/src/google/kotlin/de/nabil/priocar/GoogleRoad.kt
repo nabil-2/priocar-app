@@ -1,6 +1,8 @@
 package de.nabil.priocar
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.PointF
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -40,14 +42,24 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var positioned = false
     private var ahead = false
     private var padding = 0
+    private var bottomPadding = 0
 
     private val icons = RoadIcons(context)
     private val descriptors = LruCache<String, BitmapDescriptor>(64)
     private class Pin(var data: RoadPin, val marker: Marker) {
         var renderedPoint: LatLng? = null
         var renderedRotation = Float.NaN
+        private var visible = true
+        fun show(value: Boolean) {
+            if (value == visible) return
+            marker.isVisible = value
+            visible = value
+        }
     }
     private val markers = mutableMapOf<String, Pin>()
+    private val avatar = RoadAvatar(host, events, ::snapshot, ::orbit, ::refresh) { visible ->
+        guarded { markers["car"]?.show(visible) }
+    }
 
     init {
         guarded {
@@ -59,7 +71,10 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
                 native = surface
                 host.addView(surface)
                 surface.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                    guarded { map?.let { position(it) } }
+                    guarded {
+                        map?.let { position(it); updateCar(it) }
+                        avatar.ready()
+                    }
                 }
                 surface.onCreate(null)
                 surface.getMapAsync { ready -> guarded { attach(ready) } }
@@ -70,6 +85,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun fail() {
         if (failed || destroyed) return
         failed = true
+        avatar.pause()
         // The channel may still be under construction when Play services is missing.
         Handler(Looper.getMainLooper()).post { if (!destroyed) events.failure() }
     }
@@ -102,6 +118,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
                 gesturing = true
                 pendingCamera = null
                 movingTo = null
+                avatar.gesture()
                 updateCar(ready)
                 events.gesture()
             }
@@ -111,6 +128,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             guarded {
                 gesturing = false
                 movingTo = null
+                if (!avatar.active) avatar.ready()
                 updateCar(ready)
             }
         }
@@ -120,14 +138,21 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     override fun render(frame: RoadFrame) {
         guarded {
             latest = frame
+            avatar.accept(frame)
             // A data-only frame can arrive before getMapAsync or the first layout.
-            if (!gesturing && frame.camera != null) pendingCamera = frame.camera
+            if (avatar.active) {
+                pendingCamera = null
+                frame.camera?.let { ahead = it.ahead }
+            } else if (!gesturing && frame.camera != null) {
+                pendingCamera = frame.camera
+            }
             map?.let { paint(it, frame) }
         }
     }
 
     private fun paint(ready: GoogleMap, frame: RoadFrame) {
         position(ready)
+        avatar.ready()
         val ids = HashSet<String>(frame.pins.size)
         for (pin in frame.pins) {
             ids.add(pin.id)
@@ -164,17 +189,43 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         updateCar(ready)
     }
 
+    private fun snapshot(): MapAim? {
+        if (!positioned || gesturing) return null
+        var result: MapAim? = null
+        guarded {
+            val camera = map?.cameraPosition ?: return@guarded
+            val point = camera.target
+            result = MapAim(RoadPoint(point.latitude, point.longitude), camera.zoom.toDouble(),
+                camera.bearing.toDouble(), camera.tilt.toDouble(), padding.toDouble(), bottomPadding.toDouble())
+        }
+        return result
+    }
+
+    private fun applyPadding(ready: GoogleMap, top: Int, bottom: Int) {
+        if (padding == top && bottomPadding == bottom) return
+        ready.setPadding(0, top, 0, bottom)
+        padding = top
+        bottomPadding = bottom
+    }
+
+    private fun orbit(aim: MapAim) = guarded {
+        val ready = map ?: return@guarded
+        movingTo = null
+        applyPadding(ready, aim.top.roundToInt(), aim.bottom.roundToInt())
+        val position = CameraPosition.Builder().target(aim.point.coords()).zoom(aim.zoom.toFloat())
+            .bearing(aim.bearing.toFloat()).tilt(aim.tilt.toFloat()).build()
+        ready.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+        updateCar(ready)
+    }
+
     private fun position(ready: GoogleMap) {
         val surface = native ?: return
-        if (surface.width == 0 || surface.height == 0 || gesturing) return
+        if (surface.width == 0 || surface.height == 0 || gesturing || avatar.active) return
         val command = pendingCamera
         if (command != null) ahead = command.ahead
         // The camera is centered in the unpadded area. Leave the logo at bottom left.
         val top = if (ahead) (surface.height * .38f).roundToInt() else 0
-        if (padding != top) {
-            ready.setPadding(0, top, 0, 0)
-            padding = top
-        }
+        applyPadding(ready, top, 0)
         if (command == null) return
         pendingCamera = null
         val next = CameraPosition.Builder().target(command.target.coords())
@@ -194,12 +245,30 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         }
     }
 
+    private fun refresh() = guarded { map?.let(::updateCar) }
+
     private fun updateCar(ready: GoogleMap) {
+        fun project(point: LatLng): PointF {
+            val pixel = ready.projection.toScreenLocation(point)
+            return PointF(pixel.x.toFloat(), pixel.y.toFloat())
+        }
+        val lamp = markers["light"]
+        val pixel = if (avatar.selected && lamp != null && !avatar.docked) {
+            project(lamp.data.point.coords())
+        } else null
+        val promoted = avatar.light(lamp?.data, pixel)
+        lamp?.show(!promoted)
         val car = markers["car"] ?: return
         val camera = ready.cameraPosition
         // Keep the billboard facing the actual heading throughout map rotation.
         val angle = car.data.rotation.toFloat() - camera.bearing
         val point = if (movingTo == car.data.point) camera.target else car.data.point.coords()
+        if (avatar.selected) {
+            val night = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            avatar.place(project(point), camera.bearing.toDouble(), camera.tilt.toDouble(),
+                night == Configuration.UI_MODE_NIGHT_YES)
+        }
+        car.show(!avatar.hasPixels)
         if (car.renderedRotation != angle) {
             car.marker.rotation = angle
             car.renderedRotation = angle
@@ -215,8 +284,15 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         ?: BitmapDescriptorFactory.fromBitmap(icons.get(name)).also { descriptors.put(name, it) }
 
     override fun start() = guarded { native?.onStart() }
-    override fun resume() = guarded { native?.onResume() }
-    override fun pause() = guarded(cleanup = true) { native?.onPause() }
+    override fun resume() = guarded {
+        native?.onResume()
+        avatar.resume()
+        map?.let(::updateCar)
+    }
+    override fun pause() = guarded(cleanup = true) {
+        avatar.pause()
+        native?.onPause()
+    }
     override fun stop() = guarded(cleanup = true) { native?.onStop() }
     override fun lowMemory() {
         descriptors.evictAll()
@@ -225,6 +301,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
 
     override fun destroy() {
         if (destroyed) return
+        avatar.dispose()
         guarded(cleanup = true) { native?.onDestroy() }
         destroyed = true
         map = null

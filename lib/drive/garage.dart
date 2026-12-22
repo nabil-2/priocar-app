@@ -1,0 +1,228 @@
+part of 'drive.dart';
+
+/// The names are also asset names, native renderer IDs and preference values.
+/// The arrow has no model or thumbnail.
+enum Vehicle {
+  arrow('Navigationspfeil'),
+  gt3rs('Porsche 911 GT3 RS'),
+  spider('Ferrari 458 Spider', 'Offenes Verdeck'),
+  lc70('Toyota Land Cruiser 70', 'Mit Schnorchel'),
+  g63('Mercedes-AMG G 63'),
+  s63('Mercedes-AMG S 63'),
+  bodo('BRABUS BODO'),
+  rs3('Audi RS 3'),
+  rs6('Audi RS 6'),
+  rs7('Audi RS 7');
+
+  const Vehicle(this.label, [this.detail]);
+  final String label;
+  final String? detail;
+}
+
+/// Own the stop once per Drive, independently of platform view recreation.
+/// Only the phone's foreground map can request the actual camera animation.
+class Garage {
+  Garage._(this._drive);
+  final Drive _drive;
+  Vehicle _vehicle = Vehicle.arrow;
+  bool _onRed = true, _hold = true;
+  Vehicle get vehicle => _vehicle;
+  bool get car => _vehicle != Vehicle.arrow;
+  bool get onRed => _onRed;
+  bool get hold => _hold;
+
+  bool _chosen = false, _redChosen = false, _holdChosen = false;
+
+  void _restore(SharedPreferences prefs) {
+    if (_chosen) {
+      prefs.setString('vehicle', _vehicle.name);
+    } else {
+      final id = prefs.get('vehicle');
+      _vehicle =
+          Vehicle.values.where((v) => v.name == id).firstOrNull ??
+          Vehicle.arrow;
+    }
+    if (_redChosen) {
+      prefs.setBool('vehicleAtRed', _onRed);
+    } else {
+      _onRed = prefs.get('vehicleAtRed') != false;
+    }
+    if (_holdChosen) {
+      prefs.setBool('vehicleHold', _hold);
+    } else {
+      _hold = prefs.get('vehicleHold') != false;
+    }
+  }
+
+  void select(Vehicle value) {
+    _chosen = true;
+    _vehicle = value;
+    _drive._prefs?.setString('vehicle', value.name);
+    _cancel();
+    _drive._emit();
+  }
+
+  void setOnRed(bool value) {
+    _redChosen = true;
+    _onRed = value;
+    _drive._prefs?.setBool('vehicleAtRed', value);
+    if (!value && _signal != null) _cancel();
+    _drive._emit();
+  }
+
+  void setHold(bool value) {
+    _holdChosen = true;
+    _hold = value;
+    _drive._prefs?.setBool('vehicleHold', value);
+    _drive._emit();
+  }
+
+  // Never infer a stationary car from a missing speed or lost GPS. The
+  // explicit Hamburg example is the only simulated exception.
+  bool get available =>
+      car &&
+      !_drive._disposed &&
+      _drive.visible &&
+      !_drive._googleGuidance &&
+      _drive.here != null &&
+      (_drive.demo || _drive.stoppedForComparison);
+
+  static const _duration = Duration(seconds: 10);
+  DateTime? _started, _waiting;
+  ({Lane lane, DateTime stop, DateTime red})? _signal;
+  DateTime? _consumedStop;
+  Timer? _timeout;
+  bool get focused => _started != null && available;
+
+  void _cancel() {
+    _timeout?.cancel();
+    _timeout = null;
+    _waiting = null;
+    _started = null;
+    _signal = null;
+  }
+
+  void dismiss() {
+    if (_started == null && _waiting == null) return;
+    if (_started != null && !_drive.demo) {
+      _consumedStop = _drive.approachState.stoppedSince ?? _consumedStop;
+    }
+    _cancel();
+    _drive._emit();
+  }
+
+  void show() {
+    if (!available) return;
+    _trip();
+    _drive._emit();
+  }
+
+  // Call with the new route/position already committed, before the next emit.
+  void _trip({bool firstFix = false}) {
+    _waiting = null;
+    if (!available) {
+      // The explicit Fahrtanzeige action can itself start GPS. Only its
+      // first reading may qualify, never a later stop along the way.
+      if (firstFix && car && _drive.visible && _drive._fix == null) {
+        _waiting = _drive.now;
+      }
+      return;
+    }
+    _signal = null;
+    _started = _drive.now;
+  }
+
+  void _sync() {
+    if (_waiting case final requested?) {
+      final elapsed = _drive.now.difference(requested);
+      if (!_drive.tripActive ||
+          !_drive.visible ||
+          _drive._googleGuidance ||
+          elapsed.isNegative ||
+          elapsed >= const Duration(seconds: 8)) {
+        _cancel();
+      } else if (_drive._fix == null) {
+        return;
+      } else {
+        _trip();
+      }
+    }
+    if (!available) {
+      _cancel();
+      return;
+    }
+    final now = _drive.now;
+    final history = _drive.current;
+    if (_onRed && !_drive.demo) _checkLight(now, history);
+    final start = _started;
+    if (start == null) return;
+    final elapsed = now.difference(start);
+    final holding = _signal != null && _hold;
+    if (elapsed.isNegative || (!holding && elapsed >= _duration)) {
+      _cancel();
+      return;
+    }
+    // GPS may stop arriving with the map still visible. Enforce the same
+    // freshness deadline as Drive even between its one-second UI updates.
+    var remaining = holding ? null : _duration - elapsed;
+    void limit(DateTime until) {
+      final left = until.difference(now);
+      if (remaining == null || left < remaining!) remaining = left;
+    }
+
+    if (!_drive.demo && _drive._fix != null) {
+      limit(_drive._fix!.add(const Duration(milliseconds: 2201)));
+    }
+    if (_signal != null && history != null) {
+      limit(history.checked.add(const Duration(seconds: 6)));
+    }
+    _timeout?.cancel();
+    if (remaining != null) _timeout = Timer(remaining!, dismiss);
+  }
+
+  void _checkLight(DateTime now, History? history) {
+    final motion = _drive.approachState;
+    final lane = motion.lane;
+    final stop = motion.stoppedSince;
+    final fix = motion.fix;
+    final distance = motion.meters;
+    final signal = _signal;
+    if (motion.queued ||
+        lane == null ||
+        stop == null ||
+        fix == null ||
+        fix.isAfter(now) ||
+        fix.difference(stop) < const Duration(seconds: 2) ||
+        distance == null ||
+        !distance.isFinite ||
+        distance < 1 ||
+        distance > 60 ||
+        history == null ||
+        now.difference(history.checked) >= const Duration(seconds: 6) ||
+        history.last.when.isAfter(history.checked)) {
+      if (signal != null) _cancel();
+      return;
+    }
+    if (signal != null) {
+      if (signal.lane != lane ||
+          signal.stop != stop ||
+          !_sameCycle(history.events, signal.red)) {
+        _cancel();
+      }
+      return;
+    }
+    if (history.last.phase != Phase.red || _consumedStop == stop) return;
+    _consumedStop = stop;
+    _started = now;
+    _signal = (lane: lane, stop: stop, red: history.last.when);
+  }
+
+  // Hold through the observed red → [red/amber] → green sequence only.
+  // Never keep a missing or contradictory phase alive using a forecast.
+  bool _sameCycle(List<SignalEvent> events, DateTime red) {
+    var i = events.length - 1;
+    if (events[i].phase == Phase.green) i--;
+    if (i >= 0 && events[i].phase == Phase.prepare) i--;
+    return i >= 0 && events[i].phase == Phase.red && events[i].when == red;
+  }
+}

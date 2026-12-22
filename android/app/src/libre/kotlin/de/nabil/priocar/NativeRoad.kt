@@ -79,6 +79,10 @@ class NativeRoad(
     private val viewport = Rect()
     private var latest: RoadFrame? = null
     private var driver: RoadPin? = null
+    private val phone = initialCamera == null
+    internal val avatar = RoadAvatar(host, events, ::snapshot, ::orbit, ::placeOverlays) { visible ->
+        car.visibility = if (visible && driver != null) View.VISIBLE else View.INVISIBLE
+    }
     private var pins = emptyList<RoadPin>()
     private val images = mutableSetOf<String>()
     private var start = RouteLine("approach")
@@ -115,7 +119,8 @@ class NativeRoad(
         }
         surface.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (!destroyed && (bottom-top != oldBottom-oldTop || right-left != oldRight-oldLeft)) {
-                camera?.let { position(it.copy(animate = false)) }
+                if (!avatar.active) camera?.let { position(it.copy(animate = false)) }
+                avatar.ready()
                 placeOverlays()
             }
         }
@@ -124,16 +129,19 @@ class NativeRoad(
             if (destroyed) return@getMapAsync
             map = road
             road.setMinZoomPreference(2.0)
+            road.setMaxPitchPreference(60.0)
             road.gesturesManager.standardGestureDetector.setIsLongpressEnabled(false)
             road.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     camera = null
+                    avatar.gesture()
                     events.gesture()
                 }
             }
             road.addOnCameraMoveListener { placeOverlays() }
             road.addOnCameraIdleListener { placeOverlays() }
             camera?.let { position(it) }
+            avatar.ready()
             loadStyle(road)
         }
     }
@@ -185,10 +193,12 @@ class NativeRoad(
     override fun render(frame: RoadFrame) {
         if (destroyed) return
         latest = frame
+        avatar.accept(frame, allowFocus = phone)
         frame.camera?.let {
             camera = it
-            position(it)
+            if (!avatar.active) position(it)
         }
+        avatar.ready()
         updateOverlays(frame)
         style?.let { paint(it,frame) }
     }
@@ -207,6 +217,25 @@ class NativeRoad(
         focus.offset(dx, dy)
         val p = road.projection.fromScreenLocation(focus)
         return RoadPoint(p.latitude, p.longitude)
+    }
+
+    private fun snapshot(): MapAim? {
+        if (!placed || destroyed) return null
+        val current = map?.cameraPosition ?: return null
+        val p = current.target ?: return null
+        val padding = current.padding
+        return MapAim(RoadPoint(p.latitude, p.longitude), current.zoom + 1,
+            current.bearing, current.tilt, padding?.getOrNull(1) ?: 0.0, padding?.getOrNull(3) ?: 0.0)
+    }
+
+    private fun orbit(aim: MapAim) {
+        val road = map ?: return
+        val position = CameraPosition.Builder()
+            .target(LatLng(aim.point.lat, aim.point.lon))
+            .zoom(aim.zoom - 1).bearing(aim.bearing).tilt(aim.tilt)
+            .padding(0.0, aim.top, 0.0, aim.bottom).build()
+        road.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+        placeOverlays()
     }
 
     private fun position(command: RoadCamera) {
@@ -258,7 +287,7 @@ class NativeRoad(
             car.setImageBitmap(icons.get(vehicle.icon))
         }
         driver = vehicle
-        car.visibility = if (vehicle == null) View.INVISIBLE else View.VISIBLE
+        car.visibility = if (vehicle == null || avatar.hasPixels) View.INVISIBLE else View.VISIBLE
         placeOverlays()
     }
 
@@ -266,25 +295,37 @@ class NativeRoad(
     // follows the camera target, the signal stays at the stop line.
     private fun placeOverlays() {
         val road = map ?: return
-        light.pin?.point?.let {
-            light.place(road.projection.toScreenLocation(LatLng(it.lat, it.lon)))
+        val lamp = light.pin
+        val lampPoint = if (avatar.docked) null else lamp?.point?.let {
+            road.projection.toScreenLocation(LatLng(it.lat, it.lon))
         }
+        if (avatar.light(lamp, lampPoint)) light.view.visibility = View.INVISIBLE
+        else lampPoint?.let(light::place)
         val pin = driver ?: return
         val current = road.cameraPosition
-        val point = if (camera?.target == pin.point) current.target else null
+        val point = if (!avatar.active && camera?.target == pin.point) current.target else null
         val pixel = road.projection.toScreenLocation(point ?: LatLng(pin.point.lat,pin.point.lon))
+        avatar.place(pixel, current.bearing, current.tilt, night)
         car.x = pixel.x - car.drawable.intrinsicWidth / 2f
         car.y = pixel.y - car.drawable.intrinsicHeight / 2f
         car.rotation = (pin.rotation - current.bearing).toFloat()
     }
 
     override fun start() = surface.onStart()
-    override fun resume() = surface.onResume()
-    override fun pause() = surface.onPause()
+    override fun resume() {
+        surface.onResume()
+        avatar.resume()
+        placeOverlays()
+    }
+    override fun pause() {
+        avatar.pause()
+        surface.onPause()
+    }
     override fun stop() = surface.onStop()
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        avatar.dispose()
         map = null
         style = null
         surface.onDestroy()

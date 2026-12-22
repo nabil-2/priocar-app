@@ -98,7 +98,7 @@ internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
             override val size = points.size - head
             override fun get(index: Int) = if (index == 0) here else points[head + index]
         }
-        return RoadFrame(camera, pins, remaining) to guidance()
+        return road.copy(camera = camera, pins = pins, route = remaining, focus = false) to guidance()
     }
 
     private fun guidance(): Map<*, *> {

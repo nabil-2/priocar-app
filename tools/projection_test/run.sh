@@ -39,5 +39,5 @@ fi
 device shell pm path de.nabil.priocar | grep '^package:'
 device install -t "$out/runner.apk"
 trap 'device uninstall local.priocar.projectiontest >/dev/null' EXIT
-device shell am instrument -w local.priocar.projectiontest/.ProjectionCheck > "$out/status.log"
+device shell am instrument -w -e vehicle "${PRIOCAR_TEST_VEHICLE:-0}" local.priocar.projectiontest/.ProjectionCheck > "$out/status.log"
 python3 "$here/artwork.py" "$out/status.log"

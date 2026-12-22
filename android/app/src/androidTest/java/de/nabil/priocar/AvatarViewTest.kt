@@ -1,0 +1,194 @@
+package de.nabil.priocar
+
+import android.app.Presentation
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.media.Image
+import android.media.ImageReader
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+
+/** Runs the packaged meshes, shaders, EGL worker and Android compositor.
+ * A private display avoids driving the phone UI or opening a map/network. */
+@RunWith(AndroidJUnit4::class)
+class AvatarViewTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext
+    private val ids = listOf("gt3rs", "spider", "lc70", "g63", "s63", "bodo", "rs3", "rs6", "rs7")
+
+    @Test fun allNinePackagedMeshesHaveSensibleDimensionsAndTriangleCounts() {
+        assertEquals(ids.toSet(), AvatarMesh.models)
+        for (id in ids) {
+            val mesh = AvatarMesh.load(app.assets, id)
+            val stride = AvatarMesh.STRIDE
+            val bytes = mesh.bytes.limit()
+            assertEquals(id, 0, bytes % (stride * 3))
+            val triangles = bytes / (stride * 3)
+            assertTrue(id + " triangles=" + triangles, triangles in 5000..120000)
+            assertTrue(id, mesh.widthRadius in .65f..1.6f)
+            assertTrue(id, mesh.midHeight in .35f..1.4f)
+            assertTrue(id, mesh.lengthRadius in 1.5f..3.5f)
+            assertTrue(id, mesh.lengthRadius > mesh.widthRadius)
+            // Sample positions and normals from the actual interleaved buffer.
+            for (offset in 0 until bytes step (97 * stride)) {
+                for (field in 0..5) {
+                    assertTrue(id, mesh.bytes.getFloat(offset + field * 4).isFinite())
+                }
+            }
+        }
+    }
+
+    /** Sample strictly *inside* the 192 px texture quad. A black opaque
+     * background cannot pass, even if the body and its shadow draw correctly. */
+    private class Frame(image: Image) {
+        private val colors = IntArray(84 * 84)
+        private var backdrop = 0
+        private var highlights = 0
+        private var blue = 0
+
+        init {
+            val plane = image.planes.first()
+            val buffer = plane.buffer
+            var i = 0
+            for (y in 44 until 212 step 2) {
+                val row = buffer.position() + y * plane.rowStride
+                for (x in 44 until 212 step 2) {
+                    val p = row + x * plane.pixelStride
+                    val r = buffer.get(p).toInt() and 255
+                    val g = buffer.get(p + 1).toInt() and 255
+                    val b = buffer.get(p + 2).toInt() and 255
+                    colors[i++] = Color.rgb(r, g, b)
+                    if (r > 215 && b > 215 && g < 40) {
+                        backdrop++
+                    } else {
+                        if (r + g + b > 210) highlights++
+                        if (b > 170 && b - r > 100 && g > 40) blue++
+                    }
+                }
+            }
+        }
+
+        val arrow get() = backdrop > colors.size - 600 && blue > 20
+        val model get() = backdrop in 900..(colors.size - 700) && highlights > 120
+
+        fun differsFrom(other: Frame): Boolean {
+            var changed = 0
+            for (i in colors.indices) {
+                val a = colors[i]
+                val b = other.colors[i]
+                val delta = abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) +
+                    abs(Color.blue(a) - Color.blue(b))
+                if (delta > 60 && ++changed > 100) return true
+            }
+            return false
+        }
+
+        override fun toString() = "background=" + backdrop + " highlights=" + highlights + " blue=" + blue
+    }
+
+    private fun awaitFrame(reader: ImageReader, label: String, matches: (Frame) -> Boolean): Frame {
+        val deadline = SystemClock.elapsedRealtime() + 8000
+        var last: Frame? = null
+        while (SystemClock.elapsedRealtime() < deadline) {
+            reader.acquireLatestImage()?.use { image ->
+                val frame = Frame(image)
+                if (matches(frame)) return frame
+                last = frame
+            }
+            SystemClock.sleep(24)
+        }
+        throw AssertionError(label + " missing. Last frame " + last)
+    }
+
+    @Test fun workerDrawsTransparentCarsChangesViewAndRestoresTheArrow() {
+        val displays = checkNotNull(app.getSystemService(DisplayManager::class.java))
+        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
+        val ready = AtomicBoolean()
+        ImageReader.newInstance(256, 256, PixelFormat.RGBA_8888, 3).use { reader ->
+            val display = checkNotNull(displays.createVirtualDisplay(
+                "PrioCar vehicle test", 256, 256, 160, reader.surface, flags
+            ))
+            var window: Presentation? = null
+            var view: AvatarView? = null
+            try {
+                instrumentation.runOnMainSync {
+                    val presentation = Presentation(app, display.display)
+                    window = presentation
+                    presentation.window?.requestFeature(Window.FEATURE_NO_TITLE)
+                    presentation.window?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                    val content = FrameLayout(presentation.context)
+                    content.setBackgroundColor(Color.MAGENTA)
+                    val fallback = ImageView(content.context)
+                    fallback.setImageBitmap(RoadIcons(content.context).get("car"))
+                    content.addView(fallback, FrameLayout.LayoutParams(48, 48, Gravity.CENTER))
+                    val avatar = AvatarView(content.context)
+                    view = avatar
+                    avatar.onReady = { visible ->
+                        fallback.visibility = if (visible) View.INVISIBLE else View.VISIBLE
+                        ready.set(visible)
+                    }
+                    content.addView(avatar, FrameLayout.LayoutParams(-1, -1))
+                    presentation.setContentView(content)
+                    presentation.show()
+                }
+                val avatar = checkNotNull(view)
+                var previous = awaitFrame(reader, "initial fallback") { !ready.get() && it.arrow }
+                fun pose(id: String, yaw: Float, night: Boolean = false, restart: Boolean = false) {
+                    instrumentation.runOnMainSync {
+                        if (restart) avatar.hide()
+                        avatar.pose(id, 128f, 128f, 192f, yaw, 56f, night)
+                    }
+                    previous = awaitFrame(reader, id + " yaw=" + yaw) {
+                        ready.get() && it.model && it.differsFrom(previous)
+                    }
+                }
+
+                pose(ids.first(), 0f)
+                pose(ids.first(), 180f)
+                // A fast A → B → A can overwrite the pending B. The last A
+                // still needs to take over from the fallback arrow.
+                instrumentation.runOnMainSync {
+                    avatar.pose("rs3", 128f, 128f, 192f, 90f, 56f, false)
+                    avatar.pose(ids.first(), 128f, 128f, 192f, 42f, 56f, false)
+                }
+                previous = awaitFrame(reader, "rapid re-selection") {
+                    ready.get() && it.model && it.differsFrom(previous)
+                }
+                for (i in 1 until ids.size) {
+                    pose(ids[i], if (i % 2 == 0) 37f else -37f, night = i % 2 != 0)
+                }
+                // Queue a new pose before the prior EGL worker has closed.
+                pose("lc70", 90f, restart = true)
+                instrumentation.runOnMainSync { avatar.hide() }
+                previous = awaitFrame(reader, "hidden") { !ready.get() && it.arrow }
+                pose("rs6", -90f)
+                instrumentation.runOnMainSync { avatar.pose("arrow", 128f, 128f, 192f, 0f, 0f, false) }
+                awaitFrame(reader, "arrow") { !ready.get() && it.arrow }
+            } finally {
+                try {
+                    instrumentation.runOnMainSync {
+                        view?.dispose()
+                        window?.dismiss()
+                    }
+                } finally {
+                    display.release()
+                }
+            }
+        }
+    }
+}

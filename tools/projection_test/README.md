@@ -10,6 +10,8 @@ Zwei Tests prüfen unterschiedliche Teile der Anzeige. Die Karte und die Vorlage
 
 Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei Tag und Nacht einschließlich der PrioCar-Hinweise. Der Test sucht im Verlauf der Beispielroute nach der roten Zielmarke und der hervorgehobenen Kamera. Er prüft ebenfalls das Löschen der Daten und die Freigabe der virtuellen Displays. Die Bilddateien zeigen die Kartenfläche ohne die vom Host gesetzten Schaltflächen oder Navigationsansagen.
 
+Mit `PRIOCAR_TEST_VEHICLE=1 tools/projection_test/run.sh` wählt dieselbe Szene den offenen 458 Spider. Der Test prüft zusätzlich die rote Karosserie an der erwarteten Position im unteren Kartenbereich bei beiden Bildschirmgrößen. Standardmäßig bleibt der Navigationspfeil ausgewählt.
+
 ## AndroidX-Testhost
 
 [CarHostTest](../../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java) verwendet TestCarContext, SessionController und einen simulierten Host. In einem separaten, leeren Android-Emulator die Debug-Version verwenden. Der Test startet zuerst die Autoverbindung, prüft die Vorlagen für Navigation und Suche und stellt nach dem Trennen erneut eine Verbindung her.

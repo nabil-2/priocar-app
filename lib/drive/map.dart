@@ -305,10 +305,18 @@ class _RoadMapState extends State<RoadMap> {
   bool _failed = false;
   int _revision = 0;
   bool? _night;
+  double _status = 0;
+  double get _top => widget.toolbar == null ? 0 : _status + 72;
+  double get _bottom => d.googleMap ? 44 : 14;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final status = MediaQuery.paddingOf(context).top;
+    if (_status != status) {
+      _status = status;
+      if (scene.focused) _send();
+    }
     final night = context.night;
     if (_night == night) return;
     _night = night;
@@ -340,7 +348,11 @@ class _RoadMapState extends State<RoadMap> {
       d.addListener(_send);
       scene.reset();
     }
-    if (widget.pending != oldWidget.pending || d != oldWidget.drive) _send();
+    if (widget.pending != oldWidget.pending ||
+        (widget.toolbar == null) != (oldWidget.toolbar == null) ||
+        d != oldWidget.drive) {
+      _send();
+    }
   }
 
   void _detach() {
@@ -375,8 +387,16 @@ class _RoadMapState extends State<RoadMap> {
       if (!mounted || map != _map) return;
       switch (call.method) {
         case 'gesture':
-          if (scene.follow) setState(scene.explore);
+          if (scene.focused) {
+            d.garage.dismiss();
+          } else if (scene.follow) {
+            setState(scene.explore);
+          }
         case 'choose':
+          if (scene.focused) {
+            d.garage.dismiss();
+            return;
+          }
           final List point = call.arguments;
           widget.choose(Place('Kartenpunkt', LatLng(point[0], point[1])));
         case 'failed':
@@ -402,8 +422,16 @@ class _RoadMapState extends State<RoadMap> {
 
   Future<void> _send() async {
     final map = _map;
-    if (map == null || !mounted || !d.visible) return;
-    final change = scene.frame(d, widget.pending);
+    if (map == null || !mounted) return;
+    final change = d.visible
+        ? scene.frame(
+            d,
+            widget.pending,
+            phone: true,
+            focusTop: _top,
+            focusBottom: _bottom,
+          )
+        : scene.suspend();
     if (change == null) return;
     try {
       await map.invokeMethod<void>('render', change);
@@ -415,8 +443,18 @@ class _RoadMapState extends State<RoadMap> {
   }
 
   void _center({bool toggle = false}) {
+    d.garage.dismiss();
     setState(() => scene.recenter(toggle: toggle));
     _send();
+  }
+
+  void _focus() {
+    if (scene.focused) {
+      d.garage.dismiss();
+    } else if (d.garage.available && widget.pending == null) {
+      setState(scene.recenter);
+      d.garage.show();
+    }
   }
 
   Widget _mapSurface() => d.googleMap
@@ -437,8 +475,28 @@ class _RoadMapState extends State<RoadMap> {
           onPlatformViewCreated: _attach,
         );
 
-  Widget _mapControls(bool horizontal) {
+  Widget _mapControls(bool horizontal, bool vehicle) {
+    Widget separator() => horizontal
+        ? SizedBox(
+            height: 28,
+            child: VerticalDivider(width: 1, color: context.hairline),
+          )
+        : SizedBox(
+            width: 28,
+            child: Divider(height: 1, color: context.hairline),
+          );
     final buttons = [
+      if (vehicle) ...[
+        IconButton(
+          tooltip: scene.focused ? 'Zurück zur Karte' : 'Fahrzeug ansehen',
+          onPressed: _focus,
+          icon: Icon(
+            scene.focused ? Icons.close_rounded : Icons.threesixty_rounded,
+            color: context.accent,
+          ),
+        ),
+        separator(),
+      ],
       IconButton(
         tooltip: scene.northUp ? 'In Fahrtrichtung neigen' : 'Nordansicht',
         onPressed: () => _center(toggle: true),
@@ -454,13 +512,7 @@ class _RoadMapState extends State<RoadMap> {
           ).clamp(maxScaleFactor: 1.25),
         ),
       ),
-      if (horizontal)
-        SizedBox(
-          height: 28,
-          child: VerticalDivider(width: 1, color: context.hairline),
-        )
-      else
-        SizedBox(width: 28, child: Divider(height: 1, color: context.hairline)),
+      separator(),
       IconButton(
         tooltip: 'Zentrieren',
         onPressed: _center,
@@ -511,17 +563,26 @@ class _RoadMapState extends State<RoadMap> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final status = MediaQuery.paddingOf(context).top;
+      final status = _status;
       final floating = widget.toolbar != null;
-      final top = floating ? status + 72 : 0.0;
-      final bottom = d.googleMap ? 44.0 : 14.0;
+      final top = _top;
+      final bottom = _bottom;
       final space = bounds.maxHeight - top - bottom;
-      final short = space < 110;
-      final speedFits = space >= 60 && (!short || bounds.maxWidth >= 206);
+      final vehicle =
+          widget.pending == null &&
+          d.garage.available &&
+          (space >= 158 || bounds.maxWidth >= 166);
+      // The focused renderer places its enlarged signal at the upper right.
+      // Reserve room for it without moving the controls on entry or exit.
+      final short = space < (vehicle && bounds.maxWidth >= 166 ? 258 : 110);
+      final speedFits =
+          space >= 60 && (!short || bounds.maxWidth >= (vehicle ? 255 : 206));
       // Keep the controls fixed throughout the fade. On small maps put the
       // credits above the speed/centering controls when there is room.
       final left = speedFits ? 80.0 : 6.0;
-      final right = space >= 48 ? (short ? 117.0 : 68.0) : 6.0;
+      final right = space >= 48
+          ? (short ? (vehicle ? 166.0 : 117.0) : 68.0)
+          : 6.0;
       final above = bounds.maxWidth - left - right < 180 && space >= 82;
       return Stack(
         fit: StackFit.expand,
@@ -596,7 +657,11 @@ class _RoadMapState extends State<RoadMap> {
               child: Center(child: _failureActions()),
             )
           else if (space >= 48) ...[
-            Positioned(right: 14, bottom: bottom, child: _mapControls(short)),
+            Positioned(
+              right: 14,
+              bottom: bottom,
+              child: _mapControls(short, vehicle),
+            ),
             if (speedFits && d.located)
               Positioned(
                 left: 14,

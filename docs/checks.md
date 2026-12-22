@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.14.0
+
+* Alle 377 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die [Tests der Fahrzeugauswahl](../test/garage_test.dart) prüfen unter anderem das Speichern, den Stillstand bei Rot, die Rückkehr zur Fahrt und das Verhalten bei ausbleibenden Positions- oder Signalupdates. Ein Test prüft die Rückkehr zur Handykarte nach einem GPS-Ausfall im Hintergrund.
+* Im Android-16-Emulator bestanden zwölf Tests für Fahrzeugdarstellung, Kamerabewegungen, Kartensymbole und Ampeln. [AvatarViewTest](../android/app/src/androidTest/java/de/nabil/priocar/AvatarViewTest.kt) zeichnet alle neun Fahrzeuge mit OpenGL und prüft den transparenten Hintergrund und den schnellen Wechsel zurück zum zuvor ausgewählten Modell. [RoadAvatarTest](../android/app/src/androidTest/java/de/nabil/priocar/RoadAvatarTest.kt) prüft die Kamerasteuerung.
+* Die [Handyaufnahmen](vehicles.md) zeigen die Fahrzeugauswahl und das Hamburg-Beispiel. Die beiden [Demofilme](../tools/garage/) zeigen den 458 Spider bei Tag und den 911 GT3 RS bei Nacht. Für die Filme wurden der Standort und der Ampelwechsel vorgegeben.
+* Die signierte APK (Build `21400`) ließ sich über 2.13.0 installieren. Dasselbe Signaturzertifikat und die Signaturverfahren v2 und v3 wurden für beide APKs bestätigt. In der installierten 2.14.0 öffnete sich die Nahansicht im Hamburg-Beispiel und auf Tastendruck. Ein Tipp auf die Karte beendete die Ansicht. Der 458 Spider blieb nach einem Neustart ausgewählt. Die Softwaregrafik des Emulators reagierte zum Teil mit sichtbarer Verzögerung. Die tatsächliche Bildrate auf dem Handy wurde nicht gemessen.
+* Der [Projektionstest](../tools/projection_test/) der signierten App bestand mit dem Navigationspfeil und dem 458 Spider bei 800 × 480 und 1.280 × 720 Pixeln. Ein Test im Fahrzeug und eine aktive Google-Routenführung mit Schlüssel standen nicht zur Verfügung.
+
 ## Version 2.13.0
 
 * Alle 359 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Beim [Routenvergleich](../test/alternatives_test.dart) prüft ein Test die Lage der Fahnenspitze am oberen Ende einer nach Norden führenden Route.

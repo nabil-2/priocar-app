@@ -40,11 +40,13 @@ public final class ProjectionCheck extends Instrumentation {
     private Context app;
     private DisplayManager displays;
     private Object projection;
+    private boolean vehicle;
     private Class<?> container, renderer;
     private Method update;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        vehicle = args != null && "1".equals(args.getString("vehicle"));
         start();
     }
 
@@ -124,6 +126,12 @@ public final class ProjectionCheck extends Instrumentation {
             pin("car", here, "car", 5, 104));
         List<Object> path = Arrays.asList(here, light, warning,
             point(53.54698, 9.99102), goal);
+        if (vehicle) {
+            // A projected map may receive a car but never a phone orbit.
+            return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class,
+                String.class, boolean.class, float.class, float.class)
+                .newInstance(camera, pins, path, "spider", false, 0f, 0f);
+        }
         return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class)
             .newInstance(camera, pins, path);
     }
@@ -171,7 +179,7 @@ public final class ProjectionCheck extends Instrumentation {
     }
 
     private static final class Counts {
-        int badge, signal, route, goal, camera, waiting;
+        int badge, signal, route, goal, camera, waiting, body;
         Counts(Bitmap frame, boolean night) {
             int width = frame.getWidth(), height = frame.getHeight();
             int[] row = new int[width];
@@ -188,6 +196,10 @@ public final class ProjectionCheck extends Instrumentation {
                         if (y < height / 4 && near(color, 0xee304a)) goal++;
                         if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
                     }
+                    if (Math.abs(x - width / 2) < width / 20 && y > height * .60 && y < height * .77) {
+                        int r = (color >> 16) & 255;
+                        if (r > 110 && r > 1.65 * ((color >> 8) & 255) && r > 1.45 * (color & 255)) body++;
+                    }
                     if (x < width / 2 || y > height / 2) continue;
                     if (near(color, 0x102331)) badge++;
                     if (near(color, night ? 0x5aecb2 : 0xff7772)) signal++;
@@ -198,7 +210,7 @@ public final class ProjectionCheck extends Instrumentation {
         boolean cleared(int area) { return badge < 20 && route < 5 && goal == 0 && camera == 0 && waiting > area / 6; }
         @Override public String toString() {
             return "badge=" + badge + " signal=" + signal + " route=" + route
-                + " goal=" + goal + " camera=" + camera + " waiting=" + waiting;
+                + " goal=" + goal + " camera=" + camera + " body=" + body + " waiting=" + waiting;
         }
     }
 
@@ -218,7 +230,7 @@ public final class ProjectionCheck extends Instrumentation {
                 if (image != null) {
                     Bitmap current = copy(image);
                     last = new Counts(current, night);
-                    if (clear ? last.cleared(current.getWidth() * current.getHeight()) : last.live()) {
+                    if (clear ? last.cleared(current.getWidth() * current.getHeight()) : last.live() && (!vehicle || last.body >= 14)) {
                         if (candidate != null) candidate.recycle();
                         candidate = current;
                     } else current.recycle();

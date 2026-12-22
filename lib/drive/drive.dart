@@ -26,6 +26,7 @@ import 'route.dart';
 import 'route_eta.dart';
 import 'signals.dart';
 
+part 'garage.dart';
 part 'projection.dart';
 
 const hamburg = LatLng(53.5475256, 9.9873799);
@@ -89,6 +90,7 @@ class Drive extends ChangeNotifier {
 
   final RouteService services;
   final PlaceLibrary places;
+  late final Garage garage = Garage._(this);
   late final TripReports reports;
 
   void _reportFix() {
@@ -101,6 +103,7 @@ class Drive extends ChangeNotifier {
     final motion = approachState;
     final arrival = kmh <= cap ? motion.arrival : null;
     final phone = visible && approach != null && current != null;
+    final previous = reports.current;
     reports.observe(
       at,
       approach: approach,
@@ -119,6 +122,9 @@ class Drive extends ChangeNotifier {
           ? null
           : at.add(Duration(milliseconds: (arrival.seconds * 1000).round())),
     );
+    if (previous != null && previous.arrived && garage.available) {
+      garage.show();
+    }
   }
 
   bool _sdkTrip = false;
@@ -245,6 +251,7 @@ class Drive extends ChangeNotifier {
   void setGoogleGuidance(bool active) {
     if (_disposed || _googleGuidance == active) return;
     _googleGuidance = active;
+    if (active) garage.dismiss();
     if (!active) sdkEnded();
     if (!active && _guidance != null) guidancePath(null);
     _projection.refresh();
@@ -464,6 +471,7 @@ class Drive extends ChangeNotifier {
 
   void _emit() {
     if (_disposed) return;
+    garage._sync();
     _chime.update(
       enabled: greenChime && _active && !demo && live,
       motion: greenChime ? approachState : const ApproachState(),
@@ -503,6 +511,7 @@ class Drive extends ChangeNotifier {
     try {
       _prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
+      garage._restore(_prefs!);
       // The settings screen can already be visible during cold startup.
       // A late preference read must never undo a fresh opt-out.
       if (_sourceChosen) {
@@ -764,6 +773,7 @@ class Drive extends ChangeNotifier {
         (_) => unawaited(_publish()),
       );
       unawaited(_publish());
+      if (route == null) garage._trip(firstFix: true);
       _emit();
       if (_gps == null) unawaited(startGps());
       return true;
@@ -780,7 +790,10 @@ class Drive extends ChangeNotifier {
     _panelTimer?.cancel();
     _panelTimer = null;
     if (!native) unawaited(_stopNativeTrip());
-    if (!_disposed && route == null && !_sdkTrip) reports.finish(now);
+    if (!_disposed && route == null && !_sdkTrip) {
+      reports.finish(now);
+      garage._trip();
+    }
     if (!_visible) active(false);
     _emit();
   }
@@ -807,9 +820,14 @@ class Drive extends ChangeNotifier {
   }
 
   void active(bool active) {
+    final resuming = active && !_visible && _active;
     _visible = active;
+    if (!active) garage.dismiss();
     if (!active) _wave.reset();
     _syncActivity(retry: active);
+    // A background trip can lose GPS while the phone map is suspended.
+    // Send the latest pins on resume even if the next fix never arrives.
+    if (resuming) _emit();
   }
 
   /// Unlike a pause, removing the Activity stops Geolocator's native location
@@ -863,6 +881,7 @@ class Drive extends ChangeNotifier {
     heading = 104.28;
     accuracy = 3;
     kmh = 30;
+    garage._trip();
     _match();
   }
 
@@ -1277,6 +1296,9 @@ class Drive extends ChangeNotifier {
         reroute: previous != null && PlaceLibrary.same(previous, goal),
       );
       _routeId++;
+      if (previous == null || !PlaceLibrary.same(previous, goal)) {
+        garage._trip();
+      }
       _match();
       if (countStart &&
           (previous == null || !PlaceLibrary.same(previous, goal))) {
@@ -1305,7 +1327,13 @@ class Drive extends ChangeNotifier {
   }
 
   void stopRoute() {
-    if (!_disposed && route != null) reports.finish(now);
+    if (!_disposed && route != null) {
+      if (!(reports.last?.arrived == true &&
+          identical(reports.last?.route, route))) {
+        garage._trip();
+      }
+      reports.finish(now);
+    }
     _cancelRequest();
     destination = null;
     progress = null;
@@ -1317,6 +1345,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    garage._cancel();
     _wave.reset();
     _projection.dispose();
     _device.setMethodCallHandler(null);

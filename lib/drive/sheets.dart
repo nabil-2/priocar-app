@@ -12,6 +12,7 @@ import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
+import 'garage_page.dart';
 import 'map.dart' show RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
@@ -431,6 +432,12 @@ class SettingsPage extends StatelessWidget {
                   'Kurzbefehle',
                   (_) => _CommuteSettings(d),
                   settings: CommuteLauncher.passiveSetup,
+                ),
+                _SettingsLink(
+                  Icons.directions_car_outlined,
+                  'Fahrzeug',
+                  (_) => GaragePage(d),
+                  detail: d.garage.vehicle.label,
                 ),
                 _SettingsLink(
                   Icons.file_download_outlined,

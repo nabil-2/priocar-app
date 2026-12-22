@@ -1,4 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.13.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.14.0
+
+Ab 2.14.0 erscheint dein [ausgewähltes Fahrzeug](vehicles.md) auch auf der Karte von PrioCar Navi. Die Nahansicht öffnet sich ausschließlich auf dem Handy. Die folgenden Kartenaufnahmen zeigen den standardmäßigen blauen Pfeil.
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 

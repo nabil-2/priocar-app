@@ -28,6 +28,10 @@ class RoadScene {
   final _driver = DriveView();
   bool northUp = false, follow = true, _force = true;
   bool? _demo;
+  Vehicle? _avatar;
+  bool? _focus;
+  (double, double)? _insets;
+  bool get focused => _focus == true;
   Place? _pin;
   DriveRoute? _route;
   ({int length, LatLng? head})? _progress;
@@ -37,6 +41,9 @@ class RoadScene {
   void reset() {
     _driver.reset();
     _demo = null;
+    _avatar = null;
+    _focus = null;
+    _insets = null;
     _route = null;
     _progress = null;
     _view = null;
@@ -53,7 +60,19 @@ class RoadScene {
     _force = true;
   }
 
-  Map<String, Object>? frame(Drive d, Place? pending) {
+  Map<String, Object>? suspend() {
+    if (!focused) return null;
+    _focus = false;
+    return {'focus': false};
+  }
+
+  Map<String, Object>? frame(
+    Drive d,
+    Place? pending, {
+    bool phone = false,
+    double focusTop = 0,
+    double focusBottom = 0,
+  }) {
     final first = _demo == null;
     final changedMode = first || _demo != d.demo;
     if (changedMode || !d.located) _driver.reset();
@@ -65,6 +84,22 @@ class RoadScene {
       _force = true;
     }
     final row = <String, Object>{};
+    final avatar = d.garage.vehicle;
+    if (_avatar != avatar) {
+      _avatar = avatar;
+      row['avatar'] = avatar.name;
+    }
+    // AA uses a separate scene and never inherits an orbit from the phone.
+    final focus = phone && pending == null && follow && d.garage.focused;
+    if (focus && (_focus != true || _insets != (focusTop, focusBottom))) {
+      _insets = (focusTop, focusBottom);
+      row['focusTop'] = focusTop;
+      row['focusBottom'] = focusBottom;
+    }
+    if (_focus != focus) {
+      _focus = focus;
+      row['focus'] = focus;
+    }
     final progress = d.progress;
     final remaining = progress?.offRoute == false ? progress!.remaining : null;
     final pose = d.located && d.here != null
@@ -174,7 +209,13 @@ class RoadScene {
     final goal = pending ?? d.destination;
     if (goal != null) pin('goal', goal.point, 'goal', 4);
     if (pose != null) {
-      pin('car', pose.point, pose.oriented ? 'car' : 'dot', 5, pose.bearing);
+      pin(
+        'car',
+        pose.point,
+        pose.oriented || d.garage.car ? 'car' : 'dot',
+        5,
+        pose.bearing,
+      );
     }
     if (first ||
         pins.length != _pins.length ||
