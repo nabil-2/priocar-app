@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'drive.dart';
 import 'map.dart';
+import 'offline_page.dart';
 import 'route.dart';
 import 'sheets.dart';
 
@@ -298,6 +299,19 @@ class _DestinationPanelState extends State<DestinationPanel> {
                 ),
               ),
             ),
+            if (!collapsed)
+              IconButton(
+                tooltip: 'Offlinekarte für dieses Ziel',
+                onPressed: busy
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => OfflinePage(d, destination: goal),
+                        ),
+                      ),
+                icon: const Icon(Icons.file_download_outlined),
+              ),
             DestinationBookmark(d, goal),
             IconButton(
               onPressed: widget.onDismiss,
@@ -316,6 +330,8 @@ class _DestinationPanelState extends State<DestinationPanel> {
             Text(
               d.googleMap
                   ? 'Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
+                  : d.offlineMode
+                  ? 'Offline-Route im gespeicherten Gebiet.'
                   : 'Start und Ziel gehen an OSRM / FOSSGIS.',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),

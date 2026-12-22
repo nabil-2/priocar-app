@@ -13,6 +13,7 @@ import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
+import 'offline_access.dart';
 import 'forecast.dart';
 import 'google_messages.dart';
 import 'green_chime.dart';
@@ -35,7 +36,7 @@ class Drive extends ChangeNotifier {
   Drive({CameraFeed? feed, RouteService? services, PlaceLibrary? places})
     : places = places ?? PlaceLibrary(),
       _feed = feed ?? CameraFeed(),
-      services = services ?? RouteService() {
+      services = services ?? RouteService(offline: OfflineAccess()) {
     this.places.addListener(_emit);
     reports = TripReports(
       followUp: (stream) => hamburgHistory(_client, stream),
@@ -155,7 +156,12 @@ class Drive extends ChangeNotifier {
   String? googleIssue;
 
   // A local route and the Hamburg simulation always stay on the local map.
-  bool get googleMap => googleEnabled && !demo && destination == null;
+  bool offlineMode = false;
+  bool get googleMap =>
+      googleEnabled &&
+      !demo &&
+      destination == null &&
+      (!offlineMode || _googleGuidance);
   bool get useGoogleRoute => googleMap && !googleBusy;
 
   Future<void> protectKey(bool visible) async {
@@ -482,6 +488,15 @@ class Drive extends ChangeNotifier {
       _reportFix();
       _emit();
     });
+    final local = services.offline;
+    if (local is OfflineAccess) {
+      local.watch((active) {
+        if (!_disposed && offlineMode != active) {
+          offlineMode = active;
+          _emit();
+        }
+      });
+    }
     unawaited(configureGoogle('status'));
     unawaited(_loadLights());
     try {
@@ -1349,6 +1364,8 @@ class Drive extends ChangeNotifier {
     _timer?.cancel();
     _stopGps();
     _status?.cancel();
+    final local = services.offline;
+    if (local is OfflineAccess) local.close();
     services.dispose();
     reports.dispose();
     places.dispose();

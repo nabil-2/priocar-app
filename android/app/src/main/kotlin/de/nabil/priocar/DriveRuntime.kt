@@ -39,11 +39,14 @@ internal class DriveRuntime private constructor(private val app: Context) {
             checkNotNull(delegate).create(context, viewId, args)
     }
 
+    private val offline = OfflineBridge(app, messenger)
+    private val picker = Factory()
     private val road = Factory()
     private val guidance = Factory()
     init {
         val registry = engine.platformViewsController.registry
         registry.registerViewFactory("priocar/road", road)
+        registry.registerViewFactory("priocar/offline-map", picker)
         registry.registerViewFactory("priocar/guidance", guidance)
         phone.setMethodCallHandler { call, result ->
             if (call.method == "ready") {
@@ -72,6 +75,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
 
     fun bindPhone(activity: MainActivity, access: NavigationAccess) {
         device.phone = activity
+        picker.delegate = OfflineMapFactory(activity, messenger)
         road.delegate = RoadFactory(activity, messenger, access)
         guidance.delegate = GuidanceFactory(activity, access, messenger)
         if (phoneReady) phone.invokeMethod("visible", true)
@@ -82,6 +86,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
         if (phoneReady) phone.invokeMethod("visible", false)
         device.phone = null
         road.delegate = null
+        picker.delegate = null
         guidance.delegate = null
         releaseIfIdle()
     }
@@ -150,6 +155,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
             if (!connected && device.phone == null && current === this) {
                 current = null
                 device.close()
+                offline.close()
                 car.setMethodCallHandler(null)
                 phone.setMethodCallHandler(null)
                 engine.destroy()

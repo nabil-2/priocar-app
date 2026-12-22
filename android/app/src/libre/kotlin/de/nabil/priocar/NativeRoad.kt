@@ -91,6 +91,7 @@ class NativeRoad(
 
     init {
         MapLibre.getInstance(context.applicationContext)
+        OfflineTiles.prepareMap(context.applicationContext)
         surface = MapView(context, MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true).compassEnabled(false).logoEnabled(false)
             .attributionEnabled(false).foregroundLoadColor(if (night) 0xff172332.toInt() else 0xffe6edf2.toInt())

@@ -160,7 +160,7 @@ class _Projection {
         .toList();
     if (remote.isEmpty) return local.map(_suggestion).toList();
 
-    // Keep room for at least two distinct Photon hits on explicit submit.
+    // Keep room for at least two distinct search hits on explicit submit.
     final hits = <Place>[];
     for (final p in remote) {
       if (!_validPlace(p) ||
@@ -174,7 +174,12 @@ class _Projection {
     final first = local.take(5 - hits.take(2).length);
     return [
       ...first.map(_suggestion),
-      ...hits.take(5 - first.length).map(_place),
+      for (final hit in hits.take(5 - first.length))
+        {
+          ..._place(hit),
+          if (hit.offline)
+            'source': hit.offlineDetail(_fresh ? drive.here : null),
+        },
     ];
   }
 

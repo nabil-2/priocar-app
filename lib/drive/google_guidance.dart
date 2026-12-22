@@ -189,7 +189,9 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
             label: const Text('Standardroute berechnen'),
           ),
           Text(
-            'Start und Ziel gehen an OSRM / FOSSGIS.',
+            widget.drive.offlineMode
+                ? 'Offline-Route im gespeicherten Gebiet.'
+                : 'Start und Ziel gehen an OSRM / FOSSGIS.',
             style: TextStyle(color: context.muted, fontSize: 12),
           ),
           TextButton(

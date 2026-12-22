@@ -18,6 +18,7 @@ import 'reports_page.dart';
 import 'routes_comparison.dart';
 import 'trip_page.dart';
 import 'route.dart';
+import 'offline_page.dart';
 
 export 'design.dart';
 
@@ -130,7 +131,7 @@ class _SearchState extends State<SearchPage> {
       if (!current()) return;
       results = found;
       if (results.isEmpty) {
-        notice = 'Keine Online-Treffer. Ort oder Straße ergänzen.';
+        notice = 'Keine Treffer. Ort oder Straße ergänzen.';
       }
     } on FormatException {
       if (current()) {
@@ -159,7 +160,7 @@ class _SearchState extends State<SearchPage> {
   Widget _disclosure() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _SearchPrivacy(),
+      _SearchPrivacy(widget.drive.offlineMode),
       TextButton(
         onPressed: () => openLink(copyrightUrl),
         child: const Text(credits),
@@ -240,6 +241,8 @@ class _SearchState extends State<SearchPage> {
                 decoration: InputDecoration(
                   labelText: largeText
                       ? 'Ziel'
+                      : widget.drive.offlineMode
+                      ? 'Offline · Ort oder Straße'
                       : assigning
                       ? 'Adresse, Koordinaten oder Maps-Link'
                       : 'Adresse, Ort oder Maps-Link',
@@ -437,6 +440,11 @@ class SettingsPage extends StatelessWidget {
                   'Kurzbefehle',
                   (_) => _CommuteSettings(d),
                   settings: CommuteLauncher.passiveSetup,
+                ),
+                _SettingsLink(
+                  Icons.file_download_outlined,
+                  'Offlinekarten',
+                  (_) => OfflinePage(d),
                 ),
               ],
             ),
@@ -695,7 +703,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Für Standardrouten und das Hamburg-Beispiel erhält OSRM bei FOSSGIS Start und Ziel. Photon erhält die Suche und gegebenenfalls die Umgebung. Hamburg erhält die ID der angefragten Ampel.',
+            'Online erhält OSRM bei FOSSGIS Start und Ziel. Photon erhält die Suche und ggf. die Umgebung. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
           ),
           const SizedBox(height: 12),
           const Text(
@@ -728,6 +736,10 @@ class _DataSources extends StatelessWidget {
           const _Link(
             'Routing mit OSRM · FOSSGIS',
             'https://routing.openstreetmap.de/about.html',
+          ),
+          const _Link(
+            'Offline-Routing · BRouter · MIT-Lizenz',
+            'https://github.com/abrensch/brouter/blob/ddceb13809a78ed8e0305f6ccf7b9dfa9bef2b68/LICENSE',
           ),
           const _Link(
             'Ortssuche mit Photon · komoot',

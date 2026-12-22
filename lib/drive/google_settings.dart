@@ -146,7 +146,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Google übernimmt Karte und Navigation. Die Ortssuche bleibt bei Photon.',
+                'Google übernimmt Karte und Navigation. PrioCar sucht online mit Photon und offline in gespeicherten Karten.',
               ),
               if (d.googleBusy)
                 const Padding(
@@ -274,7 +274,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
               ],
               const SizedBox(height: 12),
               Text(
-                'Ohne eigenen Schlüssel nutzbar sind Standardkarte mit OSRM, Hamburg-Beispiel und separate Maps-App.',
+                'Ohne eigenen Schlüssel nutzbar sind Standardnavigation, Hamburg-Beispiel und separate Maps-App.',
                 style: TextStyle(color: context.muted),
               ),
               const SizedBox(height: 12),

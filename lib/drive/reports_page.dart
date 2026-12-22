@@ -185,7 +185,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       else ...[
                         if (last.baseline case final seconds?)
                           _Comparison(
-                            'OSRM bei Abfahrt',
+                            'Schätzung bei Abfahrt',
                             seconds,
                             last.elapsed,
                           ),
@@ -281,7 +281,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   _Block([
                     const _Note(
-                      'Bis zu 240 Standardfahrten für höchstens 180 Tage. Gespeichert werden Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, OSRM-Schätzung und Status der Ampelhinweise.',
+                      'Bis zu 240 Standardfahrten für höchstens 180 Tage. Gespeichert werden Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, geschätzte Fahrtdauer und Status der Ampelhinweise.',
                     ),
                     if (reports.comparisons) ...[
                       const Text('Verkehr bei Abfahrt', style: _heading),

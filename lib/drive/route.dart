@@ -8,9 +8,29 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 class Place {
-  const Place(this.name, this.point, {this.originalName, this.addressPoint});
+  const Place(
+    this.name,
+    this.point, {
+    this.originalName,
+    this.addressPoint,
+    this.offline = false,
+  });
+  final bool offline;
   final String name;
   final LatLng point;
+
+  /// Only for offline result rows. Keep this out of saved names and routing.
+  String offlineDetail(LatLng? origin) {
+    if (origin == null || !_valid(origin)) {
+      return '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+    }
+    const distance = DistanceHaversine(roundResult: false);
+    final m = distance(origin, point);
+    final value = m < 1000
+        ? '${m.round()} m'
+        : '${(m / 1000).toStringAsFixed(1).replaceFirst('.', ',')} km';
+    return '$value Luftlinie';
+  }
 
   /// An optional local nickname is for display. Pass the original title to
   /// navigation providers, even if the bookmark is deleted during preview.
@@ -58,8 +78,22 @@ class _Pacer {
   });
 }
 
+enum LocalPolicy { none, fallback, local }
+
+class _UseLocal implements Exception {
+  const _UseLocal();
+}
+
+abstract interface class LocalDirections {
+  Future<LocalPolicy> policy();
+  Future<List<Place>> search(String query, LatLng? near);
+  Future<Map<String, dynamic>> route(LatLng here, LatLng destination);
+}
+
 class RouteService {
-  RouteService({http.Client? client}) : _client = client ?? http.Client();
+  final LocalDirections? offline;
+  RouteService({http.Client? client, this.offline})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
   static final _geocoding = _Pacer();
@@ -74,9 +108,60 @@ class RouteService {
     'Accept-Language': 'de',
   };
 
-  Future<Map<String, dynamic>> _get(Uri uri, _Pacer pacer) async {
-    await pacer.wait();
+  static const _fallbackDelay = Duration(seconds: 6);
+
+  void _checkOpen() {
     if (_closed) throw StateError('RouteService disposed');
+  }
+
+  /// Resolve policy before consulting the online cache. Decode the remote
+  /// result here too, so unusable geometry also triggers an offline attempt.
+  Future<T> _resolve<T>(
+    Future<T> Function(Stopwatch? budget) online,
+    Future<T> Function(LocalDirections store) local, {
+    bool Function(T)? usable,
+  }) async {
+    final store = offline;
+    if (store == null) return online(null);
+    final policy = await store.policy();
+    _checkOpen();
+    if (policy != LocalPolicy.local) {
+      final fallback = policy == LocalPolicy.fallback;
+      try {
+        if (!fallback) return await online(null);
+        final data = await online(Stopwatch()..start()).timeout(_fallbackDelay);
+        if (usable == null || usable(data)) return data;
+      } on _UseLocal {
+        // The user switched to local mode while waiting for the rate limit.
+      } on RouteException {
+        if (!fallback) rethrow;
+      } on TimeoutException {
+        if (!fallback) rethrow;
+      }
+    }
+    _checkOpen();
+    final data = await local(store);
+    _checkOpen();
+    return data;
+  }
+
+  Future<Map<String, dynamic>> _get(
+    Uri uri,
+    _Pacer pacer,
+    Stopwatch? budget,
+  ) async {
+    await pacer.wait();
+    _checkOpen();
+    // Several explicit requests can be queued. Changing to local mode, or
+    // already falling back after a timeout, must prevent a late HTTP request.
+    if (offline case final store?) {
+      final current = await store.policy();
+      _checkOpen();
+      if (current == LocalPolicy.local ||
+          (budget != null && budget.elapsed >= _fallbackDelay)) {
+        throw const _UseLocal();
+      }
+    }
     final http.Response response;
     try {
       response = await _client
@@ -116,11 +201,41 @@ class RouteService {
     if (_closed) throw StateError('RouteService disposed');
     final q = query.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (q.isEmpty) return const [];
+    final origin = near != null && _valid(near) ? near : null;
+    return _resolve<List<Place>>(
+      (budget) => _onlineSearch(q, origin, budget),
+      (store) async {
+        final hits = await store.search(q, origin);
+        final results = <LatLng, Place>{};
+        for (final hit in hits) {
+          final name = hit.name.trim();
+          if (name.isEmpty || !_valid(hit.point)) continue;
+          results.putIfAbsent(
+            hit.point,
+            () => Place(name, hit.point, offline: true),
+          );
+        }
+        if (results.isEmpty) {
+          throw const RouteException(
+            'Kein Treffer in den Offlinekarten. Straße ohne Hausnummer suchen oder Kartenpunkt wählen.',
+          );
+        }
+        return List.unmodifiable(results.values);
+      },
+      usable: (places) => places.isNotEmpty,
+    );
+  }
+
+  Future<List<Place>> _onlineSearch(
+    String q,
+    LatLng? near,
+    Stopwatch? budget,
+  ) async {
     final uri = Uri.https('photon.komoot.io', '/api/', {
       'q': q,
       'lang': 'de',
       'limit': '8',
-      if (near != null && _valid(near)) ...{
+      if (near != null) ...{
         'lat': near.latitude.toStringAsFixed(1),
         'lon': near.longitude.toStringAsFixed(1),
       },
@@ -128,7 +243,7 @@ class RouteService {
     final cached = _searches[uri];
     if (cached != null) return cached;
     if (_searches.length >= 32) _searches.remove(_searches.keys.first);
-    final pending = _places(uri);
+    final pending = _places(uri, budget);
     _searches[uri] = pending;
     try {
       return await pending;
@@ -138,8 +253,8 @@ class RouteService {
     }
   }
 
-  Future<List<Place>> _places(Uri uri) async {
-    final features = (await _get(uri, _geocoding))['features'];
+  Future<List<Place>> _places(Uri uri, Stopwatch? budget) async {
+    final features = (await _get(uri, _geocoding, budget))['features'];
     if (features is! List) {
       throw const RouteException('Ungültige Suchergebnisse.');
     }
@@ -174,10 +289,12 @@ class RouteService {
   }
 
   Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
-      DriveRoute.fromOsrm(await _directions(here, destination));
+      (await _directions(here, destination)).single;
 
-  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
-    final results = await _directions(here, destination, alternatives: true);
+  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) =>
+      _directions(here, destination, alternatives: true);
+
+  List<DriveRoute> _choices(Map<String, dynamic> results) {
     if (results case {'code': 'Ok', 'routes': List rows}) {
       final choices = <DriveRoute>[];
       for (final row in rows.take(3)) {
@@ -185,6 +302,7 @@ class RouteService {
           final route = DriveRoute.fromOsrm({
             'code': 'Ok',
             'routes': [row],
+            'offline': results['offline'] == true,
           });
           if (!choices.any((prior) => prior.samePath(route))) {
             choices.add(route);
@@ -198,7 +316,7 @@ class RouteService {
     throw const RouteException('Keine Autoroute gefunden.');
   }
 
-  Future<Map<String, dynamic>> _directions(
+  Future<List<DriveRoute>> _directions(
     LatLng here,
     LatLng destination, {
     bool alternatives = false,
@@ -219,7 +337,16 @@ class RouteService {
         if (alternatives) 'alternatives': 'true',
       },
     );
-    return _get(uri, _routing);
+    List<DriveRoute> decode(Map<String, dynamic> data, {required bool local}) {
+      final result = {...data, 'offline': local};
+      return alternatives ? _choices(result) : [DriveRoute.fromOsrm(result)];
+    }
+
+    return _resolve<List<DriveRoute>>(
+      (budget) async => decode(await _get(uri, _routing, budget), local: false),
+      (store) async =>
+          decode(await store.route(here, destination), local: true),
+    );
   }
 
   void dispose() {
@@ -308,10 +435,12 @@ class DriveRoute {
     this._steps, [
     this.seconds,
     this._profile = const [],
+    this.offline = false,
   ]);
 
   final List<LatLng> points;
   final List<double> _offsets;
+  final bool offline;
   final List<_Step> _steps;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
@@ -514,6 +643,7 @@ class DriveRoute {
       steps,
       totalTime,
       times,
+      response['offline'] == true,
     );
   }
 

@@ -281,13 +281,16 @@ class _PlaceEditorState extends State<_PlaceEditor> {
 }
 
 class _SearchPrivacy extends StatelessWidget {
-  const _SearchPrivacy();
+  const _SearchPrivacy(this.local);
+  final bool local;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
     child: Text(
-      'Tippen bleibt lokal. „Suchen“ sendet Adresse und ggf. den ungefähren Standort an Photon. Maps-Kurzlinks gehen an Google.',
+      local
+          ? 'Offline-Suche nach Straßen und Orten, ohne Hausnummern. Maps-Kurzlinks gehen an Google.'
+          : 'Tippen bleibt lokal. „Suchen“ sendet Adresse und ggf. den ungefähren Standort an Photon. Maps-Kurzlinks gehen an Google.',
       style: TextStyle(color: context.muted, fontSize: 13, height: 1.3),
     ),
   );
@@ -317,6 +320,8 @@ class _PlaceRow extends StatelessWidget {
     final original = entry?.original.name;
     final visits = entry?.visits ?? 0;
     final detail = [
+      if (entry == null && place.offline)
+        place.offlineDetail(drive.located ? drive.here : null),
       if (original != null && original != place.name) original,
       if (showVisits && visits > 0) '$visits× als Ziel',
     ].join(' · ');
@@ -528,7 +533,15 @@ List<Widget> _placeSuggestions(
   final online = [
     for (final item in results)
       if (shown.add(library.find(item)?.original.point ?? item.point))
-        _PlaceRow(drive, item, choose, assigning: assigning),
+        _PlaceRow(
+          drive,
+          item,
+          choose,
+          assigning: assigning,
+          icon: item.offline
+              ? Icons.offline_pin_outlined
+              : Icons.place_outlined,
+        ),
   ];
   // One ranked list, as in the car. Reserve shortcuts for the two pinned
   // destinations. Never limit the list when assigning or filtering.

@@ -253,7 +253,9 @@ class _AlternativesState extends State<AlternativesPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Norden oben · OSRM · © OpenStreetMap contributors',
+              routes.first.offline
+                  ? 'Norden oben · BRouter · © OpenStreetMap contributors'
+                  : 'Norden oben · OSRM · © OpenStreetMap contributors',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -270,7 +272,9 @@ class _AlternativesState extends State<AlternativesPage> {
             const SizedBox(height: 12),
             if (routes.length == 1)
               Text(
-                'OSRM hat nur eine Strecke gefunden.',
+                routes.first.offline
+                    ? 'Offline ist eine Route verfügbar.'
+                    : 'OSRM hat nur eine Strecke gefunden.',
                 style: TextStyle(color: context.muted),
               )
             else if (_checking) ...[

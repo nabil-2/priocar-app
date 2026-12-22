@@ -1,0 +1,68 @@
+import java.security.MessageDigest
+
+// Upstream v1.7.11. Only Java sources and these two profile files are used.
+// The upstream build scripts, app, server and map creator are never executed.
+def revision = 'ddceb13809a78ed8e0305f6ccf7b9dfa9bef2b68'
+def sha256 = '43827c55655ea801779e615f40d1da3ad2f1c5c99abc156e8df54d3e9046a397'
+def localArchive = providers.environmentVariable('BROUTER_SOURCE_ZIP').orNull
+def offline = gradle.startParameter.offline
+def archive = layout.buildDirectory.file("brouter/${revision}.zip").get().asFile
+def fetch = tasks.register('fetchBRouter') {
+    inputs.property('revision', revision)
+    inputs.property('sha256', sha256)
+    if (localArchive) inputs.file(localArchive)
+    outputs.file(archive)
+    doLast {
+        byte[] source
+        if (localArchive) {
+            source = new File(localArchive).bytes
+        } else {
+            if (offline) throw new GradleException('Set BROUTER_SOURCE_ZIP for an offline build.')
+            def connection = new URI("https://codeload.github.com/abrensch/brouter/zip/${revision}").toURL().openConnection()
+            connection.connectTimeout = 15000
+            connection.readTimeout = 60000
+            source = connection.inputStream.withCloseable { it.bytes }
+        }
+        if (MessageDigest.getInstance('SHA-256').digest(source).encodeHex().toString() != sha256) {
+            throw new GradleException('BRouter source SHA-256 mismatch')
+        }
+        archive.parentFile.mkdirs()
+        archive.bytes = source
+    }
+}
+
+def root = "brouter-${revision}"
+def compileEngine = tasks.register('compileBRouter', JavaCompile) {
+    dependsOn(fetch)
+    source(zipTree(archive).matching {
+        ['codec', 'core', 'expressions', 'mapaccess', 'util'].each { module ->
+            include "${root}/brouter-${module}/src/main/java/**/*.java"
+        }
+    })
+    classpath = files()
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+    destinationDirectory.set(layout.buildDirectory.dir('brouter/classes'))
+}
+def engine = tasks.register('bRouterJar', Jar) {
+    from(compileEngine.flatMap { it.destinationDirectory })
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    archiveFileName.set("brouter-${revision}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir('brouter/lib'))
+}
+dependencies.add('implementation', files(engine))
+
+def assetsDir = layout.buildDirectory.dir('brouter/assets')
+def profiles = tasks.register('prepareBRouterProfiles', Sync) {
+    dependsOn(fetch)
+    into(assetsDir)
+    from(zipTree(archive)) {
+        include "${root}/misc/profiles2/car-vario.brf", "${root}/misc/profiles2/lookups.dat", "${root}/LICENSE"
+        includeEmptyDirs = false
+        eachFile { entry -> entry.path = "brouter/${entry.name}" }
+    }
+}
+android.sourceSets.main.assets.srcDir(assetsDir)
+tasks.named('preBuild').configure { dependsOn(profiles) }
+android.buildTypes.release.proguardFile(rootProject.file('brouter.pro'))

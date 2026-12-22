@@ -52,7 +52,7 @@ internal interface CarSearchHost {
     fun route(place: CarDestination?): Boolean
 }
 
-/** Use the local library while editing. Only a submitted address goes to Photon. */
+/** Use the local library while editing. Submitted addresses use the selected geocoder. */
 internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, private val initial: CarDestination?) :
     Screen(ctx), SearchTemplate.SearchCallback {
     private data class Match(
@@ -133,19 +133,19 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
 
     override fun onGetTemplate(): Template {
         val template = SearchTemplate.Builder(this).setHeaderAction(Action.BACK)
-            .setSearchHint("Ziel suchen · Photon").setShowKeyboardByDefault(false)
+            .setSearchHint("Ziel suchen").setShowKeyboardByDefault(false)
         if (initial != null) template.setInitialSearchText(query)
         if (loading) return template.setLoading(true).build()
         val rows = ItemList.Builder().setNoItemsMessage(when {
             submitted -> "Kein Treffer · Suche erneut versuchen"
-            query.isNotBlank() -> "Für die Online-Suche bestätigen"
+            query.isNotBlank() -> "Für die Suche bestätigen"
             else -> "Ort oder Adresse eingeben"
         })
         val ticket = generation
         for (match in matches) {
             val row = Row.Builder().setTitle(match.title.take(140))
             if (match.title != match.goal.name) row.addText(match.goal.name.take(140))
-            row.addText(listOfNotNull(match.source, "Route starten · OSRM").joinToString(" · "))
+            row.addText(listOfNotNull(match.source, "Route starten").joinToString(" · "))
             rows.addItem(row.setOnClickListener {
                 if (ticket == generation && current && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
                     drive.route(match.goal)) {

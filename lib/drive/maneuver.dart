@@ -412,7 +412,11 @@ class NavigationSummary extends StatelessWidget {
                         },
                       ),
                       Text(
-                        goal == null ? '' : d.places.displayName(goal),
+                        goal == null
+                            ? ''
+                            : d.route?.offline == true
+                            ? 'Offline · ${d.places.displayName(goal)}'
+                            : d.places.displayName(goal),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, color: context.muted),

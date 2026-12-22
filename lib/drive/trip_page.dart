@@ -195,7 +195,7 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 12),
           const Text(
-            '2. Im Auto „PrioCar Navi“ öffnen. Die Karte folgt dir auch ohne Ziel. „Ziel suchen“ nutzt Photon für die Suche und OSRM für die Route.',
+            '2. Im Auto „PrioCar Navi“ öffnen. Die Karte folgt dir auch ohne Ziel. „Ziel suchen“ nutzt online Photon und OSRM, offline die gespeicherten Karten.',
           ),
           const SizedBox(height: 12),
           const Text(
