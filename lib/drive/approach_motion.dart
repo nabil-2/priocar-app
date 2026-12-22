@@ -65,6 +65,22 @@ class ApproachMotion {
     _candidate = _since = _phaseAt = null;
   }
 
+  /// Between location fixes, a vehicle speed can disprove a continuous
+  /// stop or cruise. It supplies no new distance, direction or dwell time.
+  void checkSpeed(double? kmh) {
+    if (kmh == null) {
+      reset();
+      return;
+    }
+    if (kmh > 1.5) _still = null;
+    if (kmh < 4) _roll = null;
+    if (kmh < 12 || kmh > 70 || (kmh - _cruiseSpeed).abs() > 2) {
+      _cruise = _since = null;
+      _candidate = null;
+      _steady = false;
+    }
+  }
+
   void update({
     required Approach? approach,
     required DateTime fix,
@@ -73,6 +89,7 @@ class ApproachMotion {
     required double accuracy,
     required bool hasSpeed,
     required double speedAccuracy,
+    bool vehicleSpeed = false,
     required History? history,
     Duration? correction,
     bool unstable = false,
@@ -87,9 +104,10 @@ class ApproachMotion {
         !accuracy.isFinite ||
         accuracy <= 0 ||
         accuracy > 12 ||
-        !speedAccuracy.isFinite ||
-        speedAccuracy < 0 ||
-        speedAccuracy > 2 ||
+        (!vehicleSpeed &&
+            (!speedAccuracy.isFinite ||
+                speedAccuracy < 0 ||
+                speedAccuracy > 2)) ||
         now.difference(fix) > _gap ||
         fix.difference(now).inMilliseconds > 1000) {
       reset();

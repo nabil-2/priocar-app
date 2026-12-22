@@ -103,6 +103,38 @@ Map<String, Object> _panel(History h, ApproachState state) => autoPanel(
 );
 
 void main() {
+  test(
+    'vehicle speed replaces missing GPS speed accuracy but never advances a fix',
+    () {
+      final motion = ApproachMotion();
+      final history = _cycle(70);
+      final approach = Approach(_lanes.first, 100);
+      ApproachState read() =>
+          motion.read(approach: approach, now: _now, history: history);
+      for (var i = -4; i <= 0; i++) {
+        motion.update(
+          approach: Approach(_lanes.first, 100 - i * 30 / 3.6),
+          fix: _at(i),
+          now: _at(i),
+          kmh: 30,
+          accuracy: 3,
+          hasSpeed: true,
+          speedAccuracy: double.nan,
+          vehicleSpeed: true,
+          history: history,
+        );
+      }
+      expect(read().arrival?.status, ArrivalStatus.stop);
+      motion.checkSpeed(0);
+      expect(read().arrival, isNull);
+      expect(read().steady, isFalse);
+      expect(read().stoppedSince, isNull);
+      expect(read().fix, _now);
+      motion.checkSpeed(null);
+      expect(read().fix, isNull);
+    },
+  );
+
   test('two actual advances and stops replace speeds on phone and car', () {
     final trip = _Trip();
     final state = trip.queue();

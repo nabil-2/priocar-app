@@ -19,6 +19,10 @@ Beide Programme nehmen auch eine einzelne Modell-ID an. Ohne `THUMB` erzeugt das
 * Eine `.pcar`-Datei enthält eine gzip-komprimierte Folge von Dreiecken. Jeder Eckpunkt enthält auf 32 Bytes Position und Normale als je drei Little-Endian-Floats sowie je vier Bytes für Farbe und Material. [AvatarMesh](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarMesh.kt) prüft Größe und Geometrie beim Laden. Das letzte Materialbyte unterscheidet feste Teile (0), Achsmitten (128) und drehende Teile (255). Die Achsmitten liefern den Radius je Achse. Beide Renderer drehen die markierten Teile um den Winkel Fahrstrecke geteilt durch Radius.
 * [Android](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarRenderer.kt) und [WebGL](studio.js) verwenden die gleichen [Shader](../../android/app/src/main/assets/garage/). Die Reflexe entstehen rechnerisch. Es werden keine Fotos oder Umgebungsaufnahmen geladen.
 
+## Leuchten prüfen
+
+`node tools/garage/check-lights.cjs` rendert alle neun Modelle mit und ohne Blinklicht, Bremslicht und Abblendlicht. Der Test prüft die jeweilige Fahrzeugseite und die Rückkehr zur ursprünglichen Darstellung. Die [Quelle der Lampensignale](../../docs/vehicle-inputs.md) wird unabhängig davon getestet.
+
 ## Aufnahmen für die Website
 
 [AvatarFilmTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) beschreibt die Befehle für die zwei Filme der Standardkarte. Der Test läuft nur auf ausdrücklichen Aufruf. Er setzt auf einem virtuellen Display die Animationszeit in Schritten von 1/60 Sekunde und speichert 960 Bilder. Das ergibt 16 Sekunden mit 60 Bildern pro Sekunde. Die Abspielgeschwindigkeit sagt nichts über die Bildrate des jeweiligen Geräts aus. Anfahrt, Bremsen, Stillstand, Ampelwechsel und Anfahren sind simuliert. Die Karte verwendet reale Hamburger Kartendaten. Bei einer Veröffentlichung müssen diese Angaben und die Kartenquellen sichtbar bleiben.

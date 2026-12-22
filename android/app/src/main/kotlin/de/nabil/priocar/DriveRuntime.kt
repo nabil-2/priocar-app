@@ -84,11 +84,16 @@ internal class DriveRuntime private constructor(private val app: Context) {
     fun unbindPhone(activity: MainActivity) {
         if (device.phone !== activity) return
         if (phoneReady) phone.invokeMethod("visible", false)
+        device.vehicle.foreground(activity, false)
         device.phone = null
         road.delegate = null
         picker.delegate = null
         guidance.delegate = null
         releaseIfIdle()
+    }
+
+    fun screen(activity: MainActivity, visible: Boolean) {
+        if (device.phone === activity) device.vehicle.foreground(activity, visible)
     }
 
     fun attach(owner: CarDrive) {
@@ -109,6 +114,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     private fun connect() {
+        device.vehicle.project(true)
         ProjectionLocation.enable(app)
         if (!engine.dartExecutor.isExecutingDart) {
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
@@ -132,6 +138,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
 
     private fun disconnectIfIdle() {
         if (connected) return
+        device.vehicle.project(false)
         if (carReady) car.invokeMethod("detach", null)
         ProjectionLocation.disable(app)
         releaseIfIdle()

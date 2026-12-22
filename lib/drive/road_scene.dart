@@ -32,6 +32,7 @@ class RoadScene {
   bool? _focus;
   double? _speedMps;
   DateTime? _speedFix;
+  int? _vehicleLights;
   bool? _approachingStop;
   (double, double)? _insets;
   bool get focused => _focus == true;
@@ -48,6 +49,7 @@ class RoadScene {
     _focus = null;
     _speedMps = null;
     _speedFix = null;
+    _vehicleLights = null;
     _approachingStop = null;
     _insets = null;
     _route = null;
@@ -67,14 +69,23 @@ class RoadScene {
   }
 
   Map<String, Object>? suspend() {
-    if (!focused && _approachingStop != true && (_speedMps ?? 0) == 0) {
+    if (!focused &&
+        _approachingStop != true &&
+        (_speedMps ?? 0) == 0 &&
+        (_vehicleLights ?? 0) == 0) {
       return null;
     }
     _focus = false;
     _speedMps = 0;
     _speedFix = null;
+    _vehicleLights = 0;
     _approachingStop = false;
-    return {'focus': false, 'speedMps': 0.0, 'approachingStop': false};
+    return {
+      'focus': false,
+      'speedMps': 0.0,
+      'approachingStop': false,
+      'vehicleLights': 0,
+    };
   }
 
   Map<String, Object>? frame(
@@ -99,6 +110,14 @@ class RoadScene {
     if (_avatar != avatar) {
       _avatar = avatar;
       row['avatar'] = avatar.name;
+    }
+    final lights =
+        pending == null && d.garage.car && (phone ? d.visible : d.projecting)
+        ? d.vehicleLights
+        : 0;
+    if (_vehicleLights != lights) {
+      _vehicleLights = lights;
+      row['vehicleLights'] = lights;
     }
     final fix = d.garage.speedFix;
     final speed = fix == null ? 0.0 : d.garage.speedMps;

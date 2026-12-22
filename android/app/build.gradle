@@ -13,7 +13,14 @@ android {
     sourceSets.main.assets.srcDir('src/libre/assets')
     namespace "de.nabil.priocar"
     compileSdk 36
+    useLibrary "android.car", false
     ndkVersion flutter.ndkVersion
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
     compileOptions {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17

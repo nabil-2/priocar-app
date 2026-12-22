@@ -8,6 +8,8 @@ import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/cameras.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/sheets.dart';
+import 'package:priobike/drive/trip_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Gps extends GeolocatorPlatform {
   final stream = StreamController<Position>();
@@ -33,6 +35,13 @@ class _Trip extends Drive {
   DateTime now = DateTime.utc(2026, 12, 21, 11);
 }
 
+class _StatusTrip extends _Trip {
+  @override
+  bool speedKnown = true;
+  @override
+  bool usingVehicleSpeed = false;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('priocar/device');
@@ -43,6 +52,7 @@ void main() {
   late _Trip d;
   final updates = <Map>[];
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     old = GeolocatorPlatform.instance;
     gps = _Gps();
     GeolocatorPlatform.instance = gps;
@@ -99,6 +109,9 @@ void main() {
         await tap('PrioCar Navi · Vollbild');
         expect(find.textContaining('Google-Play-Test'), findsOneWidget);
         await tap('PrioCar Navi · Vollbild');
+        await tap('Fahrzeugdaten');
+        expect(find.text('Keine Fahrzeugdaten verfügbar.'), findsOneWidget);
+        await tap('Fahrzeugdaten');
         await tap('Anzeige im Auto einrichten');
         expect(find.textContaining('PrioCar-Widget'), findsOneWidget);
         await tap('Grün');
@@ -123,6 +136,94 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'vehicle status polls only when visible and expanded, including live fallback',
+    (t) async {
+      d.dispose();
+      final drive = _StatusTrip()..kmh = 18;
+      d = drive;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var reads = 0;
+      Map<String, Object>? status = {'projected': true};
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'vehicleStatus') return null;
+        reads++;
+        return status;
+      });
+      await t.pumpWidget(MaterialApp(theme: driveTheme(), home: TripPage(d)));
+      await t.pump(const Duration(seconds: 1));
+      expect(reads, 0);
+      expect(find.text('18 km/h · GPS'), findsOneWidget);
+      final tile = find.text('Fahrzeugdaten');
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      expect(reads, greaterThan(0));
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ExpansionTile, 'Fahrzeugdaten'),
+          matching: find.text('Android Auto'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Keine Fahrzeugdaten verfügbar.'), findsOneWidget);
+      drive.usingVehicleSpeed = true;
+      for (final source in [
+        'Android Auto',
+        'Android Automotive',
+        'USB',
+        'can0',
+        'can1',
+      ]) {
+        status = {
+          'speedSource': source,
+          'speedAge': 100,
+          'reverse': true,
+          'night': false,
+          'lights': 13,
+          if (source.startsWith('can') || source == 'USB') 'can': source,
+        };
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pumpAndSettle();
+        expect(find.text('18 km/h · Fahrzeug'), findsOneWidget);
+        final label = source.startsWith('can') ? 'SocketCAN · $source' : source;
+        expect(find.text('$label · vor 100 ms'), findsOneWidget);
+        expect(find.text('Eingelegt'), findsOneWidget);
+        expect(find.text('Hell'), findsOneWidget);
+        expect(
+          find.text('Blinker links · Bremslicht · Abblendlicht'),
+          findsOneWidget,
+        );
+      }
+      final beforePause = reads;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await t.pump(const Duration(seconds: 2));
+      expect(reads, beforePause);
+      drive.usingVehicleSpeed = false;
+      status = null;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.text('18 km/h · GPS'), findsOneWidget);
+      expect(find.text('Keine Fahrzeugdaten verfügbar.'), findsOneWidget);
+      expect(find.text('Eingelegt'), findsNothing);
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      final closed = reads;
+      await t.pump(const Duration(seconds: 2));
+      expect(reads, closed);
+      d.example();
+      await t.pump();
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 1));
+      expect(reads, closed);
+      expect(
+        find.text('Das Beispiel verwendet keine Fahrzeugdaten.'),
+        findsOneWidget,
+      );
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'approximate permission offers settings without starting a trip',

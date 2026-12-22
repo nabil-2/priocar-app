@@ -53,6 +53,7 @@ private class DriveSession : Session() {
 
 internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallback, CarSearchHost {
     private val map = ProjectionMap(ctx)
+    private val speed = AndroidAutoSpeed(ctx)
     private val voice = CarVoice(ctx) { message ->
         if (!closed) {
             toast(message)
@@ -91,17 +92,21 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         queued = initial
         map.onFocusChanged = { if (!closed) invalidate() }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) { speed.sync(mayAsk = true) }
             override fun onPause(owner: LifecycleOwner) { map.dismissFocus() }
         })
         navigation.setNavigationManagerCallback(this)
         app.setSurfaceCallback(map)
         runtime.attach(this)
+        // attach() retires any previous session and clears its speed first.
+        speed.sync(mayAsk = false)
         main.postDelayed(expiry, 12000)
     }
 
     fun close() {
         if (closed) return
         closed = true
+        speed.close()
         requestId++
         queued = null
         clearReview()
@@ -179,6 +184,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     fun sample(data: Map<*, *>) {
         if (closed) return
+        speed.sync(mayAsk = lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED)
         main.removeCallbacks(expiry)
         main.postDelayed(expiry, 2400)
         val google = data["google"] == true

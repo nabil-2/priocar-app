@@ -50,17 +50,52 @@ Future<void> main() async {
   }
 }
 
-class PrioCar extends StatelessWidget {
+class PrioCar extends StatefulWidget {
   const PrioCar(this.drive, {super.key});
   final Drive drive;
+  @override
+  State<PrioCar> createState() => _PrioCarState();
+}
+
+class _PrioCarState extends State<PrioCar> {
+  late bool _vehicleDark;
+
+  @override
+  void initState() {
+    super.initState();
+    _vehicleDark = widget.drive.vehicleNight == true;
+    widget.drive.addListener(_checkNight);
+  }
+
+  @override
+  void didUpdateWidget(PrioCar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.drive == oldWidget.drive) return;
+    oldWidget.drive.removeListener(_checkNight);
+    _vehicleDark = widget.drive.vehicleNight == true;
+    widget.drive.addListener(_checkNight);
+  }
+
+  void _checkNight() {
+    final dark = widget.drive.vehicleNight == true;
+    if (dark != _vehicleDark) setState(() => _vehicleDark = dark);
+  }
+
+  @override
+  void dispose() {
+    widget.drive.removeListener(_checkNight);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'PrioCar',
     debugShowCheckedModeBanner: false,
     theme: driveTheme(),
     darkTheme: driveTheme(Brightness.dark),
+    themeMode: _vehicleDark ? ThemeMode.dark : ThemeMode.system,
     themeAnimationDuration: Duration.zero,
-    home: Dashboard(drive),
+    home: Dashboard(widget.drive),
   );
 }
 

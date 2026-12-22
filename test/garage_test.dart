@@ -122,6 +122,14 @@ void main() {
     await t.pump();
   }
 
+  Future<void> vehicle(Object? value, {String name = 'vehicleSpeed'}) async {
+    await messenger.handlePlatformMessage(
+      device.name,
+      device.codec.encodeMethodCall(MethodCall(name, value)),
+      (data) => device.codec.decodeEnvelope(data!),
+    );
+  }
+
   Future<void> fix(
     WidgetTester t,
     int sec, {
@@ -148,6 +156,223 @@ void main() {
     );
     await t.pump();
   }
+
+  testWidgets(
+    'vehicle speed arrives before GPS, updates without rematching, and falls back',
+    (t) async {
+      var ready = 0;
+      messenger.setMockMethodCallHandler(device, (call) async {
+        if (call.method == 'vehicleReady') {
+          ready++;
+          await vehicle(5.0);
+        }
+        return null;
+      });
+      await start(t);
+      expect(ready, 1);
+      expect(d.located, isFalse);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.speedKnown, isFalse);
+      d.garage.select(Vehicle.gt3rs);
+      await fix(t, 0, speed: 2);
+      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.speedKnown, isTrue);
+      expect(d.kmh, 18);
+      expect(await d.navigate(_goal), isNull);
+      final progress = d.progress;
+      final approach = d.approach = Approach(_lane, 60);
+      final history = d.history = History([
+        SignalEvent(_at(-1), Phase.red),
+      ], d.now);
+      final scene = RoadScene();
+      expect(scene.frame(d, null, phone: true)!['speedMps'], 5.0);
+      await vehicle(7.5);
+      expect(d.phoneEstimate.referenceKmh, 27);
+      final delta = scene.frame(d, null, phone: true)!;
+      expect(delta['speedMps'], 7.5);
+      expect(delta.containsKey('path'), isFalse);
+      expect(d.progress, same(progress));
+      expect(d.history, same(history));
+      expect(d.approach, same(approach));
+      expect(d.approachState.fix, isNull);
+      for (final bad in [
+        null,
+        -1.0,
+        double.nan,
+        double.infinity,
+        150.0,
+        '10',
+      ]) {
+        await vehicle(7.5);
+        await vehicle(bad);
+        expect(d.usingVehicleSpeed, isFalse);
+        expect(d.kmh, 7.2);
+        expect(d.phoneEstimate.referenceKmh, 7);
+        expect(d.garage.speedMps, 2.0);
+      }
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'identical readings renew speed, independent timeouts require fresh GPS and vehicle data',
+    (t) async {
+      await start(t);
+      d.garage.select(Vehicle.rs7);
+      await fix(t, 0, speed: 2);
+      await vehicle(7.5);
+      d.now = _at(1);
+      await t.pump(const Duration(seconds: 1));
+      await vehicle(7.5);
+      await fix(t, 2, speed: 3);
+      d.now = _epoch.add(const Duration(milliseconds: 3199));
+      await t.pump(const Duration(milliseconds: 2199));
+      expect(d.kmh, 27);
+      d.now = _epoch.add(const Duration(milliseconds: 3200));
+      await t.pump(const Duration(milliseconds: 1));
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.speedKnown, isTrue);
+      expect(d.kmh, closeTo(10.8, .001));
+      d.now = _at(5);
+      await vehicle(8.0);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.speedKnown, isFalse);
+      expect(d.garage.speedMps, 0);
+      await fix(t, 6, known: false);
+      expect(d.speedKnown, isTrue);
+      expect(d.garage.speedMps, 8.0);
+      d.example();
+      await vehicle(0.0);
+      await vehicle(true, name: 'vehicleReverse');
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.speedKnown, isFalse);
+      expect(d.kmh, 30);
+      expect(d.garage.available, isTrue);
+      expect(d.garage.speedMps, 0);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'vehicle standstill requires a position, no reverse and no contrary GPS movement on either screen',
+    (t) async {
+      final frames = <Map>[];
+      messenger.setMockMethodCallHandler(projection, (call) async {
+        if (call.method == 'ready') return true;
+        if (call.method == 'frame') frames.add(call.arguments as Map);
+        return null;
+      });
+      await start(t);
+      d.garage.select(Vehicle.lc70);
+      await vehicle(0.0);
+      expect(d.garage.available, isFalse);
+      await fix(t, 0, speed: 3);
+      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.kmh, 0);
+      expect(d.parked, isFalse);
+      expect(d.garage.available, isFalse);
+      expect(d.garage.projectedAvailable, isFalse);
+      await fix(t, 1, known: false);
+      d.garage.show();
+      expect(d.garage.focused, isTrue);
+      expect(d.garage.projectedAvailable, isTrue);
+      await vehicle(true, name: 'vehicleReverse');
+      expect(d.garage.focused, isFalse);
+      expect(d.garage.projectedAvailable, isFalse);
+      await vehicle(false, name: 'vehicleReverse');
+      expect(d.garage.available, isTrue);
+      expect(d.garage.focused, isFalse);
+      d.active(false);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['canFocus'], true);
+      await vehicle(6.0);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['canFocus'], false);
+      expect(frames.last['road']['speedMps'], 6.0);
+      await vehicle(null);
+      expect(d.speedKnown, isFalse);
+      expect(d.garage.projectedAvailable, isFalse);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'lamp bits stay visual, expire and clear from phone and projection',
+    (t) async {
+      final frames = <Map>[];
+      messenger.setMockMethodCallHandler(projection, (call) async {
+        if (call.method == 'ready') return true;
+        if (call.method == 'frame') frames.add(call.arguments as Map);
+        return null;
+      });
+      await start(t);
+      final scene = RoadScene();
+      int? lights([Place? preview]) =>
+          scene.frame(d, preview, phone: true)?['vehicleLights'] as int?;
+      Future<void> lamp(Object? bits) => vehicle(bits, name: 'vehicleLights');
+      await lamp(12);
+      expect(d.vehicleLights, 0);
+      await fix(t, 0);
+      expect(lights(), 0);
+      d.garage.select(Vehicle.rs3);
+      expect(lights(), 12);
+      expect(lights(_goal), 0);
+      expect(lights(), 12);
+      expect(scene.suspend()!['vehicleLights'], 0);
+      expect(lights(), 12);
+      final approach = d.approach = Approach(_lane, 20);
+      for (final bits in [1, 2, 4, 8, 15]) {
+        await lamp(bits);
+        expect(lights(), bits);
+        expect(d.approach, same(approach));
+        expect(d.approachState.fix, isNull);
+      }
+      for (final bad in [0, -1, 16, 1.0, null]) {
+        await lamp(15);
+        expect(lights(), isNot(0));
+        await lamp(bad);
+        expect(lights(), 0);
+      }
+      await lamp(3);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['road']['vehicleLights'], 3);
+      await fix(t, 1);
+      await lamp(3);
+      await fix(t, 2);
+      d.now = _at(3);
+      await t.pump(const Duration(seconds: 2));
+      expect(d.vehicleLights, 3);
+      d.now = _at(3).add(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['road']['vehicleLights'], 0);
+      expect(d.vehicleLights, 0);
+      await lamp(8);
+      expect(lights(), 8);
+      d.now = _at(5);
+      expect(lights(), 0);
+      await fix(t, 5);
+      expect(lights(), 8);
+      d.example();
+      await lamp(4);
+      expect(lights(), 0);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['road']['vehicleLights'], 0);
+      d.dispose();
+    },
+  );
+
+  testWidgets('night mode follows host changes and clears on disconnect', (
+    t,
+  ) async {
+    await start(t);
+    final events = <bool?>[];
+    d.addListener(() => events.add(d.vehicleNight));
+    for (final value in [true, true, false, 'bad', null, null]) {
+      await vehicle(value, name: 'vehicleNight');
+    }
+    expect(events, [true, false, null]);
+    d.dispose();
+  });
 
   testWidgets(
     'selection and both preferences survive a restart and an outstanding startup read',
@@ -423,6 +648,48 @@ void main() {
       history: d.current,
     );
     d.setCap(d.cap);
+  }
+
+  for (final interruption in ['none', 'moving', 'reverse', 'lost']) {
+    testWidgets(
+      'a vehicle stop arms a single green reminder until $interruption',
+      (t) async {
+        var chimes = 0;
+        messenger.setMockMethodCallHandler(device, (call) async {
+          if (call.method == 'greenChime') chimes++;
+          return null;
+        });
+        await start(t);
+        d.garage.select(Vehicle.rs6);
+        d.setGreenChime(true);
+        await fix(t, 2, known: false);
+        await vehicle(0.0);
+        for (var i = 0; i <= 2; i++) {
+          signal(i);
+        }
+        expect(d.garage.focused, isTrue);
+        d.now = _at(2).add(const Duration(milliseconds: 300));
+        switch (interruption) {
+          case 'moving':
+            await vehicle(2.0);
+            await vehicle(0.0);
+          case 'reverse':
+            await vehicle(true, name: 'vehicleReverse');
+            await vehicle(false, name: 'vehicleReverse');
+          case 'lost':
+            await vehicle(null);
+            await vehicle(0.0);
+        }
+        expect(d.garage.focused, interruption == 'none');
+        if (interruption != 'none') {
+          expect(d.approachState.stoppedSince, isNull);
+        }
+        signal(3, phase: Phase.green);
+        await t.pump();
+        expect(chimes, interruption == 'none' ? 1 : 0);
+        d.dispose();
+      },
+    );
   }
 
   testWidgets(

@@ -1,4 +1,6 @@
-# Fahrzeuge in PrioCar 2.15.0
+# Fahrzeuge in PrioCar 2.16.0
+
+Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen. Die folgenden Aufnahmen zeigen die Grunddarstellung aus 2.15.0.
 
 Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 

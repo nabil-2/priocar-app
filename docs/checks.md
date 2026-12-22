@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.16.0
+
+* Alle 396 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die Tests prüfen unter anderem den Wechsel der Tempoquelle, veraltete Messungen, Widersprüche zur Ortung, Rückwärtsfahrt, die [Anzeige der Fahrzeugdaten](../test/trip_test.dart) und die [Navigationstasten](../test/map_navigation_keys_test.dart).
+* Auf Android 16 bestanden 32 Tests für Fahrzeugdarstellung, Kartensymbole, [VW-PQ-Dekodierung und Quellenwechsel](../android/app/src/androidTest/java/de/nabil/priocar/VehicleSignalsTest.kt), [USB-Empfang](../android/app/src/androidTest/java/de/nabil/priocar/UsbCanTest.kt) und [Android-Auto-Berechtigungen](../android/app/src/androidTest/java/de/nabil/priocar/AndroidAutoSpeedTest.kt). Die Empfangstests verwenden simulierte Daten. Der [Grafiktest](../tools/garage/check-lights.cjs) prüfte an allen neun Modellen beide Blinkerseiten, Bremslicht, Abblendlicht und die Rückkehr zur unbeleuchteten Darstellung.
+* Ein [Emulatortest](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt) speiste die Werte aus simulierten CAN-Telegrammen in die App ein. Vor und nach der Trennung wurde die [Anzeige auf dem Gerät](vehicle-inputs.md) geprüft. Der Test verwendet keinen echten USB-Adapter. Der AndroidX-Testhost prüfte den Start ohne Handyfenster, die erneute Verbindung und die Beibehaltung der Route zum Hamburger Hauptbahnhof beim Öffnen und Schließen der Handyansicht mit simulierten Positionen.
+* Build `21600` wurde über 2.15.0 installiert. Beide signierten APKs haben dasselbe Zertifikat und bestanden die Prüfungen für v2 und v3. Die drei enthaltenen CAN-Bibliotheken für ARM64, ARMv7 und x86-64 verwenden 16-KiB-Segmentgrenzen. Der [Projektionstest](../tools/projection_test/) der signierten APK bestand in 800 × 480 und 1.280 × 720 mit Pfeil und Fahrzeug, einschließlich Ampelstopp und simulierter Parkfreigabe.
+* Die Anbindung eines echten Fahrzeugs, die elektrische Funktion eines CAN-Adapters, die Daten eines bestimmten Radios und das Verhalten auf einem realen Android-Automotive-Gerät sind unbestätigt.
+
 ## Version 2.15.0
 
 * Alle 380 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die [Tests der Fahrzeugansicht](../test/garage_test.dart) prüfen unter anderem das Abbremsen vor dem Halt, veraltete Messungen und die Trennung von Bewegung und Stillstand.

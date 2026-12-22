@@ -41,6 +41,7 @@ internal class RoadAvatar(
     private var model: AvatarView? = null
     private var signal: FocusSignal? = null
     private var id = "arrow"
+    private var vehicleLights = 0
     private var driver: RoadPin? = null
     private var road: RoadCamera? = null
     private var enabled = false
@@ -110,6 +111,7 @@ internal class RoadAvatar(
         frame.camera?.let { road = it }
         driver = frame.pins.firstOrNull { it.id == "car" }
         id = frame.avatar.takeIf { it in AvatarMesh.models } ?: "arrow"
+        vehicleLights = if (selected && frame.vehicleLights in 0..15) frame.vehicleLights else 0
         if (!selected) hideModel()
         top = frame.focusTop * dp
         bottom = frame.focusBottom * dp
@@ -311,7 +313,7 @@ internal class RoadAvatar(
         val centre = dimensions.midHeight / dimensions.length
         val rise = projected * centre * sin(pitch) / (1 + 2 * centre * cos(pitch) * perspective)
         view.pose(id, pixel.x, pixel.y - (rise * amount).toFloat(), diameter, (car.rotation - bearing).toFloat(),
-            tilt.toFloat(), night, perspective, wheels.distance(time()))
+            tilt.toFloat(), night, perspective, wheels.distance(time()), vehicleLights)
     }
 
     /** True when a single live focus signal replaces the small map icon. */

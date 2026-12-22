@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2150)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2160)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,7 +8,13 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Fahrzeuge in 3D in 2.15.0
+## Automatische Fahrzeugdaten ab 2.16.0
+
+PrioCar erkennt verfügbare Datenquellen auf dem Handy, direkt auf dem Android-Radio und in Android Auto. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** zeigt die App die aktuelle Tempoquelle und verfügbare Zusatzsignale. Wenn das Fahrzeugtempo ausbleibt, übernimmt die Ortung.
+
+Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.
+
+## Fahrzeuge in 3D ab 2.15.0
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [neun 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
 
@@ -137,7 +143,7 @@ Die öffentlichen Dienste eignen sich für gelegentliche persönliche Nutzung. V
 
 PrioCar setzt den [PrioBike-Fork](https://github.com/priobike/priobike-flutter-app) als eigenständige Android-App mit der Paketkennung `de.nabil.priocar` fort. Die früheren Radverkehrsdienste, das alte Oberflächendesign und die Deployment-Workflows sind in [legacy](legacy/) archiviert. Der ursprüngliche vollständige Stand ist im Commit `d8c1f0c6` verfügbar. Der aktive Build benötigt weder Mapbox-Token noch Firebase-Konfiguration. Der Dart-Paketname bleibt `priobike`.
 
-Getestet mit Flutter 3.35.7, Dart 3.9.2, JDK 17 und Android SDK 36. Mindestversion Android 8 (API 26).
+Getestet mit Flutter 3.35.7, Dart 3.9.2, JDK 17, Android SDK 36, NDK 27.0.12077973 und CMake 3.22.1. Mindestversion Android 8 (API 26).
 
 ```sh
 flutter pub get

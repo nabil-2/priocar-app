@@ -32,7 +32,7 @@ data class RoadFrame @JvmOverloads constructor(
     val avatar: String = "arrow", val focus: Boolean = false,
     val focusTop: Float = 0f, val focusBottom: Float = 0f,
     val speedMps: Double = 0.0, val approachingStop: Boolean = false,
-    val parkedOrbit: Boolean = false
+    val parkedOrbit: Boolean = false, val vehicleLights: Int = 0
 )
 
 interface RoadEvents {
@@ -185,6 +185,7 @@ internal class RoadFrames {
     private var focusBottom = 0f
     private var speedMps = 0.0
     private var approachingStop = false
+    private var vehicleLights = 0
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
     private var remaining = emptyList<RoadPoint>()
@@ -222,11 +223,14 @@ internal class RoadFrames {
             speedMps = (data["speedMps"] as? Number)?.toDouble()
                 ?.takeIf { it.isFinite() && it in 0.0..100.0 } ?: 0.0
         }
+        if ("vehicleLights" in data) {
+            vehicleLights = (data["vehicleLights"] as? Number)?.toInt()?.takeIf { it in 0..15 } ?: 0
+        }
         (data["approachingStop"] as? Boolean)?.let { approachingStop = it }
         // Each screen owns its focus state. A parked animation can only
         // be requested by the Android Auto host, never through this channel.
         return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
-            avatar, focus, focusTop, focusBottom, speedMps, approachingStop)
+            avatar, focus, focusTop, focusBottom, speedMps, approachingStop, vehicleLights = vehicleLights)
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

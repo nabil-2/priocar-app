@@ -104,6 +104,7 @@ class Garage {
       !_drive._disposed &&
       !_drive._googleGuidance &&
       !_drive.demo &&
+      !_drive._reverse &&
       (_drive.visible || _drive.projecting) &&
       _drive.located &&
       _drive._freshFix(_drive.now) &&
@@ -158,7 +159,7 @@ class Garage {
 
   void _trackBraking() {
     final fix = _drive._fix;
-    if (fix == null || !_reliable) {
+    if (fix == null || !_reliable || _drive._unsafeStop) {
       _resetBraking();
       return;
     }
@@ -170,7 +171,9 @@ class Garage {
       // A fresh light observation can complete the evidence on this fix.
       // Repainting that fix cannot renew the deceleration window.
       if (_braking == fix && _target == null) _target = target;
-      if (_target != target || _started != null) _braking = null;
+      if (_target != target || _started != null || speed > _lastSpeed + .6) {
+        _braking = null;
+      }
       return;
     }
     if (target == null ||
@@ -258,6 +261,10 @@ class Garage {
 
   void _sync() {
     _trackBraking();
+    if (_drive._unsafeStop) {
+      _cancel();
+      return;
+    }
     if (!_drive.visible && _signal == null) _cancel();
     if (_waiting case final requested?) {
       final elapsed = _drive.now.difference(requested);

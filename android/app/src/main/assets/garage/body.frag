@@ -7,6 +7,10 @@ varying vec4 vFinish;
 uniform float shadow;
 uniform float perspective;
 uniform float night;
+// Left indicator, right indicator, brake, dipped headlights. Unset uniforms
+// are zero, so the web preview and cars with no live sample keep their paint.
+uniform vec4 vehicleLights;
+uniform float lampLayout;
 
 float sq(float x) { return x*x; }
 float lobe(float v, float k) { return 1. / (1. + k*sq(1.-clamp(v,0.,1.))); }
@@ -61,6 +65,27 @@ void main() {
         vec3(.7,.82,1.)*lobe(dot(R,rim),k*.55)*2.);
     color *= ao*mix(.68,1.,smoothstep(.01,.83,vWorld.y));
     color += base*vFinish.y*mix(.48,1.42,night);
+    // Only the emissive lens materials participate. Keep the paint, wheels,
+    // reflectors and decorative red badges untouched. The LC has separate
+    // amber bulbs. Other models share an outer section of their LED clusters.
+    if (vFinish.y > .2 && any(greaterThan(vehicleLights, vec4(.5)))) {
+        float side = abs(vWorld.x);
+        bool lc = lampLayout > .5 && lampLayout < 1.5;
+        bool led = vFinish.y > .6 && vColor.b > .9;
+        bool amber = vColor.g > .3 && vColor.b < .2;
+        bool rear = vWorld.z > .55 && vColor.g < .2 && vWorld.y > .8;
+        bool brake = rear && (vFinish.y > .6 || lampLayout > .5 || vWorld.y > 1.5);
+        bool head = led && vWorld.z < -.55;
+        float turn = vWorld.x < 0. ? vehicleLights.x : vehicleLights.y;
+        bool combined = !lc && side > .59 && (led || (brake && vWorld.y < 1.45));
+        if (turn > .5 && (amber || combined)) {
+            color = vec3(3.2, .43, .012) + .08 * color;
+        } else if (brake && vehicleLights.z > .5) {
+            color = vec3(3., .044, .017) + .22 * color;
+        } else if (head && vehicleLights.w > .5) {
+            color += vec3(1.7, 2., 2.45);
+        }
+    }
     // Soft shoulder on highlights instead of clipping the hue to white.
     color = min(color,vec3(.74)) + .26*(1.-exp(-max(color-.74,vec3(0.))*3.84));
     gl_FragColor = vec4(sqrt(max(color,vec3(0.))),1.);

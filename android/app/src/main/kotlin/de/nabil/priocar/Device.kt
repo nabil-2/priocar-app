@@ -32,10 +32,20 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val geocoder = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "priocar/device")
 
+    internal val vehicle = VehicleInputs(app, channel)
+
     init {
-        PanelHub.onStop = { channel.invokeMethod("tripStopped", null) }
+        PanelHub.onStop = {
+            vehicle.refresh()
+            channel.invokeMethod("tripStopped", null)
+        }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "vehicleReady" -> {
+                    vehicle.ready()
+                    result.success(null)
+                }
+                "vehicleStatus" -> result.success(vehicle.status())
                 "greenChime" -> {
                     (call.arguments as? Number)?.toLong()?.let(chime::play)
                     result.success(null)
@@ -55,6 +65,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                 "startTrip" -> {
                     val activity = phone
                     val enabled = activity != null && TripService.enable(activity)
+                    vehicle.refresh()
                     result.success(enabled)
                     if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
                         app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -68,6 +79,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                 }
                 "stopTrip" -> {
                     TripService.disable(app)
+                    vehicle.refresh()
                     result.success(null)
                 }
                 "panel" -> {
@@ -148,6 +160,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         else null
 
     fun close() {
+        vehicle.close()
         routes.close()
         chime.close()
         PanelHub.onStop = null

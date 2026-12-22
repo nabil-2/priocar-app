@@ -24,6 +24,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var shadow = 0
     private var night = 0
     private var perspective = 0
+    private var lights = 0
     private var frontAxle = 0
     private var rearAxle = 0
     private lateinit var front: AvatarMesh.Axle
@@ -68,6 +69,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         rearAxle = glGetUniformLocation(program,"rearAxle")
         shadow = glGetUniformLocation(program,"shadow")
         night = glGetUniformLocation(program,"night")
+        lights = glGetUniformLocation(program,"vehicleLights")
         glGenBuffers(2,buffers,0)
         val floor = ByteBuffer.allocateDirect(48).order(ByteOrder.nativeOrder()).asFloatBuffer()
         floor.put(floatArrayOf(-1.5f,0f,-1.5f, 1.5f,0f,-1.5f, -1.5f,0f,1.5f, 1.5f,0f,1.5f)).rewind()
@@ -95,6 +97,13 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glBindBuffer(GL_ARRAY_BUFFER,buffers[1])
         glBufferData(GL_ARRAY_BUFFER,mesh.bytes.limit(),mesh.bytes,GL_STATIC_DRAW)
         vertices = mesh.bytes.limit()/AvatarMesh.STRIDE
+        // The two SUVs have separate low-mounted tail lamp assemblies.
+        val lampLayout = when (id) {
+            "lc70" -> 1f
+            "g63" -> 2f
+            else -> 0f
+        }
+        glUniform1f(glGetUniformLocation(program, "lampLayout"), lampLayout)
         front = mesh.front
         rear = mesh.rear
         glUniform4f(glGetUniformLocation(program,"bounds"),mesh.widthRadius,mesh.midHeight,mesh.lengthRadius,VehicleCamera.NORMALIZED_RADIUS)
@@ -127,6 +136,9 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(orbit,cos(yaw).toFloat(),sin(yaw).toFloat(),cos(tilt).toFloat(),sin(tilt).toFloat())
         glUniform1f(night,if (pose.night) 1f else 0f)
         glUniform1f(perspective,pose.perspective)
+        val mask = pose.vehicleLights
+        glUniform4f(lights, (mask and 1).toFloat(), ((mask ushr 1) and 1).toFloat(),
+            ((mask ushr 2) and 1).toFloat(), ((mask ushr 3) and 1).toFloat())
         roll(frontAxle, front, pose.distance)
         roll(rearAxle, rear, pose.distance)
         glClearColor(0f,0f,0f,0f)

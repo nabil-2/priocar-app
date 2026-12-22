@@ -338,6 +338,40 @@ class _RoadMapState extends State<RoadMap> {
   void initState() {
     super.initState();
     d.addListener(_send);
+    FocusManager.instance.addLateKeyEventHandler(_navigationKey);
+  }
+
+  // Some radios forward Android's dedicated NAVIGATE_IN / NAVIGATE_OUT
+  // (262 / 263). Give focused controls first refusal and never take over
+  // directions, back or media keys from the head unit.
+  KeyEventResult _navigationKey(KeyEvent event) {
+    if (event is! KeyDownEvent || event.synthesized) {
+      return KeyEventResult.ignored;
+    }
+    final northUp = switch (event.logicalKey) {
+      LogicalKeyboardKey.navigateIn => false,
+      LogicalKeyboardKey.navigateOut => true,
+      _ => null,
+    };
+    if (northUp == null ||
+        !mounted ||
+        !_ready ||
+        _failed ||
+        widget.pending != null ||
+        scene.focused ||
+        !d.visible ||
+        !d.located ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        HardwareKeyboard.instance.logicalKeysPressed.length != 1 ||
+        ModalRoute.isCurrentOf(context) != true ||
+        !TickerMode.of(context) ||
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorStateOfType<EditableTextState>() !=
+            null) {
+      return KeyEventResult.ignored;
+    }
+    _center(toggle: scene.northUp != northUp);
+    return KeyEventResult.handled;
   }
 
   @override
@@ -366,6 +400,7 @@ class _RoadMapState extends State<RoadMap> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeLateKeyEventHandler(_navigationKey);
     d.removeListener(_send);
     _detach();
     super.dispose();

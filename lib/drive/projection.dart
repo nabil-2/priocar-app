@@ -280,6 +280,7 @@ class _Projection {
       road['focus'] = false;
       road['approachingStop'] = false;
       road['speedMps'] = 0.0;
+      road['vehicleLights'] = 0;
     }
     return {
       'road': road,

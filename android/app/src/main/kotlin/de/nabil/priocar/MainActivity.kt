@@ -31,7 +31,13 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     override fun onPostResume() {
         super.onPostResume()
+        runtime.screen(this, true)
         commute?.resume()
+    }
+
+    override fun onStop() {
+        runtime.screen(this, false)
+        super.onStop()
     }
 
     override fun onPause() {
@@ -68,6 +74,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         access?.permissionsResult(code)
+        if (hasWindowFocus()) runtime.screen(this, true)
         if (runtime.connected) ProjectionLocation.enable(this)
     }
 

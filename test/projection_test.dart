@@ -226,7 +226,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getBool('warnings'), isFalse);
         expect(prefs.getString('cameraMode'), 'offline');
-        expect(outputs.where((method) => method != 'awake'), isEmpty);
+        expect(outputs.where((method) => method != 'awake'), ['vehicleReady']);
         d.dispose();
       },
     );

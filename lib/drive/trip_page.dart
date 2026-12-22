@@ -23,6 +23,11 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
   bool green = false, loading = false, changing = false;
   bool? _notificationsEnabled;
   int _notificationRequest = 0;
+  final _vehicleTile = GlobalKey();
+  bool _vehicleOpen = false;
+  int _vehicleRequest = 0;
+  int? _vehiclePending;
+  Map<String, dynamic>? _vehicle;
   Map<String, Object>? last;
   bool? lastLive;
   String? error;
@@ -36,6 +41,7 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
     _checkNotifications();
     timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
       refresh();
+      if (_vehicleOpen) _checkVehicle();
       // Some permission dialogs return without a lifecycle transition.
       if (timer.tick % 8 == 0) _checkNotifications();
     });
@@ -45,12 +51,56 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       if (!d.tripActive) _notificationsEnabled = null;
+      if (d.demo || !d.visible) _clearVehicle();
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkNotifications();
+    if (state == AppLifecycleState.resumed) {
+      _checkNotifications();
+      if (_vehicleOpen) _checkVehicle();
+    } else if (mounted && _vehicleOpen) {
+      setState(_clearVehicle);
+    }
+  }
+
+  void _clearVehicle() {
+    _vehiclePending = null;
+    _vehicle = null;
+  }
+
+  bool get _vehicleVisible {
+    if (!mounted ||
+        !_vehicleOpen ||
+        d.demo ||
+        !d.visible ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return false;
+    }
+    final tile = _vehicleTile.currentContext?.findRenderObject();
+    if (tile is! RenderBox || !tile.attached || !tile.hasSize) return false;
+    final rect = tile.localToGlobal(Offset.zero) & tile.size;
+    return rect.overlaps(Offset.zero & MediaQuery.sizeOf(context));
+  }
+
+  Future<void> _checkVehicle() async {
+    if (_vehiclePending != null || !_vehicleVisible) return;
+    final request = _vehiclePending = ++_vehicleRequest;
+    Map<String, dynamic>? next;
+    try {
+      next = await _channel
+          .invokeMapMethod<String, dynamic>('vehicleStatus')
+          .timeout(const Duration(seconds: 1));
+    } on Exception {
+      // Location speed is independent of the optional vehicle interface.
+    }
+    if (!mounted || _vehiclePending != request) return;
+    _vehiclePending = null;
+    if (_vehicleVisible && !mapEquals(next, _vehicle)) {
+      setState(() => _vehicle = next);
+    }
   }
 
   Future<void> _checkNotifications() async {
@@ -208,8 +258,109 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
           ),
         ],
       ),
+      const Divider(indent: 52),
+      ExpansionTile(
+        key: _vehicleTile,
+        initiallyExpanded: _vehicleOpen,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(Icons.speed_outlined, color: context.accent),
+        title: const Text('Fahrzeugdaten'),
+        subtitle: Text(
+          d.demo
+              ? 'Hamburg-Beispiel'
+              : !d.speedKnown
+              ? 'Tempo nicht verfügbar'
+              : '${d.kmh.round()} km/h · ${d.usingVehicleSpeed ? "Fahrzeug" : "GPS"}',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        onExpansionChanged: (open) {
+          setState(() {
+            _vehicleOpen = open;
+            _clearVehicle();
+          });
+          if (open) _checkVehicle();
+        },
+        children: _vehicleDetails(),
+      ),
     ],
   );
+
+  List<Widget> _vehicleDetails() {
+    final label = TextStyle(color: context.muted);
+    if (d.demo) {
+      return [
+        Text('Das Beispiel verwendet keine Fahrzeugdaten.', style: label),
+      ];
+    }
+    Widget detail(String name, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        children: [
+          Text(name, style: label),
+          Text(value),
+        ],
+      ),
+    );
+    String? source(Object? value) => switch (value) {
+      'can0' || 'can1' => 'SocketCAN · $value',
+      'Android Auto' || 'Android Automotive' || 'USB' => value as String,
+      _ => null,
+    };
+    final data = _vehicle;
+    final via = d.usingVehicleSpeed ? source(data?['speedSource']) : null;
+    final ports = <String>{
+      if (data?['projected'] == true)
+        'Android Auto'
+      else if (data?['automotive'] == true)
+        'Android Automotive',
+      ?source(data?['can']),
+    }..remove(via);
+    final reverse = data?['reverse'];
+    final night = data?['night'];
+    final lamps = data?['lights'];
+    final age = data?['speedAge'];
+    return [
+      if (d.usingVehicleSpeed)
+        detail(
+          'Tempoquelle',
+          [
+            via ?? 'Fahrzeug',
+            if (age is int && age >= 0 && age < 2200) 'vor $age ms',
+          ].join(' · '),
+        ),
+      if (ports.isNotEmpty) detail('Schnittstelle', ports.join(' · ')),
+      if (reverse is bool)
+        detail('Rückwärtsgang', reverse ? 'Eingelegt' : 'Nicht eingelegt'),
+      if (night is bool) detail('Innenraum', night ? 'Dunkel' : 'Hell'),
+      if (lamps is int && lamps >= 0 && lamps < 16)
+        detail(
+          'Leuchten',
+          lamps == 0
+              ? 'Aus'
+              : [
+                  if ((lamps & 3) == 3)
+                    'Beide Blinker'
+                  else if ((lamps & 1) != 0)
+                    'Blinker links'
+                  else if ((lamps & 2) != 0)
+                    'Blinker rechts',
+                  if ((lamps & 4) != 0) 'Bremslicht',
+                  if ((lamps & 8) != 0) 'Abblendlicht',
+                ].join(' · '),
+        ),
+      if (!d.speedKnown && source(data?['speedSource']) != null)
+        Text('Fahrzeugtempo verfügbar. Warte auf GPS.', style: label)
+      else if (!d.usingVehicleSpeed &&
+          reverse == null &&
+          night == null &&
+          lamps == null)
+        Text('Keine Fahrzeugdaten verfügbar.', style: label),
+    ];
+  }
 
   Widget _phone(bool active) => GroupPanel(
     children: [

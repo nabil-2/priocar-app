@@ -96,7 +96,7 @@ class Drive extends ChangeNotifier {
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
-    if (!_canMatch || !_speedKnown) {
+    if (!_canMatch || !_speedKnown || _unsafeStop) {
       reports.interrupt();
       return;
     }
@@ -239,7 +239,130 @@ class Drive extends ChangeNotifier {
   int cap = 30;
   LatLng? here;
   double? heading;
-  double kmh = 0, accuracy = 0;
+  double _locationKmh = 0, accuracy = 0;
+  bool _locationSpeedKnown = false;
+  bool _reverse = false;
+  bool? vehicleNight;
+  ({double kmh, DateTime at})? _vehicleReading;
+  ({int mask, DateTime at})? _lamps;
+  Timer? _vehicleDeadline, _lampDeadline;
+  static const _vehicleLifetime = Duration(milliseconds: 2200);
+
+  // The host can improve a speed reading but can never provide a position,
+  // advance a route cursor or keep an old location alive.
+  double? get _vehicleKmh {
+    final reading = _vehicleReading;
+    if (reading == null || demo || !_active || _fix == null) return null;
+    final at = now;
+    final age = at.difference(reading.at);
+    if (age.isNegative || age >= _vehicleLifetime || !_freshFix(at)) {
+      return null;
+    }
+    return reading.kmh;
+  }
+
+  double get kmh => _vehicleKmh ?? _locationKmh;
+  set kmh(double value) => _locationKmh = value;
+  bool get usingVehicleSpeed => _vehicleKmh != null;
+  bool get speedKnown => _speedKnown;
+  bool get _speedKnown =>
+      usingVehicleSpeed ||
+      (_locationSpeedKnown && !demo && _fix != null && _freshFix(now));
+  // A stuck zero from a vehicle adapter must not open the parked UI or
+  // authorize a green reminder while accurate GPS shows clear movement.
+  bool get _unsafeStop =>
+      !demo &&
+      (_reverse || (_locationSpeedKnown && _locationKmh >= 6 && kmh < 4));
+
+  void _clearVehicleSpeed() {
+    _vehicleDeadline?.cancel();
+    _vehicleDeadline = null;
+    _vehicleReading = null;
+  }
+
+  void _clearVehicleFeed() {
+    _clearVehicleSpeed();
+    _lampDeadline?.cancel();
+    _lampDeadline = null;
+    _lamps = null;
+  }
+
+  /// Visual only. Low bits are left, right, brake and dipped headlights.
+  /// Indicators do not choose a lane or arm a reminder.
+  int get vehicleLights {
+    final lamps = _lamps;
+    if (lamps == null || demo || !_active || _fix == null || _googleGuidance) {
+      return 0;
+    }
+    final at = now;
+    final age = at.difference(lamps.at);
+    if (age.isNegative || age >= _vehicleLifetime || !_freshFix(at)) return 0;
+    return lamps.mask;
+  }
+
+  void _receiveVehicleLights(Object? raw) {
+    if (demo || !_active) return;
+    final previous = _lamps;
+    final at = now;
+    _lampDeadline?.cancel();
+    if (raw is int && raw > 0 && raw <= 15) {
+      _lamps = (mask: raw, at: at);
+      _lampDeadline = Timer(
+        _vehicleLifetime,
+        () => _receiveVehicleLights(null),
+      );
+      if (previous != null &&
+          previous.mask == raw &&
+          !at.isBefore(previous.at) &&
+          at.difference(previous.at) < _vehicleLifetime) {
+        return;
+      }
+    } else {
+      _lamps = null;
+      _lampDeadline = null;
+      if (previous == null) return;
+    }
+    if (garage.car && _fix != null) notifyListeners();
+  }
+
+  void _receiveVehicleSpeed(Object? raw) {
+    if (demo || !_active) return;
+    final previous = _vehicleReading;
+    final at = now;
+    _clearVehicleSpeed();
+    if (raw is num && raw.isFinite && raw >= 0 && raw * 3.6 <= 350) {
+      final speed = raw.toDouble() * 3.6;
+      _vehicleReading = (kmh: speed, at: at);
+      _vehicleDeadline = Timer(
+        _vehicleLifetime,
+        () => _receiveVehicleSpeed(null),
+      );
+      if (previous != null &&
+          previous.kmh == speed &&
+          !at.isBefore(previous.at) &&
+          at.difference(previous.at) < _vehicleLifetime) {
+        return;
+      }
+    } else if (previous == null) {
+      return;
+    }
+    if (_fix == null || !_freshFix(at)) return;
+    // Speed changes can interrupt a stop or steady approach between fixes.
+    // Only the GPS listener may accumulate new motion or report samples.
+    motion.checkSpeed(_speedKnown && !_unsafeStop ? kmh : null);
+    _emit();
+  }
+
+  Future<void> _vehicleReady() async {
+    try {
+      await _device.invokeMethod<void>('vehicleReady');
+    } on MissingPluginException {
+      // Older hosts have location only.
+    } on PlatformException {
+      // Optional host telemetry may be unavailable.
+    }
+  }
+
   String location = 'Standort aktivieren';
   bool needsSettings = false, needsService = false;
   Place? destination;
@@ -326,13 +449,13 @@ class Drive extends ChangeNotifier {
         age < const Duration(seconds: 7);
   }
 
-  bool get parked => demo || !located || kmh < 4;
-  bool _speedKnown = false;
+  bool get parked => demo || (!_unsafeStop && (!located || kmh < 4));
   bool get stoppedForComparison => visible && _stationaryFix;
   bool get _stationaryFix =>
       !demo &&
       located &&
       _freshFix(now) &&
+      !_unsafeStop &&
       _speedKnown &&
       kmh >= 0 &&
       kmh <= 1.5 &&
@@ -474,7 +597,7 @@ class Drive extends ChangeNotifier {
     if (_disposed) return;
     garage._sync();
     _chime.update(
-      enabled: greenChime && _active && !demo && live,
+      enabled: greenChime && _active && live && _stationaryFix,
       motion: greenChime ? approachState : const ApproachState(),
       history: current,
       now: now,
@@ -486,8 +609,31 @@ class Drive extends ChangeNotifier {
     if (_disposed || _timer != null) return;
     _projection.start();
     _device.setMethodCallHandler((call) async {
-      if (call.method == 'tripStopped' && !_disposed) stopTrip(native: true);
+      if (_disposed) return;
+      switch (call.method) {
+        case 'tripStopped':
+          stopTrip(native: true);
+        case 'vehicleSpeed':
+          _receiveVehicleSpeed(call.arguments);
+        case 'vehicleLights':
+          _receiveVehicleLights(call.arguments);
+        case 'vehicleNight':
+          final night = call.arguments;
+          if (night != null && night is! bool) return;
+          if (night == vehicleNight) return;
+          vehicleNight = night as bool?;
+          notifyListeners();
+        case 'vehicleReverse':
+          final reverse = call.arguments;
+          if (reverse is! bool) return;
+          if (reverse == _reverse) return;
+          _reverse = reverse;
+          if (demo || !_active) return;
+          motion.reset();
+          _emit();
+      }
     });
+    unawaited(_vehicleReady());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_active) return;
       if (!located) {
@@ -859,6 +1005,7 @@ class Drive extends ChangeNotifier {
     }
     _active = active;
     if (!active) {
+      _clearVehicleFeed();
       _stopGps();
       _loseFix('Standort wird ermittelt');
     } else if (demo) {
@@ -872,6 +1019,7 @@ class Drive extends ChangeNotifier {
   void example() {
     reports.finish(now);
     stopTrip();
+    _clearVehicleFeed();
     _stopGps();
     _loseFix('Beispiel in Hamburg');
     stopRoute();
@@ -980,7 +1128,7 @@ class Drive extends ChangeNotifier {
               _fix = p.timestamp;
               here = LatLng(p.latitude, p.longitude);
               final speed = p.speed * 3.6;
-              _speedKnown =
+              _locationSpeedKnown =
                   p.hasSpeed &&
                   speed.isFinite &&
                   speed >= 0 &&
@@ -988,9 +1136,12 @@ class Drive extends ChangeNotifier {
                   p.speedAccuracy >= 0 &&
                   p.speedAccuracy <= 2;
               kmh = p.hasSpeed && speed.isFinite && speed > 0 ? speed : 0;
+              final measured =
+                  _vehicleKmh != null ||
+                  (p.hasSpeed && speed.isFinite && speed >= 0);
               heading =
                   p.hasHeading &&
-                      p.hasSpeed &&
+                      measured &&
                       kmh >= 6 &&
                       p.heading >= 0 &&
                       p.heading <= 360 &&
@@ -1008,9 +1159,7 @@ class Drive extends ChangeNotifier {
                 _lastHeading = heading;
               } else if (live &&
                   approach != null &&
-                  p.hasSpeed &&
-                  speed.isFinite &&
-                  speed >= 0 &&
+                  measured &&
                   kmh < 6 &&
                   accuracy <= 12 &&
                   _lastHeadingAt != null &&
@@ -1060,7 +1209,8 @@ class Drive extends ChangeNotifier {
           now: now,
           kmh: kmh,
           accuracy: accuracy,
-          hasSpeed: fix.hasSpeed && fix.speed.isFinite && fix.speed >= 0,
+          hasSpeed: _speedKnown && !_unsafeStop,
+          vehicleSpeed: _vehicleKmh != null,
           speedAccuracy: fix.speedAccuracy,
           history: current,
           correction: _correction,
@@ -1147,7 +1297,15 @@ class Drive extends ChangeNotifier {
 
   Future<void> _fetchCameras() async {
     final token = _warnings;
-    await _feed.poll(here!, now, kmh: kmh, heading: heading, clock: () => now);
+    // Keep host telemetry local. This opt-in request has always carried the
+    // speed reported with the location fix.
+    await _feed.poll(
+      here!,
+      now,
+      kmh: _locationKmh,
+      heading: heading,
+      clock: () => now,
+    );
     if (_disposed ||
         !_active ||
         !_canMatch ||
@@ -1345,6 +1503,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _clearVehicleFeed();
     garage._cancel();
     _wave.reset();
     _projection.dispose();

@@ -280,12 +280,14 @@ void main() {
           'avatar',
           'focus',
           'speedMps',
+          'vehicleLights',
           'approachingStop',
         ]),
       );
       expect(reload['avatar'], 'arrow');
       expect(reload['focus'], isFalse);
       expect(reload['speedMps'], 0.0);
+      expect(reload['vehicleLights'], 0);
       expect(reload['approachingStop'], isFalse);
       expect(_camera(reload).last, isFalse);
       expect(reload['tail'], [3, ..._coords(_mid)]);
