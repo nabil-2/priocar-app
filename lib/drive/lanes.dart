@@ -73,6 +73,141 @@ class LaneCatalog {
     );
   }
 
+  static double? _matchMovement(
+    Lane lane,
+    _Path path,
+    _XY Function(LatLng) local,
+    ({double offset, double miss}) hit,
+  ) {
+    final stop = local(lane.stop);
+    final incoming = stop - local(lane.approach);
+    if (incoming.magnitude < 2) return null;
+    final onLine = path.at(hit.offset);
+    final before = path.at(hit.offset - 15);
+    if (!_aligned(onLine - before, incoming, 0.84)) return null;
+
+    // A road may approach the stop, then turn away. Require evidence
+    // that the route actually continues through this movement.
+    final departure = local(lane.departure);
+    final after = path.at(hit.offset + stop.distanceTo(departure));
+    if (!_aligned(after - onLine, departure - stop, 0.68) ||
+        after.distanceTo(departure) > 11 ||
+        (after - onLine).magnitude <
+            math.min(8, stop.distanceTo(departure) * 0.8)) {
+      return null;
+    }
+    // Some turns only diverge midway through a junction. Check where
+    // the route exits as well, without matching a much later revisit.
+    final exit = local(lane.exit);
+    final span = exit.distanceTo(stop);
+    final outgoing = path.nearest(
+      exit,
+      from: hit.offset,
+      until: hit.offset + span * 2 + 12,
+    );
+    if (outgoing.miss > 12 || outgoing.offset - hit.offset < span * 0.5) {
+      return null;
+    }
+
+    return hit.miss + after.distanceTo(departure) + outgoing.miss;
+  }
+
+  late final _byLatitude = [...lanes]
+    ..sort((a, b) => a.stop.latitude.compareTo(b.stop.latitude));
+
+  /// Survey the actual polyline. A null lane is a known stop line whose
+  /// signal group could not be resolved. Do not silently skip over one in
+  /// order to produce a more attractive green wave or route comparison.
+  List<RouteLight> alongRoute(List<LatLng> route, {double limit = 60000}) {
+    if (route.length < 2 ||
+        !_valid(route.first) ||
+        !limit.isFinite ||
+        limit <= 0 ||
+        limit > 60000)
+      return const [];
+    final origin = route.first;
+    const north = 111195.0;
+    final east = north * math.cos(origin.latitude * math.pi / 180);
+    _XY local(LatLng p) => _XY(
+      (p.longitude - origin.longitude) * east,
+      (p.latitude - origin.latitude) * north,
+    );
+    final path = _Path.from(route, local, limit: limit + 300);
+    if (path == null) return const [];
+    final hits = <({Lane lane, double offset, double? error})>[];
+    // Each window uses the latitude index and a small range of route
+    // segments. This also keeps two passes through a junction distinct.
+    final end = math.min(limit, path.offsets.last);
+    for (double start = 0; start < end; start += 300) {
+      final until = math.min(start + 300, end);
+      final center = path.at((start + until) * .5);
+      final radius = (until - start) * .5 + 14;
+      final south = origin.latitude + (center.y - radius) / north;
+      final top = origin.latitude + (center.y + radius) / north;
+      int low = 0, high = _byLatitude.length;
+      while (low < high) {
+        final mid = (low + high) ~/ 2;
+        if (_byLatitude[mid].stop.latitude < south) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
+      }
+      for (int i = low; i < _byLatitude.length; i++) {
+        final lane = _byLatitude[i];
+        if (lane.stop.latitude > top) break;
+        final stop = local(lane.stop);
+        if ((stop.x - center.x).abs() > radius) continue;
+        final hit = path.nearest(
+          stop,
+          from: math.max(0, start - 15),
+          until: until + 15,
+        );
+        if (hit.offset < .5 ||
+            hit.offset < start ||
+            hit.offset >= until ||
+            hit.miss > 11)
+          continue;
+        final before = path.at(hit.offset) - path.at(hit.offset - 15);
+        if (!_aligned(before, stop - local(lane.approach), .84)) continue;
+        hits.add((
+          lane: lane,
+          offset: hit.offset,
+          error: _matchMovement(lane, path, local, hit),
+        ));
+      }
+    }
+    hits.sort((a, b) => a.offset.compareTo(b.offset));
+    final result = <RouteLight>[];
+    for (int i = 0; i < hits.length;) {
+      final at = hits[i].offset;
+      Lane? best;
+      double error = double.infinity;
+      double offset = at;
+      var ambiguous = false;
+      while (i < hits.length && hits[i].offset <= at + 20) {
+        final h = hits[i++];
+        final score = h.error;
+        if (score == null) continue;
+        if (best != null && !best._sameSignal(h.lane)) ambiguous = true;
+        if (score < error || (score == error && h.lane.stream < best!.stream)) {
+          best = h.lane;
+          error = score;
+          offset = h.offset;
+        }
+      }
+      final previous = result.lastOrNull;
+      if (best != null &&
+          !ambiguous &&
+          previous != null &&
+          previous.lane?._sameSignal(best) == true &&
+          offset - previous.meters < 65)
+        continue;
+      result.add((meters: offset, lane: ambiguous ? null : best));
+    }
+    return result;
+  }
+
   /// Pick the first unambiguous approach ahead. [heading] is degrees
   /// clockwise from true north. A supplied [route] starts at the current
   /// position and contains only future geometry. An unusable route never
@@ -124,36 +259,9 @@ class LaneCatalog {
       } else {
         final hit = path.nearest(stop);
         if (hit.offset < 0.5 || hit.offset > 250 || hit.miss > 11) continue;
-        final onLine = path.at(hit.offset);
-        final before = path.at(hit.offset - 15);
-        if (!_aligned(onLine - before, incoming, 0.84)) continue;
-
-        // A road may approach the stop, then turn away. Require evidence
-        // that the route actually continues through this movement.
-        final departure = local(lane.departure);
-        final after = path.at(hit.offset + stop.distanceTo(departure));
-        if (!_aligned(after - onLine, departure - stop, 0.68) ||
-            after.distanceTo(departure) > 11 ||
-            (after - onLine).magnitude <
-                math.min(8, stop.distanceTo(departure) * 0.8)) {
-          continue;
-        }
-        // Some turns only diverge midway through a junction. Check where
-        // the route exits as well, without matching a much later revisit.
-        final exit = local(lane.exit);
-        final span = exit.distanceTo(stop);
-        final outgoing = path.nearest(
-          exit,
-          from: hit.offset,
-          until: hit.offset + span * 2 + 12,
-        );
-        if (outgoing.miss > 12 || outgoing.offset - hit.offset < span * 0.5) {
-          continue;
-        }
-        candidates.add((
-          approach: Approach(lane, hit.offset),
-          error: hit.miss + after.distanceTo(departure) + outgoing.miss,
-        ));
+        final error = _matchMovement(lane, path, local, hit);
+        if (error == null) continue;
+        candidates.add((approach: Approach(lane, hit.offset), error: error));
       }
     }
     if (candidates.isEmpty) return null;
@@ -176,6 +284,8 @@ class LaneCatalog {
   }
 }
 
+typedef RouteLight = ({double meters, Lane? lane});
+
 typedef _XY = math.Point<double>;
 
 bool _valid(LatLng p) => p.longitude.abs() <= 180 && p.latitude.abs() <= 90;
@@ -191,7 +301,11 @@ class _Path {
   final List<_XY> points;
   final List<double> offsets = [0];
 
-  static _Path? from(List<LatLng> route, _XY Function(LatLng) local) {
+  static _Path? from(
+    List<LatLng> route,
+    _XY Function(LatLng) local, {
+    double limit = 730,
+  }) {
     if (route.length < 2 ||
         !_valid(route.first) ||
         local(route.first).magnitude > 15) {
@@ -207,15 +321,28 @@ class _Path {
       if (gap < 0.1) continue;
       path.points.add(next);
       path.offsets.add(path.offsets.last + gap);
-      if (path.offsets.last > 730) break;
+      if (path.offsets.last > limit) break;
     }
     return path.points.length > 1 ? path : null;
   }
 
+  int _segment(double from) {
+    if (from <= 0) return 1;
+    int a = 1, b = offsets.length;
+    while (a < b) {
+      final mid = (a + b) ~/ 2;
+      if (offsets[mid] < from) {
+        a = mid + 1;
+      } else {
+        b = mid;
+      }
+    }
+    return a;
+  }
+
   _XY at(double offset) {
     if (offset <= 0) return points.first;
-    for (int i = 1; i < points.length; i++) {
-      if (offsets[i] < offset) continue;
+    for (int i = _segment(offset); i < points.length; i++) {
       final fraction =
           (offset - offsets[i - 1]) / (offsets[i] - offsets[i - 1]);
       return points[i - 1] + (points[i] - points[i - 1]) * fraction;
@@ -229,7 +356,7 @@ class _Path {
     double until = 260,
   }) {
     double offset = 0, miss = double.infinity;
-    for (int i = 1; i < points.length; i++) {
+    for (int i = _segment(from); i < points.length; i++) {
       final start = offsets[i - 1];
       if (start >= until) break;
       if (offsets[i] <= from) continue;

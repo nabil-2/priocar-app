@@ -15,6 +15,7 @@ import 'camera_feed.dart';
 import 'lanes.dart';
 import 'google_messages.dart';
 import 'green_chime.dart';
+import 'green_wave.dart';
 import 'phone_estimate.dart';
 import 'places.dart';
 import 'reports.dart';
@@ -289,12 +290,58 @@ class Drive extends ChangeNotifier {
           at.difference(_fix!) >= const Duration(seconds: -1) &&
           at.difference(_fix!) <= const Duration(milliseconds: 2200));
 
+  late final _wave = WaveMonitor(
+    (stream) => hamburgHistory(_client, stream),
+    _emit,
+  );
+  void _updateWave() {
+    final path = progress;
+    final primary = approach;
+    final standard = route;
+    final catalog = _catalog;
+    if (!_visible ||
+        !live ||
+        standard == null ||
+        path == null ||
+        path.offRoute ||
+        catalog == null ||
+        primary == null ||
+        primary.meters < 50 ||
+        kmh < 15 ||
+        kmh > cap ||
+        !approachState.steady ||
+        current?.estimate(now) == null) {
+      _wave.reset();
+      return;
+    }
+    _wave.update(
+      now,
+      standard,
+      primary,
+      catalog.alongRoute(path.remaining, limit: 500),
+    );
+  }
+
   final motion = ApproachMotion();
   ApproachState get approachState =>
       motion.read(approach: approach, now: now, history: current);
 
   PhoneEstimate get phoneEstimate {
     final at = now;
+    final band = speed;
+    final state = approachState;
+    final wave = band != null && state.steady && _visible && route != null
+        ? _wave.band(
+            at,
+            band,
+            accuracy,
+            kmh,
+            cap,
+            exclude: (lane, sample) =>
+                reports.unstable(lane, sample, at) ||
+                reports.correction(lane, sample, at) != null,
+          )
+        : null;
     return estimateForPhone(
       history: current,
       now: at,
@@ -303,8 +350,9 @@ class Drive extends ChangeNotifier {
       kmh: kmh,
       cap: cap,
       freshFix: located && _freshFix(at),
-      band: speed,
-      motion: approachState,
+      band: wave?.band ?? band,
+      lightCount: wave?.count ?? 1,
+      motion: state,
       unavailable: signalError
           ? 'Keine Live-Daten'
           : history == null
@@ -487,6 +535,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _resetHistory() {
+    _wave.reset();
     motion.reset();
     _signals++;
     _pollFailures = 0;
@@ -661,6 +710,7 @@ class Drive extends ChangeNotifier {
 
   void active(bool active) {
     _visible = active;
+    if (!active) _wave.reset();
     _syncActivity(retry: active);
   }
 
@@ -893,6 +943,7 @@ class Drive extends ChangeNotifier {
       }
       hasLocalSignal =
           live && (next != null || _catalog?.hasLocalSignal(here!) == true);
+      _updateWave();
       if (warnings) {
         _updateNearby();
       }
@@ -960,10 +1011,12 @@ class Drive extends ChangeNotifier {
       _pollFailures = 0;
       history = sample;
       signalError = false;
+      _updateWave();
       _reportFix();
     } catch (_) {
       if (token != _signals) return;
       _pollFailures++;
+      _wave.reset();
       history = null;
       signalError = true;
     } finally {
@@ -1159,6 +1212,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _wave.reset();
     _projection.dispose();
     _device.setMethodCallHandler(null);
     stopTrip();

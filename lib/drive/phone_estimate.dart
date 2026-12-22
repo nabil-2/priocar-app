@@ -50,6 +50,7 @@ PhoneEstimate estimateForPhone({
   required SpeedBand? band,
   required String unavailable,
   ApproachState motion = const ApproachState(),
+  int lightCount = 1,
 }) {
   if (!meters.isFinite ||
       meters <= 0 ||
@@ -106,7 +107,9 @@ PhoneEstimate estimateForPhone({
   if (strict != null && band != null) {
     final end = strict.end.difference(now).inSeconds;
     return PhoneEstimate(
-      red
+      lightCount > 1
+          ? 'Grüne Welle · $lightCount Ampeln'
+          : red
           ? 'Grün geschätzt in ${_untilGreen(strict.begin.difference(now))}–$end s'
           : 'Geschätztes Grünfenster noch $end s',
       kmh: band,
