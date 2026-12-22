@@ -70,6 +70,10 @@ class PhoneDestination {
 
   bool get opening => _opening;
 
+  PhoneDestination withArrival(Place target) => PhoneDestination(drive, target)
+    .._used = used
+    ..tripBeforeMaps = tripBeforeMaps;
+
   void started() {
     if (used || drive.demo) return;
     _used = true;

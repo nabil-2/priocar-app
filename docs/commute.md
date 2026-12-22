@@ -1,0 +1,30 @@
+# Nach Hause und zur Arbeit
+
+## Kurzbefehle einrichten
+
+1. Öffne im Stand **Fahrt & Daten → Kurzbefehle**. Wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
+2. Prüfe den Zielpunkt und wähle für diesen Weg die **Standardroute**, die [Google-Navigation in PrioCar](navigation.md) oder die **externe Google-Maps-App**. Speichere die Auswahl.
+3. Tippe auf **Zum Startbildschirm hinzufügen** und bestätige im Android-Launcher. Auf unterstützten Geräten kannst du auch das PrioCar-Symbol gedrückt halten und den Kurzbefehl auf den Startbildschirm ziehen.
+
+Ein Tipp auf den Kurzbefehl öffnet PrioCar und startet den gewählten Weg. Ist eine andere Navigation aktiv, beende sie zuerst. Beim ersten Aufruf eines noch nicht eingerichteten Kurzbefehls fragt PrioCar nach Ziel und Anbieter. Fehlendes GPS oder eine nicht verfügbare Google-Integration können den automatischen Start verhindern. Die App wechselt dann nicht eigenständig zu einem anderen Anbieter.
+
+Die Standardroute übermittelt Start und Ziel an OSRM bei FOSSGIS. Die integrierte Google-Navigation setzt eine gültige Einrichtung voraus und kann Kosten pro Ziel verursachen. Die externe Maps-App erhält die Zielkoordinaten und berechnet ihren eigenen Weg. Für die Standardroute und die Übergabe an Maps ist kein eigener Google-Schlüssel nötig.
+
+## Fahrtanzeige vor Maps starten
+
+Wähle die Option beim Einrichten des externen Maps-Kurzbefehls oder für einen einzelnen Weg direkt in der Zielvorschau. Erlaube den genauen Standort und Benachrichtigungen. PrioCar wartet vor der Übergabe auf die [Fahrtanzeige](android-auto.md#auf-dem-handy-ohne-android-auto). Scheitert der Start, kannst du abbrechen oder **Ohne Anzeige fortfahren** wählen.
+
+Die Fahrtanzeige aktiviert GPS im Hintergrund. Live-Werte und eingeschaltete Kamerahinweise können auf dem Sperrbildschirm stehen. Die Medienkarte startet dabei nicht. Tippe in der Benachrichtigung auf **Beenden**, wenn du die Anzeige nicht mehr brauchst. Die externe Maps-App meldet PrioCar weder ihren Streckenverlauf noch die Ankunft.
+
+## Eine Einfahrt statt der Hausadresse wählen
+
+1. Öffne das Lesezeichen neben dem Ort, etwa unter **Ziel suchen → Alle Orte & Verlauf → Gespeichert**.
+2. Öffne **Einfahrt merken**. Wähle im Stand **Auf Karte markieren**, halte die Einfahrt auf der Karte gedrückt und tippe auf **Punkt übernehmen**. Stehst du schon dort, kannst du stattdessen **Aktuellen Standort übernehmen** wählen.
+3. Mit **Als Standard verwenden** fahren die Kurzbefehle und gespeicherte Ziele in PrioCar Navi direkt zur Einfahrt. Tippe auf **Speichern**. Bei einer manuellen Auswahl auf dem Handy kannst du in der Vorschau zwischen **Adresse** und **Einfahrt** wechseln. Auf der Karte siehst du die jeweils ausgewählte Position.
+4. Zum Löschen öffne wieder das Lesezeichen und wähle **Einfahrt → Einfahrt entfernen → Speichern**. Bei der nächsten Auswahl gilt die Adresse. Eine bereits gestartete Route bleibt bestehen.
+
+## Nach einem Umzug
+
+Speichere die neue Adresse als **Zuhause** oder **Arbeit**. Die bisherige Adresse bleibt ein Favorit, die zugehörige Einfahrt wird entfernt. Die nächste Verwendung des Kurzbefehls verlangt eine Bestätigung, auch wenn du die Standardposition zwischen Adresse und Einfahrt wechselst. Bei einer gelöschten Zuordnung öffnet sich die Zielauswahl.
+
+Die Kurzbefehle im Launcher enthalten nur die Zuordnung zu Zuhause oder Arbeit. PrioCar liest die Adresse jeweils auf dem Gerät nach. Es gibt keine automatische Aufzeichnung von Parkpositionen. Adresse und Einfahrt zählen im [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) als ein Ort. Ein Wechsel des Anbieters in derselben Zielvorschau erzeugt keinen zweiten Start.

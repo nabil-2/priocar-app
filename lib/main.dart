@@ -95,6 +95,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _shortcuts = CommuteLauncher(_commute);
+    d.places.addListener(_refreshArrival);
     incoming = MapsShare.incoming.listen(
       _receive,
       onError: (_) => message('Maps-Link nicht erreichbar'),
@@ -128,7 +129,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       return;
     }
     final mode = entry.commute;
-    final goal = entry.place;
+    final goal = entry.defaultTarget;
     choose(goal);
     final selected = _selected!;
     if (mode == CommuteMode.maps || mode == CommuteMode.mapsWithTrip) {
@@ -163,7 +164,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
     final latest = d.places.tagged(tag);
     if (latest?.commute != mode ||
-        latest?.original.point != entry.original.point) {
+        latest?.original.point != entry.original.point ||
+        latest?.defaultTarget.point != goal.point) {
       return;
     }
     if (mode == CommuteMode.google && !d.useGoogleRoute) {
@@ -184,6 +186,24 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           _selected == selected &&
           d.demo == demo,
     );
+  }
+
+  void _refreshArrival() {
+    final current = pending;
+    if (current == null || current.addressPoint == null || _guidanceOpen) return;
+    final entry = d.places.find(current);
+    if (entry?.entrance?.point == current.point) return;
+    _switchArrival(entry?.atEntrance ?? Place(
+      current.originalName ?? current.name, current.addressPoint!,
+    ));
+  }
+
+  void _switchArrival(Place goal) {
+    final current = _selected;
+    if (!mounted || current == null || current.goal.point == goal.point) return;
+    _selection++;
+    d.cancelPhoneRequest();
+    setState(() => _selected = current.withArrival(goal));
   }
 
   Future<void> _receive(String text) async {
@@ -233,6 +253,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _shortcuts.dispose();
+    d.places.removeListener(_refreshArrival);
     incoming.cancel();
     super.dispose();
   }
@@ -440,6 +461,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Widget destinationPreview(Place goal) {
     final title = d.places.displayName(goal);
     final original = goal.originalName ?? goal.name;
+    final entry = d.places.find(goal);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -469,10 +491,17 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           ),
           if (title != original)
             Text(original, maxLines: 2, overflow: TextOverflow.ellipsis),
-          Text(
-            '${goal.point.latitude.toStringAsFixed(5)}, ${goal.point.longitude.toStringAsFixed(5)}',
-            style: const TextStyle(color: muted, fontSize: 14),
-          ),
+          if (entry != null && entry.entrance != null)
+            ArrivalChoice(
+              entry,
+              goal,
+              _selected?.opening == true || d.working ? null : _switchArrival,
+            )
+          else
+            Text(
+              '${goal.point.latitude.toStringAsFixed(5)}, ${goal.point.longitude.toStringAsFixed(5)}',
+              style: const TextStyle(color: muted, fontSize: 14),
+            ),
         ],
       ),
     );

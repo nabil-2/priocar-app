@@ -8,13 +8,17 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 class Place {
-  const Place(this.name, this.point, {this.originalName});
+  const Place(this.name, this.point, {this.originalName, this.addressPoint});
   final String name;
   final LatLng point;
 
   /// An optional local nickname is for display. Pass the original title to
   /// navigation providers, even if the bookmark is deleted during preview.
   final String? originalName;
+
+  /// Only set for a selected entrance. The router always uses [point].
+  /// The local library groups both arrival points under the address.
+  final LatLng? addressPoint;
 }
 
 class RouteException implements Exception {

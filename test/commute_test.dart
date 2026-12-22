@@ -64,6 +64,47 @@ void main() {
   }
 
   test(
+    'preferred entrance survives reload and is dropped with old work assignment',
+    () async {
+      String? json;
+      final library = PlaceLibrary(
+        read: () async => null,
+        write: (data) async {
+          json = data;
+          return true;
+        },
+      );
+      const pin = (point: LatLng(53.5012, 9.918), preferred: true);
+      await library.save(office, tag: PlaceTag.work);
+      await library.configureCommute(library.saved.single, CommuteMode.maps);
+      await library.save(office, tag: PlaceTag.work, entrance: pin);
+      expect(library.saved.single.commute, isNull);
+      await library.configureCommute(
+        library.saved.single,
+        CommuteMode.standard,
+      );
+      await library.record(library.saved.single.atEntrance);
+      await library.record(office);
+      final restored = PlaceLibrary(read: () async => json);
+      await restored.ready;
+      final target = restored.frequent.single;
+      expect(target.visits, 2);
+      expect(target.defaultTarget.point, pin.point);
+      expect(target.commute, CommuteMode.standard);
+      expect(target.original.point, office.point);
+      await library.save(replacement, tag: PlaceTag.work);
+      expect(library.find(office)?.entrance, isNull);
+      expect(
+        library.tagged(PlaceTag.work)?.defaultTarget.point,
+        replacement.point,
+      );
+      expect(library.tagged(PlaceTag.work)?.commute, isNull);
+      restored.dispose();
+      library.dispose();
+    },
+  );
+
+  test(
     'confirmation follows only one assigned address and survives reload',
     () async {
       String? json;

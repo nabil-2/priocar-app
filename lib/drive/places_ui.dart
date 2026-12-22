@@ -63,7 +63,7 @@ Future<bool> _editPlace(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
-        builder: (_) => _PlaceEditor(library, place, library.find(place), tag),
+        builder: (_) => _PlaceEditor(drive, place, library.find(place), tag),
       ) ==
       true;
 }
@@ -95,8 +95,9 @@ Future<bool> _confirmRemoval(
     true;
 
 class _PlaceEditor extends StatefulWidget {
-  const _PlaceEditor(this.library, this.place, this.entry, this.tag);
-  final PlaceLibrary library;
+  const _PlaceEditor(this.drive, this.place, this.entry, this.tag);
+  final Drive drive;
+  PlaceLibrary get library => drive.places;
   final Place place;
   final PlaceEntry? entry;
   final PlaceTag? tag;
@@ -107,6 +108,7 @@ class _PlaceEditor extends StatefulWidget {
 class _PlaceEditorState extends State<_PlaceEditor> {
   late final name = TextEditingController(text: widget.entry?.label);
   late PlaceTag tag = widget.tag ?? widget.entry?.tag ?? PlaceTag.normal;
+  late Entrance? entrance = widget.entry?.entrance;
   bool busy = false, failed = false;
 
   Future<void> write({bool remove = false}) async {
@@ -129,6 +131,8 @@ class _PlaceEditorState extends State<_PlaceEditor> {
             original,
             label: label.isEmpty ? null : label,
             tag: tag,
+            entrance: entrance,
+            clearEntrance: entrance == null,
           );
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     if (ok) {
@@ -214,6 +218,13 @@ class _PlaceEditorState extends State<_PlaceEditor> {
                 Text(
                   '„${other.original.name}“ bleibt als Favorit gespeichert.',
                 ),
+              _EntranceEditor(
+                drive: widget.drive,
+                original: original,
+                entrance: entrance,
+                onChanged: (next) => setState(() => entrance = next),
+                busy: busy,
+              ),
               if (failed)
                 Text(
                   _writeError,

@@ -122,7 +122,10 @@ class _CommuteEditorState extends State<_CommuteEditor> {
             const SizedBox(height: 8),
             Text(entry.original.name),
             Text(
-              _coordinates(entry.original.point),
+              [
+                if (entry.defaultTarget.addressPoint != null) 'Einfahrt',
+                _coordinates(entry.defaultTarget.point),
+              ].join(' · '),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),

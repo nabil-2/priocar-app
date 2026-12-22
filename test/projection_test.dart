@@ -429,6 +429,43 @@ void main() {
     },
   );
 
+  testWidgets(
+    'only saved car selections use an entrance and stale rows recheck it',
+    (tester) async {
+      await start(tester);
+      const address = Place('Hafenstraße', _goal);
+      const garage = LatLng(53.502, 10.001);
+      await d.places.save(
+        address,
+        tag: PlaceTag.work,
+        entrance: (point: garage, preferred: true),
+      );
+      final row = (await send('suggest', 'Arbeit') as List).single as Map;
+      expect(row['saved'], isTrue);
+      expect(row['source'], 'Einfahrt');
+      expect(await send('route', row), isNull);
+      expect(d.destination?.point, garage);
+      await tester
+          .pump(); // Drive queues history writes after accepting the route.
+      expect(d.places.recent.single.original.point, _goal);
+      expect(
+        await send('route', {
+          'name': address.name,
+          'lat': _goal.latitude,
+          'lon': _goal.longitude,
+        }),
+        isNull,
+      );
+      expect(d.destination?.point, _goal);
+      await d.places.save(address, tag: PlaceTag.work, clearEntrance: true);
+      expect(await send('route', row), isNull);
+      expect(d.destination?.point, _goal);
+      expect(d.places.recent.single.visits, 1);
+      expect(routes.queries, isEmpty);
+      d.dispose();
+    },
+  );
+
   testWidgets('opening, filtering and choosing saved places never geocodes', (
     tester,
   ) async {

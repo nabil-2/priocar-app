@@ -82,10 +82,25 @@ class _Projection {
     'lon': p.point.longitude,
   };
 
-  static Place? _destination(Object? data) {
+  Place? _destination(Object? data) {
     if (data case {'name': String name, 'lat': num lat, 'lon': num lon}) {
       if (name.trim().isNotEmpty && lat.abs() <= 90 && lon.abs() <= 180) {
-        return Place(name.trim(), LatLng(lat.toDouble(), lon.toDouble()));
+        final point = Place(
+          name.trim(),
+          LatLng(lat.toDouble(), lon.toDouble()),
+        );
+        // Only a local suggestion may substitute the configured entrance.
+        // Re-read on tap so a removed pin cannot survive in a cached car row.
+        if (data['saved'] == true) {
+          final entry = drive.places.find(point);
+          if (entry == null ||
+              !entry.saved ||
+              entry.original.point != point.point) {
+            return null;
+          }
+          return entry.defaultTarget;
+        }
+        return point;
       }
     }
     return null;
@@ -99,8 +114,10 @@ class _Projection {
   static Map<String, Object> _suggestion(PlaceEntry entry) => {
     // Keep aliases out of search requests and route arguments.
     ..._place(entry.original),
+    if (entry.saved) 'saved': true,
     'title': entry.place.name,
     'source': switch (entry.tag) {
+      _ when entry.entrance?.preferred == true => 'Einfahrt',
       PlaceTag.home => 'Zuhause',
       PlaceTag.work => 'Arbeit',
       PlaceTag.normal when entry.saved => 'Gespeichert',

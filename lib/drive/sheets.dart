@@ -11,6 +11,7 @@ import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
+import 'map.dart' show RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
 import 'trip_page.dart';
@@ -19,6 +20,7 @@ import 'route.dart';
 part 'google_settings.dart';
 part 'places_ui.dart';
 part 'places_commute.dart';
+part 'places_entrance.dart';
 
 const mint = Color(0xff70f5ca);
 const ink = Color(0xff0e1e26);

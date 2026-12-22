@@ -50,15 +50,20 @@ void main() {
   final channels = <MethodChannel>[];
   late bool accepted;
   late int launches;
+  String? launchedDestination;
 
   setUp(() {
     routes = _Routes();
     accepted = true;
     launches = 0;
+    launchedDestination = null;
     messenger.setMockMethodCallHandler(shares, (_) async => null);
     messenger.setMockMethodCallHandler(device, (_) async => null);
     messenger.setMockMethodCallHandler(launcher, (call) async {
       expect(call.method, 'launch');
+      launchedDestination = Uri.parse(
+        (call.arguments as Map)['url'],
+      ).queryParameters['destination'];
       launches++;
       return accepted;
     });
@@ -180,6 +185,65 @@ void main() {
     expect(launches, 0);
     await close(tester);
   });
+
+  testWidgets(
+    'map entrance is independent of the address and both count once',
+    (tester) async {
+      await show(tester);
+      await share(tester);
+      await tester.tap(find.byTooltip('Ort speichern'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Einfahrt merken');
+      await tap(tester, 'Auf Karte markieren');
+      await post(road, 'choose', [53.5509, 10.0103]);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Punkt übernehmen');
+      await tap(tester, 'Als Standard verwenden');
+      await tap(tester, 'Speichern');
+      final entry = drive.places.saved.single;
+      expect(entry.defaultTarget.point, const LatLng(53.5509, 10.0103));
+      expect(entry.place.point, target.point);
+      expect(drive.places.recent, isEmpty);
+      await tap(tester, 'Einfahrt');
+      await tap(tester, 'In Google Maps starten');
+      expect(launchedDestination, '53.5509,10.0103');
+      final address = find.widgetWithText(ChoiceChip, 'Adresse');
+      await tester.ensureVisible(address);
+      await tester.tap(address);
+      await tester.pumpAndSettle();
+      await tap(tester, 'In Google Maps starten');
+      expect(launchedDestination, '53.55,10.01');
+      expect(drive.places.recent.single.visits, 1);
+      await tap(tester, 'Einfahrt');
+      await drive.places.save(target, clearEntrance: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Einfahrt'), findsNothing);
+      await tap(tester, 'In Google Maps starten');
+      expect(launchedDestination, '53.55,10.01');
+      await close(tester);
+    },
+  );
+
+  testWidgets(
+    'parked GPS can add an optional arrival without changing the address',
+    (tester) async {
+      await show(tester);
+      await share(tester);
+      await tester.tap(find.byTooltip('Ort speichern'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Einfahrt merken');
+      await tap(tester, 'Aktuellen Standort übernehmen');
+      await tap(tester, 'Speichern');
+      expect(drive.places.saved.single.defaultTarget.point, target.point);
+      expect(drive.places.saved.single.atEntrance.point, hamburg);
+      drive.here = const LatLng(53.5315, 9.991);
+      await tap(tester, 'Einfahrt');
+      await tap(tester, 'Route starten');
+      expect(drive.destination?.point, hamburg);
+      expect(drive.places.recent.single.original.point, target.point);
+      await close(tester);
+    },
+  );
 
   testWidgets('only a successful Maps launch counts, once per trip', (
     tester,

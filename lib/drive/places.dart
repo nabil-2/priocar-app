@@ -12,6 +12,14 @@ enum PlaceTag { normal, home, work }
 
 enum CommuteMode { standard, google, maps, mapsWithTrip }
 
+typedef Entrance = ({LatLng point, bool preferred});
+
+bool validEntrance(Place original, LatLng point) =>
+    point.latitude.abs() <= 90 &&
+    point.longitude.abs() <= 180 &&
+    point != const LatLng(0, 0) &&
+    point != (original.addressPoint ?? original.point);
+
 String _clean(String text, int limit) => String.fromCharCodes(
   text.replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ').trim().runes.take(limit),
 );
@@ -47,6 +55,7 @@ class PlaceEntry {
     this.label,
     this.tag = PlaceTag.normal,
     this.commute,
+    this.entrance,
     this.visits = 0,
     this.lastUsed,
     double score = 0,
@@ -56,6 +65,7 @@ class PlaceEntry {
   final String? label;
   final PlaceTag tag;
   final CommuteMode? commute;
+  final Entrance? entrance;
   final bool saved;
   final int visits;
   final DateTime? lastUsed;
@@ -73,6 +83,17 @@ class PlaceEntry {
     original.point,
     originalName: original.name,
   );
+
+  Place get atEntrance => entrance == null
+      ? place
+      : Place(
+          place.name,
+          entrance!.point,
+          originalName: original.name,
+          addressPoint: original.point,
+        );
+
+  Place get defaultTarget => entrance?.preferred == true ? atEntrance : place;
 
   String get _keywords => switch (tag) {
     PlaceTag.home => 'Zuhause zu Hause daheim home',
@@ -111,6 +132,7 @@ class PlaceEntry {
     label: label,
     tag: tag,
     commute: commute,
+    entrance: entrance,
     visits: visits + 1,
     lastUsed: now,
     score: _weight(now) + 1,
@@ -121,19 +143,28 @@ class PlaceEntry {
     String? name,
     PlaceTag kind = PlaceTag.normal,
     CommuteMode? mode,
-  }) => PlaceEntry._(
-    original,
-    saved: save,
-    label: name,
-    tag: kind,
-    // A provider confirmation belongs to this particular address and tag.
-    commute: save && kind == tag && kind != PlaceTag.normal
-        ? mode ?? commute
-        : null,
-    visits: visits,
-    lastUsed: lastUsed,
-    score: _score,
-  );
+    Entrance? arrival,
+    bool clearEntrance = false,
+  }) {
+    final next = save && !clearEntrance ? arrival ?? entrance : null;
+    final sameTarget =
+        defaultTarget.point ==
+        (next?.preferred == true ? next!.point : original.point);
+    return PlaceEntry._(
+      original,
+      saved: save,
+      label: name,
+      tag: kind,
+      entrance: next,
+      // A provider confirmation belongs to this particular address and tag.
+      commute: save && sameTarget && kind == tag && kind != PlaceTag.normal
+          ? mode ?? commute
+          : null,
+      visits: visits,
+      lastUsed: lastUsed,
+      score: _score,
+    );
+  }
 
   PlaceEntry _withoutHistory() => PlaceEntry._(
     original,
@@ -141,6 +172,7 @@ class PlaceEntry {
     label: label,
     tag: tag,
     commute: commute,
+    entrance: entrance,
   );
 
   Map<String, Object> _json() => {
@@ -149,6 +181,12 @@ class PlaceEntry {
     'lon': original.point.longitude,
     if (saved) 'saved': true,
     if (commute != null) 'commute': commute!.name,
+    if (entrance case final pin?)
+      'entrance': {
+        'lat': pin.point.latitude,
+        'lon': pin.point.longitude,
+        'preferred': pin.preferred,
+      },
     if (label != null) 'label': label!,
     if (tag != PlaceTag.normal) 'tag': tag.name,
     if (lastUsed != null) ...{
@@ -176,7 +214,20 @@ class PlaceEntry {
               _ => PlaceTag.normal,
             }
           : PlaceTag.normal;
-      final mode = tag == PlaceTag.normal
+      Entrance? entrance;
+      if (row['entrance'] case {
+        'lat': num a,
+        'lon': num b,
+        'preferred': bool preferred,
+      }) {
+        final point = LatLng(a.toDouble(), b.toDouble());
+        if (saved && validEntrance(original, point)) {
+          entrance = (point: point, preferred: preferred);
+        }
+      }
+      final mode =
+          tag == PlaceTag.normal ||
+              (row.containsKey('entrance') && entrance == null)
           ? null
           : CommuteMode.values
                 .where((v) => v.name == row['commute'])
@@ -196,6 +247,7 @@ class PlaceEntry {
           label: label.isEmpty ? null : label,
           tag: tag,
           commute: mode,
+          entrance: entrance,
           visits: count,
           lastUsed: DateTime.fromMillisecondsSinceEpoch(time, isUtc: true),
           score: score is num && score > 0 && score <= count
@@ -210,6 +262,7 @@ class PlaceEntry {
           label: label.isEmpty ? null : label,
           tag: tag,
           commute: mode,
+          entrance: entrance,
         );
       }
     }
@@ -264,8 +317,11 @@ class PlaceLibrary extends ChangeNotifier {
       p.point.latitude.abs() <= 90 &&
       p.point.longitude.abs() <= 180;
 
-  static bool same(Place a, Place b) =>
-      a.point == b.point || _distance(a.point, b.point) <= 8;
+  static bool same(Place a, Place b) {
+    final first = a.addressPoint ?? a.point;
+    final second = b.addressPoint ?? b.point;
+    return first == second || _distance(first, second) <= 8;
+  }
 
   PlaceEntry? find(Place p) =>
       _entries.where((e) => same(e.original, p)).firstOrNull;
@@ -397,8 +453,13 @@ class PlaceLibrary extends ChangeNotifier {
     Place place, {
     String? label,
     PlaceTag tag = PlaceTag.normal,
+    Entrance? entrance,
+    bool clearEntrance = false,
   }) {
-    if (!_valid(place)) return Future.value(false);
+    if (!_valid(place) ||
+        entrance != null && !validEntrance(place, entrance.point)) {
+      return Future.value(false);
+    }
     final title = _clean(label ?? '', 100);
     return _edit((list) {
       final old = find(place);
@@ -408,18 +469,24 @@ class PlaceLibrary extends ChangeNotifier {
           list[list.indexOf(previous)] = previous._bookmark(
             save: true,
             name: previous.label,
+            clearEntrance: true,
           );
         }
       }
       final entry =
           old ??
           PlaceEntry._(
-            Place(_clean(place.originalName ?? place.name, 512), place.point),
+            Place(
+              _clean(place.originalName ?? place.name, 512),
+              place.addressPoint ?? place.point,
+            ),
           );
       final next = entry._bookmark(
         save: true,
         name: title.isEmpty ? null : title,
         kind: tag,
+        arrival: entrance,
+        clearEntrance: clearEntrance,
       );
       if (old == null) {
         list.insert(0, next);
@@ -438,7 +505,10 @@ class PlaceLibrary extends ChangeNotifier {
       final entry =
           old ??
           PlaceEntry._(
-            Place(_clean(place.originalName ?? place.name, 512), place.point),
+            Place(
+              _clean(place.originalName ?? place.name, 512),
+              place.addressPoint ?? place.point,
+            ),
           );
       list.insert(0, entry._visit(now));
     }, visit: true);
@@ -449,7 +519,9 @@ class PlaceLibrary extends ChangeNotifier {
     var changed = false;
     final ok = await _edit((list) {
       final entry = tagged(expected.tag);
-      if (entry == null || entry.original.point != expected.original.point) {
+      if (entry == null ||
+          entry.original.point != expected.original.point ||
+          entry.defaultTarget.point != expected.defaultTarget.point) {
         return;
       }
       list[list.indexOf(entry)] = entry._bookmark(
