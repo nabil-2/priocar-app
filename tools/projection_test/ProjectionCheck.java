@@ -42,7 +42,7 @@ public final class ProjectionCheck extends Instrumentation {
     private Object projection;
     private boolean vehicle;
     private Class<?> container, renderer;
-    private Method update;
+    private Method update, stationaryUpdate;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
@@ -111,8 +111,8 @@ public final class ProjectionCheck extends Instrumentation {
     }
 
     // Invented route, speed and signal state for a short eastbound drive through central Hamburg.
-    private Object scene(boolean night) throws Exception {
-        Object here = point(53.54753, 9.98738);
+    private Object scene(boolean night, boolean focus, double speed) throws Exception {
+        Object here = point(53.547504, 9.987369);
         Object light = point(53.54737, 9.98841);
         Object warning = point(53.54709, 9.99016);
         Object goal = point(53.54688, 9.99225);
@@ -127,10 +127,9 @@ public final class ProjectionCheck extends Instrumentation {
         List<Object> path = Arrays.asList(here, light, warning,
             point(53.54698, 9.99102), goal);
         if (vehicle) {
-            // A projected map may receive a car but never a phone orbit.
             return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class,
-                String.class, boolean.class, float.class, float.class)
-                .newInstance(camera, pins, path, "spider", false, 0f, 0f);
+                String.class, boolean.class, float.class, float.class, double.class)
+                .newInstance(camera, pins, path, "spider", focus, 0f, 0f, speed);
         }
         return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class)
             .newInstance(camera, pins, path);
@@ -179,7 +178,7 @@ public final class ProjectionCheck extends Instrumentation {
     }
 
     private static final class Counts {
-        int badge, signal, route, goal, camera, waiting, body;
+        int badge, signal, route, goal, camera, waiting, body, largeBody;
         Counts(Bitmap frame, boolean night) {
             int width = frame.getWidth(), height = frame.getHeight();
             int[] row = new int[width];
@@ -196,9 +195,12 @@ public final class ProjectionCheck extends Instrumentation {
                         if (y < height / 4 && near(color, 0xee304a)) goal++;
                         if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
                     }
-                    if (Math.abs(x - width / 2) < width / 20 && y > height * .60 && y < height * .77) {
-                        int r = (color >> 16) & 255;
-                        if (r > 110 && r > 1.65 * ((color >> 8) & 255) && r > 1.45 * (color & 255)) body++;
+                    int r = (color >> 16) & 255;
+                    if (r > 110 && r > 1.65 * ((color >> 8) & 255) && r > 1.45 * (color & 255)) {
+                        if (Math.abs(x - width / 2) < width / 20 && y > height * .60 && y < height * .77) body++;
+                        // The close view reserves the top-right badge to its right.
+                        // Skip the upper edge where the large traffic light sits.
+                        if (x > width * .20 && x < width * .64 && y > height * .28 && y < height * .77) largeBody++;
                     }
                     if (x < width / 2 || y > height / 2) continue;
                     if (near(color, 0x102331)) badge++;
@@ -210,11 +212,12 @@ public final class ProjectionCheck extends Instrumentation {
         boolean cleared(int area) { return badge < 20 && route < 5 && goal == 0 && camera == 0 && waiting > area / 6; }
         @Override public String toString() {
             return "badge=" + badge + " signal=" + signal + " route=" + route
-                + " goal=" + goal + " camera=" + camera + " body=" + body + " waiting=" + waiting;
+                + " goal=" + goal + " camera=" + camera + " body=" + body + " large=" + largeBody
+                + " waiting=" + waiting;
         }
     }
 
-    private Bitmap capture(ImageReader reader, Object frame, Object panel, boolean night) throws Exception {
+    private Bitmap capture(ImageReader reader, Object frame, Object panel, boolean night, boolean close) throws Exception {
         boolean clear = frame == null;
         long start = SystemClock.elapsedRealtime(), nextUpdate = start;
         long timeout = clear ? 4500 : 16000;
@@ -223,21 +226,33 @@ public final class ProjectionCheck extends Instrumentation {
         while (SystemClock.elapsedRealtime() - start < timeout) {
             long now = SystemClock.elapsedRealtime();
             if (now >= nextUpdate) {
-                main(() -> update.invoke(projection, frame, panel, night));
+                boolean initial = nextUpdate == start;
+                main(() -> {
+                    if (close) {
+                        stationaryUpdate.invoke(projection, frame, panel, night, true);
+                        // Simulate only the callback after host approval. This
+                        // instrumentation is not connected to a car or host.
+                        if (night && initial) renderer.getMethod("startOrbit").invoke(projection);
+                        check((boolean) renderer.getMethod("getFocused").invoke(projection), "No close-up");
+                    } else update.invoke(projection, frame, panel, night);
+                });
                 nextUpdate = now + 800; // Keep the synthetic panel fresh while tiles arrive.
             }
             try (Image image = reader.acquireLatestImage()) {
                 if (image != null) {
                     Bitmap current = copy(image);
                     last = new Counts(current, night);
-                    if (clear ? last.cleared(current.getWidth() * current.getHeight()) : last.live() && (!vehicle || last.body >= 14)) {
+                    boolean expected = clear ? last.cleared(current.getWidth() * current.getHeight())
+                        : close ? now - start > 2400 && last.badge > 300 && last.signal >= 5 && last.largeBody >= 500
+                        : last.live() && (!vehicle || last.body >= 14);
+                    if (expected) {
                         if (candidate != null) candidate.recycle();
                         candidate = current;
                     } else current.recycle();
                 }
             }
             if (candidate != null && (clear || now - start >= 4200)) {
-                trace.append(clear ? "Waiting " : "Projected ").append(last).append('\n');
+                trace.append(clear ? "Waiting " : close ? "Close-up " : "Projected ").append(last).append('\n');
                 return candidate;
             }
             SystemClock.sleep(90);
@@ -267,7 +282,7 @@ public final class ProjectionCheck extends Instrumentation {
         String size = w + "x" + h;
         trace.append(size).append(night ? " night\n" : " day\n");
         Set<Integer> initial = displayIds();
-        Object frame = scene(night), panel = panel(night);
+        Object frame = scene(night, false, 6.0), panel = panel(night);
         try (ImageReader reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3)) {
             Object target = container.getConstructor(Surface.class, int.class, int.class, int.class)
                 .newInstance(reader.getSurface(), w, h, dpi);
@@ -279,9 +294,41 @@ public final class ProjectionCheck extends Instrumentation {
                     renderer.getMethod("onStableAreaChanged", Rect.class)
                         .invoke(projection, new Rect(0, 0, w, h));
                 });
-                Bitmap shot = capture(reader, frame, panel, night);
+                Bitmap shot = capture(reader, frame, panel, night, false);
                 publish(size, shot);
                 shot.recycle();
+                if (vehicle) {
+                    // Simulate a host reserving part of the landscape map.
+                    main(() -> {
+                        renderer.getMethod("onVisibleAreaChanged", Rect.class)
+                            .invoke(projection, new Rect(w / 12, 0, w - w / 30, h));
+                        renderer.getMethod("onStableAreaChanged", Rect.class)
+                            .invoke(projection, new Rect(0, h / 20, w, h - h / 20));
+                    });
+                    Object stopped = scene(night, !night, 0.0);
+                    Bitmap detail = capture(reader, stopped, panel, night, true);
+                    publish(size + "-focus", detail);
+                    detail.recycle();
+                    main(() -> {
+                        if (!night) {
+                            renderer.getMethod("dismissFocus").invoke(projection);
+                            stationaryUpdate.invoke(projection, stopped, panel, night, true);
+                            check(!(boolean) renderer.getMethod("getFocused").invoke(projection),
+                                "Auto close-up returned after dismissal");
+                        }
+                        // A speed sample takes precedence over stale permission.
+                        stationaryUpdate.invoke(projection, scene(night, true, 4.0), panel, night, true);
+                        check(!(boolean) renderer.getMethod("getFocused").invoke(projection),
+                            "Close-up survived movement");
+                        check(!(boolean) renderer.getMethod("getCanOrbit").invoke(projection),
+                            "Manual orbit available while moving");
+                        renderer.getMethod("onVisibleAreaChanged", Rect.class)
+                            .invoke(projection, new Rect(0, 0, w, h));
+                        renderer.getMethod("onStableAreaChanged", Rect.class)
+                            .invoke(projection, new Rect(0, 0, w, h));
+                    });
+                    capture(reader, frame, panel, night, false).recycle();
+                }
                 Set<Integer> attached = displayIds();
                 attached.removeAll(initial);
                 check(!attached.isEmpty(), "No virtual display attached");
@@ -289,7 +336,7 @@ public final class ProjectionCheck extends Instrumentation {
                     renderer.getMethod("zoom", double.class).invoke(projection, 1.0);
                     renderer.getMethod("recenter").invoke(projection);
                 });
-                capture(reader, null, null, false).recycle();
+                capture(reader, null, null, false, false).recycle();
             } finally {
                 main(() -> renderer.getMethod("onSurfaceDestroyed", container).invoke(projection, target));
             }
@@ -309,6 +356,8 @@ public final class ProjectionCheck extends Instrumentation {
         container = app.getClassLoader().loadClass(CAR + "SurfaceContainer");
         renderer = type("ProjectionMap");
         update = renderer.getMethod("update", type("RoadFrame"), type("PanelFrame"), boolean.class);
+        if (vehicle) stationaryUpdate = renderer.getMethod("update", type("RoadFrame"),
+            type("PanelFrame"), boolean.class, boolean.class);
         main(() -> projection = renderer.getConstructor(Context.class).newInstance(app));
         try {
             screen(800, 480, 160, false);

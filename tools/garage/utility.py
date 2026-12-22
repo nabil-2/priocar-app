@@ -1,315 +1,1490 @@
-"""Upright station wagons with exposed spare wheels and bolt-on components."""
+"""LC76 wagon and AMG G 63, modelled in metres from the front bumper.
 
-from chassis import *
+Station plans use the wheelbase as reference. Front and rear pillars, wheel
+openings and waist pressings are different on the two bodies. No photo textures.
+"""
+
+from chassis import rolling_wheel, wheel
+from mesh import *
+
+charcoal = paint("33363b", 30, 147)
+jet = paint("0d0f15", 63, 77)
+nickel = paint("acafb0", 179, 69)
+graphite = paint("454950", 157, 72)
+gasket = paint("0d0f11", 5, 194)
+recess = paint("07090c", 2, 185, 0, 100)
+sideglass = paint("253541", 120, 45)
+smoke = paint("14212c", 119, 43)
+burgundy = paint("740412", 40, 45, 28)
+indicator = paint("d76e12", 49, 53, 65)
+pearl = paint("e3e5e9", 146, 57)
 
 
 def lc70():
-    c = Body(
-        "lc70",
-        [
-            (0, 0.817, 1.207, 1.087),
-            (0.084, 0.845, 1.249, 1.125),
-            (0.35, 0.858, 1.267, 1.138),
-            (1.262, 0.86, 1.299, 1.177),
-            (1.406, 0.861, 1.311, 1.25),
-            (1.6, 0.862, 1.302, 1.297),
-            (3.173, 0.863, 1.319, 1.312),
-            (4.572, 0.863, 1.337, 1.325),
-            (4.686, 0.818, 1.327, 1.315),
-        ],
-        (0.816, 0.392, 0.274, 0.212),
-        (3.546, 0.392, 0.274, 0.212),
-        0.43,
-        paint("d9b479", 63, 98),
-        steel,
-    )
-    c.shell()
-    c.cabin(
-        [
-            (1.357, 1.286, 0.82),
-            (1.509, 1.574, 0.786),
-            (1.731, 1.932, 0.749),
-            (1.859, 2.008, 0.749),
-            (2.32, 2.023, 0.768),
-            (4.442, 2.031, 0.754),
-            (4.578, 1.996, 0.758),
-            (4.662, 1.282, 0.814),
-        ],
-        1.779,
-        4.582,
-        [2.531, 3.535],
-    )
-    c.doors([1.418, 2.516, 3.527])
-    wagon(c)
-    return c
+    # 2024 GXL wagon, 2.73 m wheelbase, high snorkel with pre-cleaner.
+    return Wagon(True, paint("d6bb92", 49, 88))
 
 
 def g63():
-    c = Body(
-        "g63",
-        [
-            (0, 0.855, 1.202, 1.119),
-            (0.138, 0.88, 1.288, 1.132),
-            (0.816, 0.897, 1.31, 1.164),
-            (1.336, 0.884, 1.337, 1.175),
-            (1.45, 0.884, 1.317, 1.282),
-            (2.276, 0.89, 1.309, 1.302),
-            (3.519, 0.89, 1.31, 1.308),
-            (4.599, 0.886, 1.327, 1.321),
-            (4.703, 0.848, 1.329, 1.303),
-        ],
-        (0.892, 0.411, 0.295, 0.286),
-        (3.783, 0.411, 0.295, 0.286),
-        0.369,
-        paint("535960", 151, 54),
-    )
-    c.shell()
-    c.cabin(
-        [
-            (1.378, 1.298, 0.841),
-            (1.516, 1.648, 0.802),
-            (1.644, 1.88, 0.783),
-            (1.749, 1.958, 0.784),
-            (2.737, 1.971, 0.787),
-            (4.434, 1.97, 0.793),
-            (4.584, 1.92, 0.8),
-            (4.677, 1.314, 0.821),
-        ],
-        1.683,
-        4.586,
-        [2.568, 3.612],
-    )
-    c.doors([1.476, 2.554, 3.645])
-    wagon(c)
-    return c
+    # 2025 G 63, 2.89 m wheelbase, metallic graphite with polished trim.
+    return Wagon(False, paint("74797d", 157, 54))
 
 
-def wagon(c):
-    toyota = c.id == "lc70"
-    accent = black if toyota else c.coat
-    L = c.length
-    size = 0.864 if toyota else 0.894
-    for s in sides:
-        x = s * size
-        # The gutters terminate behind the windscreen. Longitudinal crown
-        # and embossed channels preserve the utility roof in plan view.
-        h = 2.019 if toyota else 1.97
-        tube(
+def framed(face, contours, materials):
+    """Nested contours, with deliberate hard edges between unlike materials."""
+    for a, b, m in zip(contours, contours[1:], materials):
+        for i, p in enumerate(a):
+            quad(a[i - 1], p, b[i], b[i - 1], m, face)
+    cap(contours[-1], face, materials[-1])
+
+
+def rounded_panel(center, w, h, r, color, lip=black, size=0.012, d=1):
+    x, y, z = center
+    f = (0, 0, d)
+    framed(
+        f,
+        [
+            [(u, v, z + d * t) for u, v in rounded(x, y, w - k * 2, h - k * 2, max(0.001, r - k))]
+            for k, t in [(0, -0.013), (0, 0), (size, 0.006)]
+        ],
+        [lip, lip, color],
+    )
+
+
+def soften(corners):
+    result = []
+    for i, (x, y, r) in enumerate(corners):
+
+        def step(p):
+            x1, y1 = p[:2]
+            k = min(0.46, r / hypot(x1 - x, y1 - y))
+            return lerp(x, x1, k), lerp(y, y1, k)
+
+        a, b = step(corners[i - 1]), step(corners[(i + 1) % len(corners)])
+        for t in series(0, 1, 4):
+            result.append(tuple(lerp(lerp(u, q, t), lerp(q, v, t), t) for u, q, v in zip(a, (x, y), b)))
+    return result
+
+
+def star(center, axis, r):
+    lathe(
+        center,
+        axis,
+        [
+            (-0.023, r),
+            (-0.003, r),
+            (0.001, r * 0.97),
+            (0.001, r * 0.908),
+            (-0.005, r * 0.89),
+            (-0.005, 0),
+        ],
+        [jet, alloy, chrome, steel, black],
+        36,
+    )
+    for i in range(3):
+        a = tau * i / 3
+
+        def spoke(f, b, height):
+            return add(center, (r * f * sin(a + b), r * f * cos(a + b), axis[2] * height))
+
+        root = spoke(0, 0, 0.013)
+        tip = spoke(0.93, 0, 0.001)
+        for s in sides:
+            tri(root, spoke(0.16, s * pi / 3, -0.001), tip, chrome if s == 1 else alloy, axis)
+
+
+class Wagon:
+    def __init__(self, toy, coat):
+        self.toy, self.coat = toy, coat
+        self.id = "lc70" if toy else "g63"
+        self.length = 4.712 if toy else 4.701
+        self.nose, self.tail = (0.166, 4.52) if toy else (0.147, 4.533)
+        self.front, self.rear = (0.782, 3.512) if toy else (0.887, 3.777)
+        self.sill = 0.505 if toy else 0.525
+        self.belt = 1.193 if toy else 1.21
+        self.foot = 1.382 if toy else 1.432
+        self.peak = 1.802 if toy else 1.85
+        self.peakrear = 4.322 if toy else 4.404
+        self.gutter = 1.866 if toy else 1.893
+        self.halfroof = 0.725 if toy else 0.798
+        self.flare = 0.935 if toy else 0.992
+        self.w = curve(
             [
-                (s * 0.744, h - 0.041, 1.775),
-                (s * 0.769, h - 0.039, 2.114),
-                (s * 0.772, h - 0.038, 4.536),
-            ],
-            0.022,
-            c.coat,
-            6,
-        )
-        for z in [1.804, 2.658, 3.54, 4.52]:
-            box((s * 0.773, h - 0.044, z), (0.042, 0.07, 0.095), black, 0.013)
-        for k in range(1, 5):
-            lane = s * 0.133 * k
-            if toyota:
-                box((lane, 2.022 - 0.016 * k / 4, 3.205), (0.043, 0.023, 2.474), c.coat, 0.021)
-            else:
-                box((lane, 1.969 - 0.014 * k / 4, 3.6), (0.036, 0.024, 1.724), c.coat, 0.018)
-        # Exposed hinges and latch hardware at each door.
-        for z in [1.476 if not toyota else 1.439, 2.558 if not toyota else 2.532]:
-            for y in (0.616, 1.176):
-                p = c.side(s, z, y, 0.018)
-                box(p, (0.036, 0.068, 0.106), c.coat, 0.011, 0)
-                rod(
-                    add(p, (s * 0.016, -0.041, 0)),
-                    add(p, (s * 0.016, 0.041, 0)),
-                    0.014,
-                    carbon if toyota else c.coat,
-                )
-        a, b = c.front[0] + 0.442, c.rear[0] - 0.43
-        box((x, 0.363, (a + b) * 0.5), (0.185, 0.056, b - a), black, 0.025)
-        for k in range(3):
-            box(
-                (x + s * (0.027 * k), 0.396, (a + b) * 0.5),
-                (0.019, 0.007, b - a - 0.041),
-                steel if toyota else alloy,
-            )
-        # Bolt-on flares have a flat crown and vertical returns.
-        for centre, r, *_ in c.axles:
-            fl = r + c.gap
-            rim = [
-                (centre - fl - 0.027, c.sill),
-                (centre - fl - 0.027, 0.653),
-                (centre - fl + 0.093, 0.881),
-                (centre - 0.221, 0.935),
-                (centre + 0.227, 0.935),
-                (centre + fl - 0.08, 0.873),
-                (centre + fl + 0.028, 0.664),
-                (centre + fl + 0.028, c.sill),
+                (0.46, 0.793),
+                (0.516, 0.805),
+                (0.553, 0.817),
+                (0.693, 0.838),
+                (0.712, 0.843),
+                (0.74, 0.842),
+                (0.992, 0.842),
+                (1.01, 0.836),
+                (1.04, 0.82),
+                (1.115, 0.821),
+                (1.127, 0.835),
+                (1.153, 0.836),
+                (self.belt, 0.825),
             ]
-            inside = [(s * (size - 0.012), y + 0.015, z) for z, y in rim]
-            out = [(s * (size + 0.111), y, z) for z, y in rim]
-            inner = []
-            for z, y in rim:
-                a = atan2(y - r, z - centre)
-                inner.append((s * (size + 0.111), r + fl * sin(a), centre + fl * cos(a)))
-            for p, q in zip(range(7), range(1, 8)):
-                quad(inside[p], inside[q], out[q], out[p], accent, (0, 1, rim[p][0] - centre))
-                quad(inner[p], inner[q], out[q], out[p], accent, (s, 0, 0))
-            tube(out, 0.01, accent)
-            box((s * 0.828, 0.345, centre + fl + 0.036), (0.236, 0.265, 0.022), rubber)
-            if toyota:
-                for p in out[1:-1]:
-                    rod(p, add(p, (s * 0.007, 0, 0)), 0.011, steel, 6)
-        pts = [c.side(s, z, 0.994, 0.031) for z in series(0.2, L - 0.17, 30)]
-        tube(pts, 0.028, carbon if toyota else black, 7)
-        tube([add(p, (s * 0.021, 0.003, 0)) for p in pts], 0.009, black if toyota else steel, 5)
-        c.strip(1, [(s * 0.744, 0.767), (s * 0.76, 1.243)], carbon, 0.017)
-        # Flat outer fender shelves and bonnet shut line.
-        c.deck(s, [(0.67, z) for z in series(0.027, 1.33, 16)], black, 0.01)
-        c.deck(s, [(0.604, z) for z in series(0.22, 1.236, 14)], c.coat, 0.016)
-        if not toyota:
-            box((s * 0.753, 1.206, 0.199), (0.127, 0.063, 0.151), black, 0.031)
-            box((s * 0.753, 1.242, 0.199), (0.116, 0.046, 0.128), clear, 0.023)
-            box((s * 0.753, 1.239, 0.132), (0.102, 0.026, 0.008), amber)
-            for k in range(2):
-                z = 2.827 + k * 0.138
-                lathe(
-                    (s * 0.967, 0.281, z),
-                    (s, 0, 0),
-                    [(-0.21, 0.06), (0.01, 0.06), (0.012, 0.049), (-0.025, 0.049), (-0.025, 0)],
-                    [steel, chrome, carbon, intake],
-                    20,
-                )
-        # Round headlamp bowls sit in square surrounds.
-        y = 0.93
-        x = 0.666 if toyota else 0.697
-        c.relief(
-            -1,
-            rounded(s * x, y, 0.329, 0.349, 0.043),
-            carbon if toyota else c.coat,
-            0.049,
-            seal,
-            0.009,
+            if toy
+            else [
+                (0.51, 0.827),
+                (0.54, 0.845),
+                (0.575, 0.852),
+                (0.803, 0.86),
+                (0.814, 0.856),
+                (0.828, 0.863),
+                (0.992, 0.866),
+                (1.028, 0.869),
+                (1.086, 0.864),
+                (1.176, 0.862),
+                (self.belt, 0.858),
+            ]
         )
-        center = c.end(-1, s * x, y, 0.081)
-        lathe(
-            center,
-            (0, 0, -1),
-            [
-                (-0.042, 0.149),
-                (0.008, 0.149),
-                (0.016, 0.14),
-                (0.023, 0.132),
-                (0.023, 0.112),
-                (0.015, 0.102),
-                (0.021, 0.076),
-                (0.026, 0.06),
-                (0.033, 0.044),
-                (0.038, 0),
-            ],
-            [black, alloy, steel, led, carbon, tint, black, clear, glass],
-            28,
-        )
-        rod(
-            add(center, (-0.094, 0.009, -0.038)), add(center, (0.094, 0.009, -0.038)), 0.011, led, 6
-        )
-        if toyota:
-            c.relief(-1, rounded(s * 0.787, 0.756, 0.116, 0.066, 0.013), amber, 0.056)
-            c.relief(1, rounded(s * 0.737, 1.005, 0.137, 0.472, 0.038), black, 0.029)
-            for k, mat in enumerate((red, stop, clear, amber, red)):
-                c.relief(1, rounded(s * 0.737, 0.854 + 0.081 * k, 0.116, 0.073, 0.012), mat, 0.042)
+        self.bonnet()
+        self.body()
+        self.cabin()
+        for s in sides:
+            self.doors(s)
+            self.mirror(s)
+            self.sill_plate(s)
+        if toy:
+            self.snorkel()
+            self.lc_front()
+            self.lc_tail()
         else:
-            c.relief(1, rounded(s * 0.66, 0.691, 0.34, 0.15, 0.036), black, 0.031)
-            c.relief(1, rounded(s * 0.66, 0.691, 0.302, 0.109, 0.029), red, 0.045, stop)
-            c.strip(1, [(s * 0.54, 0.702), (s * 0.79, 0.702)], stop, 0.018, 0.062)
-        c.relief(-1, rounded(s * 0.638, 0.54, 0.32, 0.196, 0.03), intake, 0.108, carbon, 0.021)
-        c.relief(-1, rounded(s * 0.642, 0.549, 0.186, 0.033, 0.014), led, 0.116)
-        c.relief(1, rounded(s * 0.684, 0.497, 0.204, 0.039, 0.011), red, 0.105)
-    c.relief(1, rounded(0, 1.614, 1.427, 0.472, 0.05), glass, 0.034, seal, 0.023)
-    if toyota:
-        c.strip(1, [(-0.304, 1.375), (-0.304, 1.858)], c.coat, 0.035, 0.046)
-        c.strip(1, [(-0.631, 0.663), (-0.629, 1.244), (-0.307, 1.244)], seal, 0.006, 0.02)
-        c.relief(1, rounded(-0.464, 0.872, 0.146, 0.039, 0.013), black, 0.025)
-    c.strip(1, [(-0.265, 1.41), (0.329, 1.474), (0.423, 1.412)], black, 0.014, 0.078)
-    box((0, 0.546, -0.014), (1.839, 0.297, 0.158), carbon, 0.055)
-    box((0, 0.481, L + 0.03), (1.795, 0.222, 0.155), carbon, 0.062)
-    box((0, 0.419, -0.091), (0.845, 0.084, 0.093), steel, 0.026, 2)
-    c.relief(
-        -1, rounded(0, 0.92, 1.043, 0.427, 0.068), intake, 0.054, carbon if toyota else alloy, 0.024
-    )
-    if toyota:
-        for i in range(6):
-            c.strip(
-                -1, [(-0.476, 0.772 + i * 0.063), (0.476, 0.772 + i * 0.063)], carbon, 0.016, 0.079
+            self.amg_front()
+            self.amg_tail()
+
+    def width(self, z, y):
+        if y >= self.belt:
+            return lerp(self.w(self.belt), self.halfroof, span(y, self.belt, self.gutter))
+        return (
+            self.w(y)
+            - 0.028 * smooth(z, self.nose + 0.15, self.nose)
+            - 0.04 * smooth(z, self.tail - 0.09, self.tail) * smooth(y, self.belt, self.belt - 0.062)
+        )
+
+    def side(self, s, z, y, lift=0):
+        return (s * (self.width(z, y) + lift), y, z)
+
+    def line(self, s, points, r=0.004, mat=seal, lift=0.002):
+        pts = []
+        for (z, y), (b, h) in zip(points, points[1:]):
+            n = max(1, int(abs(h - y) / 0.016))
+            for k in range(n):
+                pts.append(self.side(s, lerp(z, b, k / n), lerp(y, h, k / n), lift))
+        pts.append(self.side(s, *points[-1], lift))
+        tube(pts, r, mat)
+
+    def body(self):
+        # Actual open wheel wells, above an inset frame and axles.
+        toy = self.toy
+        box((0, 0.466, 2.38), (1.196, 0.201, 3.8), shadow(black, 0.68), 0.096)
+        for s in sides:
+            box((0.553 * s, 0.394, 2.36), (0.136, 0.11, 3.93), black)
+        cuts = {}
+        for axle in [self.front, self.rear]:
+            front = axle == self.front
+            r = 0.392 if toy else 0.406
+            track = (0.777 if front else 0.73) if toy else 0.826
+            rod((-0.71, r, axle), (0.71, r, axle), 0.068, black, 14)
+            oval((0, r, axle), (0.218, 0.16, 0.17), carbon)
+            for s in sides:
+                p = (s * track, r, axle)
+                if toy:
+                    with rolling_wheel(p):
+                        offroad_wheel(p, (s, 0, 0))
+                else:
+                    wheel(p, (s, 0, 0), r, 0.295, 0.286, "g63", brake)
+                    with rolling_wheel():
+                        center = add(p, (s * 0.149, 0, 0))
+                        lathe(
+                            center,
+                            (s, 0, 0),
+                            [(-0.009, 0.291), (0.001, 0.29), (0.003, 0.282), (0.001, 0.277)],
+                            [steel, chrome, alloy],
+                            48,
+                        )
+                        polished_wheel(p, s)
+                opening = self.fender(s, axle)
+            cuts[axle] = curve(opening)
+        samples = set(series(self.nose, self.tail, 53))
+        for a in cuts:
+            samples.update(series(a - 0.515, a + 0.515, 48))
+        ys = (
+            [
+                0.50,
+                0.518,
+                0.553,
+                0.684,
+                0.701,
+                0.714,
+                0.743,
+                0.788,
+                0.88,
+                0.958,
+                0.986,
+                1.001,
+                1.013,
+                1.04,
+                1.1,
+                1.115,
+                1.129,
+                1.149,
+                1.172,
+            ]
+            if toy
+            else [
+                0.52,
+                0.536,
+                0.555,
+                0.585,
+                0.69,
+                0.79,
+                0.803,
+                0.815,
+                0.829,
+                0.85,
+                0.951,
+                1.008,
+                1.05,
+                1.104,
+                1.168,
+                1.188,
+            ]
+        ) + [self.belt]
+
+        def floor(z):
+            end = (
+                (0.653 if toy else 0.703)
+                if z < self.front - 0.39
+                else (0.646 if toy else 0.694) if z > self.rear + 0.39 else self.sill
             )
-        for i, ch in enumerate("TOYOTA"):
-            x = (i - 2.5) * 0.11
-            glyph = {
-                "T": [[(-0.041, 0.051), (0.041, 0.051)], [(0, 0.051), (0, -0.055)]],
-                "O": [rounded(0, 0, 0.074, 0.108, 0.023) + [(0.037, 0.031)]],
-                "Y": [[(-0.04, 0.054), (0, 0.0), (0.04, 0.054)], [(0, 0), (0, -0.056)]],
-                "A": [
-                    [(-0.042, -0.056), (0, 0.06), (0.042, -0.056)],
-                    [(-0.025, -0.017), (0.025, -0.017)],
-                ],
-            }
-            for pts in glyph[ch]:
-                c.strip(-1, [(-x - dx, 0.92 + dy) for dx, dy in pts], white, 0.012, 0.111)
-        # A-Pillar snorkel, collar, pre-cleaner elbow and forward scoop.
-        pts = [
-            (-0.818, 1.065, 0.548),
-            (-0.938, 1.065, 0.638),
-            (-0.961, 1.141, 0.759),
-            (-0.957, 1.19, 1.228),
-            (-0.94, 1.264, 1.349),
-            (-0.865, 1.778, 1.619),
-            (-0.839, 1.914, 1.694),
-            (-0.839, 2.016, 1.694),
+            return max(end, *(fn(z) for fn in cuts.values()))
+
+        for s in sides:
+            rows = []
+            ns = []
+            for z in sorted(samples):
+                row = []
+                normals = []
+                for h in ys:
+                    high = min(self.belt, self.wing(z)) if z <= self.foot else self.belt
+                    y = min(high, max(floor(z), h))
+                    row.append(self.side(s, z, y))
+                    normals.append(
+                        norm(
+                            (
+                                s,
+                                (self.width(z, y - 0.004) - self.width(z, y + 0.004)) / 0.008,
+                                (self.width(z - 0.004, y) - self.width(z + 0.004, y)) / 0.008,
+                            )
+                        )
+                    )
+                rows.append(row)
+                ns.append(normals)
+            grid(rows, self.coat, ns=ns)
+            # Shadowed lower returns and liners extend into the engine bay.
+            for row, other in zip(rows, rows[1:]):
+                a, b = row[0], other[0]
+                quad(a, b, (s * 0.55, *b[1:]), (s * 0.55, *a[1:]), intake, (0, -1, 0))
+            grid([[(s * 0.556, r[j][1], r[j][2]) for r in rows] for j in [0, -1]], recess, (s, 0, 0))
+        for d, z in [(-1, self.nose), (1, self.tail)]:
+            limit = self.wing(z) if d == -1 else self.belt
+            surface(
+                lambda u, h: (self.width(z, h) * u, h, z),
+                [-1, 0, 1],
+                [min(limit, max(y, floor(z))) for y in ys],
+                self.coat,
+                (0, 0, d),
+            )
+        # Shoulder behind the windscreen. The exposed lip also meets the cowl.
+        box(
+            (0, self.belt - 0.013, (self.foot + self.tail) / 2),
+            (2 * self.w(self.belt) - 0.028, 0.024, self.tail - self.foot),
+            self.coat,
+            0.052,
+        )
+
+    def fender(self, s, axle):
+        # A polygonal crown and two tangential returns follow the real
+        # openings. The lip rolls over the face and returns inside the well.
+        toy = self.toy
+        front = axle == self.front
+        crown = (0.894 if front else 0.866) if toy else 0.891
+        half = (
+            [
+                (0.0, 0),
+                (0.156, 0.001),
+                (0.248, 0.006),
+                (0.289, 0.017),
+                (0.335, 0.044),
+                (0.37, 0.09),
+                (0.403, 0.165),
+                (0.45, 0.295),
+                (0.495, 0.413),
+            ]
+            if toy
+            else [
+                (0, 0),
+                (0.114, 0.001),
+                (0.204, 0.004),
+                (0.259, 0.013),
+                (0.306, 0.035),
+                (0.351, 0.074),
+                (0.401, 0.148),
+                (0.457, 0.251),
+                (0.524, 0.387),
+            ]
+        )
+        path = [
+            (axle + a * k, crown - h) for k, seq in [(-1, reversed(half[1:])), (1, half)] for a, h in seq
         ]
-        tube(pts, 0.064, rubber, 12)
-        for z in (1.461, 1.624):
-            rod(
-                (-0.838, 1.51 + (z - 1.461) * 1.76, z),
-                (-0.914, 1.51 + (z - 1.461) * 1.76, z),
-                0.023,
+        top = 0.118 if toy else 0.082
+        rows = []
+        for i, (z, y) in enumerate(path):
+            z0, y0 = path[max(i - 1, 0)]
+            z1, y1 = path[min(i + 1, len(path) - 1)]
+            d = hypot(z1 - z0, y1 - y0)
+            nz, ny = (y0 - y1) / d, (z1 - z0) / d
+            at = lambda x, m: (s * x, y + ny * m, z + nz * m)
+            root = self.w(y + ny * top)
+            ext = self.flare - (0.012 if toy and not front else 0)
+            rows.append(
+                [
+                    at(root - 0.028, top - 0.004),
+                    at(root + 0.006, top),
+                    at(root + 0.024, top - 0.004),
+                    at(ext - 0.027, top * 0.77),
+                    at(ext - 0.008, top * 0.63),
+                    at(ext, top * 0.48),
+                    at(ext - 0.002, 0.009),
+                    at(ext - 0.011, 0.001),
+                    at(ext - 0.029, -0.004),
+                    at(ext - 0.062, -0.004),
+                    at(0.55, -0.006),
+                ]
+            )
+        surface_mat = charcoal if toy else self.coat
+        grid(
+            rows,
+            lambda j, k: ([seal] + [surface_mat] * 6 + [black, intake, recess])[k],
+            lambda p: (s * 0.6, p[1] - 0.37, p[2] - axle),
+        )
+        for edge in [rows[0], rows[-1]]:
+            cap(edge, (0, -1, 0), shadow(surface_mat, 0.72))
+        # Return the liner past the axle. A through-gap here reads as an
+        # empty wheelhouse in a side elevation, particularly in bright themes.
+        surface(
+            lambda i, t: (s * 0.586, lerp(0.354, path[i][1], t), path[i][0]),
+            range(len(path)),
+            [0, 1],
+            recess,
+            (s, 0, 0),
+        )
+        for edge in [path[0], path[-1]]:
+            z, y = edge
+            quad(
+                (s * 0.58, y, z),
+                (s * 0.58, 0.354, z),
+                (s * 0.843, 0.395, z),
+                (s * 0.843, y, z),
+                intake,
+                (0, 0, axle - z),
+            )
+        if toy:
+            slab(
+                [
+                    (s * 0.917, y, z)
+                    for z, y in [
+                        (axle + 0.463, 0.618),
+                        (axle + 0.532, 0.556),
+                        (axle + 0.572, 0.243),
+                        (axle + 0.535, 0.232),
+                    ]
+                ],
+                (s * 0.262, 0, 0),
+                rubber,
+            )
+        else:
+            slab(
+                [
+                    (s * 0.93, y, z)
+                    for z, y in [
+                        (axle + 0.461, 0.625),
+                        (axle + 0.498, 0.58),
+                        (axle + 0.559, 0.361),
+                        (axle + 0.505, 0.361),
+                    ]
+                ],
+                (s * 0.217, 0, 0),
                 black,
             )
-        rod((-0.839, 1.941, 1.694), (-0.839, 1.979, 1.694), 0.071, steel, 14)
-        box((-0.839, 2.033, 1.653), (0.173, 0.147, 0.209), rubber, 0.043)
-        box((-0.839, 2.04, 1.546), (0.139, 0.102, 0.018), intake, 0.017, 2)
-        for y in series(2.006, 2.071, 3):
-            box((-0.839, y, 1.534), (0.13, 0.009, 0.012), steel)
-        wheel((0.185, 1.129, L + 0.164), Z, 0.392, 0.273, 0.212, "lc70", steel)
-        box((-0.441, 0.771, L + 0.031), (0.396, 0.122, 0.025), alloy, 0.013, 2)
-        c.strip(1, [(-0.304, 0.65), (-0.304, 1.298)], seal, 0.008)
-    else:
-        for x in series(-0.458, 0.458, 13):
-            c.strip(-1, [(x, 0.749), (x, 1.096)], alloy, 0.014, 0.078)
-        c.crest(-1, 0, 0.924, 0.155)
-        box((0, 1.971, 2.274), (1.105, 0.024, 0.621), tint, 0.051)
-        c.relief(1, rounded(0.582, 1.124, 0.172, 0.051, 0.021), black, 0.037)
-        p = (0, 1.191, L + 0.174)
+        return [(z, y + 0.013) for z, y in path]
+
+    def cabin(self):
+        toy = self.toy
+        h = self.gutter
+        self.front_plane = curve([(self.belt, self.foot), (h, self.peak)])
+        self.tail_plane = curve([(self.belt, self.tail), (h, self.peakrear)])
+
+        def ring(y, a, b, w, r):
+            return [(x, y, z) for x, z in rounded(0, (a + b) * 0.5, 2 * w, b - a, r, 6)]
+
+        def out(p):
+            x, y, z = p
+            return (x, -0.01, (z - self.foot - 1.6) * 0.52)
+
+        rings = []
+        for y in series(self.belt, h, 8):
+            rings.append(
+                ring(y, self.front_plane(y), self.tail_plane(y), self.width(3, y), 0.055 if toy else 0.08)
+            )
+        grid(rings, self.coat, out, cyclic=True)
+        a, b = self.peak, self.peakrear
+        w = self.halfroof
+        # A continuous recessed drip rail overhangs the sides and rear glass.
+        grid(
+            [
+                ring(h + dy, a - da, b + db, w + dw, r)
+                for dy, da, db, dw, r in [
+                    (-0.022, -0.002, -0.006, -0.003, 0.066),
+                    (-0.012, 0.037, 0.019, 0.02, 0.062),
+                    (-0.001, 0.045, 0.037, 0.029, 0.06),
+                    (0.012, 0.037, 0.037, 0.024, 0.062),
+                    (0.017, 0.021, 0.022, 0.008, 0.069),
+                ]
+            ],
+            lambda j, i: nickel if toy and j in [1, 2] else black,
+            out,
+            cyclic=True,
+        )
+        dome = [
+            ring(h + dy, a + pad, b - pad, w - pad, r)
+            for dy, pad, r in [
+                (0.004, -0.01, 0.067),
+                (0.027, 0.005, 0.076),
+                (0.046, 0.032, 0.091),
+                (0.06, 0.099, 0.098),
+                (0.068, 0.164, 0.1),
+                (0.072, 0.227, 0.112),
+            ]
+        ]
+        grid(dome, self.coat, Y, cyclic=True)
+        cap(dome[-1], Y, self.coat)
+        for k in range(-3, 4):
+            x = k * 0.147
+            if not toy and not k:
+                continue
+            start = a + (0.216 if toy else 0.969)
+            end = b - 0.237
+            y = h + 0.069 - 0.006 * abs(k) / 3
+            # Pressed ribs die into the curved ends, not into the gutter.
+            surface(
+                lambda u, v: (
+                    x + u * 0.026,
+                    y + 0.014 * (1 - u * u) * smooth(min(v - start, end - v), 0, 0.072),
+                    v,
+                ),
+                series(-1, 1, 6),
+                [start, start + 0.025, start + 0.075, end - 0.075, end - 0.025, end],
+                self.coat,
+                Y,
+            )
+        if not toy:
+            box((0, h + 0.075, 2.351), (1.091, 0.018, 0.621), black, 0.063)
+            box((0, h + 0.084, 2.351), (1.058, 0.01, 0.593), smoke, 0.053)
+        for d in sides:
+            plane = self.front_plane if d < 0 else self.tail_plane
+
+            def pane(x, y, k=0):
+                return (x, y, plane(y) + d * (k + 0.008))
+
+            def glass_end(x0, x1, y0, y1, rad):
+                points = rounded((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, rad, 5)
+                coords = [
+                    pane(x * (1 - (0.137 if toy else 0.069) * span(y, y0, y1)), y) for x, y in points
+                ]
+                slope = abs(plane(self.gutter) - plane(self.belt)) / (self.gutter - self.belt)
+                glazing(coords, (0, slope, d), sideglass if d == -1 else smoke)
+                tube(coords, 0.014, seal, 7, True)
+
+            if toy and d == 1:
+                glass_end(-0.721, -0.144, 1.298, 1.807, 0.031)
+                glass_end(-0.09, 0.721, 1.298, 1.807, 0.031)
+            else:
+                glass_end(-0.74, 0.74, 1.279 if toy else 1.275, h - 0.051, 0.057)
+            if d < 0:
+                for s in sides:
+                    tube(
+                        [
+                            pane(s * 0.48, 1.258, 0.014),
+                            pane(s * 0.366, 1.315, 0.021),
+                            pane(s * 0.266, 1.321, 0.021),
+                        ],
+                        0.012,
+                        black,
+                    )
+                    tube(
+                        [pane(s * 0.26 + t, 1.317 + t * s * 0.082, 0.026) for t in [-0.232, 0, 0.232]],
+                        0.009,
+                        black,
+                    )
+            else:
+                tube(
+                    [pane(0.316, 1.259, 0.02), pane(0.223, 1.325, 0.024), pane(0.011, 1.361, 0.027)],
+                    0.012,
+                    black,
+                )
+                tube([pane(t, 1.367 - t * 0.13, 0.034) for t in [-0.18, 0.201]], 0.01, black)
+                rounded_panel(pane(0, h - 0.049, 0.027), 0.537, 0.043, 0.018, stop, black, 0.009)
+        for s in sides:
+            self.line(s, [(self.foot + 0.043, self.belt), (a + 0.039, h - 0.013)], 0.013, black)
+            if toy:
+                self.window(s, 1.566, 2.424, 1.901, 2.409, 1.286, 1.821, 0.019, sideglass)
+                self.window(s, 2.542, 3.319, 2.551, 3.241, 1.286, 1.821, 0.012, sideglass)
+                self.window(s, 3.527, 4.461, 3.435, 4.272, 1.292, 1.825, 0.077, smoke)
+                self.line(s, [(2.992, 1.281), (2.994, 1.824)], 0.012, gasket, 0.018)
+            else:
+                self.window(s, 1.654, 2.469, 1.98, 2.474, 1.307, 1.806, 0.071, sideglass)
+                self.window(s, 2.727, 3.371, 2.728, 3.337, 1.307, 1.806, 0.065, smoke)
+                self.window(s, 3.59, 4.372, 3.537, 4.29, 1.307, 1.806, 0.067, smoke)
+                self.line(s, [(4.427, 1.323), (4.342, 1.763)], 0.021, black, 0.001)
+                self.line(s, [(4.427, 1.344), (4.352, 1.744)], 0.006, carbon, 0.021)
+
+    def window(self, s, left, right, left_top, right_top, base, top, r, color):
+        corners = soften([(left, base, r), (right, base, r), (right_top, top, r), (left_top, top, r)])
+        # Cabin walls are planar. Window seals follow the actual cut-outs.
+        points = [self.side(s, z, y, 0.009) for z, y in corners]
+        glazing(points, (s, (self.w(self.belt) - self.halfroof) / (self.gutter - self.belt), 0), color)
+        tube(points, 0.016, gasket, 7, True)
+        tube([self.side(s, z, y, 0.021) for z, y in corners], 0.005, carbon, 5, True)
+
+    def bonnet(self):
+        toy = self.toy
+        knots = (
+            [
+                (self.nose, 1.142, 1.123, 0.797),
+                (0.197, 1.191, 1.16, 0.821),
+                (0.33, 1.226, 1.178, 0.838),
+                (0.862, 1.296, 1.187, 0.836),
+                (1.204, 1.346, 1.192, 0.831),
+                (1.273, 1.34, 1.193, 0.829),
+                (1.315, 1.289, 1.195, 0.828),
+                (1.39, 1.227, 1.206, 0.825),
+                (1.451, 1.228, 1.221, 0.812),
+            ]
+            if toy
+            else [
+                (self.nose, 1.118, 1.097, 0.828),
+                (0.195, 1.15, 1.116, 0.847),
+                (0.319, 1.19, 1.135, 0.865),
+                (0.479, 1.22, 1.15, 0.867),
+                (1.101, 1.286, 1.19, 0.865),
+                (1.39, 1.302, 1.21, 0.859),
+                (1.45, 1.257, 1.212, 0.858),
+                (1.528, 1.253, 1.249, 0.854),
+            ]
+        )
+        center, wing, edge = profiles(knots)
+        self.wing = wing
+
+        def deck(x, z):
+            c, b, w = center(z), wing(z), edge(z)
+            u = abs(x) / w
+            return (
+                x,
+                c
+                - 0.013 * u * u
+                - (c - b - 0.026) * smooth(u, 0.636, 0.866)
+                - 0.013 * smooth(u, 0.921, 1),
+                z,
+            )
+
+        zz = sorted(set(series(knots[0][0], knots[-1][0], 32) + [p[0] for p in knots]))
+        # Shoulder wraps the leading corners, raised central pressing falls
+        # away towards a separate flat shelf above each front wheel.
+        grid([[deck(u * edge(z), z) for u in series(-1, 1, 48)] for z in zz], self.coat, Y)
+        for s in sides:
+            border = []
+            for z in zz:
+                endpoint = deck(s * edge(z), z)
+                y = min(self.belt, wing(z))
+                lower = self.side(s, z, y - 0.018)
+                mid = blend(lower, endpoint, 0.54)
+                border.append([lower, add(mid, (s * 0.005, 0.004, 0)), endpoint])
+            grid(border, self.coat, (s, 0.25, 0))
+            # Low, rounded front quarter panel returns into the grille.
+            lip = deck(s * edge(self.nose), self.nose)
+            lower = self.side(s, self.nose, wing(self.nose) - 0.018)
+            tri(lip, lower, (0, center(self.nose), self.nose), self.coat, (0, 0, -1))
+            tube([deck(s * edge(z) * 0.815, z) for z in zz[:-2]], 0.006, black)
+            # Round the leading edge down to the headlight recess.
+            curves = [deck(s * edge(self.nose) * u, self.nose) for u in series(0, 1, 16)]
+            grid(
+                [
+                    curves,
+                    [(x, y - 0.026, z - 0.01) for x, y, z in curves],
+                    [(x, y - 0.044, z) for x, y, z in curves],
+                ],
+                self.coat,
+                (0, 0.6, -1),
+            )
+            if toy:
+                tube([deck(s * (0.446 + 0.053 * z), z) for z in zz[3:-8]], 0.008, self.coat)
+            else:
+                box((s * 0.768, 1.163, 0.321), (0.141, 0.063, 0.17), black, 0.041)
+                oval((s * 0.768, 1.189, 0.321), (0.068, 0.047, 0.081), clear, 16)
+                box((s * 0.768, 1.197, 0.253), (0.097, 0.016, 0.018), indicator, 0.007, 2)
+                for k in range(3):
+                    tube(
+                        [deck(s * (0.11 + 0.45 * u), 1.31 + 0.019 * k) for u in series(0, 1, 12)],
+                        0.005,
+                        black,
+                    )
+
+    def doors(self, s):
+        toy = self.toy
+        if toy:
+            seams = [
+                [
+                    (1.507, 1.25),
+                    (1.47, 0.73),
+                    (1.534, 0.543),
+                    (2.453, 0.543),
+                    (2.423, 0.72),
+                    (2.473, 1.284),
+                    (2.48, 1.85),
+                ],
+                [
+                    (2.453, 0.543),
+                    (2.891, 0.543),
+                    (3.067, 0.926),
+                    (3.43, 0.973),
+                    (3.417, 1.275),
+                    (3.348, 1.849),
+                ],
+                [(1.483, 1.23), (1.845, 1.849), (3.348, 1.849)],
+            ]
+            for z in [2.251, 3.242]:
+                p = self.side(s, z, 1.068, 0.011)
+                box(p, (0.027, 0.058, 0.165), gasket, 0.012, 0)
+                box(add(p, (s * 0.014, 0.011, 0)), (0.019, 0.028, 0.157), chrome, 0.009, 0)
+            rod(self.side(s, 2.189, 1.162), self.side(s, 2.189, 1.162, 0.014), 0.016, chrome)
+            # Recessed rear cabin vent and filler on the left quarter.
+            box(self.side(s, 4.098, 1.069, 0.016), (0.039, 0.099, 0.25), charcoal, 0.015, 0)
+            for k in range(3):
+                for i in range(-1, 2):
+                    box(
+                        self.side(s, 4.098 + i * 0.073, 1.047 + 0.023 * k, 0.036),
+                        (0.012, 0.012, 0.059),
+                        recess,
+                    )
+            if s == -1:
+                self.line(s, rounded(4.128, 0.896, 0.196, 0.182, 0.026) + [(4.226, 0.961)])
+                rod(self.side(s, 4.181, 0.906), self.side(s, 4.181, 0.906, 0.012), 0.013, chrome)
+            box(self.side(s, 1.244, 0.961, 0.011), (0.033, 0.064, 0.089), indicator, 0.014, 0)
+            tube([self.side(s, z, 1.176, 0.003) for z in [0.21, 0.389, 0.812, 1.275, 1.478]], 0.005, seal)
+        else:
+            seams = [
+                soften(
+                    [
+                        (1.58, 0.556, 0.08),
+                        (2.574, 0.556, 0.064),
+                        (2.574, 1.86, 0.074),
+                        (1.907, 1.86, 0.068),
+                        (1.58, 1.294, 0.047),
+                    ]
+                ),
+                soften(
+                    [
+                        (2.605, 0.556, 0.083),
+                        (3.111, 0.556, 0.067),
+                        (3.454, 0.981, 0.062),
+                        (3.414, 1.866, 0.084),
+                        (2.605, 1.866, 0.083),
+                    ]
+                ),
+            ]
+            for q in seams:
+                q.append(q[0])
+            seams.append([(1.435, 1.206), (1.201, 0.853)])
+            for z in [1.579, 2.609]:
+                for y in [0.768, 1.126]:
+                    p = self.side(s, z, y, 0.012)
+                    box(p, (0.043, 0.08, 0.063), self.coat, 0.014, 0)
+                    rod(add(p, (s * 0.026, -0.036, 0)), add(p, (s * 0.026, 0.036, 0)), 0.014, self.coat)
+            # Broken mouldings leave gaps for the hinge, lock and handle.
+            for a, b in [(0.293, 1.329), (1.623, 2.282), (2.669, 3.193), (3.526, 4.383)]:
+                z = (a + b) * 0.5
+                box(self.side(s, z, 1.027, 0.013), (0.033, 0.043, b - a), jet, 0.013, 0)
+                box(self.side(s, z, 1.028, 0.031), (0.009, 0.009, b - a - 0.028), graphite)
+            for z, mat in [(0.452, indicator), (4.214, red)]:
+                box(self.side(s, z, 1.028, 0.038), (0.008, 0.015, 0.254), mat, 0.007, 0)
+            for z in [2.43, 3.321]:
+                p = self.side(s, z, 1.027, 0.028)
+                oval(add(p, (-s * 0.026, 0, 0)), (0.015, 0.05, 0.058), shadow(self.coat, 0.46))
+                box(p, (0.053, 0.046, 0.202), black, 0.011, 0)
+                rod(add(p, (0, 0, 0.072)), add(p, (s * 0.031, 0, 0.072)), 0.013, chrome)
+            box(self.side(s, 1.473, 1.021, 0.009), (0.022, 0.035, 0.113), jet, 0.01, 0)
+            box(self.side(s, 1.471, 0.94, 0.006), (0.013, 0.019, 0.082), nickel)
+            if s == 1:
+                pts = rounded(3.877, 1.149, 0.276, 0.144, 0.034, 5)
+                self.line(s, pts + [pts[0]], 0.004)
+        for points in seams:
+            self.line(s, points, 0.0046, seal)
+
+    def mirror(self, s):
+        if self.toy:
+            p = (s * 0.981, 1.359, 1.715)
+            base = self.side(s, 1.737, 1.249, 0.013)
+            box(base, (0.071, 0.092, 0.121), black, 0.017, 0)
+            tube(
+                [base, (s * 0.903, 1.241, 1.724), (s * 0.948, 1.263, 1.73), (s * 0.95, 1.348, 1.727)],
+                0.023,
+                seal,
+                10,
+            )
+            box(p, (0.142, 0.18, 0.083), black, 0.022, 2)
+            rounded_panel(add(p, (0, 0, 0.043)), 0.133, 0.171, 0.023, clear, carbon, 0.009)
+        else:
+            base = self.side(s, 1.726, 1.274, 0.017)
+            box(base, (0.062, 0.087, 0.134), black, 0.022, 0)
+            tube([base, (s * 0.924, 1.3, 1.731), (s * 0.955, 1.378, 1.725)], 0.029, jet, 12)
+            p = (s * 0.976, 1.394, 1.741)
+            oval(p, (0.123, 0.077, 0.081), jet, 24, 12)
+            oval(add(p, (0, 0.022, 0)), (0.125, 0.066, 0.079), self.coat, 24, 10)
+            tube(
+                [
+                    (p[0] + s * 0.121 * sin(a), 1.401 + 0.015 * sin(a), 1.739 - 0.081 * cos(a))
+                    for a in series(-0.35, 1.66, 12)
+                ],
+                0.009,
+                pearl,
+                6,
+            )
+            rounded_panel(add(p, (0, 0.001, 0.076)), 0.206, 0.115, 0.049, clear, black, 0.012)
+
+    def sill_plate(self, s):
+        a, b = self.front + 0.499, self.rear - 0.492
+        z = (a + b) * 0.5
+        w = b - a
+        box((0.808 * s, 0.472, z), (0.096, 0.12, w), black if not self.toy else self.coat, 0.019, 0)
+        if self.toy:
+            box((0.852 * s, 0.476, z), (0.146, 0.051, w - 0.023), nickel, 0.013)
+            box((0.922 * s, 0.479, z), (0.016, 0.039, w - 0.029), alloy)
+            for x in [0.817, 0.849, 0.881, 0.913]:
+                box((s * x, 0.504, z), (0.013, 0.009, w - 0.057), carbon)
+            for k in sides:
+                box((s * 0.858, 0.476, z + k * (w / 2 - 0.059)), (0.158, 0.064, 0.104), black, 0.018)
+        else:
+            box((0.875 * s, 0.446, z), (0.184, 0.061, w), jet, 0.017)
+            box((0.896 * s, 0.394, z), (0.134, 0.043, w - 0.032), carbon, 0.019)
+            rod((0.958 * s, 0.404, a), (0.958 * s, 0.404, b), 0.024, nickel, 16)
+            rod((0.939 * s, 0.37, a + 0.036), (0.939 * s, 0.37, b - 0.036), 0.011, steel, 12)
+            for x in [0.896, 0.92, 0.944]:
+                box((s * x, 0.478, z), (0.01, 0.008, w - 0.039), graphite)
+            for k in [2.828, 2.978]:
+                tube(
+                    [(0.489 * s, 0.335, k - 0.179), (0.611 * s, 0.288, k), (0.904 * s, 0.284, k)],
+                    0.053,
+                    steel,
+                    12,
+                )
+                # Tip is oval in the side elevation and has a hollow return.
+                profile = [
+                    (0.865, 0.062),
+                    (0.943, 0.07),
+                    (0.978, 0.068),
+                    (0.982, 0.065),
+                    (0.979, 0.058),
+                    (0.928, 0.052),
+                    (0.912, 0.003),
+                ]
+                rows = [
+                    [(s * x, 0.284 + 0.68 * r * sin(t), k + r * cos(t)) for t in series(0, tau, 22)[:-1]]
+                    for x, r in profile
+                ]
+                grid(
+                    rows,
+                    lambda j, i: [steel, nickel, chrome, chrome, intake, recess][j],
+                    lambda p: (s * 0.2, p[1] - 0.284, p[2] - k),
+                    True,
+                )
+
+    def snorkel(self):
+        # The raised intake on the right wing feeds a conical pre-cleaner.
+        # Its broad rectangular foot necks down alongside the A-pillar.
+        p = [
+            (0.532, 1.123, 0.02),
+            (0.617, 1.228, 0.044),
+            (1.322, 1.248, 0.064),
+            (1.462, 1.32, 0.014),
+            (1.475, 1.121, 0.019),
+            (1.421, 1.08, 0.025),
+            (1.281, 1.124, 0.031),
+            (0.597, 1.098, 0.023),
+        ]
+        slab([(0.922, y, z) for z, y in soften(p)], (0.134, 0, 0), charcoal, black)
+        tube([(0.924, 1.117, 0.605), (0.924, 1.14, 1.275), (0.924, 1.108, 1.423)], 0.007, black)
+        tube(
+            [
+                (0.842, 1.169, 0.651),
+                (0.864, 1.164, 1.283),
+                (0.864, 1.176, 1.359),
+                (0.86, 1.224, 1.411),
+                (0.825, 1.428, 1.535),
+                (0.782, 1.672, 1.691),
+                (0.754, 1.79, 1.752),
+                (0.748, 1.828, 1.761),
+                (0.748, 1.895, 1.761),
+            ],
+            0.065,
+            black,
+            20,
+        )
+        for z in [0.652, 1.352, 1.418]:
+            rod((0.914, 1.177, z), (0.931, 1.177, z), 0.016, seal, 9)
+        for i in range(3):
+            tube([(0.929, 1.146, 0.673 + 0.036 * i), (0.929, 1.204, 0.706 + 0.036 * i)], 0.008, gasket)
+        lathe(
+            (0.748, 1.84, 1.761),
+            Y,
+            [
+                (0, 0.074),
+                (0.02, 0.074),
+                (0.032, 0.086),
+                (0.063, 0.086),
+                (0.065, 0.108),
+                (0.076, 0.108),
+                (0.079, 0.097),
+                (0.151, 0.062),
+                (0.166, 0.054),
+                (0.169, 0),
+            ],
+            [charcoal, black, carbon, seal, black, black, charcoal, black, carbon],
+            26,
+        )
+        for a in series(0, tau, 20)[:-1]:
+            rod(
+                (0.748 + 0.086 * cos(a), 1.875, 1.761 + 0.086 * sin(a)),
+                (0.748 + 0.086 * cos(a), 1.901, 1.761 + 0.086 * sin(a)),
+                0.004,
+                gasket,
+                4,
+            )
+
+    def lamp(self, s):
+        toy = self.toy
+        p = (s * (0.621 if toy else 0.694), 0.936 if toy else 0.952, 0.133 if toy else 0.119)
+        axis = (0, 0, -1)
+        radius = 0.135 if toy else 0.144
+        lathe(
+            p,
+            axis,
+            [
+                (-0.031, radius),
+                (-0.002, radius),
+                (0.01, radius - 0.006),
+                (0.014, 0.122),
+                (0.018, 0.113),
+                (0.018, 0.101),
+                (0.018, 0.096),
+                (0.01, 0.091),
+                (0.006, 0.078),
+                (0.007, 0.062),
+                (0.012, 0.049),
+                (0.017, 0.041),
+                (0.025, 0.027),
+                (0.029, 0),
+            ],
+            [black, steel, chrome, graphite, led, white, steel, jet, carbon, steel, chrome, clear, tint],
+            36,
+        )
+        if toy:
+            for a in series(0, tau, 12)[:-1]:
+                tube(
+                    [add(p, (0.106 * sin(a + t), 0.106 * cos(a + t), -0.02)) for t in [-0.159, 0.158]],
+                    0.01,
+                    led,
+                    6,
+                )
+        else:
+            box(add(p, (0, 0.003, -0.026)), (0.175, 0.021, 0.011), clear, 0.006, 2)
+            tube([add(p, (u, 0.009, -0.039)) for u in [-0.068, 0.068]], 0.004, pearl)
+
+    def lc_front(self):
+        # Central grille, three rows of diagonal expanded mesh behind the text.
+        rounded_panel((0, 0.93, 0.143), 1.543, 0.366, 0.067, black, jet, 0.019, -1)
+        rounded_panel((0, 0.932, 0.12), 0.964, 0.327, 0.039, recess, carbon, 0.015, -1)
+        for s in sides:
+            for k in range(-5, 6):
+                x0 = k * 0.11
+                a = max(-0.133, (-0.454 - x0 * s) / 1.066)
+                b = min(0.133, (0.454 - x0 * s) / 1.066)
+                if a < b:
+                    tube([(x0 + s * t * 1.066, 0.932 + t, 0.107) for t in [a, b]], 0.007, charcoal)
+            self.lamp(s)
+            # Bold amber wraparound indicators on the outer front corners.
+            box((s * 0.823, 1.021, 0.239), (0.074, 0.141, 0.15), gasket, 0.012)
+            box((s * 0.828, 1.026, 0.24), (0.078, 0.113, 0.124), indicator, 0.012)
+            for z in [0.206, 0.232, 0.258, 0.284]:
+                box((s * 0.868, 1.025, z), (0.004, 0.098, 0.005), amber)
+            box((s * 0.801, 0.536, 0.189), (0.264, 0.259, 0.321), black, 0.036)
+            box((s * 0.794, 0.558, 0.029), (0.207, 0.191, 0.043), charcoal, 0.019, 2)
+            lathe(
+                (s * 0.804, 0.592, 0.009),
+                (0, 0, -1),
+                [(0, 0.04), (0.01, 0.04), (0.011, 0.029), (0.014, 0)],
+                [carbon, steel, clear],
+                16,
+            )
+            box((0.817 * s, 0.963, 0.305), (0.063, 0.201, 0.123), self.coat, 0.019, 0)
+            rounded_panel((s * 0.832, 1.023, 0.155), 0.067, 0.139, 0.009, indicator, black, 0.008, -1)
+            for y in [0.98, 1.004, 1.028, 1.052]:
+                box((s * 0.832, y, 0.145), (0.047, 0.004, 0.006), amber)
+            tube(
+                [(s * 0.81, 1.093, 0.165), (s * 0.824, 0.975, 0.166), (s * 0.844, 0.95, 0.251)],
+                0.01,
+                gasket,
+            )
+            box((s * 0.725, 0.588, 0.014), (0.033, 0.204, 0.043), gasket, 0.01, 2)
+        # Recessed die-cut letters on the black surround.
+        for i, ch in enumerate("TOYOTA"):
+            x = (i - 2.5) * 0.084
+            glyph = {
+                "T": [[(-0.033, 0.036), (0.033, 0.036)], [(0, 0.035), (0, -0.035)]],
+                "O": [rounded(0, 0, 0.061, 0.071, 0.016) + [(0.03, 0.019)]],
+                "Y": [[(-0.032, 0.036), (0, -0.003), (0.032, 0.036)], [(0, 0), (0, -0.035)]],
+                "A": [
+                    [(-0.035, -0.036), (0, 0.037), (0.035, -0.036)],
+                    [(-0.021, -0.014), (0.021, -0.014)],
+                ],
+            }
+            for points in glyph[ch]:
+                tube([(-x - dx, 0.929 + dy, 0.079) for dx, dy in points], 0.008, pearl, 6)
+        box((0, 1.126, 0.153), (0.721, 0.047, 0.048), jet, 0.009, 2)
+        box((0, 1.126, 0.127), (0.674, 0.011, 0.011), steel)
+        for x in [-0.279, 0, 0.279]:
+            rounded_panel((x, 0.721, 0.148), 0.265, 0.042, 0.005, recess, jet, 0.004, -1)
+        box((0, 0.532, 0.136), (1.406, 0.253, 0.251), chrome, 0.036)
+        box((0, 0.639, 0.129), (1.397, 0.022, 0.241), alloy, 0.013)
+        box((0, 0.467, 0.02), (1.424, 0.031, 0.042), steel, 0.012)
+        for k in range(9):
+            box((0, 0.656, 0.049 + k * 0.014), (1.335, 0.007, 0.004), steel)
+        plate((0, 0.534, -0.006), -1, 0.368)
+        box((0, 0.381, 0.247), (0.728, 0.078, 0.304), graphite, 0.024)
+
+    def amg_front(self):
+        for s in sides:
+            rounded_panel((s * 0.69, 0.958, 0.142), 0.34, 0.353, 0.054, self.coat, self.coat, 0.023, -1)
+            self.lamp(s)
+        rounded_panel((0, 0.945, 0.125), 1.096, 0.361, 0.056, recess, nickel, 0.013, -1)
+        for x in series(-0.466, 0.466, 13):
+            z = 0.089 + 0.026 * (x / 0.47) ** 2
+            box((x, 0.946, z), (0.025, 0.312, 0.046), jet, 0.009)
+            box((x, 0.946, z - 0.023), (0.012, 0.307, 0.009), nickel, 0.004, 2)
+        star((0, 0.945, 0.048), (0, 0, -1), 0.141)
+        # Painted front bumper with separate scoops, splitter and protective hoop.
+        bumper(0.0, 0.394, 0.722, 0.962, self.coat, False)
+        rounded_panel((0, 0.512, 0.006), 1.004, 0.213, 0.03, recess, black, 0.013, -1)
+        for y in series(0.43, 0.58, 5):
+            box((0, y, -0.004), (0.96, 0.009, 0.012), charcoal)
+        for s in sides:
+            rounded_panel((s * 0.72, 0.552, -0.008), 0.337, 0.221, 0.067, recess, nickel, 0.018, -1)
+            for x in [0.625, 0.695, 0.765, 0.833]:
+                box((s * x, 0.547, -0.021), (0.018, 0.158, 0.023), graphite, 0.006)
+            box((s * 0.48, 0.521, -0.031), (0.064, 0.281, 0.084), graphite, 0.013, 2)
+            tube(
+                [
+                    (s * 0.48, 0.401, -0.041),
+                    (s * 0.749, 0.402, -0.046),
+                    (s * 0.869, 0.426, -0.037),
+                    (s * 0.912, 0.474, -0.021),
+                    (s * 0.914, 0.616, -0.021),
+                    (s * 0.869, 0.651, -0.042),
+                ],
+                0.019,
+                nickel,
+                10,
+            )
+            tube(
+                [
+                    (s * 0.47, 0.651, 0.006),
+                    (s * 0.578, 0.665, -0.04),
+                    (s * 0.812, 0.664, -0.053),
+                    (s * 0.89, 0.64, -0.036),
+                    (s * 0.925, 0.62, 0.045),
+                    (s * 0.936, 0.632, 0.138),
+                ],
+                0.023,
+                nickel,
+                10,
+            )
+        tube([(-0.593, 0.688, -0.024), (0, 0.698, -0.058), (0.593, 0.688, -0.024)], 0.024, nickel, 12)
+        box((0, 0.384, 0.167), (1.747, 0.051, 0.242), carbon, 0.025)
+        box((0, 0.354, 0.064), (0.748, 0.022, 0.074), steel, 0.009)
+        plate((0, 0.509, -0.029), -1, 0.447)
+
+    def lc_tail(self):
+        z = self.tail
+        # Both asymmetrical barn doors follow the same pressed belt recess.
+        box((0, 0.963, z + 0.008), (1.528, 0.568, 0.021), self.coat, 0.015, 2)
+        box((0, 1.076, z + 0.021), (1.492, 0.091, 0.012), shadow(self.coat, 0.86))
+        for x in [-0.761, -0.119, 0.761]:
+            tube(
+                [
+                    (x, 0.672, z + 0.021),
+                    (x, 1.19, z + 0.023),
+                    (x, 1.25, self.tail_plane(1.25) + 0.013),
+                    (x * 0.89, 1.85, self.tail_plane(1.85) + 0.011),
+                ],
+                0.006,
+                gasket,
+            )
+        box((-0.328, 1.152, z + 0.041), (0.172, 0.033, 0.026), chrome, 0.01, 2)
+        rounded_panel((-0.422, 0.99, z + 0.053), 0.428, 0.084, 0.013, black)
+        plate((-0.423, 0.861, z + 0.054), 1, 0.38)
+        # Oval emblem and tailgate hardware on the smaller barn door.
+        for cx, cy, w, h in [
+            (-0.569, 1.167, 0.052, 0.033),
+            (-0.569, 1.168, 0.013, 0.028),
+            (-0.569, 1.179, 0.035, 0.01),
+        ]:
+            tube(
+                [(cx + w * sin(t), cy + h * cos(t), z + 0.047) for t in series(0, tau, 22)],
+                0.0045,
+                chrome,
+            )
+        badges(-0.637, 1.063, z + 0.032, "GXL", 0.029)
+        rod((-0.298, 1.074, z + 0.029), (-0.298, 1.074, z + 0.043), 0.015, nickel, 10)
+        # Exposed mounting arm and full matching off-road spare.
+        box((0.305, 1.121, z + 0.061), (0.476, 0.217, 0.138), black, 0.043, 2)
+        offroad_wheel((0.328, 1.114, z + 0.221), Z, spare=True)
+        for s in sides:
+            for y in [0.78, 1.16]:
+                box((s * 0.756, y, z + 0.03), (0.043, 0.061, 0.041), jet, 0.008)
+                rod((s * 0.753, y - 0.035, z + 0.052), (s * 0.753, y + 0.035, z + 0.052), 0.01, graphite)
+            # Tall wraparound stop cluster with separate lower turn signals.
+            box((0.824 * s, 0.877, z - 0.039), (0.098, 0.369, 0.135), carbon, 0.033)
+            for y, h, mat in [(0.741, 0.076, clear), (0.825, 0.082, red), (0.97, 0.187, burgundy)]:
+                box((0.828 * s, y, z - 0.017), (0.115, h, 0.143), mat, 0.023)
+            rounded_panel((0.835 * s, 0.975, z + 0.058), 0.099, 0.137, 0.016, red, burgundy, 0.009)
+            box((s * 0.63, 0.585, 4.523), (0.601, 0.165, 0.404), charcoal, 0.044)
+            box((s * 0.733, 0.554, 4.362), (0.351, 0.215, 0.57), charcoal, 0.061)
+            box((s * 0.743, 0.453, 4.369), (0.296, 0.112, 0.44), black, 0.028)
+            box((s * 0.555, 0.584, 4.668), (0.429, 0.157, 0.128), chrome, 0.013)
+            rounded_panel((s * 0.648, 0.586, 4.738), 0.244, 0.104, 0.015, black)
+            box((s * 0.691, 0.59, 4.746), (0.079, 0.071, 0.013), indicator, 0.007, 2)
+            box((s * 0.59, 0.59, 4.746), (0.114, 0.071, 0.013), red, 0.007, 2)
+            lathe(
+                (s * 0.851, 0.59, 4.73),
+                Z,
+                [(0, 0.044), (0.007, 0.044), (0.01, 0.031), (0.013, 0)],
+                [black, steel, red],
+                18,
+            )
+            box((s * 0.764, 0.449, 4.433), (0.19, 0.132, 0.229), rubber, 0.019)
+        box((0, 0.59, 4.578), (0.757, 0.146, 0.19), black, 0.014)
+        box((0, 0.52, 4.665), (0.672, 0.026, 0.097), nickel)
+        box((0, 0.389, 4.608), (0.093, 0.061, 0.287), carbon, 0.018)
+        oval((0, 0.437, 4.735), (0.037, 0.045, 0.037), nickel)
+
+    def amg_tail(self):
+        z = self.tail
+        box((0, 0.954, z + 0.006), (1.089, 0.51, 0.038), self.coat, 0.028, 2)
+        for s in sides:
+            tube(
+                [
+                    (s * 0.55, 0.703, z + 0.026),
+                    (s * 0.55, 1.207, z + 0.027),
+                    (s * 0.751, 1.262, self.tail_plane(1.262) + 0.006),
+                    (s * 0.703, 1.861, self.tail_plane(1.861) + 0.006),
+                ],
+                0.005,
+                black,
+            )
+            x = s * 0.698
+            rounded_panel((x, 0.791, z + 0.024), 0.31, 0.119, 0.024, burgundy, jet, 0.012)
+            tube(
+                [(u, v, z + 0.037) for u, v in rounded(x, 0.79, 0.263, 0.077, 0.022, 5)],
+                0.011,
+                red,
+                6,
+                True,
+            )
+            rounded_panel((x, 0.79, z + 0.045), 0.215, 0.034, 0.013, clear, burgundy, 0.007)
+            box((s * 0.851, 0.796, z - 0.035), (0.021, 0.107, 0.079), burgundy, 0.013, 0)
+        box((0.445, 1.036, z + 0.036), (0.192, 0.049, 0.043), jet, 0.008, 2)
+        rod((0.493, 1.035, z + 0.056), (0.493, 1.035, z + 0.065), 0.012, alloy)
+        for y in [0.785, 1.165]:
+            box((-0.543, y, z + 0.038), (0.096, 0.071, 0.048), jet, 0.008, 2)
+        badges(-0.76, 1.023, z + 0.026, "//AMG", 0.029)
+        badges(0.589, 1.023, z + 0.026, "G63", 0.039)
+        # The spare has a rolled metal band, a body-colour convex face and
+        # a single dark bar from the emblem out to the right of the cover.
+        p = (0, 1.17, z)
         lathe(
             p,
             Z,
             [
-                (-0.159, 0.399),
-                (-0.124, 0.423),
-                (0.081, 0.423),
-                (0.113, 0.409),
-                (0.138, 0.384),
-                (0.141, 0),
+                (0.008, 0.245),
+                (0.041, 0.35),
+                (0.053, 0.389),
+                (0.065, 0.408),
+                (0.088, 0.413),
+                (0.249, 0.413),
+                (0.262, 0.412),
+                (0.269, 0.413),
+                (0.278, 0.399),
+                (0.302, 0.392),
+                (0.325, 0.373),
+                (0.334, 0.351),
+                (0.338, 0.341),
+                (0.341, 0.214),
+                (0.342, 0),
             ],
-            [carbon, steel, alloy, c.coat, c.coat],
-            40,
-        )
-        lathe(p, Z, [(0.142, 0.225), (0.155, 0.219), (0.157, 0)], [alloy, black], 36)
-        lathe(add(p, (0, 0, 0.16)), Z, [(0, 0.109), (0.011, 0.108), (0.011, 0.1)], chrome, 24)
-        for i in range(3):
-            a = tau * i / 3
-            rod(
-                add(p, (0, 0, 0.171)),
-                add(p, (0.105 * sin(a), 0.105 * cos(a), 0.171)),
-                0.009,
+            [
+                black,
+                jet,
+                nickel,
                 chrome,
+                graphite,
+                alloy,
+                chrome,
+                jet,
+                self.coat,
+                self.coat,
+                self.coat,
+                self.coat,
+                self.coat,
+                self.coat,
+            ],
+            56,
+        )
+        rounded_panel((0.128, 1.17, z + 0.347), 0.396, 0.146, 0.018, jet, black, 0.008)
+        star((0, 1.17, z + 0.36), Z, 0.076)
+        bumper(self.length, 0.356, 0.687, 0.964, self.coat, True)
+        box((0, 0.398, self.length - 0.016), (1.141, 0.088, 0.072), charcoal, 0.027, 2)
+        rounded_panel(
+            (0, 0.5, self.length + 0.002), 0.632, 0.193, 0.019, shadow(self.coat, 0.64), charcoal, 0.016
+        )
+        plate((0, 0.494, self.length + 0.023), 1, 0.455)
+        for s in sides:
+            box((0.463 * s, 0.529, self.length - 0.047), (0.069, 0.319, 0.113), jet, 0.012, 2)
+            box((0.541 * s, 0.694, self.length - 0.072), (0.219, 0.017, 0.127), black, 0.013)
+            rounded_panel((0.73 * s, 0.598, self.length + 0.002), 0.243, 0.053, 0.019, red, seal, 0.009)
+            for x in [0.379, 0.742]:
+                lathe(
+                    (x * s, 0.473, self.length + 0.002),
+                    Z,
+                    [(0, 0.017), (0.005, 0.017), (0.009, 0.013), (0.009, 0)],
+                    [carbon, black, self.coat],
+                    10,
+                )
+
+
+def bumper(end, base, top, w, mat, rear):
+    # A tapered valance rolls under the vehicle in two stages.
+    d = 1 if rear else -1
+    rows = []
+    for height, offset in [
+        (base, 0.086),
+        (base + 0.048, 0.033),
+        (base + 0.082, 0.012),
+        (top - 0.048, 0),
+        (top - 0.019, 0.005),
+        (top - 0.006, 0.019),
+        (top, 0.035),
+    ]:
+        length = 0.364 - offset
+        rows.append(
+            [
+                (x, height, z)
+                for x, z in rounded(
+                    0, end - d * (0.364 + offset) * 0.5, 2 * (w - offset), length, 0.095, 6
+                )
+            ]
+        )
+    grid(rows, mat, lambda p: (p[0], -0.16, p[2] - (end - d * 0.19)), True)
+    cap(rows[-1], Y, mat)
+    cap(rows[0], (0, -1, 0), carbon)
+
+
+def plate(p, d, w):
+    rounded_panel(p, w + 0.031, 0.139, 0.014, pearl, gasket, 0.012, d)
+    x, y, z = p
+    box((x - d * (0.5 * w - 0.017), y, z + d * 0.01), (0.029, 0.11, 0.008), paint("2c4774", 42, 78))
+    for k in sides:
+        rod(
+            (x + k * 0.347 * w, y + 0.041, z),
+            (x + k * 0.347 * w, y + 0.041, z + d * 0.014),
+            0.006,
+            steel,
+            6,
+        )
+
+
+def offroad_wheel(origin, axis, spare=False):
+    # 16" graphite five-spoke rims, high sidewall and staggered shoulder lugs.
+    rubberwall = paint("222428", 7, 177)
+    groove = paint("0f1113", 6, 221)
+    profile = [
+        (-0.132, 0.001),
+        (-0.132, 0.327),
+        (-0.119, 0.363),
+        (-0.098, 0.383),
+        (-0.047, 0.383),
+        (-0.041, 0.371),
+        (-0.031, 0.382),
+        (0.027, 0.382),
+        (0.033, 0.372),
+        (0.041, 0.383),
+        (0.098, 0.383),
+        (0.12, 0.366),
+        (0.133, 0.339),
+        (0.135, 0.302),
+        (0.131, 0.292),
+        (0.132, 0.223),
+        (0.127, 0.21),
+        (0.079, 0.21),
+        (0.079, 0),
+    ]
+    lathe(
+        origin,
+        axis,
+        profile,
+        [rubberwall] * 4
+        + [groove] * 2
+        + [rubberwall]
+        + [groove] * 2
+        + [rubberwall] * 7
+        + [intake, recess],
+        42,
+    )
+    u, v = basis(axis)
+
+    def p(depth, r, a):
+        return add(add(origin, mul(axis, depth)), mul(radial(u, v, a), r))
+
+    for i in range(32):
+        a = tau * i / 32
+        for sign in sides:
+            edge = a + sign * 0.03
+            face = [
+                p(k * sign, r, edge + t * sign)
+                for k, r, t in [
+                    (0.011, 0.389, -0.06),
+                    (0.018, 0.389, 0.072),
+                    (0.102, 0.387, 0.096),
+                    (0.117, 0.38, -0.012),
+                ]
+            ]
+            slab(face, mul(radial(u, v, edge), 0.019), rubberwall, rubber)
+            if sign > 0 or spare:
+                shoulder = [
+                    p(k * sign, r, edge + t * sign)
+                    for k, r, t in [
+                        (0.119, 0.373, -0.017),
+                        (0.117, 0.375, 0.095),
+                        (0.138, 0.33, 0.094),
+                        (0.138, 0.335, -0.005),
+                    ]
+                ]
+                slab(shoulder, mul(axis, 0.012 * sign), rubberwall, groove)
+    lathe(
+        origin,
+        axis,
+        [
+            (0.081, 0.21),
+            (0.133, 0.216),
+            (0.142, 0.212),
+            (0.144, 0.199),
+            (0.133, 0.189),
+            (0.092, 0.183),
+            (0.087, 0.121),
+            (0.087, 0.0),
+        ],
+        [graphite, nickel, graphite, steel, charcoal, recess, intake],
+        40,
+    )
+    for i in range(5):
+        a = tau * i / 5 + pi * 0.09
+        for sign in sides:
+            blade = [
+                p(k, r, a + t * sign)
+                for k, r, t in [
+                    (0.119, 0.039, 0),
+                    (0.116, 0.055, 0.5),
+                    (0.122, 0.09, 0.41),
+                    (0.14, 0.146, 0.21),
+                    (0.142, 0.197, 0.26),
+                    (0.145, 0.195, 0.02),
+                    (0.139, 0.15, 0.035),
+                ]
+            ]
+            slab(blade, mul(axis, 0.023), graphite, black)
+            tube(
+                [
+                    p(k, r, a + t * sign)
+                    for k, r, t in [
+                        (0.121, 0.059, 0.468),
+                        (0.13, 0.092, 0.387),
+                        (0.145, 0.148, 0.18),
+                        (0.144, 0.189, 0.221),
+                    ]
+                ],
+                0.004,
+                steel,
             )
-    box((0, 1.96 if not toyota else 1.99, L - 0.065), (0.472, 0.039, 0.046), red, 0.012)
-    box((0, 0.546, -0.129), (0.469, 0.11, 0.015), white, 0.017, 2)
+        bolt = add(p(0.133, 0.057, a + pi / 5), mul(axis, -0.021))
+        rod(bolt, add(bolt, mul(axis, 0.029)), 0.012, nickel, 6)
+        rod(p(0.149, 0.057, a + pi / 5), p(0.153, 0.057, a + pi / 5), 0.008, chrome, 6)
+    lathe(
+        origin,
+        axis,
+        [
+            (0.084, 0.078),
+            (0.117, 0.078),
+            (0.126, 0.066),
+            (0.126, 0.046),
+            (0.151, 0.044),
+            (0.159, 0.038),
+            (0.159, 0),
+        ],
+        [graphite, steel, graphite, black, carbon, jet],
+        22,
+    )
+
+
+def glazing(points, normal, color):
+    # A shallow crowned pane, with a ceramic border under the perimeter seal.
+    # The shell under a side window is planar, so this also guarantees that
+    # a glancing camera sees a continuous edge instead of the body colour.
+    n = norm(normal)
+    center = mul(tuple(map(sum, zip(*points))), 1 / len(points))
+
+    def ring(scale, rise):
+        return [add(blend(center, p, scale), mul(n, rise)) for p in points]
+
+    rings = [
+        ring(1, 0),
+        ring(0.967, 0.004),
+        ring(0.944, 0.0045),
+        ring(0.86, 0.006),
+        ring(0.54, 0.009),
+        ring(0.23, 0.0107),
+    ]
+    palette = [black, shadow(color, 0.64), shadow(color, 0.87), color, color]
+
+    def normal_at(p):
+        return norm(add(n, mul(sub(p, center), 0.067)))
+
+    ns = [[normal_at(p) for p in ring] for ring in rings]
+    grid(rings, lambda j, i: palette[j], cyclic=True, ns=ns)
+    for i, p in enumerate(rings[-1]):
+        tri(p, rings[-1][i - 1], add(center, mul(n, 0.011)), color, n=(normal_at(p), ns[-1][i - 1], n))
+
+
+def polished_wheel(p, s):
+    # Ten pairs of machined spokes stand proud of the drilled rotors.
+    axis = (s, 0, 0)
+    u, v = basis(axis)
+
+    def pt(r, a, x):
+        return add(add(p, mul(axis, x)), mul(radial(u, v, a), r))
+
+    for j in range(10):
+        a = tau * j / 10 + 0.19
+        for sign in sides:
+            face = [
+                pt(r, a + sign * theta, x)
+                for r, theta, x in [
+                    (0.047, 0.0, 0.151),
+                    (0.077, 0.147, 0.152),
+                    (0.155, 0.114, 0.158),
+                    (0.277, 0.122, 0.153),
+                    (0.277, 0.046, 0.153),
+                    (0.154, 0.007, 0.158),
+                ]
+            ]
+            slab(face, mul(axis, 0.012), graphite, black)
+            strip = [
+                pt(r, a + sign * theta, x)
+                for r, theta, x in [
+                    (0.077, 0.14, 0.153),
+                    (0.156, 0.103, 0.159),
+                    (0.276, 0.113, 0.154),
+                    (0.276, 0.086, 0.154),
+                    (0.156, 0.058, 0.159),
+                ]
+            ]
+            tri(strip[0], strip[1], strip[4], nickel, axis)
+            quad(*strip[1:], nickel, axis)
+        if j % 2 == 0:
+            rod(pt(0.041, a, 0.151), pt(0.041, a, 0.159), 0.005, alloy, 6)
+    lathe(
+        p,
+        axis,
+        [(0.15, 0.033), (0.163, 0.035), (0.165, 0.033), (0.165, 0.028), (0.165, 0)],
+        [graphite, chrome, alloy, jet],
+        21,
+    )
+    for k in range(3):
+        q = tau * k / 3
+        tri(pt(0.004, q + pi / 2, 0.166), pt(0.004, q - pi / 2, 0.166), pt(0.03, q, 0.166), chrome, axis)
+
+
+def badges(x, y, z, text, h=0.034):
+    # Small raised tailgate letters. Use simple strokes so they survive a
+    # side-lit view and shrink naturally without requiring decal textures.
+    letters = {
+        "G": [
+            [
+                (0.85, 0.85),
+                (0.69, 1),
+                (0.12, 1),
+                (0, 0.75),
+                (0, 0.17),
+                (0.17, 0.0),
+                (0.8, 0.0),
+                (0.8, 0.45),
+                (0.4, 0.45),
+            ]
+        ],
+        "6": [
+            [
+                (0.8, 0.97),
+                (0.55, 1),
+                (0.25, 0.97),
+                (0, 0.55),
+                (0, 0.11),
+                (0.16, 0),
+                (0.7, 0),
+                (0.8, 0.12),
+                (0.8, 0.45),
+                (0.65, 0.56),
+                (0, 0.56),
+            ]
+        ],
+        "3": [
+            [
+                (0, 1),
+                (0.67, 1),
+                (0.8, 0.85),
+                (0.73, 0.59),
+                (0.3, 0.52),
+                (0.75, 0.45),
+                (0.81, 0.17),
+                (0.69, 0),
+                (0, 0),
+            ]
+        ],
+        "A": [[(0, 0), (0.45, 1), (0.86, 0)], [(0.18, 0.37), (0.65, 0.37)]],
+        "M": [[(0, 0), (0, 1), (0.42, 0.36), (0.82, 1), (0.82, 0)]],
+        "X": [[(0, 0), (0.8, 1)], [(0.8, 0), (0, 1)]],
+        "L": [[(0, 1), (0, 0), (0.81, 0)]],
+        "/": [[(0, 0), (0.45, 1)]],
+    }
+    for i, letter in enumerate(text):
+        for stroke in letters[letter]:
+            tube([(x + (i * 1.14 + u) * h, y + h * v, z) for u, v in stroke], h * 0.108, alloy, 6)

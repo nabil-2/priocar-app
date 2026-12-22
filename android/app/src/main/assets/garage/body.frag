@@ -5,6 +5,7 @@ varying vec3 vWorld;
 varying vec4 vColor;
 varying vec4 vFinish;
 uniform float shadow;
+uniform float perspective;
 uniform float night;
 
 float sq(float x) { return x*x; }
@@ -12,15 +13,20 @@ float lobe(float v, float k) { return 1. / (1. + k*sq(1.-clamp(v,0.,1.))); }
 
 void main() {
     if (shadow > .5) {
+        // Rounded underbody, a softer penumbra, and the short contact
+        // shadows of the tyres. Fade before the edge of the floor quad.
         vec2 d = abs(vWorld.xz);
-        float contact = length(max(d - vec2(.68,.75), vec2(0.)));
-        float falloff = length(max(abs(vWorld.xz - vec2(.10,.055))-vec2(.72,.76), vec2(0.)));
-        float a = .44*(1.-smoothstep(.07,.53,falloff)) + .44*(1.-smoothstep(.01,.27,contact));
+        float contact = length(max((d - vec2(.53,.60)) * vec2(.97,.8), vec2(0.)));
+        vec2 offset = abs(vWorld.xz - vec2(.075,.028));
+        float falloff = length(max((offset - vec2(.38,.54))*vec2(.80,1.), vec2(0.)));
+        float tread = length((d - vec2(.76,.555)) * vec2(.61,1.));
+        float a = .43*(1.-smoothstep(.07,.68,falloff)) + .38*(1.-smoothstep(.08,.38,contact));
+        a += (.98-a)*(1.-smoothstep(.034,.17,tread));
         gl_FragColor = vec4(vec3(.026,.034,.057)*a, a);
         return;
     }
     vec3 N = normalize(vNormal);
-    vec3 V = normalize(vec3(0.,0.,4.65)-vPosition);
+    vec3 V = normalize(vec3(0.,0.,1.)-vPosition*perspective);
     vec3 R = reflect(-V,N);
     vec3 key = normalize(vec3(-.72,.92,.68));
     vec3 rim = normalize(vec3(.95,.58,-.58));

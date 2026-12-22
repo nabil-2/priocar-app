@@ -89,6 +89,10 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     fun open(initial: CarDestination?) {
         queued = initial
+        map.onFocusChanged = { if (!closed) invalidate() }
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onPause(owner: LifecycleOwner) { map.dismissFocus() }
+        })
         navigation.setNavigationManagerCallback(this)
         app.setSurfaceCallback(map)
         runtime.attach(this)
@@ -230,8 +234,12 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
                 panel = null
             }
         }
-        map.update(road, panel, carContext.isDarkMode)
         val next = info?.let(CarTurn::read)
+        // The host can allow a parked action only after the phone has a
+        // fresh, accurate, stationary fix. Never use a review or stale frame.
+        val stationary = data["canFocus"] == true && fresh && !busy && !blocked &&
+            replay == null && !reviewPending && (!active || next != null && !next.offRoute)
+        map.update(road, panel, carContext.isDarkMode, stationary)
         val metresLeft = (info?.get("remaining") as? Number)?.toDouble()
         if (next != null && !next.offRoute && metresLeft != null && metresLeft in 0.0..12.0 &&
             next.kind == androidx.car.app.navigation.model.Maneuver.TYPE_DESTINATION) {
@@ -300,6 +308,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     private fun showSearch(place: CarDestination? = null) {
         if (closed || !ready || routing) return
+        map.dismissFocus()
         val search = CarSearch(carContext, this, place)
         screenManager.push(search)
         search.begin()
@@ -317,6 +326,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         }
         val ticket = ++requestId
         routing = true
+        map.dismissFocus()
         clearReview()
         reviewPending = reviewMode
         present(null, "Route wird berechnet …", true, false, routeActive)
@@ -354,6 +364,26 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         }.build()
     }
 
+    private fun vehicleAction(): Action {
+        val version = map.focusVersion
+        val ticket = requestId
+        val id = routeId
+        if (map.focused) return button("Zur Karte") {
+            if (version == map.focusVersion) map.dismissFocus()
+        }
+        // Keep the parked wrapper on the actual action delegate. Wrapping it
+        // in the generic button handler would hide the restriction from AA.
+        return Action.Builder().setTitle("360°").setOnClickListener(
+            ParkedOnlyOnClickListener.create {
+                if (!closed && ready && !routing && !stopping && ticket == requestId &&
+                    id == routeId && version == map.focusVersion &&
+                    lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    map.startOrbit()
+                }
+            }
+        ).build()
+    }
+
     override fun onGetTemplate(): Template {
         val template = NavigationTemplate.Builder()
         val actions = ActionStrip.Builder()
@@ -374,6 +404,8 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         }
         if (ready) {
             actions.addAction(button("Ziel suchen") { showSearch() })
+            // Up to four main actions. Rerouting always takes precedence.
+            if (map.canOrbit && current?.offRoute != true) actions.addAction(vehicleAction())
             template.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN)
                 .addAction(icon(R.drawable.car_plus) { map.zoom(1.0) })
                 .addAction(icon(R.drawable.car_minus) { map.zoom(-1.0) })

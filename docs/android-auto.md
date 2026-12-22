@@ -1,6 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.14.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.15.0
 
-Ab 2.14.0 erscheint dein [ausgewähltes Fahrzeug](vehicles.md) auch auf der Karte von PrioCar Navi. Die Nahansicht öffnet sich ausschließlich auf dem Handy. Die folgenden Kartenaufnahmen zeigen den standardmäßigen blauen Pfeil.
+PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). In der [Nahansicht im Stand](#nahansicht-im-stand) siehst du das Fahrzeug und bei passender Live-Ampel auch die aktuelle Farbe.
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
@@ -33,6 +33,14 @@ Die Spitze der roten Zielmarke sitzt am Ende der Beispielroute. Der [blaue Pfeil
 Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.13.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
+
+### Nahansicht im Stand
+
+Wähle auf dem Handy unter **Fahrt & Daten → Fahrzeug** ein Modell. Mit **Bei Rot einblenden** zeigt PrioCar Navi nach einem erkannten Halt an einer passenden roten Live-Ampel das Fahrzeug aus einem festen Blickwinkel. Die Ampelfarbe wird weiter aktualisiert. Beachte immer die Ampel auf der Straße.
+
+Im geparkten Auto kannst du mit **360°** die Umgebung deines Fahrzeugs auf der Karte ungefähr elf Sekunden lang aus verschiedenen Blickwinkeln ansehen. [Android Auto prüft vor dem Start, ob das Fahrzeug geparkt ist](https://developer.android.com/reference/androidx/car/app/model/ParkedOnlyOnClickListener). Bei ausgeschalteten Systemanimationen bleibt der Blickwinkel fest. Die [Animationsregeln für Auto-Apps](https://developer.android.com/docs/quality-guidelines/car-app-quality) gelten auch im Vollbild.
+
+**Zur Karte** beendet die Nahansicht. Auch beim Anfahren, bei fehlender aktueller Ortung und beim Verschieben oder Zoomen kehrt die Karte zur normalen Ansicht zurück. Die Nahansicht braucht ausreichend Platz neben den Hinweisen. Auf sehr kleinen Kartenausschnitten und bei einer anstehenden Neuberechnung bleibt die Fahransicht erhalten.
 
 ### Was muss das Radio unterstützen?
 

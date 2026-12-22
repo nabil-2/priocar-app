@@ -31,12 +31,12 @@ import java.util.concurrent.atomic.AtomicLong
  *       de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
  *     adb exec-out run-as de.nabil.priocar tar -C cache -cf - film > film.tar
  *     tar xf film.tar
- *     ffmpeg -framerate 20 -i film/%03d.jpg -pix_fmt yuv420p -movflags +faststart film.mp4
+ *     ffmpeg -framerate 60 -i film/%03d.jpg -pix_fmt yuv420p -movflags +faststart film.mp4
  *
  * day = Spider, night = GT3 RS. Copy each take before the next, which replaces
- * cache/film/000.jpg ... 219.jpg. Optional -e settleMs 450 increases real wait
+ * cache/film/000.jpg ... 959.jpg. Optional -e settleMs 450 increases real wait
  * per frame without changing playback speed. Label this as a demo with map
- * attribution on the publishing page. The location is stationary and the
+ * attribution on the publishing page. Vehicle movement and the
  * phases are scripted. No live signal, GPS, Flutter controls or screen capture.
  */
 @RunWith(AndroidJUnit4::class)
@@ -47,21 +47,32 @@ class AvatarFilmTest {
     private val failed = AtomicBoolean()
     private val mapFrame = AtomicLong()
     private val carFrame = AtomicLong()
-    private val here = RoadPoint(53.54753, 9.98738)
-    // Hamburg demo lane 2421, stop line on Willy-Brandt-Straße.
+    // Recorded on the eastbound carriageway approaching Kleiner Burstah.
+    private val here = RoadPoint(53.547365, 9.988268)
     private val stopLine = RoadPoint(53.5473703, 9.9884062)
-    private val camera = RoadCamera(here, 17.85, 104.0, 50.0, ahead = true, animate = false)
-    private val vehicle = RoadPin("car", here, "car", 5, 104.0)
 
     private fun scene(id: String, ms: Long, first: Boolean = false): RoadFrame {
         val phase = when {
-            ms < 7100 -> "red"
-            ms < 8000 -> "prepare"
+            ms < 11900 -> "red"
+            ms < 12800 -> "prepare"
             else -> "green"
         }
+        // Follow a 2 m/s approach, brake to zero, wait through green and
+        // accelerate away. The coordinate and wheel travel use the same path.
+        val t = ms / 1000.0
+        val braking = (2.0 - t).coerceIn(0.0, 1.6)
+        val pulling = (t - 13.6).coerceAtLeast(0.0)
+        val distance = -.625 * braking * braking - 2 * (.4 - t).coerceAtLeast(0.0) +
+            .625 * pulling * pulling + .5 * pulling
+        val speed = braking * 1.25 + if (t >= 13.6) .5 + pulling * 1.25 else 0.0
+        val point = RoadPoint(here.lat - distance * .25 / 111319, here.lon + distance * .9682 / 66100)
+        val camera = RoadCamera(point, 17.85, 104.5, 50.0, ahead = true, animate = false)
+        val vehicle = RoadPin("car", point, "car", 5, 104.5)
         val lamp = RoadPin("light", stopLine, phase, 3, 0.0)
-        return RoadFrame(if (first) camera else null, listOf(lamp, vehicle), emptyList(),
-            avatar = id, focus = ms in 600L until 9700L, focusTop = 18f, focusBottom = 18f)
+        return RoadFrame(camera, listOf(lamp, vehicle), emptyList(),
+            avatar = id, focus = !first && ms in 4000L until 13600L,
+            focusTop = 18f, focusBottom = 18f, speedMps = speed,
+            approachingStop = ms in 400L until 4000L)
     }
 
     private val events = object : RoadEvents {
@@ -143,13 +154,13 @@ class AvatarFilmTest {
         check(road.avatar.hasPixels) { "No vehicle texture after warm-up" }
     }
 
-    private fun take(road: NativeRoad, frames: Frames, dir: File, id: String, wait: Long, from: Int) {
+    private fun take(road: NativeRoad, frames: Frames, dir: File, id: String, wait: Long, from: Int, step: Int) {
         warmup(road, frames)
-        for (index in 0 until 220) {
+        for (index in 0 until 960) {
             // When resuming a capture, initialise the orbit at its original
             // timestamp before seeking to the saved portion of the timeline.
-            if (index < from && index !in 12..13) continue
-            val ms = index * 50L
+            if ((index < from || index % step != 0) && index != 24 && index != 240 && index != 816) continue
+            val ms = (index * 1000L + 30L) / 60L
             val previousMap = mapFrame.get()
             val previousCar = carFrame.get()
             val previousImage = frames.count
@@ -160,7 +171,7 @@ class AvatarFilmTest {
             val minimum = now() + wait
             // Stationary bookends and the last sub-tenth-degree change may
             // have no new SurfaceTexture buffer because poses are quantised.
-            val moving = ms in 700L..9650L || ms in 9750L..10250L
+            val moving = ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
             var bothReady = 0L
             var repainted = false
             while (true) {
@@ -171,7 +182,7 @@ class AvatarFilmTest {
                 if (bothReady == 0L && car > previousCar && map > previousMap) bothReady = time
                 if (time >= minimum) {
                     if (!moving) break
-                    if (bothReady != 0L && time >= bothReady + 65 && frames.count > previousImage) break
+                    if (bothReady != 0L && time >= bothReady + 43 && frames.count > previousImage) break
                     // Allow for software GPUs that occasionally miss the first
                     // composition when map zoom changes. Repaint the same pose,
                     // never skip an animation step to catch up with the wall clock.
@@ -179,7 +190,7 @@ class AvatarFilmTest {
                         repainted = true
                         instrumentation.runOnMainSync { road.view.invalidate() }
                     }
-                    if (time >= minimum + 8000 || (time >= minimum + 2400 && frames.count > previousImage)) {
+                    if (time >= minimum + 8000 || (time >= minimum + 380 && frames.count > previousImage)) {
                         check(frames.count > previousImage) { "Stalled display at frame " + index }
                         Log.w("AvatarFilm", "Renderer did not report both updates at frame " + index)
                         break
@@ -188,8 +199,8 @@ class AvatarFilmTest {
                 SystemClock.sleep(17)
             }
             check(!failed.get() && road.avatar.hasPixels) { "Renderer failed at frame " + index }
-            if (index >= from) frames.write(dir, index)
-            if (index % 20 == 0) Log.i("AvatarFilm", id + " frame " + index + "/220")
+            if (index >= from && index % step == 0) frames.write(dir, index)
+            if (index % 20 == 0) Log.i("AvatarFilm", id + " frame " + index + "/960")
         }
     }
 
@@ -199,15 +210,19 @@ class AvatarFilmTest {
         assumeTrue(mode == "day" || mode == "night")
         val night = mode == "night"
         val id = if (night) "gt3rs" else "spider"
-        val wait = (args.getString("settleMs")?.toLongOrNull() ?: 390L).coerceIn(300L, 3000L)
+        val wait = (args.getString("settleMs")?.toLongOrNull() ?: 110L).coerceIn(65L, 3000L)
         val dir = File(app.cacheDir, "film")
         check(dir.isDirectory || dir.mkdirs())
         val displays = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        ImageReader.newInstance(450, 840, PixelFormat.RGBA_8888, 3).use { reader ->
+        val wide = args.getString("landscape") == "true"
+        val width = if (wide) 1280 else 720
+        val height = if (wide) 720 else 1344
+        val dpi = if (wide) 240 else 304
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3).use { reader ->
             val display = checkNotNull(displays.createVirtualDisplay(
-                "PrioCar film", 450, 840, 190, reader.surface, flags
+                "PrioCar film", width, height, dpi, reader.surface, flags
             ))
             var window: Presentation? = null
             var renderer: NativeRoad? = null
@@ -230,8 +245,9 @@ class AvatarFilmTest {
                     road.resume()
                     road.render(scene(id, 0L, first = true))
                 }
-                val from = args.getString("from")?.toIntOrNull()?.coerceIn(0, 193) ?: 0
-                take(checkNotNull(renderer), Frames(reader), dir, id, wait, from)
+                val from = args.getString("from")?.toIntOrNull()?.coerceIn(0, 815) ?: 0
+                val step = args.getString("step")?.toIntOrNull()?.coerceIn(1, 60) ?: 1
+                take(checkNotNull(renderer), Frames(reader), dir, id, wait, from, step)
             } finally {
                 try {
                     instrumentation.runOnMainSync {

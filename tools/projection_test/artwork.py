@@ -9,7 +9,7 @@ log = Path(sys.argv[1])
 frames = {}
 passed = False
 for line in log.read_text(encoding="utf-8").splitlines():
-    part = re.fullmatch(r"@FRAME (800x480|1280x720) (\d+) ([A-Za-z0-9+/=]+)", line)
+    part = re.fullmatch(r"@FRAME ((?:800x480|1280x720)(?:-focus)?) (\d+) ([A-Za-z0-9+/=]+)", line)
     if not part:
         if line.strip():
             print(line)
@@ -25,11 +25,14 @@ for line in log.read_text(encoding="utf-8").splitlines():
 for name, data in frames.items():
     if (not data.startswith(b"\x89PNG\r\n\x1a\n")
             or not data.endswith(b"IEND\xaeB`\x82")
-            or struct.unpack_from(">II", data, 16) != tuple(map(int, name.split("x")))):
+            or struct.unpack_from(">II", data, 16) != tuple(map(int, name.partition("-")[0].split("x")))):
         sys.exit(f"Invalid PNG for {name}")
     output = log.parent / f"projection-{name}.png"
     output.write_bytes(data)
     print(output)
 
-if not passed or set(frames) != {"800x480", "1280x720"}:
+expected = {"800x480", "1280x720"}
+if any(name.endswith("-focus") for name in frames):
+    expected |= {name + "-focus" for name in expected}
+if not passed or set(frames) != expected:
     sys.exit("PrioCar projection check failed")

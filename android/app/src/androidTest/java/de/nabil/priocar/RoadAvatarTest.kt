@@ -22,13 +22,14 @@ class RoadAvatarTest {
         "avatar" to "rs6", "focus" to true, "focusTop" to 88, "focusBottom" to 14.5
     )
 
-    @Test fun deltaFramesRetainSelectionButOnlyPhonesCanOrbit() {
+    @Test fun deltaFramesRetainFocusButCannotAuthorizeAParkedOrbit() {
         val phone = RoadFrames()
         val projection = RoadFrames()
         val initial = phone.decode(packet)
         val car = projection.decode(packet, retainCamera = true)
         assertTrue(initial.focus)
-        assertFalse(car.focus)
+        assertTrue(car.focus)
+        assertFalse(car.parkedOrbit)
         assertEquals("rs6", car.avatar)
         assertEquals(initial.pins, car.pins)
         val delta = phone.decode(mapOf("focusTop" to 0.0))
@@ -40,10 +41,56 @@ class RoadAvatarTest {
         assertEquals(14.5f, delta.focusBottom, 0f)
         assertFalse(phone.decode(mapOf("focus" to false)).focus)
         val stillDriving = projection.decode(emptyMap<String, Any>(), retainCamera = true)
-        assertFalse(stillDriving.focus)
+        assertTrue(stillDriving.focus)
+        assertFalse(stillDriving.parkedOrbit)
         assertSame(car.camera, stillDriving.camera)
         assertEquals("rs6", stillDriving.avatar)
         assertEquals("arrow", RoadFrames().decode(emptyMap<String, Any>()).avatar)
+    }
+
+    @Test fun wheelTravelTracksFreshSpeedAndStopsOnLossOfData() {
+        val w = WheelTravel()
+        w.sample(100, 2.0)
+        assertEquals(1f, w.distance(600), .00001f)
+        w.sample(600, 0.0)
+        assertEquals(1f, w.distance(2800), .00001f)
+        w.sample(2800, 1.25)
+        assertTrue(w.rolling(3100))
+        assertEquals(1.625f, w.distance(3300), .00001f)
+        assertFalse(w.rolling(5100))
+        assertEquals(3.75f, w.distance(7000), .00001f)
+        w.sample(7100, Double.NaN)
+        assertEquals(0.0, w.speed, 0.0)
+        val frames = RoadFrames()
+        val approach = frames.decode(mapOf("speedMps" to 1.25, "approachingStop" to true,
+            "parkedOrbit" to true))
+        assertEquals(1.25, approach.speedMps, .00001)
+        assertTrue(approach.approachingStop)
+        assertFalse(approach.parkedOrbit)
+        assertEquals(0.0, frames.decode(mapOf("speedMps" to -1.0)).speedMps, 0.0)
+    }
+
+    @Test fun closeUpUsesModelMetresAcrossDensitiesAndLatitudes() {
+        val assets = instrumentation.targetContext.assets
+        assertEquals(AvatarMesh.models, VehicleCamera.sizes.keys)
+        for ((name, size) in VehicleCamera.sizes) {
+            val mesh = AvatarMesh.load(assets, name)
+            assertEquals(size.length, mesh.lengthRadius * 2.0, .001)
+            assertEquals(size.midHeight, mesh.midHeight.toDouble(), .001)
+            for (lat in listOf(0.0, -38.0, 53.55, 66.0)) {
+                for (density in listOf(1f, 1.75f, 2.625f)) {
+                    val width = 392.0 * density
+                    val z = VehicleCamera.zoom(lat, width / density, size.length)
+                    val scale = VehicleCamera.pixelsPerMetre(lat, z, density)
+                    val car = VehicleCamera.diameter(56.0 * density, width * .94,
+                        size.length * scale / VehicleCamera.NORMALIZED_RADIUS, 1.0)
+                    assertEquals(.705, car * VehicleCamera.NORMALIZED_RADIUS / width, .001)
+                    assertEquals(size.length, car * VehicleCamera.NORMALIZED_RADIUS / scale, .001)
+                }
+            }
+        }
+        assertEquals(0.0, VehicleCamera.orbit(0.0), .001)
+        assertEquals(360.0, VehicleCamera.orbit(8.75), .001)
     }
 
     @Test fun zoomAcrossNorthAndAntimeridianTakesTheShortArc() {

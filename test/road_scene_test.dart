@@ -272,10 +272,21 @@ void main() {
       final reload = scene.frame(d, null)!;
       expect(
         reload.keys,
-        unorderedEquals(['camera', 'tail', 'pins', 'path', 'avatar', 'focus']),
+        unorderedEquals([
+          'camera',
+          'tail',
+          'pins',
+          'path',
+          'avatar',
+          'focus',
+          'speedMps',
+          'approachingStop',
+        ]),
       );
       expect(reload['avatar'], 'arrow');
       expect(reload['focus'], isFalse);
+      expect(reload['speedMps'], 0.0);
+      expect(reload['approachingStop'], isFalse);
       expect(_camera(reload).last, isFalse);
       expect(reload['tail'], [3, ..._coords(_mid)]);
       d.stopRoute();

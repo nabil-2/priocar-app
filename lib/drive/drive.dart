@@ -29,7 +29,8 @@ import 'signals.dart';
 part 'garage.dart';
 part 'projection.dart';
 
-const hamburg = LatLng(53.5475256, 9.9873799);
+// Simulated stop on the eastbound carriageway of Willy-Brandt-Straße.
+const hamburg = LatLng(53.547504, 9.987369);
 const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
@@ -327,9 +328,9 @@ class Drive extends ChangeNotifier {
 
   bool get parked => demo || !located || kmh < 4;
   bool _speedKnown = false;
-  bool get stoppedForComparison =>
+  bool get stoppedForComparison => visible && _stationaryFix;
+  bool get _stationaryFix =>
       !demo &&
-      visible &&
       located &&
       _freshFix(now) &&
       _speedKnown &&
@@ -820,14 +821,13 @@ class Drive extends ChangeNotifier {
   }
 
   void active(bool active) {
-    final resuming = active && !_visible && _active;
+    final changed = _visible != active;
     _visible = active;
-    if (!active) garage.dismiss();
     if (!active) _wave.reset();
     _syncActivity(retry: active);
-    // A background trip can lose GPS while the phone map is suspended.
-    // Send the latest pins on resume even if the next fix never arrives.
-    if (resuming) _emit();
+    // Suspend just the phone map while projection continues. On return
+    // clear any pins left behind if GPS was lost in the background.
+    if (changed && _active) _emit();
   }
 
   /// Unlike a pause, removing the Activity stops Geolocator's native location

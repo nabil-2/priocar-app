@@ -1,4 +1,4 @@
-# Karte und Navigation in PrioCar 2.14.0
+# Karte und Navigation in PrioCar 2.15.0
 
 Du kannst die Position auf der Standardkarte und der Google-Kartenvorschau mit einem [3D-Fahrzeug](vehicles.md) markieren. Bei aktiver Google-Routenführung verwendet Google sein eigenes Positionssymbol.
 

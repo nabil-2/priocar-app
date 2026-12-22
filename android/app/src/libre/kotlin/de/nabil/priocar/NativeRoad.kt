@@ -129,6 +129,7 @@ class NativeRoad(
             if (destroyed) return@getMapAsync
             map = road
             road.setMinZoomPreference(2.0)
+            road.setMaxZoomPreference(23.5)
             road.setMaxPitchPreference(60.0)
             road.gesturesManager.standardGestureDetector.setIsLongpressEnabled(false)
             road.addOnCameraMoveStartedListener { reason ->
@@ -193,7 +194,7 @@ class NativeRoad(
     override fun render(frame: RoadFrame) {
         if (destroyed) return
         latest = frame
-        avatar.accept(frame, allowFocus = phone)
+        avatar.accept(frame, projected = !phone)
         frame.camera?.let {
             camera = it
             if (!avatar.active) position(it)
@@ -207,7 +208,8 @@ class NativeRoad(
     internal fun viewport(area: Rect) {
         if (viewport == area) return
         viewport.set(area)
-        camera?.let { position(it.copy(animate = false)) }
+        avatar.viewport(area)
+        if (!avatar.active) camera?.let { position(it.copy(animate = false)) }
     }
 
     internal fun panTarget(dx: Float, dy: Float): RoadPoint? {
@@ -225,7 +227,8 @@ class NativeRoad(
         val p = current.target ?: return null
         val padding = current.padding
         return MapAim(RoadPoint(p.latitude, p.longitude), current.zoom + 1,
-            current.bearing, current.tilt, padding?.getOrNull(1) ?: 0.0, padding?.getOrNull(3) ?: 0.0)
+            current.bearing, current.tilt, padding?.getOrNull(1) ?: 0.0, padding?.getOrNull(3) ?: 0.0,
+            padding?.getOrNull(0) ?: 0.0, padding?.getOrNull(2) ?: 0.0)
     }
 
     private fun orbit(aim: MapAim) {
@@ -233,7 +236,7 @@ class NativeRoad(
         val position = CameraPosition.Builder()
             .target(LatLng(aim.point.lat, aim.point.lon))
             .zoom(aim.zoom - 1).bearing(aim.bearing).tilt(aim.tilt)
-            .padding(0.0, aim.top, 0.0, aim.bottom).build()
+            .padding(aim.left, aim.top, aim.right, aim.bottom).build()
         road.moveCamera(CameraUpdateFactory.newCameraPosition(position))
         placeOverlays()
     }
@@ -305,7 +308,7 @@ class NativeRoad(
         val current = road.cameraPosition
         val point = if (!avatar.active && camera?.target == pin.point) current.target else null
         val pixel = road.projection.toScreenLocation(point ?: LatLng(pin.point.lat,pin.point.lon))
-        avatar.place(pixel, current.bearing, current.tilt, night)
+        avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0)
         car.x = pixel.x - car.drawable.intrinsicWidth / 2f
         car.y = pixel.y - car.drawable.intrinsicHeight / 2f
         car.rotation = (pin.rotation - current.bearing).toFloat()
@@ -337,6 +340,7 @@ class NativeRoad(
 // vector style instead of dimming the vehicle pointer or the signal markers.
 private fun nightStyle(json: String): String {
     val palette = mapOf(
+        "#8797a8" to "#45576f", "#b0bdc9" to "#233247", "#f6f7fa" to "#8fa4bf",
         "#edf0f2" to "#172332", "#f6fbff" to "#9db4ce",
         "#c4e9ce" to "#183d36", "#e2eee7" to "#203635", "#c0e8ce" to "#1b4035",
         "#f6e8cb" to "#403933", "#f9dfe4" to "#422f40", "#f6eed6" to "#393336",

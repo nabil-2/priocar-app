@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2140)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2150)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,9 +8,9 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Fahrzeuge in 3D ab 2.14.0
+## Fahrzeuge in 3D in 2.15.0
 
-Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [neun 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du dort einzeln einstellen.
+Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [neun 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
 
 <img src="assets/garage/gt3rs.webp" width="23%" alt="Porsche 911 GT3 RS"> <img src="assets/garage/spider.webp" width="23%" alt="Offener Ferrari 458 Spider"> <img src="assets/garage/lc70.webp" width="23%" alt="Toyota Land Cruiser 70 mit Schnorchel"> <img src="assets/garage/rs6.webp" width="23%" alt="Audi RS 6">
 

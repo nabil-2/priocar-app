@@ -266,7 +266,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         if (avatar.selected) {
             val night = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             avatar.place(project(point), camera.bearing.toDouble(), camera.tilt.toDouble(),
-                night == Configuration.UI_MODE_NIGHT_YES)
+                night == Configuration.UI_MODE_NIGHT_YES, camera.zoom.toDouble())
         }
         car.show(!avatar.hasPixels)
         if (car.renderedRotation != angle) {

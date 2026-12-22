@@ -20,7 +20,8 @@ enum Vehicle {
 }
 
 /// Own the stop once per Drive, independently of platform view recreation.
-/// Only the phone's foreground map can request the actual camera animation.
+/// The car display has its own stationary view. Phone-initiated shots must
+/// never inadvertently start a camera animation on Android Auto.
 class Garage {
   Garage._(this._drive);
   final Drive _drive;
@@ -59,6 +60,7 @@ class Garage {
     _vehicle = value;
     _drive._prefs?.setString('vehicle', value.name);
     _cancel();
+    _resetBraking();
     _drive._emit();
   }
 
@@ -87,6 +89,127 @@ class Garage {
       _drive.here != null &&
       (_drive.demo || _drive.stoppedForComparison);
 
+  bool get projectedAvailable =>
+      car &&
+      !_drive._disposed &&
+      _drive.projecting &&
+      !_drive._googleGuidance &&
+      _drive._stationaryFix;
+
+  bool get projectedFocus =>
+      projectedAvailable && _signal != null && _started != null;
+
+  bool get _reliable =>
+      car &&
+      !_drive._disposed &&
+      !_drive._googleGuidance &&
+      !_drive.demo &&
+      (_drive.visible || _drive.projecting) &&
+      _drive.located &&
+      _drive._freshFix(_drive.now) &&
+      _drive._speedKnown &&
+      _drive.accuracy > 0 &&
+      _drive.accuracy <= 12 &&
+      _drive.kmh >= 0 &&
+      _drive.kmh <= 350;
+
+  double get speedMps => _reliable ? _drive.kmh / 3.6 : 0.0;
+  DateTime? get speedFix => _reliable ? _drive._fix : null;
+
+  DateTime? _lastFix, _braking;
+  double _lastSpeed = 0;
+  Object? _target;
+
+  void _resetBraking() {
+    _lastFix = _braking = null;
+    _target = null;
+  }
+
+  // Only measured deceleration near the actual stop line or route endpoint
+  // may start the small approach movement. It does not activate the close-up.
+  Object? _stopTarget(DateTime now) {
+    final d = _drive;
+    if (d.progress?.offRoute == true) return null;
+    final approach = d.approach;
+    if (approach != null && approach.meters >= 1 && approach.meters <= 12) {
+      final h = d.current;
+      if (!_onRed ||
+          h == null ||
+          h.last.phase != Phase.red ||
+          now.difference(h.checked) >= const Duration(seconds: 6) ||
+          h.last.when.isAfter(h.checked) ||
+          d.approachState.queued) {
+        return null;
+      }
+      return approach.lane;
+    }
+    final route = d.route;
+    final path = d.progress;
+    if (route != null &&
+        path != null &&
+        path.meters >= 0 &&
+        path.meters <= 12 &&
+        d.here != null &&
+        CameraIndex.distance(d.here!, route.points.last) <= 16) {
+      return route;
+    }
+    return null;
+  }
+
+  void _trackBraking() {
+    final fix = _drive._fix;
+    if (fix == null || !_reliable) {
+      _resetBraking();
+      return;
+    }
+    final speed = _drive.kmh;
+    final previous = _lastFix;
+    final gap = previous == null ? null : fix.difference(previous);
+    final target = speed <= 8 ? _stopTarget(_drive.now) : null;
+    if (previous == fix) {
+      // A fresh light observation can complete the evidence on this fix.
+      // Repainting that fix cannot renew the deceleration window.
+      if (_braking == fix && _target == null) _target = target;
+      if (_target != target || _started != null) _braking = null;
+      return;
+    }
+    if (target == null ||
+        _target != target ||
+        _started != null ||
+        gap == null ||
+        gap.isNegative ||
+        gap > const Duration(milliseconds: 2200) ||
+        speed > _lastSpeed + .6) {
+      _braking = null;
+    }
+    if (speed > 1.5 &&
+        speed <= 8 &&
+        _started == null &&
+        gap != null &&
+        gap >= const Duration(milliseconds: 200) &&
+        gap <= const Duration(milliseconds: 2200) &&
+        _lastSpeed - speed >= 1.2 &&
+        _lastSpeed <= 23) {
+      _braking = fix;
+    }
+    _target = target;
+    _lastFix = fix;
+    _lastSpeed = speed;
+  }
+
+  bool get approachingStop {
+    final began = _braking;
+    if (began == null || _target == null || !_reliable || _started != null) {
+      return false;
+    }
+    final now = _drive.now;
+    final age = now.difference(began);
+    // Bridge only the short dwell used to confirm a light or an arrival.
+    return !age.isNegative &&
+        age < Duration(seconds: _target is Lane ? 4 : 8) &&
+        _stopTarget(now) == _target;
+  }
+
   static const _duration = Duration(seconds: 10);
   DateTime? _started, _waiting;
   ({Lane lane, DateTime stop, DateTime red})? _signal;
@@ -103,7 +226,8 @@ class Garage {
   }
 
   void dismiss() {
-    if (_started == null && _waiting == null) return;
+    if (_started == null && _waiting == null && _braking == null) return;
+    _braking = null;
     if (_started != null && !_drive.demo) {
       _consumedStop = _drive.approachState.stoppedSince ?? _consumedStop;
     }
@@ -133,6 +257,8 @@ class Garage {
   }
 
   void _sync() {
+    _trackBraking();
+    if (!_drive.visible && _signal == null) _cancel();
     if (_waiting case final requested?) {
       final elapsed = _drive.now.difference(requested);
       if (!_drive.tripActive ||
@@ -147,7 +273,7 @@ class Garage {
         _trip();
       }
     }
-    if (!available) {
+    if (!available && !projectedAvailable) {
       _cancel();
       return;
     }
@@ -213,6 +339,7 @@ class Garage {
     }
     if (history.last.phase != Phase.red || _consumedStop == stop) return;
     _consumedStop = stop;
+    _braking = null;
     _started = now;
     _signal = (lane: lane, stop: stop, red: history.last.when);
   }

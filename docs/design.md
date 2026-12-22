@@ -1,4 +1,4 @@
-# PrioCar 2.14.0 auf dem Handy
+# PrioCar 2.15.0 auf dem Handy
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen und die Nahansicht konfigurieren](vehicles.md).
 

@@ -46,10 +46,55 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     private var browsing: RoadCamera? = null
     private var lastCamera: RoadCamera? = null
     private var closed = false
+    // The projected surface owns the decision to orbit. A phone frame can
+    // request a static view at a red light but can never start an orbit.
+    private var stationary = false
+    private var manual = false
+    private var dismissed = false
+    var focused = false
+        private set
+    var canOrbit = false
+        private set
+    var focusVersion = 0L
+        private set
+    var onFocusChanged: (() -> Unit)? = null
+    private val finishOrbit = Runnable { dismissFocus() }
+    private val expireFocus = Runnable {
+        stationary = false
+        render()
+    }
+
+    private fun orbitOff() {
+        main.removeCallbacks(finishOrbit)
+        manual = false
+    }
+
+    /** Called only by the host's ParkedOnlyOnClickListener. */
+    fun startOrbit() {
+        if (closed || !canOrbit || focused) return
+        manual = true
+        main.postDelayed(finishOrbit, 11000)
+        render()
+    }
+
+    fun dismissFocus() {
+        if (closed) return
+        dismissed = frame?.focus == true
+        orbitOff()
+        if (focused) render()
+    }
+
+    private fun focusState(allowed: Boolean, show: Boolean) {
+        if (canOrbit == allowed && focused == show) return
+        canOrbit = allowed
+        focused = show
+        focusVersion++
+        onFocusChanged?.invoke()
+    }
+
     private val clearPanel = Runnable {
         panel = null
-        overlay?.status(frame != null, null, night)
-        layout()
+        render()
     }
     private val clearPosition = Runnable { update(null, null, night) }
 
@@ -106,21 +151,19 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         visible.set(visibleArea)
-        layout()
+        render()
     }
 
     override fun onStableAreaChanged(stableArea: Rect) {
         stable.set(stableArea)
-        layout()
+        render()
     }
 
-    private fun layout() {
+    private fun layout(layer: MapOverlay) {
         val area = Rect(screen)
         if (!visible.isEmpty && !area.intersect(visible)) area.setEmpty()
         if (!stable.isEmpty && !area.intersect(stable)) area.setEmpty()
-        val layer = overlay ?: return
         layer.insets(area)
-        road?.viewport(layer.viewport())
     }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
@@ -129,8 +172,16 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         detach()
     }
 
-    fun update(frame: RoadFrame?, panel: PanelFrame?, night: Boolean) {
+    @JvmOverloads
+    fun update(frame: RoadFrame?, panel: PanelFrame?, night: Boolean, canFocus: Boolean = false) {
         if (closed) return
+        main.removeCallbacks(expireFocus)
+        if (frame?.focus != true) dismissed = false
+        if (frame?.avatar != this.frame?.avatar) orbitOff()
+        stationary = canFocus && frame?.camera != null && frame.speedMps in 0.0..(1.5 / 3.6) &&
+            frame.avatar in AvatarMesh.models && frame.pins.any { it.id == "car" }
+        if (stationary) main.postDelayed(expireFocus, 2200)
+        else orbitOff()
         main.removeCallbacks(clearPanel)
         main.removeCallbacks(clearPosition)
         if (night != this.night) dropMap()
@@ -147,12 +198,15 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         val content = root ?: return
         val data = frame
         val input = data?.camera
-        if (overlay?.status(input != null, panel, night) == true) layout()
+        val layer = overlay ?: return
+        layer.status(input != null, panel, night)
+        layout(layer)
         if (input == null) {
-            // Do not display a prior position or the phone's initial city.
+            // Do not leave an invisible orbit or old position running.
+            if (lastCamera != null) road?.render(RoadFrame(null, emptyList(), emptyList()))
             road?.view?.visibility = View.INVISIBLE
             lastCamera = null
-            layout()
+            focusState(false, false)
             return
         }
         val camera = browsing ?: input.copy(zoom = (input.zoom + zoomOffset).coerceIn(5.0, 21.0))
@@ -169,18 +223,26 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
                 it.start()
                 it.resume()
                 overlay?.failed(false)
-                layout()
             }
         }
         map.view.visibility = View.VISIBLE
+        val closeArea = if (stationary && browsing == null) layer.closeViewport() else null
+        if (closeArea == null) orbitOff()
+        val show = closeArea != null && (manual || (data.focus && !dismissed))
+        val changed = show != focused
+        focusState(closeArea != null, show)
+        map.viewport(if (show) checkNotNull(closeArea) else layer.viewport())
         // A countdown-only update must not restart an in-flight camera ease.
-        val command = camera.takeUnless { it == lastCamera }
-        map.render(data.copy(camera = command))
+        // Copy the entire decoded frame so speed survives camera-less deltas.
+        val command = camera.takeUnless { it == lastCamera && !changed }
+        map.render(data.copy(camera = command, focus = show, parkedOrbit = show && manual,
+            focusTop = 0f, focusBottom = 0f))
         lastCamera = camera
     }
 
     fun zoom(delta: Double) {
         if (closed || !delta.isFinite()) return
+        dismissFocus()
         val centre = browsing
         if (centre != null) {
             browsing = centre.copy(zoom = (centre.zoom + delta).coerceIn(5.0, 21.0))
@@ -197,6 +259,10 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
         if (!distanceX.isFinite() || !distanceY.isFinite()) return
+        if (focused) {
+            dismissFocus()
+            return
+        }
         val view = lastCamera ?: return
         val point = road?.panTarget(distanceX, distanceY) ?: return
         if (point.lat !in -85.0..85.0 || point.lon !in -180.0..180.0) return
@@ -205,6 +271,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     }
 
     fun recenter() {
+        dismissFocus()
         browsing = null
         zoomOffset = 0.0
         render()
@@ -221,6 +288,8 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     }
 
     private fun detach(keep: Surface? = null) {
+        orbitOff()
+        focusState(false, false)
         dropMap()
         presentation?.dismiss()
         presentation = null
@@ -237,6 +306,8 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     fun close() {
         closed = true
+        onFocusChanged = null
+        main.removeCallbacks(expireFocus)
         main.removeCallbacks(clearPanel)
         main.removeCallbacks(clearPosition)
         panel = null
@@ -286,6 +357,29 @@ internal class MapOverlay(context: Context) : View(context) {
     private val unit get() = min(dp, min(safe.width() / 210f, safe.height() / 176f))
     private fun compact(w: Float, h: Float) = h < 190f || w < 430f && h < 350f
     private fun creditHeight(w: Float) = if (w < 270f) 32f else 19f
+
+    /** Keep both the enlarged signal and the car outside host chrome, the
+     * badge and the attribution. Reserve the *largest* badge so the layout
+     * stays still when a street or an arrival estimate appears. */
+    fun closeViewport(): Rect? {
+        val area = Rect(safe)
+        if (area.isEmpty) return null
+        val scale = unit
+        val w = area.width() / scale
+        val h = area.height() / scale
+        area.bottom -= (creditHeight(w) * scale).roundToInt()
+        if (hasBadge()) {
+            val small = compact(w, h)
+            val left = Rect(area)
+            left.right -= ((if (small) 180 else 200) * scale).roundToInt()
+            val below = Rect(area)
+            below.top += ((if (small) 88 else 160) * scale).roundToInt()
+            area.set(if (min(left.width(), left.height()) >= min(below.width(), below.height()))
+                left else below)
+        }
+        // On very small host panes keep the ordinary navigation view.
+        return area.takeIf { it.width() >= dp * 160 && it.height() >= dp * 120 }
+    }
 
     // Reserve road space only when a narrow host leaves the badge directly
     // above the marker. Timer changes must never move the camera.

@@ -51,6 +51,54 @@ class AvatarViewTest {
         }
     }
 
+    @Test fun allRoadWheelsPivotAtTheirOwnHubAndReachTheGround() {
+        for (id in ids) {
+            val mesh = AvatarMesh.load(app.assets, id)
+            assertTrue(id, mesh.front.z < 0 && mesh.rear.z > 0)
+            assertTrue(id, mesh.rear.z - mesh.front.z in 2f..4f)
+            for (axle in listOf(mesh.front, mesh.rear)) {
+                assertTrue(id, axle.radius in 0.25f..0.5f)
+                val circumference = 2 * Math.PI * axle.radius
+                assertEquals(id, 2 * Math.PI, axle.angle(circumference.toFloat()), 1e-5)
+                assertEquals(id, -Math.PI, axle.angle((-circumference * .5).toFloat()), 1e-5)
+            }
+
+            val counts = IntArray(4)
+            val hubs = BooleanArray(4)
+            val ground = BooleanArray(4)
+            val bytes = mesh.bytes
+            val stride = AvatarMesh.STRIDE
+            var triangleMoves = false
+            for (p in 0 until bytes.limit() step stride) {
+                val tag = bytes.get(p + 31).toInt() and 255
+                if (p % (stride * 3) == 0) triangleMoves = tag != 0
+                if (triangleMoves != (tag != 0)) fail("$id partially rotating triangle")
+                if (tag == 0) continue
+                val x = bytes.getFloat(p)
+                val y = bytes.getFloat(p + 4)
+                val z = bytes.getFloat(p + 8)
+                val corner = (if (z > 0) 2 else 0) + (if (x > 0) 1 else 0)
+                val axle = if (z > 0) mesh.rear else mesh.front
+                val dy = y - axle.radius
+                val dz = z - axle.z
+                // A spare, axle beam or rotating piece of bodywork would fail here.
+                if (abs(x) < .45f || dy * dy + dz * dz > (axle.radius + .001f) * (axle.radius + .001f)) {
+                    fail("$id rotating vertex outside road wheel")
+                }
+                if (tag == AvatarMesh.HUB) {
+                    if (dy != 0f || dz != 0f) fail("$id inconsistent hub centre")
+                    hubs[corner] = true
+                } else if (tag != 255) {
+                    fail("$id unexpected axle label $tag")
+                }
+                if (abs(y) < .01f) ground[corner] = true
+                counts[corner]++
+            }
+            assertTrue(id, counts.all { it > 1000 })
+            assertTrue(id, hubs.all { it } && ground.all { it })
+        }
+    }
+
     /** Sample strictly *inside* the 192 px texture quad. A black opaque
      * background cannot pass, even if the body and its shadow draw correctly. */
     private class Frame(image: Image) {

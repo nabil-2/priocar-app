@@ -92,6 +92,7 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const device = MethodChannel('priocar/device');
+  const projection = MethodChannel('priocar/projection');
   late _Drive d;
   late _Gps gps;
   late GeolocatorPlatform previous;
@@ -112,6 +113,7 @@ void main() {
     GeolocatorPlatform.instance = previous;
     messenger.setMockMessageHandler('flutter/assets', null);
     messenger.setMockMethodCallHandler(device, null);
+    messenger.setMockMethodCallHandler(projection, null);
   });
 
   Future<void> start(WidgetTester t) async {
@@ -292,7 +294,7 @@ void main() {
   );
 
   testWidgets(
-    'native deltas keep AA and pin previews outside the phone orbit',
+    'native deltas keep AA and pin previews outside a manual phone orbit',
     (t) async {
       await start(t);
       final scene = RoadScene();
@@ -333,6 +335,69 @@ void main() {
     },
   );
 
+  testWidgets(
+    'wheel speed is real m/s and stops on suspension, stale or uncertain readings',
+    (t) async {
+      await start(t);
+      final scene = RoadScene();
+      d.garage.select(Vehicle.g63);
+      await fix(t, 0, speed: 5);
+      expect(scene.frame(d, null, phone: true)!['speedMps'], closeTo(5, .001));
+      expect(scene.frame(d, null, phone: true), isNull);
+      await fix(t, 1, speed: 5);
+      expect(scene.frame(d, null, phone: true)!['speedMps'], closeTo(5, .001));
+      expect(scene.frame(d, null, phone: true), isNull);
+      expect(scene.suspend()!['speedMps'], 0.0);
+      expect(scene.suspend(), isNull);
+      expect(scene.frame(d, null, phone: true)!['speedMps'], closeTo(5, .001));
+      d.now = _at(4);
+      expect(scene.frame(d, null, phone: true)!['speedMps'], 0.0);
+      await fix(t, 4, speed: 15, known: false);
+      expect(d.garage.speedMps, 0.0);
+      await fix(t, 5, speed: 15, accuracy: 18);
+      expect(d.garage.speedMps, 0.0);
+      await fix(t, 6, speed: 15);
+      expect(d.garage.speedMps, closeTo(15, .001));
+      d.garage.select(Vehicle.arrow);
+      expect(d.garage.speedMps, 0.0);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'braking near a route end enables anticipation only, acceleration immediately clears it',
+    (t) async {
+      await start(t);
+      d.garage.select(Vehicle.gt3rs);
+      await fix(t, 0, speed: 5);
+      expect(await d.navigate(_goal), isNull);
+      await fix(t, 1, speed: 2, lat: 53.5016);
+      expect(d.garage.approachingStop, isFalse);
+      await fix(t, 2, speed: 2, lat: 53.50191);
+      expect(d.garage.approachingStop, isFalse);
+      final scene = RoadScene();
+      scene.frame(d, null, phone: true);
+      await fix(t, 3, speed: 1.4, lat: 53.501927);
+      final entering = scene.frame(d, null, phone: true)!;
+      expect(entering['approachingStop'], isTrue);
+      expect(entering['speedMps'], closeTo(1.4, .001));
+      expect(d.garage.focused, isFalse);
+      expect(
+        RoadScene().frame(d, _goal, phone: true)!['approachingStop'],
+        isFalse,
+      );
+      await fix(t, 4, speed: 1, lat: 53.50194);
+      expect(d.garage.approachingStop, isTrue);
+      await fix(t, 5, speed: 1.8, lat: 53.501955);
+      expect(scene.frame(d, null, phone: true)!['approachingStop'], isFalse);
+      await fix(t, 6, speed: .85, lat: 53.501965);
+      expect(d.garage.approachingStop, isTrue);
+      d.now = _at(9);
+      expect(d.garage.approachingStop, isFalse);
+      d.dispose();
+    },
+  );
+
   // Exercise the real stop detector. Repainting one stationary sample must
   // never stand in for two seconds of distinct, fresh fixes on the same lane.
   void signal(
@@ -351,7 +416,7 @@ void main() {
       approach: d.approach,
       fix: d.now,
       now: d.now,
-      kmh: 0,
+      kmh: d.kmh,
       accuracy: 4,
       hasSpeed: true,
       speedAccuracy: .2,
@@ -359,6 +424,65 @@ void main() {
     );
     d.setCap(d.cap);
   }
+
+  testWidgets(
+    'AA independently receives stationary red, speed and expiry with the phone backgrounded',
+    (t) async {
+      final frames = <Map>[];
+      messenger.setMockMethodCallHandler(projection, (call) async {
+        if (call.method == 'ready') return true;
+        if (call.method == 'frame') frames.add(call.arguments as Map);
+        return null;
+      });
+      await start(t);
+      expect(d.projecting, isTrue);
+      d.garage.select(Vehicle.lc70);
+      await fix(t, 0);
+      d.garage.show();
+      expect(RoadScene().frame(d, null)!['focus'], false);
+      d.active(false);
+      expect(d.stoppedForComparison, isFalse);
+      await fix(t, 1, speed: 3);
+      await fix(t, 2, speed: 1.75);
+      signal(2, meters: 9);
+      expect(d.garage.approachingStop, true);
+      expect(d.garage.projectedFocus, false);
+      d.garage.setOnRed(false);
+      expect(d.garage.approachingStop, false);
+      d.garage.setOnRed(true);
+      await fix(t, 5);
+      d.approach = Approach(_lane, 7);
+      for (final second in [3, 4]) {
+        d.motion.update(
+          approach: d.approach,
+          fix: _at(second),
+          now: _at(second),
+          kmh: 0,
+          accuracy: 4,
+          hasSpeed: true,
+          speedAccuracy: .2,
+          history: null,
+        );
+      }
+      signal(5, meters: 7);
+      expect(d.garage.focused, isFalse);
+      expect(d.garage.projectedFocus, isTrue);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['road']['focus'], true);
+      expect(frames.last['canFocus'], true);
+      await fix(t, 6, speed: 4);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['canFocus'], false);
+      expect(frames.last['road']['focus'], false);
+      expect(frames.last['road']['speedMps'], closeTo(4, .001));
+      d.now = _at(9);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(frames.last['road']['speedMps'], 0.0);
+      expect(frames.last['road']['approachingStop'], false);
+      expect(frames.last['canFocus'], false);
+      d.dispose();
+    },
+  );
 
   testWidgets(
     'red requires sustained standstill and fresh, close signal, then holds through green',

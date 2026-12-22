@@ -4,6 +4,11 @@ from mesh import *
 
 
 def wheel(p, axis, r, w, rim, design, caliper):
+    with rolling_wheel(p):
+        _road_wheel(p, axis, r, w, rim, design, caliper)
+
+
+def _road_wheel(p, axis, r, w, rim, design, caliper):
     n = 40
     tire = paint("1e2024", 4, 189)
     groove = paint("121416", 12, 204)
@@ -50,20 +55,24 @@ def wheel(p, axis, r, w, rim, design, caliper):
     def local(rad, ang, h):
         return add(add(c, mul(axis, h)), mul(radial(u, v, ang), rad))
 
-    if design == "lc70":
-        for j in range(32):
-            a = tau * j / 32
-            for sign in sides:
-                quadpts = [
-                    local(r, a + theta, y * w)
-                    for theta, y in [
-                        (-0.074 + sign * 0.04, -0.5),
-                        (0.048 + sign * 0.04, -0.5),
-                        (0.076, -0.5 + sign * 0.4),
-                        (-0.068, -0.5 + sign * 0.4),
-                    ]
+    # Tread sipes sweep across the shoulder. Keep them inside the rolling
+    # radius but slightly proud of the facets between successive tyre rings.
+    for i in range(n):
+        angle = tau * i / n
+        for sign in sides:
+            for a, b in [
+                ((0.11 * w, r, 0.21), (track - 0.047, r, 0.49)),
+                ((track - 0.047, r, 0.49), (track - 0.022, r - 0.009, 0.61)),
+                ((track - 0.022, r - 0.009, 0.61), (track - 0.006, r - 0.026, 0.69)),
+            ]:
+                pts = [
+                    local(radius, angle + tau / n * (arc + edge), sign * depth - track)
+                    for (depth, radius, arc), edge in ((a, 0), (a, 0.14), (b, 0.14), (b, 0))
                 ]
-                slab(quadpts, mul(radial(u, v, a), 0.031), tire)
+                quad(*pts, groove, radial(u, v, angle))
+    # A single valve per rim makes rotation readable on symmetric multi-spokes.
+    rod(local(rim - 0.015, 0.48, -0.003), local(rim - 0.018, 0.48, 0.012), 0.007, seal, 7)
+    rod(local(rim - 0.018, 0.48, 0.012), local(rim - 0.018, 0.48, 0.015), 0.006, steel, 7)
     paintwork = {
         "gt3rs": paint("cd122c", 113, 60),
         "spider": alloy,
@@ -117,7 +126,9 @@ def wheel(p, axis, r, w, rim, design, caliper):
                 (0.65, 0.39),
             ]
         ]
-        slab(cal, mul(axis, 0.03), caliper)
+        # Rotor, drilled holes and hub turn, but the caliper stays on its bracket.
+        with rolling_wheel(None):
+            slab(cal, mul(axis, 0.03), caliper)
     spokes = {
         "gt3rs": (10, 0.072),
         "spider": (5, 0),

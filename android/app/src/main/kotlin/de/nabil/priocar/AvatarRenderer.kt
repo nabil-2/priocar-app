@@ -23,6 +23,11 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var orbit = 0
     private var shadow = 0
     private var night = 0
+    private var perspective = 0
+    private var frontAxle = 0
+    private var rearAxle = 0
+    private lateinit var front: AvatarMesh.Axle
+    private lateinit var rear: AvatarMesh.Axle
 
     private fun config(): EGLConfig? {
         val options = intArrayOf(
@@ -58,6 +63,9 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         check(linked[0] != 0) { glGetProgramInfoLog(program) }
         glUseProgram(program)
         orbit = glGetUniformLocation(program,"orbit")
+        perspective = glGetUniformLocation(program,"perspective")
+        frontAxle = glGetUniformLocation(program,"frontAxle")
+        rearAxle = glGetUniformLocation(program,"rearAxle")
         shadow = glGetUniformLocation(program,"shadow")
         night = glGetUniformLocation(program,"night")
         glGenBuffers(2,buffers,0)
@@ -87,9 +95,17 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glBindBuffer(GL_ARRAY_BUFFER,buffers[1])
         glBufferData(GL_ARRAY_BUFFER,mesh.bytes.limit(),mesh.bytes,GL_STATIC_DRAW)
         vertices = mesh.bytes.limit()/AvatarMesh.STRIDE
-        glUniform4f(glGetUniformLocation(program,"bounds"),mesh.widthRadius,mesh.midHeight,mesh.lengthRadius,.815f)
+        front = mesh.front
+        rear = mesh.rear
+        glUniform4f(glGetUniformLocation(program,"bounds"),mesh.widthRadius,mesh.midHeight,mesh.lengthRadius,VehicleCamera.NORMALIZED_RADIUS)
         check(glGetError() == GL_NO_ERROR)
         model = id
+    }
+
+    // Evaluate the angle once per axle, not once per wheel vertex.
+    private fun roll(location: Int, axle: AvatarMesh.Axle, distance: Float) {
+        val angle = axle.angle(distance)
+        glUniform4f(location, axle.radius, axle.z, cos(angle).toFloat(), sin(angle).toFloat())
     }
 
     fun draw(pose: AvatarPose) {
@@ -110,6 +126,9 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         val tilt = Math.toRadians(pose.tilt.toDouble())
         glUniform4f(orbit,cos(yaw).toFloat(),sin(yaw).toFloat(),cos(tilt).toFloat(),sin(tilt).toFloat())
         glUniform1f(night,if (pose.night) 1f else 0f)
+        glUniform1f(perspective,pose.perspective)
+        roll(frontAxle, front, pose.distance)
+        roll(rearAxle, rear, pose.distance)
         glClearColor(0f,0f,0f,0f)
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glUniform1f(shadow,1f)

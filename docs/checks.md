@@ -1,5 +1,12 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.15.0
+
+* Alle 380 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die [Tests der Fahrzeugansicht](../test/garage_test.dart) prüfen unter anderem das Abbremsen vor dem Halt, veraltete Messungen und die Trennung von Bewegung und Stillstand.
+* Auf Android 16 bestanden 15 Tests für die neun Modelle, die Kameraführung, die Raddrehung, die Kartensymbole und die Ampeldarstellung. Die [Aufnahmen vom Handy](vehicles.md) zeigen das Hamburg-Beispiel im Hoch- und Querformat. Für die [beiden Filme](../tools/garage/) wurden je 960 Einzelbilder mit vorgegebenem Fahrverlauf und Ampelwechsel gerendert. Die 60 Bilder pro Sekunde der Filme sind keine Leistungsmessung.
+* Die signierte APK (Build `21500`) ließ sich über 2.14.0 installieren. Beide Dateien verwenden dasselbe Signaturzertifikat und bestanden die Prüfung auf APK-Signaturen v2 und v3.
+* Der [Projektionstest](../tools/projection_test/) der signierten App bestand mit dem Navigationspfeil und dem 458 Spider bei 800 × 480 und 1.280 × 720 Pixeln. Er prüft zusätzlich die Nahansicht bei Rot, die Ansicht nach simulierter Parkfreigabe und die Rückkehr zur Karte. Eine reale Parkfreigabe durch den Host, die Fahrt im Auto und die Google-Routenführung mit Schlüssel konnten nicht geprüft werden.
+
 ## Version 2.14.0
 
 * Alle 377 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die [Tests der Fahrzeugauswahl](../test/garage_test.dart) prüfen unter anderem das Speichern, den Stillstand bei Rot, die Rückkehr zur Fahrt und das Verhalten bei ausbleibenden Positions- oder Signalupdates. Ein Test prüft die Rückkehr zur Handykarte nach einem GPS-Ausfall im Hintergrund.

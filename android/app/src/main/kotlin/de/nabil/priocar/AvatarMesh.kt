@@ -9,11 +9,22 @@ import kotlin.math.max
 
 /** Interleaved position, unit normal, paint and material. Local axes in metres: +Y up, -Z forward. */
 internal class AvatarMesh private constructor(
-    val bytes: ByteBuffer, val widthRadius: Float, val midHeight: Float, val lengthRadius: Float
+    val bytes: ByteBuffer, val widthRadius: Float, val midHeight: Float, val lengthRadius: Float,
+    val front: Axle, val rear: Axle
 ) {
+    // At ground level y = 0, the axis height is the tire's rolling radius.
+    data class Axle(val radius: Float, val z: Float) {
+        init {
+            require(radius in 0.2f..0.6f && abs(z) in 0.6f..2.6f)
+        }
+
+        fun angle(distance: Float) = distance.toDouble() / radius
+    }
+
     companion object {
         val models = setOf("gt3rs","spider","lc70","g63","s63","bodo","rs3","rs6","rs7")
         const val STRIDE = 32
+        const val HUB = 128
 
         fun load(assets: AssetManager, id: String): AvatarMesh {
             require(id in models)
@@ -24,13 +35,26 @@ internal class AvatarMesh private constructor(
             var x = 0f
             var y = 0f
             var z = 0f
+            var front: Axle? = null
+            var rear: Axle? = null
             for (p in data.indices step STRIDE) {
                 x = max(x,abs(buffer.getFloat(p)))
-                y = max(y,abs(buffer.getFloat(p+4)))
-                z = max(z,abs(buffer.getFloat(p+8)))
+                val height = buffer.getFloat(p+4)
+                val depth = buffer.getFloat(p+8)
+                y = max(y,abs(height))
+                z = max(z,abs(depth))
+                // finish.w labels the exact hub centres, so unequal tire sizes
+                // and asymmetric overhangs require no model lookup table.
+                if ((data[p+31].toInt() and 255) == HUB) {
+                    if (depth < 0f) {
+                        if (front == null) front = Axle(height, depth)
+                    } else if (rear == null) {
+                        rear = Axle(height, depth)
+                    }
+                }
             }
             require(x in .6f..2f && y in .8f..3f && z in 1.5f..3.5f)
-            return AvatarMesh(buffer, x, y * .455f, z)
+            return AvatarMesh(buffer, x, y * .455f, z, requireNotNull(front), requireNotNull(rear))
         }
     }
 }

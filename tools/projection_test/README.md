@@ -12,6 +12,8 @@ Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei 
 
 Mit `PRIOCAR_TEST_VEHICLE=1 tools/projection_test/run.sh` wählt dieselbe Szene den offenen 458 Spider. Der Test prüft zusätzlich die rote Karosserie an der erwarteten Position im unteren Kartenbereich bei beiden Bildschirmgrößen. Standardmäßig bleibt der Navigationspfeil ausgewählt.
 
+Im Fahrzeugtest entstehen zwei weitere Aufnahmen mit verkleinerter sichtbarer Kartenfläche. `projection-800x480-focus.png` zeigt die feste Nahansicht an einer roten Ampel. Für `projection-1280x720-focus.png` simuliert der Test nachts den Aufruf der 360°-Ansicht nach der Parkfreigabe. Die Instrumentierung überprüft die vergrößerte Karosserie, die Ampelanzeige, das Schließen bei Rot und die Rückkehr zur Fahransicht bei Bewegung. Die Parkfreigabe selbst muss separat im Android-Auto-Host geprüft werden.
+
 ## AndroidX-Testhost
 
 [CarHostTest](../../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java) verwendet TestCarContext, SessionController und einen simulierten Host. In einem separaten, leeren Android-Emulator die Debug-Version verwenden. Der Test startet zuerst die Autoverbindung, prüft die Vorlagen für Navigation und Suche und stellt nach dem Trennen erneut eine Verbindung her.

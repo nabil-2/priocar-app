@@ -277,9 +277,13 @@ class _Projection {
       _scene.reset();
       road['path'] = Float64List(0);
       road['pins'] = const [];
+      road['focus'] = false;
+      road['approachingStop'] = false;
+      road['speedMps'] = 0.0;
     }
     return {
       'road': road,
+      'canFocus': fresh && !google && drive.garage.projectedAvailable,
       'panel': fresh ? drive.panel : const <String, Object>{},
       'located': located,
       'fresh': fresh && !google,

@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 
 internal data class AvatarPose(
     val id: String, val yaw: Float, val tilt: Float, val night: Boolean, val pixels: Int,
-    val selection: Long
+    val selection: Long, val perspective: Float, val distance: Float
 )
 
 /**
@@ -61,7 +61,8 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         scaleY = scaleX
     }
 
-    fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean) {
+    fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean,
+             perspective: Float = .105f, distance: Float = 0f) {
         if (disposed || failed == id) return
         if (!x.isFinite() || !y.isFinite() || !yaw.isFinite() || !tilt.isFinite() ||
             !diameter.isFinite() || diameter <= 0f || id !in AvatarMesh.models) {
@@ -83,12 +84,20 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         // signal readiness again if B never made it to the display.
         if (current?.id != id) selection++
         val next = AvatarPose(id, (yaw * 10).roundToInt() / 10f,
-            (tilt * 10).roundToInt() / 10f, night, resolution, selection)
+            (tilt * 10).roundToInt() / 10f, night, resolution, selection, (perspective * 2000).roundToInt() / 2000f, distance)
         if (current == next) return
         if (current?.id != id) visibleModel(false)
         current = next
         visibility = VISIBLE
         if (worker == null) surfaceTexture?.let { connect(it) }
+        worker?.request(next)
+    }
+
+    fun roll(distance: Float) {
+        val pose = current ?: return
+        if (pose.distance == distance || visibility != VISIBLE) return
+        val next = pose.copy(distance = distance)
+        current = next
         worker?.request(next)
     }
 

@@ -30,6 +30,9 @@ class RoadScene {
   bool? _demo;
   Vehicle? _avatar;
   bool? _focus;
+  double? _speedMps;
+  DateTime? _speedFix;
+  bool? _approachingStop;
   (double, double)? _insets;
   bool get focused => _focus == true;
   Place? _pin;
@@ -43,6 +46,9 @@ class RoadScene {
     _demo = null;
     _avatar = null;
     _focus = null;
+    _speedMps = null;
+    _speedFix = null;
+    _approachingStop = null;
     _insets = null;
     _route = null;
     _progress = null;
@@ -61,9 +67,14 @@ class RoadScene {
   }
 
   Map<String, Object>? suspend() {
-    if (!focused) return null;
+    if (!focused && _approachingStop != true && (_speedMps ?? 0) == 0) {
+      return null;
+    }
     _focus = false;
-    return {'focus': false};
+    _speedMps = 0;
+    _speedFix = null;
+    _approachingStop = false;
+    return {'focus': false, 'speedMps': 0.0, 'approachingStop': false};
   }
 
   Map<String, Object>? frame(
@@ -89,9 +100,26 @@ class RoadScene {
       _avatar = avatar;
       row['avatar'] = avatar.name;
     }
-    // AA uses a separate scene and never inherits an orbit from the phone.
-    final focus = phone && pending == null && follow && d.garage.focused;
-    if (focus && (_focus != true || _insets != (focusTop, focusBottom))) {
+    final fix = d.garage.speedFix;
+    final speed = fix == null ? 0.0 : d.garage.speedMps;
+    // A real fix at constant velocity refreshes the renderer's timeout.
+    // UI rebuilds and repeated Android Auto polls of an old fix do not.
+    if (speed != _speedMps || fix != _speedFix) {
+      _speedFix = fix;
+      _speedMps = speed;
+      row['speedMps'] = speed;
+    }
+    final centered = pending == null && follow;
+    final approaching = centered && d.garage.approachingStop;
+    if (approaching != _approachingStop) {
+      _approachingStop = approaching;
+      row['approachingStop'] = approaching;
+    }
+    final focus =
+        centered && (phone ? d.garage.focused : d.garage.projectedFocus);
+    if (phone &&
+        focus &&
+        (_focus != true || _insets != (focusTop, focusBottom))) {
       _insets = (focusTop, focusBottom);
       row['focusTop'] = focusTop;
       row['focusBottom'] = focusBottom;

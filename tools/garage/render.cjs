@@ -30,7 +30,7 @@ async function main(){
       const mesh=zlib.gunzipSync(fs.readFileSync(path.join(assets,id+'.pcar')));
       if(mesh.length%96 || mesh.length===0)throw Error('bad triangle count');
       const thumbnail=!!process.env.THUMB;
-      const poses=thumbnail?[[-125,70,0]]:JSON.parse(process.env.POSES || '[[-130,70],[45,65],[90,78],[0,16]]');
+      const poses=thumbnail?[[id==='lc70'?125:-125,72,0]]:JSON.parse(process.env.POSES || '[[-130,70],[45,65],[90,78],[0,16]]');
       const result=await page.evaluate(render,{vs:shader('vert'),fs:shader('frag'),data:mesh.toString('base64'),poses,
         length:thumbnail?256:Number(process.env.SIZE||512),thumbnail});
       result.forEach((v,i)=>fs.writeFileSync(path.join(process.env.OUT||'/tmp',id+(thumbnail?'.webp':'-'+i+'.png')),Buffer.from(v,'base64')));

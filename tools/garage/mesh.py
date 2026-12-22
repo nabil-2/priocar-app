@@ -1,6 +1,7 @@
 """Small parametric modelling toolkit. Dimensions in metres, +Y up, +Z aft."""
 
 import gzip
+from contextlib import contextmanager
 import struct
 from math import sin, cos, pi, sqrt, hypot, exp, atan2, acos, isfinite
 from pathlib import Path
@@ -107,6 +108,24 @@ blue = paint("185aca", 100, 55)
 
 data = bytearray()
 vertex = struct.Struct("<6f8s")
+_wheel_origin = None
+
+
+@contextmanager
+def rolling_wheel(origin=()):
+    """Tag a road wheel, its optional cosmetic detail, or a fixed part (None).
+
+    The last byte of finish is 0 for stationary geometry, 255 for rolling
+    geometry and 128 for rolling vertices on the axle. Those hub vertices
+    give the renderer the exact pivot after all model centering operations.
+    """
+    global _wheel_origin
+    previous = _wheel_origin
+    _wheel_origin = origin
+    try:
+        yield
+    finally:
+        _wheel_origin = previous
 
 
 def tri(a, b, c, mat, face=None, n=None):
@@ -123,6 +142,8 @@ def tri(a, b, c, mat, face=None, n=None):
         n = (n[0], n[2], n[1])
     for p, v in zip((a, b, c), n):
         data.extend(vertex.pack(*p, *v, mat))
+        if _wheel_origin is not None:
+            data[-1] = 128 if p[1:] == _wheel_origin[1:] else 255
 
 
 def quad(a, b, c, d, mat, face=None):
@@ -277,11 +298,16 @@ def file(name):
     target.parent.mkdir(exist_ok=True, parents=True)
     lo = [1e6] * 3
     hi = [-1e6] * 3
+    hubs = {}
     for x, y, z, i, j, k, col in vertex.iter_unpack(data):
         assert abs(i * i + j * j + k * k - 1) < 0.0001 and all(map(isfinite, (x, y, z)))
+        if col[-1] == 128:
+            hub = hubs.setdefault((x > 0, z > 0), (y, z))
+            assert hub == (y, z) and 0.2 < y < 0.6
         for d, c in enumerate((x, y, z)):
             lo[d] = min(lo[d], c)
             hi[d] = max(hi[d], c)
+    assert len(hubs) == 4 and len(set(hubs.values())) == 2, "expected two complete axles"
     stream = gzip.compress(data, compresslevel=7, mtime=0)
     print(
         f"{name:8} {len(data)//96:6} tris {len(stream)//1024:4} KiB",

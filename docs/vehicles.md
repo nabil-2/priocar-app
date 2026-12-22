@@ -1,4 +1,4 @@
-# Fahrzeuge in PrioCar 2.14.0
+# Fahrzeuge in PrioCar 2.15.0
 
 Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 
@@ -10,7 +10,7 @@
 | **Audi RS 3** | **Audi RS 6** | **Audi RS 7** |
 | ![RS 3](../assets/garage/rs3.webp) | ![RS 6](../assets/garage/rs6.webp) | ![RS 7](../assets/garage/rs7.webp) |
 
-## Nahansicht auf dem Handy
+## Nahansicht auf Handy und Android-Radio
 
 <img src="screens/vehicle-picker.png" width="31%" alt="Auswahl der Fahrzeuge"> <img src="screens/vehicle-stop.png" width="31%" alt="Beide Einstellungen für den Halt bei Rot sind aktiv"> <img src="screens/vehicle-demo.png" width="31%" alt="Die Kamera zeigt den offenen Ferrari mit einer Ampel im Hamburg-Beispiel">
 
@@ -18,9 +18,15 @@
 2. Bei echten Fahrten brauchst du dafür auf dem Handy eine frische, hinreichend genaue GPS-Position und eine bestätigte Geschwindigkeit im Stand. Bei Routenstart und Ankunft, beim Beenden einer Route und auf Tastendruck ist die Nahansicht ungefähr zehn Sekunden lang zu sehen. Bei Bewegung oder ausbleibender Ortung kehrt die Karte zur normalen Ansicht zurück. Eine verpasste Eröffnungsansicht wird während der Fahrt nicht nachgeholt.
 3. Bei einer passenden Ampel zeigt das vergrößerte Signal in der Ecke die letzte verfügbare Meldung. Fehlt die Farbinformation, leuchtet keine Lampe. Die reale Ampel ist maßgeblich.
 
+<img src="screens/vehicle-landscape.png" width="82%" alt="Roter Spider beim Rundblick im Querformat. Rechts oben bleibt das aktuelle Signal zu sehen.">
+
+Im Querformat richtet sich der Ausschnitt nach der freien Kartenhöhe. Beim Heranzoomen passt sich das Modell dem Maßstab der Straße an. In der normalen Navigation bleibt es auch aus der Entfernung gut erkennbar. Die Räder drehen sich entsprechend dem gemessenen Tempo und ihrem Radius. Bleiben die Messungen aus, halten sie an. Bremssättel und Reserveräder bleiben fest.
+
 Die Aufnahmen zeigen den Android-16-Emulator. Im Hamburg-Beispiel sind Standort und Tempo simuliert, die Schaltmeldungen kommen aus Hamburg. Die App dreht die tatsächliche Karte um die angezeigte Position. Die Standardkarte verwendet auch offline verfügbare Gebäudeumrisse und vereinfachte Höhen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## An einer roten Ampel
+
+Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Metern vor der roten Ampel oder dem Routenziel schon etwas näherkommen. Der Rundblick beginnt erst im Stand. Beim langsamen Anrollen bleibt das Fahrzeug kurz groß im Bild, bei schnellerer Fahrt kehrt die Karte zügiger zur normalen Ansicht zurück.
 
 Öffne im Fahrzeugmenü **3D-Ansicht im Stand**. Beide Schalter sind nach der ersten Fahrzeugwahl eingeschaltet.
 
@@ -31,9 +37,13 @@ Die Aufnahmen zeigen den Android-16-Emulator. Im Hamburg-Beispiel sind Standort 
 
 <img src="screens/vehicle-auto-day.png" width="48%" alt="Helle Android-Auto-Karte mit dem roten Ferrari vor einer roten Ampel"> <img src="screens/vehicle-auto.png" width="48%" alt="Nachtkarte mit dem 458 Spider und einer grünen Ampel">
 
-Die beiden Aufnahmen zeigen die Kartenfläche der signierten App im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Bedienelemente ergänzt das Fahrzeug. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+<img src="screens/vehicle-auto-focus.png" width="48%" alt="Halt bei Rot aus einem festen Blickwinkel"> <img src="screens/vehicle-auto-parked.png" width="48%" alt="Geparkter 458 Spider bei Nacht aus der 360°-Ansicht">
 
-Die [Karte in Android Auto](android-auto.md) übernimmt das ausgewählte Fahrzeug in der normalen Fahransicht. Die Kamerafahrt bleibt auf dem Handy. Bei aktiver Routenführung im Google Navigation SDK zeichnet Google die eigene Position und das Ziel. Bei deaktivierten Systemanimationen bleibt die Nahansicht auf einem festen Blickwinkel.
+Die Aufnahmen zeigen die Kartenfläche der signierten App im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Bedienelemente ergänzt das Fahrzeug. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+Die [Karte in Android Auto](android-auto.md#nahansicht-im-stand) übernimmt deine Auswahl. An einer roten Ampel bleibt der Blickwinkel der Nahansicht fest und die Ampelfarbe wird aktualisiert. Der Rundblick über **360°** ist nur verfügbar, wenn Android Auto den Wagen als geparkt erkennt. Auf kleinen Kartenflächen haben die Fahrhinweise Vorrang. Mit **Zur Karte** beendest du die Nahansicht.
+
+Bei direkter Installation auf einem geeigneten Android-Radio gilt die Handyansicht. Bei aktiver Routenführung im Google Navigation SDK zeichnet Google die eigene Position und das Ziel. Bei deaktivierten Systemanimationen bleibt die Nahansicht auf einem festen Blickwinkel.
 
 ## Wie die Modelle entstehen
 
