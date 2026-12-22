@@ -5,3 +5,4 @@ Whenever a change affects what people see or can do, update the corresponding pa
 - Review the relevant screenshots, captions, alternative text, feature descriptions, FAQs, data sources and setup instructions. Use actual app captures with simulated data clearly identified. Keep older examples dated.
 - Keep the in-app instructions, README and docs consistent. Run the website smoke test after relevant changes and verify the existing deployments, preserving their access settings.
 - Keep private builds, restricted integrations, credentials and personal information out of public sources and web assets. Internal changes that do not affect the website need no editorial changes.
+- Distribute the latest signed APK and checksum through the private website download service described in the website README. Verify the download before announcing a build. Keep APKs and app bundles out of GitHub Releases, Git LFS, Packages, and Actions artifacts. Use local builds and tests.

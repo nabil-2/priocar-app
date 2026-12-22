@@ -40,6 +40,10 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
+# Distribute Android builds only through the private download service.
+*.apk
+*.aab
+
 # Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
