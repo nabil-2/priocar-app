@@ -33,7 +33,8 @@ import java.util.concurrent.atomic.AtomicLong
  *     tar xf film.tar
  *     ffmpeg -framerate 60 -i film/%03d.jpg -pix_fmt yuv420p -movflags +faststart film.mp4
  *
- * day = Spider, night = GT3 RS, golf = Golf 6 R in daylight. Copy each
+ * day = Spider, night = GT3 RS, golf = Golf 6 R in daylight,
+ * lamps = Golf 6 R with simulated headlights, brakes and a turn signal at night. Copy each
  * take before the next replaces cache/film/000.jpg ... 959.jpg.
  * Optional -e settleMs 450 increases real wait
  * per frame without changing playback speed. Label this as a demo with map
@@ -46,6 +47,7 @@ class AvatarFilmTest {
     private val app = instrumentation.targetContext.applicationContext
     private val loaded = AtomicLong()
     private val failed = AtomicBoolean()
+    private var illuminate = false
     private val mapFrame = AtomicLong()
     private val carFrame = AtomicLong()
     // Recorded on the eastbound carriageway approaching Kleiner Burstah.
@@ -73,6 +75,12 @@ class AvatarFilmTest {
         return RoadFrame(camera, listOf(lamp, vehicle), emptyList(),
             avatar = id, focus = !first && ms in 4000L until 13600L,
             focusTop = 18f, focusBottom = 18f, speedMps = speed,
+            // The night demo drives the same measured-lamp path as a real
+            // receiver. Brake under deceleration and signal before pulling away.
+            vehicleLights = if (!illuminate) 0 else
+                16 or (if (ms >= 350L) 8 else 0) or
+                (if (ms in 400L until 13300L) 4 else 0) or
+                (if (ms in 8800L until 14700L && (ms - 8800L) % 720L < 355L) 1 else 0),
             approachingStop = ms in 400L until 4000L)
     }
 
@@ -208,11 +216,12 @@ class AvatarFilmTest {
     @Test fun capture() {
         val args = InstrumentationRegistry.getArguments()
         val mode = args.getString("film")
-        assumeTrue(mode == "day" || mode == "night" || mode == "golf")
-        val night = mode == "night"
+        assumeTrue(mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
+        illuminate = mode == "lamps"
+        val night = mode == "night" || illuminate
         val id = when (mode) {
             "night" -> "gt3rs"
-            "golf" -> "golf6r"
+            "golf", "lamps" -> "golf6r"
             else -> "spider"
         }
         val wait = (args.getString("settleMs")?.toLongOrNull() ?: 110L).coerceIn(65L, 3000L)

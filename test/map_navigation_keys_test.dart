@@ -18,6 +18,12 @@ class _Drive extends Drive {
 
   @override
   bool get located => here != null;
+
+  @override
+  String? maneuverToRepeat;
+
+  @override
+  bool projecting = false;
 }
 
 void main() {
@@ -26,14 +32,22 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const follow = LogicalKeyboardKey.navigateIn;
   const north = LogicalKeyboardKey.navigateOut;
+  const repeat = LogicalKeyboardKey.navigateNext;
+  const device = MethodChannel('priocar/device');
+  const prompt = 'In 245 Metern links abbiegen.';
   // Head units choose their own scan codes. Only Android's logical key matters.
   const scan = PhysicalKeyboardKey.f9;
   late _Drive drive;
   late MethodChannel channel;
   final cameras = <List>[];
+  final spoken = <Object?>[];
 
   setUp(() {
     drive = _Drive();
+    messenger.setMockMethodCallHandler(device, (call) async {
+      if (call.method == 'repeatManeuver') spoken.add(call.arguments);
+      return null;
+    });
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
       call,
     ) async {
@@ -57,8 +71,10 @@ void main() {
   tearDown(() {
     drive.dispose();
     messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(device, null);
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
     cameras.clear();
+    spoken.clear();
   });
 
   Future<void> signal(WidgetTester t, String event) async {
@@ -145,16 +161,52 @@ void main() {
       await press(t, key);
     }
     expect(cameras, hasLength(1));
+    expect(spoken, isEmpty);
+  });
+
+  testWidgets('NAVIGATE_NEXT reads a current phone maneuver once per press', (
+    t,
+  ) async {
+    await start(t);
+    expect(await press(t, repeat), isFalse);
+    drive.maneuverToRepeat = prompt;
+    expect(
+      await t.sendKeyDownEvent(repeat, platform: 'android', physicalKey: scan),
+      isTrue,
+    );
+    await t.sendKeyRepeatEvent(repeat, platform: 'android', physicalKey: scan);
+    await t.sendKeyUpEvent(repeat, platform: 'android', physicalKey: scan);
+    for (final key in [
+      LogicalKeyboardKey.mediaTrackNext,
+      LogicalKeyboardKey.mediaPlayPause,
+      LogicalKeyboardKey.navigatePrevious,
+      LogicalKeyboardKey.enter,
+    ]) {
+      await press(t, key);
+    }
+    expect(spoken, [prompt]);
+    drive.projecting = true;
+    expect(await press(t, repeat), isFalse);
+    drive.projecting = false;
+    drive.maneuverToRepeat = null;
+    expect(await press(t, repeat), isFalse);
+    expect(spoken, [prompt]);
+    expect(cameras, isEmpty);
+    drive.maneuverToRepeat = 'Das Ziel liegt in 70 Metern.';
+    expect(await press(t, repeat), isTrue);
+    expect(spoken, [prompt, 'Das Ziel liegt in 70 Metern.']);
   });
 
   testWidgets('dialogs, settings routes and text entry keep control of keys', (
     t,
   ) async {
     await start(t, input: true);
+    drive.maneuverToRepeat = prompt;
     final context = t.element(find.byType(RoadMap));
     showMapCredits(context);
     await t.pumpAndSettle();
     await press(t, north);
+    await press(t, repeat);
     Navigator.of(context).pop();
     await t.pumpAndSettle();
     Navigator.of(context).push(
@@ -164,11 +216,14 @@ void main() {
     );
     await t.pumpAndSettle();
     await press(t, follow);
+    await press(t, repeat);
     Navigator.of(context).pop();
     await t.pumpAndSettle();
     await t.tap(find.byType(TextField));
     await t.pumpAndSettle();
     await press(t, north);
+    await press(t, repeat);
+    expect(spoken, isEmpty);
     expect(cameras, isEmpty);
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
@@ -179,22 +234,31 @@ void main() {
     t,
   ) async {
     await start(t, ready: false);
+    drive.maneuverToRepeat = prompt;
+    expect(await press(t, repeat), isFalse);
     expect(await press(t, follow), isFalse);
     await signal(t, 'loaded');
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(await press(t, repeat), isFalse);
     expect(await press(t, north), isFalse);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final point = drive.here;
     drive.here = null;
+    expect(await press(t, repeat), isFalse);
     expect(await press(t, north), isFalse);
     drive.here = point;
     await signal(t, 'failed');
+    expect(await press(t, repeat), isFalse);
+    expect(spoken, isEmpty);
     expect(await press(t, follow), isFalse);
     expect(cameras, isEmpty);
   });
 
   testWidgets('destination preview remains on its pin', (t) async {
     await start(t, pending: Place('Ziel', const LatLng(53.59, 10.13)));
+    drive.maneuverToRepeat = prompt;
+    expect(await press(t, repeat), isFalse);
+    expect(spoken, isEmpty);
     expect(await press(t, follow), isFalse);
     expect(await press(t, north), isFalse);
     expect(cameras, isEmpty);

@@ -17,7 +17,11 @@ class _Projection {
   int? _publishing;
 
   bool get attached => _timer != null;
-  bool get _fresh => !drive.demo && drive.located && drive._freshFix(drive.now);
+  bool get _fresh =>
+      !drive.reversing &&
+      !drive.demo &&
+      drive.located &&
+      drive._freshFix(drive.now);
   bool get _google => drive._googleGuidance || drive._guidance != null;
 
   void start() {
@@ -57,6 +61,7 @@ class _Projection {
   }
 
   void _detach() {
+    if (attached && !drive._vehicle._linked) drive._vehicle.disconnected();
     _session++;
     _revision++;
     _timer?.cancel();
@@ -89,6 +94,16 @@ class _Projection {
           name.trim(),
           LatLng(lat.toDouble(), lon.toDouble()),
         );
+        if (data['journey'] != null) {
+          final current = switch (data['journey']) {
+            'resume' => drive.resumeGoal,
+            'parking' => drive.places.lastParking,
+            _ => null,
+          };
+          return current?.point == point.point && current?.name == name
+              ? current
+              : null;
+        }
         // Only a local suggestion may substitute the configured entrance.
         // Re-read on tap so a removed pin cannot survive in a cached car row.
         if (data['saved'] == true) {
@@ -153,12 +168,45 @@ class _Projection {
     if (!current()) return const [];
     await library.ready;
     if (!current()) return const [];
+    final memory = <Map<String, Object>>[];
+    if (text.isEmpty && !online) {
+      final resume = drive.resumeGoal;
+      if (resume != null) {
+        memory.add({
+          ..._place(resume),
+          'title': library.displayName(resume),
+          'source': 'Fortsetzen',
+          'journey': 'resume',
+        });
+      }
+      final parking = library.lastParking;
+      if (parking != null) {
+        memory.add({
+          ..._place(parking),
+          'source': 'Parkplatz',
+          'journey': 'parking',
+        });
+      }
+    }
     final local = library
         .suggestions(text)
         .where((e) => _validPlace(e.original))
         .take(5)
         .toList();
-    if (remote.isEmpty) return local.map(_suggestion).toList();
+    if (remote.isEmpty) {
+      return [
+        ...memory,
+        ...local
+            .where(
+              (e) => memory.every(
+                (row) =>
+                    row['lat'] != e.defaultTarget.point.latitude ||
+                    row['lon'] != e.defaultTarget.point.longitude,
+              ),
+            )
+            .map(_suggestion),
+      ].take(5).toList();
+    }
 
     // Keep room for at least two distinct search hits on explicit submit.
     final hits = <Place>[];
@@ -190,6 +238,8 @@ class _Projection {
         return null;
       case 'detach':
         _detach();
+        // Keep the car-only engine alive until the last parking write commits.
+        await drive.places.pendingWrites;
         return null;
       case 'cancelRequest':
         // The centre screen may close while the cluster is still attached.
@@ -228,7 +278,92 @@ class _Projection {
     }
   }
 
+  Future<DriveRoute?> lowRange(
+    LatLng origin,
+    Place goal,
+    DriveRoute direct,
+    int token,
+  ) async {
+    final range = drive.vehicleRangeMeters;
+    if (range == null) return direct;
+    bool valid() =>
+        attached &&
+        token == drive._routes &&
+        drive.readyForRoute &&
+        !drive.demo &&
+        !_google &&
+        CameraIndex.distance(origin, drive.here!) <= 35;
+    try {
+      final electric = drive.vehicleElectric;
+      final choice = await _channel.invokeMethod<String>('shortRange', {
+        'rangeKm': (range / 1000).floor(),
+        'tripKm': (direct.totalMeters / 1000).ceil(),
+        'electric': electric,
+        'offline': direct.offline || drive.offlineMode,
+      });
+      if (!valid() || choice == null) return null;
+      if (choice == 'direct') return direct;
+      if ((choice != 'charge' && choice != 'fuel') ||
+          direct.offline ||
+          drive.offlineMode) {
+        return null;
+      }
+      final charge = choice == 'charge';
+      if (electric != null && electric != charge) return null;
+      bool compatible() =>
+          valid() &&
+          !drive.offlineMode &&
+          (drive.vehicleElectric == null || drive.vehicleElectric == charge) &&
+          (drive.vehicleRangeMeters ?? 0) > 0;
+      if (!compatible()) return null;
+      final plan = FuelPlan(
+        direct.points,
+        direct.totalMeters,
+        drive.vehicleRangeMeters!,
+      );
+      final stations = await drive.services.stations(
+        plan.center,
+        electric: charge,
+      );
+      if (!compatible()) return null;
+      final nearby = plan.nearby(stations);
+      if (nearby.isEmpty) {
+        throw const RouteException('Kein passender Stopp entlang der Route.');
+      }
+      final station = nearby.first.place;
+      final via = await drive.services.viaStation(
+        origin,
+        station,
+        goal.point,
+        electric: charge,
+      );
+      if (!compatible()) return null;
+      if (via.toStop >= drive.vehicleRangeMeters!) {
+        throw const RouteException('Stopp außerhalb der Restreichweite.');
+      }
+      final accept = await _channel.invokeMethod<bool>('confirmStation', {
+        'name': station.name,
+        'km': (via.toStop / 1000).ceil(),
+        'extra': ((via.route.totalMeters - direct.totalMeters) / 1000)
+            .ceil()
+            .clamp(0, 100000),
+        'electric': charge,
+      });
+      return accept == true &&
+              compatible() &&
+              via.toStop < drive.vehicleRangeMeters!
+          ? via.route
+          : null;
+    } on MissingPluginException {
+      throw const RouteException('Reichweite am Handy prüfen.');
+    } on PlatformException {
+      throw const RouteException('Stopp am Handy planen.');
+    }
+  }
+
   String get _status {
+    if (drive.reversing) return 'Rückwärtsgang';
+    if (drive.estimatedPosition != null) return 'Position geschätzt';
     if (drive.demo) return 'Hamburg-Beispiel auf dem Handy beenden';
     if (_google) return 'Google-Navigation auf dem Handy';
     if (!_fresh) {
@@ -246,7 +381,13 @@ class _Projection {
 
   Map<String, Object> _frame() {
     final fresh = _fresh;
-    final located = fresh || (!drive.demo && drive.located && drive.parked);
+    final located =
+        fresh ||
+        (!drive.demo &&
+            drive.located &&
+            (drive.parked ||
+                drive.estimatedPosition != null ||
+                drive.reversing));
     final google = _google;
     final goal = drive.destination;
     final progress = drive.progress;

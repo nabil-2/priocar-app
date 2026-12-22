@@ -10,6 +10,9 @@ uniform vec4 frontAxle;
 uniform vec4 rearAxle;
 uniform mediump float perspective;
 uniform mediump float shadow;
+// A larger square supports the ground lights without changing vehicle scale.
+uniform mediump float extent;
+uniform vec3 lens;
 varying mediump vec3 vNormal;
 varying mediump vec3 vPosition;
 varying mediump vec3 vWorld;
@@ -30,8 +33,22 @@ vec2 roll(vec2 yz, vec2 cs) {
 void main() {
     vec3 local = position;
     vec3 n = normal;
-    if (shadow > .5) {
+    float radius = bounds.w / max(1.,extent);
+    if (shadow > 1.5) {
+        // Lens glints face the viewer, but only on the visible end of
+        // the vehicle. Their centres are measured in the mesh's own metres.
+        vec3 p = rotate((lens - vec3(0.,bounds.y,0.)) / bounds.z);
+        vec2 uv = position.xz / 1.5;
+        float w = 1. - p.z*perspective;
+        gl_Position = vec4((p.xy + uv * vec2(.60,.38))*radius, 0., w);
+        vPosition = vec3(uv, 0.);
+        vWorld = vec3(lens.x, sign(lens.z)*orbit.x*orbit.w, lens.z);
+        vNormal = vec3(0.);
+        vColor = vFinish = vec4(0.);
+        return;
+    } else if (shadow > .5) {
         local *= bounds.xyz;
+        if (extent > 1.) local.xz *= vec2(5.,4.5);
     } else if (finish.w > .25) {
         vec4 axle = position.z < 0. ? frontAxle : rearAxle;
         local.yz = axle.xy + roll(position.yz - axle.xy, axle.zw);
@@ -41,8 +58,9 @@ void main() {
     vPosition = p;
     vWorld = local / bounds.xyz;
     vNormal = rotate(n);
-    vColor = paint;
+    vColor = shadow > .5 ? vec4(p.xy*radius,0.,0.) : paint;
     vFinish = finish;
     float w = 1. - p.z * perspective;
-    gl_Position = vec4(p.xy * bounds.w, -p.z * .30, w);
+    // Keep the ground behind the mesh, even at grazing angles.
+    gl_Position = vec4(p.xy * radius, shadow > .5 ? .99*w : -p.z*.30, w);
 }

@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
+import 'fuel.dart';
+import 'route_fuel_stop.dart';
 import 'signals.dart';
 import 'lanes.dart';
 import 'map.dart';
@@ -58,6 +60,19 @@ class _AlternativesState extends State<AlternativesPage> {
     _cancelled = true;
 
     super.dispose();
+  }
+
+  Future<void> _fuel(DriveRoute route) async {
+    if (!_valid) return;
+    final via = await showFuelStops(
+      context,
+      d,
+      widget.origin,
+      widget.goal,
+      route: route,
+    );
+    if (!mounted || !_valid || via == null) return;
+    Navigator.of(context).pop(via);
   }
 
   Future<void> _load() async {
@@ -258,6 +273,25 @@ class _AlternativesState extends State<AlternativesPage> {
             const SizedBox(height: 12),
           ];
           final choices = <Widget>[
+            if (_valid &&
+                !d.demo &&
+                needsFuelStop(
+                  d.vehicleRangeMeters,
+                  routes[_selected].totalMeters,
+                )) ...[
+              GroupPanel(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.route_outlined, color: context.gold),
+                    title: const Text('Reichweite knapp'),
+                    subtitle: const Text('Stopp entlang der Route planen'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _fuel(routes[_selected]),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             GroupPanel(
               children: [
                 for (int i = 0; i < routes.length; i++) ...[

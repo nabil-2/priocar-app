@@ -126,12 +126,16 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
           return;
         }
         widget.selection.started();
-        widget.drive.sdkStarted(_session?.departureSeconds);
+        widget.drive.sdkStarted(
+          _session?.departureSeconds,
+          goal: widget.selection.goal,
+        );
         setState(() => _guiding = true);
       },
       (reason) {
         if (!mounted) return;
         widget.drive.sdkEnded(arrived: reason == 'arrived');
+        if (reason == 'closed') widget.drive.dismissResume();
         widget.drive.guidancePath(null);
         if (reason == 'closed' || reason == 'arrived') {
           if (ModalRoute.of(context)?.isCurrent == true) {

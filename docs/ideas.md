@@ -1,6 +1,6 @@
 # Die zehn Ideen in PrioCar 2.8.0
 
-Weitere Vorschläge stehen in der [Ideenliste für Fahrzeugdaten und Android-Radios](vehicle-ideas.md).
+Die [zehn Fahrzeugfunktionen ab Version 2.18.0](vehicle-ideas.md) ergänzen die ursprünglichen Ideen.
 
 Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/priocar-app/blob/306cedf9f42c9046a0279a81b9a40e9b1118b867/docs/ideas.md) sind in Version 2.8.0 enthalten. Zum Ausprobieren genügt die Standardkarte ohne API-Schlüssel. Der [Prüfbericht](checks.md#version-280) beschreibt die Tests und ihre Grenzen.
 

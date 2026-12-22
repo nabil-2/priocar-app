@@ -1,5 +1,15 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.18.0
+
+* Alle 436 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die zusätzlichen Prüfungen decken [Ampelzuordnung](../test/lanes_test.dart), [Navigationstasten](../test/map_navigation_keys_test.dart), [kurze Ortungslücken, Rückwärtsgang, Parkplatz und Fortsetzung](../test/vehicle_assist_test.dart), [Stationssuche und Fahrstrecke](../test/fuel_test.dart) sowie [Android Auto](../test/projection_test.dart) ab.
+* Auf dem Android-16-Emulator bestanden 40 Tests, darunter die Dekodierung der VW-PQ-Signale, das Veralten der Daten, getrennte Freigaben für Tempo und Reichweite und drei [Geometrietests für die Wandbeleuchtung](../android/app/src/androidTest/java/de/nabil/priocar/FacadeGlowTest.kt).
+* Mit simulierten Signalen im [Fahrzeugtest](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt) erschienen die Tür- und Lichtsignale sowie 184 km Restreichweite. Beim Trennen fielen die Fahrzeugwerte weg. Die [Testfahrt von Hamburg nach Berlin](vehicle-inputs.md) ergab drei Treffer entlang der A24. OSRM bestätigte für Stolpe Nord 316,7 km und für Stolpe Süd 289,3 km Gesamtlänge. Die Bestätigung für den ersten Treffer wies 27,4 km Umweg aus. Suchergebnisse und Straßenführungen können sich ändern.
+* Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/FacadeMapTest.kt) mit `-e facadeMap true` stellte das Auto vor eine Gebäudekante der geladenen Hamburger Karte. Die hellen Flächen erschienen bei eingeschaltetem Abblendlicht und verschwanden nach dem Ausschalten. Die zwei [Aufnahmen](vehicles.md#licht-bei-nacht) wurden zusätzlich visuell verglichen. `node tools/garage/check-lights.cjs` prüfte alle zehn Modelle.
+* Der [Filmtest](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) mit `-e film lamps` erzeugte 960 Bilder einer simulierten Nachtfahrt. Die 60 Bilder pro Sekunde des 16-sekündigen Films sind für die Wiedergabe vorgegeben. Die Bildrate auf dem Radio wurde nicht gemessen.
+* Build `21800` ließ sich über 2.17.0 installieren. Beide Zertifikate stimmen überein, v2- und v3-Signatur sowie Ausrichtung auf 16-KiB-Seiten wurden geprüft. Die enthaltenen Shader und das Golf-Modell entsprechen den Quellen. Der [Projektionstest](../tools/projection_test/) der signierten App bestand mit Golf und Pfeil in 800 × 480 und 1.280 × 720. Die [Aufnahmen des Golf](vehicles.md#android-auto) zeigen die Beleuchtung in der normalen Fahransicht und bei simulierter Parkfreigabe.
+* Ein echter Golf, das Junsun-Radio, ein physischer CAN-Empfänger und die Verfügbarkeit einzelner Signale am Fahrzeug wurden nicht geprüft.
+
 ## Version 2.17.0
 
 * Alle 396 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Der [Fahrzeugtest](../test/garage_test.dart) prüft die Auswahl des VW Golf 6 R und die Übergabe an die Karte.

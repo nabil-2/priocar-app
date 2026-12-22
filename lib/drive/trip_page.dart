@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'design.dart';
 import 'drive.dart';
+import 'vehicle_notices.dart';
 
 class TripPage extends StatefulWidget {
   const TripPage(this.drive, {super.key});
@@ -323,6 +324,17 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
     final night = data?['night'];
     final lamps = data?['lights'];
     final age = data?['speedAge'];
+    final doors = data?['doors'],
+        yaw = data?['yaw'],
+        range = data?['range'],
+        indicator = data?['indicators'];
+    String sample(String reading, String key) {
+      final ms = data?['${key}Age'];
+      return ms is int && ms >= 0
+          ? '$reading · ${ms < 1000 ? '$ms ms' : '${ms ~/ 1000} s'}'
+          : reading;
+    }
+
     return [
       if (d.usingVehicleSpeed)
         detail(
@@ -333,6 +345,29 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
           ].join(' · '),
         ),
       if (ports.isNotEmpty) detail('Schnittstelle', ports.join(' · ')),
+      if (range is num && range.isFinite && range >= 0 && range <= 3000000)
+        detail('Reichweite', sample('${(range / 1000).floor()} km', 'range')),
+      if (doors is int && doors >= 0 && doors <= 31)
+        detail(
+          'Türen',
+          sample(
+            doors == 0 ? 'Geschlossen' : '${openDoorNames(doors)} offen',
+            'doors',
+          ),
+        ),
+      if (indicator is int && indicator >= 0 && indicator <= 3)
+        detail(
+          'Blinker',
+          sample(
+            const ['Aus', 'Links', 'Rechts', 'Beide'][indicator],
+            'indicators',
+          ),
+        ),
+      if (yaw is num && yaw.isFinite && yaw.abs() <= 180)
+        detail(
+          'Drehrate',
+          sample('${yaw.toStringAsFixed(1).replaceFirst('.', ',')} °/s', 'yaw'),
+        ),
       if (reverse is bool)
         detail('Rückwärtsgang', reverse ? 'Eingelegt' : 'Nicht eingelegt'),
       if (night is bool) detail('Innenraum', night ? 'Dunkel' : 'Hell'),
@@ -357,7 +392,11 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
       else if (!d.usingVehicleSpeed &&
           reverse == null &&
           night == null &&
-          lamps == null)
+          lamps == null &&
+          doors == null &&
+          yaw == null &&
+          indicator == null &&
+          range == null)
         Text('Keine Fahrzeugdaten verfügbar.', style: label),
     ];
   }

@@ -341,8 +341,8 @@ class _RoadMapState extends State<RoadMap> {
     FocusManager.instance.addLateKeyEventHandler(_navigationKey);
   }
 
-  // Some radios forward Android's dedicated NAVIGATE_IN / NAVIGATE_OUT
-  // (262 / 263). Give focused controls first refusal and never take over
+  // Some radios forward Android's dedicated NAVIGATE_NEXT / IN / OUT
+  // (261–263). Give focused controls first refusal and never take over
   // directions, back or media keys from the head unit.
   KeyEventResult _navigationKey(KeyEvent event) {
     if (event is! KeyDownEvent || event.synthesized) {
@@ -353,7 +353,8 @@ class _RoadMapState extends State<RoadMap> {
       LogicalKeyboardKey.navigateOut => true,
       _ => null,
     };
-    if (northUp == null ||
+    if ((northUp == null &&
+            event.logicalKey != LogicalKeyboardKey.navigateNext) ||
         !mounted ||
         !_ready ||
         _failed ||
@@ -370,8 +371,27 @@ class _RoadMapState extends State<RoadMap> {
             null) {
       return KeyEventResult.ignored;
     }
-    _center(toggle: scene.northUp != northUp);
+    if (northUp == null) {
+      if (d.demo || d.projecting) return KeyEventResult.ignored;
+      final phrase = d.maneuverToRepeat;
+      if (phrase == null || phrase.isEmpty) return KeyEventResult.ignored;
+      unawaited(_repeatManeuver(phrase));
+    } else {
+      _center(toggle: scene.northUp != northUp);
+    }
     return KeyEventResult.handled;
+  }
+
+  Future<void> _repeatManeuver(String phrase) async {
+    try {
+      await const MethodChannel(
+        'priocar/device',
+      ).invokeMethod<void>('repeatManeuver', phrase);
+    } on PlatformException {
+      // The local voice is optional. Do not retry an old instruction.
+    } on MissingPluginException {
+      // No speech bridge on this device.
+    }
   }
 
   @override
@@ -697,7 +717,7 @@ class _RoadMapState extends State<RoadMap> {
               bottom: bottom,
               child: _mapControls(short, vehicle),
             ),
-            if (speedFits && d.located)
+            if (speedFits && d.located && d.estimatedPosition==null && !d.reversing)
               Positioned(
                 left: 14,
                 bottom: bottom,

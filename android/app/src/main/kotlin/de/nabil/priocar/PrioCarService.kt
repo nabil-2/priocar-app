@@ -81,9 +81,11 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     private var routeId: Long? = null
     private var stoppedId: Long? = null
     private var requestId = 0L
+    private var choice: CarRangeChoice? = null
     private var reviewPending = false
     private var reviewFrame: Pair<RoadFrame, Map<*, *>>? = null
     private val expiry = Runnable {
+        choice?.cancel()
         map.update(null, null, carContext.isDarkMode)
         present(null, "Keine aktuellen Fahrdaten", working, false, routeActive)
     }
@@ -106,6 +108,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     fun close() {
         if (closed) return
         closed = true
+        choice?.cancel()
         speed.close()
         requestId++
         queued = null
@@ -155,6 +158,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         if (closed || stopping || !working || phoneBusy) return
         val ticket = ++requestId
         routing = false
+        choice?.cancel()
         clearReview()
         // A replacement calculation does not own the route already in use.
         // Keep its focus and geometry until the next fresh maneuver arrives.
@@ -169,6 +173,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         val ticket = ++requestId
         stoppedId = routeId
         stopping = true
+        choice?.cancel()
         queued = null
         clearReview()
         routing = false
@@ -191,6 +196,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         val demo = data["demo"] == true
         val available = !google && !demo && data["located"] == true
         val fresh = available && data["fresh"] != false
+        if (!fresh || data["routingFromCar"] == false) choice?.cancel()
         val incoming = (data["routeId"] as? Number)?.toLong()
         val blocked = stopping || (incoming != null && incoming == stoppedId)
         val active = !google && !demo && !blocked &&
@@ -339,6 +345,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         runtime.request(this, if (place == null) "reroute" else "route", place?.args()) { error ->
             if (ticket == requestId && !closed) {
                 routing = false
+                choice?.cancel()
                 if (error is String) {
                     clearReview()
                     present(null, error, false, false, routeActive)
@@ -347,6 +354,22 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             }
         }
         return true
+    }
+
+    fun rangeChoice(confirm: Boolean, data: Map<*, *>, reply: (Any?) -> Unit) {
+        val ticket = requestId
+        fun current() = routing && !closed && !stopping && ticket == requestId
+        val cancelled = if (confirm) false else null
+        if (!current() || choice != null || runCatching { screenManager.top !== this }.getOrDefault(true)) {
+            reply(cancelled)
+            return
+        }
+        val screen = CarRangeChoice(carContext, confirm, data) { answer ->
+            choice = null
+            reply(if (current()) answer else cancelled)
+        }
+        choice = screen
+        screen.show()
     }
 
     private fun toast(value: String) {

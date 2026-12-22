@@ -1,30 +1,42 @@
-# Fahrzeugdaten in PrioCar 2.16.0
+# Fahrzeugdaten in PrioCar 2.18.0
 
-PrioCar wählt die Datenquelle automatisch. Am Gerät kannst du unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** im Stand nachsehen, welche Signale ankommen. Dieser Eintrag funktioniert auch direkt auf einem Android-Radio, ohne Android Auto. Es gibt keinen Schalter für die Betriebsart.
+PrioCar wählt die Datenquelle automatisch. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** siehst du im Stand, welche Signale ankommen und wie aktuell sie sind. Die Übersicht funktioniert auch direkt auf einem Android-Radio. Es gibt keinen Schalter für die Betriebsart.
 
-<img src="screens/vehicle-source.png" width="32%" alt="Der simulierte USB-Empfang zeigt Tempo, Licht und Rückwärtsgang."> <img src="screens/vehicle-gps.png" width="32%" alt="Nach dem Trennen zeigt die App GPS als Quelle und blendet die Leuchten aus.">
+<img src="screens/vehicle-signals.png" width="32%" alt="Fahrzeugdaten mit USB-Tempo, offener Fahrertür, Beleuchtung und Restreichweite."> <img src="screens/vehicle-range.png" width="32%" alt="Bei 184 km Reichweite für 289 km Strecke stehen drei Tankstellen zur Auswahl."> <img src="screens/vehicle-detour.png" width="32%" alt="Vor dem Start zeigt die App die Fahrstrecke über die ausgewählte Tankstelle.">
 
-Die Aufnahmen zeigen denselben [Test im Android-16-Emulator](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt). Position und VW-PQ-Signale sind simuliert. Links meldet das Fahrzeug 0 km/h und eingeschaltetes Abblend- und Bremslicht. Rechts ist die Verbindung getrennt. Das Tempo kommt jetzt aus der Ortung. Die Zuordnung zu einem tatsächlichen Auto erfordert einen Test mit dessen Hardware.
+Im [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt) sind die Position in Hamburg, die VW-PQ-Signale und die Reichweite über Android Auto simuliert. Die Suche und die Streckenberechnung nach Berlin liefen über Photon und OSRM. Die tatsächliche Zufahrt kann erheblich länger sein als der seitliche Abstand zur Route.
 
 ## Welche Verbindung verwendet die App?
 
 | Betrieb | Datenquelle und Verhalten |
 |---|---|
 | Handy oder Tablet | Android-Ortung und Systemdesign. Ein kompatibler CAN-Empfänger am selben Gerät kann zusätzliche Daten liefern. |
-| Direkt auf einem Android-Radio | Wie auf dem Handy. Wenn das Radio Androids Navigationstasten weiterreicht, zentriert **Navigate In** die freie Karte in Fahrtrichtung und **Navigate Out** nach Norden. Musik- und Telefontasten bleiben unverändert. |
-| [Android Auto](android-auto.md) | Die App läuft auf dem Handy. Im verbundenen Hauptfenster von **PrioCar Navi** kann sie ab Car App API 3 das vom Fahrzeug gemessene Tempo verwenden. Das Fahrzeug gibt das Kartenfarbschema vor. Eine Medienkarte allein öffnet diese Schnittstelle nicht. Ein zusätzlicher CAN-Empfänger muss für das Handy erreichbar sein. |
-| Android Automotive OS | Auf unterstützten Geräten ab Android 10 liest die direkt installierte App die freigegebenen Eigenschaften für Tempo, Rückwärtsgang und dunklen Innenraum einzeln aus. Ein Autoradio mit normalem Android kann Android Auto anzeigen, ohne selbst Android Automotive OS zu verwenden. |
+| Direkt auf einem Android-Radio | Wie auf dem Handy. Wenn das Radio Androids Navigationstasten weiterreicht, zentriert **Navigate In** die Karte in Fahrtrichtung und **Navigate Out** nach Norden. **Navigate Next** liest den aktuellen Abbiegehinweis der Standardroute mit einer verfügbaren lokalen deutschen Stimme vor. Musik- und Telefontasten bleiben unverändert. |
+| [Android Auto](android-auto.md) | Die App läuft auf dem Handy. Im verbundenen Hauptfenster von **PrioCar Navi** kann sie ab Car App API 3 freigegebenes Tempo und [Restreichweite](https://developer.android.com/reference/androidx/car/app/hardware/info/EnergyLevel) verwenden. Der Host gibt das Kartenfarbschema vor. Eine Medienkarte allein öffnet diese Schnittstelle nicht. Ein zusätzlicher CAN-Empfänger muss für das Handy erreichbar sein. |
+| Android Automotive OS | Auf unterstützten Geräten liest die direkt installierte App die freigegebenen Eigenschaften für Tempo, Rückwärtsgang, Reichweite und dunklen Innenraum einzeln aus. Ein Autoradio mit normalem Android kann Android Auto anzeigen, ohne selbst Android Automotive OS zu verwenden. |
 
-Die App braucht weiterhin eine aktuelle, ausreichend genaue Position. Für die Ortung, das Fahrzeugtempo oder einen angeschlossenen USB-Adapter kann Android eine Berechtigung anfordern. Bei einer Ablehnung bleibt die Karte mit den übrigen verfügbaren Daten nutzbar. Änderungen an den Android-Berechtigungen gelten bei der nächsten Verbindung oder beim erneuten Öffnen der App.
+Die App braucht weiterhin eine aktuelle, ausreichend genaue Position. Für die Ortung, das Fahrzeugtempo, die Reichweite oder einen angeschlossenen USB-Adapter kann Android eine Berechtigung anfordern. Bei einer Ablehnung bleibt die Karte mit den übrigen verfügbaren Daten nutzbar. Änderungen an den Android-Berechtigungen gelten bei der nächsten Verbindung oder beim erneuten Öffnen der App.
 
 Das aktuelle Tempo des Fahrzeugdienstes hat Vorrang. Bleibt es für 2,2 Sekunden aus, verwendet PrioCar eine gültige CAN-Messung oder die Android-Ortung. CAN-Messungen verfallen spätestens nach einer halben Sekunde. Eine fehlende Meldung zählt nie als neuer Stillstand. Deutliche Bewegung laut Ortung verhindert den Ampelton und die Nahansicht auch bei einem fälschlich gemeldeten Fahrzeugtempo von null.
 
 ## Was ändert sich während der Fahrt?
 
-* **Tempo** fließt in die Ampelprognose, Stopperkennung und Raddrehung ein. Fahrzeugdaten erzeugen keine neuen GPS-Punkte. Die App setzt eine Strecke bei Positionsverlust nicht blind fort.
-* **Rückwärtsgang** oder ein entsprechendes Rückfahrsignal unterdrückt die automatische Nahansicht und den Ampelton. PrioCar schaltet keine Kamera und greift nicht in die Steuerung des Autos ein.
-* **Licht** kann die direkt installierte App abdunkeln. Bei fehlendem Innenraumsignal nutzt PrioCar dafür, sofern vorhanden, das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten.
-* **Blinker, Bremslicht und Abblendlicht** sind bei passenden Signalen am gewählten [3D-Modell](vehicles.md) zu sehen. Blinken allein bestimmt keine Fahrspur oder Ampel. Die tatsächliche Ampel und die Anzeigen im Fahrzeug sind maßgeblich.
+* **Tempo** fließt in Ampelprognose, Stopperkennung und Raddrehung ein. Bei der freien Fahrt ohne aktive Zielführung kann ein einzelner Blinker zwei plausible Fahrbeziehungen desselben Knotens unterscheiden. Dafür müssen die Fahrtrichtung und eine Ortungsgenauigkeit von höchstens 12 m vorliegen. Eine solche Zuordnung bleibt ein Hinweis. Sie löst weder Ampelton noch Nahansicht noch Lernen aus.
+* **Kurze GPS-Lücken** kann die Standardkarte bei laufender Route, aktuellem Fahrzeugtempo und gemessener Drehrate überbrücken. Zwischen 2,2 und 7 Sekunden nach dem letzten genauen Standort bewegt sich nur das geschätzte Kartensymbol, höchstens 85 m weit und bis 25 m vor einem Manöver oder Ziel. Die Schätzung endet bei unplausibler Richtung, über 18 m Unsicherheit oder nach 500 ms ohne aktuelle Messung. Damit werden weder der Routenfortschritt noch Ampeln oder Warnungen fortgeschrieben.
+* **Rückwärtsgang** pausiert Fahrhinweise, Ampelton und Nahansicht. Die Route bleibt erhalten. Die App steuert weder die Rückfahrkamera noch das Fahrzeug.
+* **Licht** kann die direkt installierte App abdunkeln. Fehlt ein Innenraumsignal, nutzt sie dafür nach Möglichkeit das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten. In der [3D-Ansicht](vehicles.md#licht-bei-nacht) ändern gemeldete Blinker, Bremse und Abblendlicht die Beleuchtung. Bei Nacht simuliert das Modell das Abblendlicht, solange keine Messung vorliegt. Eine ausdrückliche Aus-Meldung hat Vorrang. Offene Türen werden bei verfügbaren Messwerten im Stand angezeigt.
+
+## Weiterfahren und Parkplatz
+
+Mit aktivem Zielverlauf merkt sich PrioCar lokal ein unterbrochenes Ziel bis zu 24 Stunden. In der App und in der Android-Auto-Suche kannst du es erneut auswählen. Die Route wird von der aktuellen Position berechnet. Für die Fortsetzung wird kein Fahrtverlauf gespeichert.
+
+Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindestens drei Sekunden kann das Trennen einer erkannten Fahrzeugverbindung den letzten Parkplatz für bis zu 48 Stunden vormerken. Ein Verbindungsabbruch während der Fahrt genügt nicht. Das Löschen oder Pausieren des Verlaufs entfernt beide Vorschläge.
+
+## Reichweite und Zwischenstopp
+
+PrioCar prüft beim Start der Standardroute im Stand eine vom Auto gemeldete Restreichweite, die jünger als 60 Sekunden ist. Die Planungsreserve beträgt 10 % der Strecke, mindestens 20 km. Ist die Reserve knapp, kannst du direkt fahren oder einen Tank- oder Ladestopp prüfen. Ohne bekannte Antriebsart stehen beide Suchen zur Wahl. Die App rechnet einen Tankstand in Prozent nicht in Kilometer um.
+
+Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält OSRM den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
 
 ## Experimenteller CAN-Empfang für VW PQ
 
@@ -37,6 +49,6 @@ Der Leser in PrioCar kommt ohne Software des Radioherstellers aus. Er benötigt 
 
 ### So prüft der Leser die Daten
 
-Der [Decoder](../android/app/src/main/kotlin/de/nabil/priocar/PqSignals.kt) verwendet die veröffentlichten [VW-PQ-Signaldefinitionen](https://github.com/commaai/opendbc/blob/master/opendbc/dbc/vw_pq.dbc) für `Bremse_1`, `Bremse_3` und `Gate_Komf_1`. Er nimmt nur Standard-Datenframes mit acht Nutzbytes an. Vor der ersten Anzeige müssen der fortlaufende Zähler und mehrere unabhängige Messungen von Fahrzeug- und Raddrehzahl über mindestens 160 ms zusammenpassen. Diagnose-, Ersatz- und unplausible Werte werden verworfen. Licht und Rückfahrsignal erfordern außerdem wiederholte Gateway-Nachrichten. Die Erkennung ist eine Plausibilitätsprüfung und bestätigt keinen bestimmten Fahrzeugtyp.
+Der [Decoder](../android/app/src/main/kotlin/de/nabil/priocar/PqSignals.kt) verwendet die veröffentlichten [VW-PQ-Signaldefinitionen](https://github.com/commaai/opendbc/blob/master/opendbc/dbc/vw_pq.dbc) für `Bremse_1`, `Bremse_3`, `Bremse_5` und `Gate_Komf_1`. Er nimmt nur Standard-Datenframes mit acht Nutzbytes an. Vor der ersten Anzeige müssen der fortlaufende Zähler und mehrere unabhängige Messungen von Fahrzeug- und Raddrehzahl über mindestens 160 ms zusammenpassen. Diagnose-, Ersatz- und unplausible Werte werden verworfen. Die Drehrate erfordert einen gültigen Zähler und eine passende Prüfsumme. Licht, Türzustand und Rückfahrsignal erfordern wiederholte Gateway-Nachrichten. Die Erkennung ist eine Plausibilitätsprüfung und bestätigt keinen bestimmten Fahrzeugtyp.
 
-[Android-Auto-Fahrzeugdaten](https://developer.android.com/training/cars/apps/library/car-hardware-api) · [Android Automotive OS](https://developer.android.com/reference/android/car/VehiclePropertyIds) · [Android-USB-Host](https://developer.android.com/develop/connectivity/usb/host) · [SocketCAN](https://docs.kernel.org/networking/can.html) · [USB-Protokoll](https://github.com/torvalds/linux/blob/master/drivers/net/can/usb/gs_usb.c) · [Tests](checks.md#version-2160)
+[Android-Auto-Fahrzeugdaten](https://developer.android.com/training/cars/apps/library/car-hardware-api) · [Android Automotive OS](https://developer.android.com/reference/android/car/VehiclePropertyIds) · [Android-USB-Host](https://developer.android.com/develop/connectivity/usb/host) · [SocketCAN](https://docs.kernel.org/networking/can.html) · [USB-Protokoll](https://github.com/torvalds/linux/blob/master/drivers/net/can/usb/gs_usb.c) · [Tests](checks.md#version-2180)

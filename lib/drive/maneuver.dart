@@ -7,6 +7,7 @@ import 'phone_estimate.dart';
 import 'route.dart';
 import 'sheets.dart';
 import 'signals.dart';
+import 'vehicle_notices.dart';
 
 part 'signal_summary.dart';
 
@@ -390,6 +391,8 @@ class NavigationSummary extends StatelessWidget {
     final d = drive;
     final hit = d.warnings ? d.warning : null;
     final hasAlerts =
+        d.openDoors != 0 ||
+        d.fuelWarning ||
         !d.located ||
         d.progress?.offRoute == true ||
         hit != null ||
@@ -416,7 +419,9 @@ class NavigationSummary extends StatelessWidget {
               child: const Text('Hamburg ausprobieren'),
             ),
           ] else ...[
-            if (d.progress?.offRoute == true)
+            if (d.openDoors != 0) DoorNotice(d.openDoors),
+            if (d.fuelWarning) RangeNotice(d),
+            if (d.progress?.offRoute == true && !d.reversing)
               FilledButton.icon(
                 onPressed: d.working ? null : onRetry,
                 icon: const Icon(Icons.alt_route_rounded),

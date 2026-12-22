@@ -134,6 +134,7 @@ void main() {
     WidgetTester t,
     int sec, {
     double speed = 0,
+    bool heading = false,
     bool known = true,
     double accuracy = 4,
     double lat = 53.5,
@@ -152,10 +153,148 @@ void main() {
         speed: speed,
         speedAccuracy: .2,
         hasSpeed: known,
+        hasHeading: heading,
       ),
     );
     await t.pump();
   }
+
+  testWidgets(
+    'measured lights distinguish switch off, no data, and stale signals',
+    (t) async {
+      await start(t);
+      await fix(t, 0);
+      await vehicle(0, name: 'vehicleLampState');
+      expect(d.vehicleLights, 16);
+      await vehicle(9, name: 'vehicleLampState');
+      expect(d.vehicleLights, 25);
+      await vehicle(null, name: 'vehicleLampState');
+      expect(d.vehicleLights, 0);
+      await vehicle(8, name: 'vehicleLampState');
+      await t.pump(const Duration(milliseconds: 2201));
+      expect(d.vehicleLights, 0);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'door info requires verified standstill and expires after signal loss',
+    (t) async {
+      await start(t);
+      await vehicle(5, name: 'vehicleDoors');
+      expect(d.openDoors, 0);
+      await fix(t, 0);
+      expect(d.openDoors, 5);
+      await vehicle(true, name: 'vehicleReverse');
+      expect(d.openDoors, 0);
+      await vehicle(false, name: 'vehicleReverse');
+      expect(d.openDoors, 5);
+      await t.pump(const Duration(milliseconds: 601));
+      expect(d.openDoors, 0);
+      await fix(t, 1, speed: 5);
+      await vehicle(4, name: 'vehicleDoors');
+      expect(d.openDoors, 0);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'a real disconnect after a measured stop saves only one local parking point',
+    (t) async {
+      d.dispose();
+      d = _Drive();
+      await start(t);
+      await vehicle(true, name: 'vehicleLinked');
+      await fix(t, 0, speed: 5);
+      await vehicle(false, name: 'vehicleLinked');
+      await t.pump();
+      expect(d.places.lastParking, isNull);
+      await vehicle(true, name: 'vehicleLinked');
+      await fix(t, 1, speed: 5);
+      for (var i = 2; i <= 5; i++) {
+        await fix(t, i);
+      }
+      await vehicle(null, name: 'vehicleLinked');
+      await t.pump();
+      expect(d.places.lastParking, isNull);
+      await vehicle(true, name: 'vehicleLinked');
+      await fix(t, 6, speed: 5);
+      for (var i = 7; i <= 10; i++) {
+        await fix(t, i);
+      }
+      await vehicle(false, name: 'vehicleLinked');
+      await t.pump();
+      expect(d.places.lastParking?.point, const LatLng(53.5, 10));
+      await vehicle(true, name: 'vehicleLinked');
+      await fix(t, 11, speed: 7);
+      await t.pump();
+      expect(d.places.lastParking, isNull);
+      d.dispose();
+    },
+  );
+  testWidgets(
+    'route memory clears at an explicit end and on arrival, never on a failed replacement',
+    (t) async {
+      d.dispose();
+      d = _Drive();
+      await start(t);
+      await fix(t, 0);
+      expect(await d.navigate(_goal), isNull);
+      await t.pump();
+      expect(d.places.unfinishedDestination?.point, _goal.point);
+      expect(d.resumeGoal, isNull);
+      expect(d.maneuverToRepeat, contains('Ziel'));
+      await vehicle(true, name: 'vehicleReverse');
+      expect(d.maneuverToRepeat, isNull);
+      expect(d.panel, isEmpty);
+      expect(await d.navigate(_goal), isNotNull);
+      expect(d.places.unfinishedDestination?.point, _goal.point);
+      await vehicle(false, name: 'vehicleReverse');
+      expect(d.destination, _goal);
+      d.stopRoute();
+      await t.pump();
+      expect(d.places.unfinishedDestination, isNull);
+      await d.navigate(_goal);
+      await fix(t, 1, lat: 53.502);
+      expect(d.places.unfinishedDestination, isNull);
+      d.dispose();
+    },
+  );
+  testWidgets(
+    'dead reckoning changes only the rendered map, never GPS or live traffic',
+    (t) async {
+      await start(t);
+      await fix(t, 0, speed: 10);
+      await d.navigate(_goal);
+      d.now = _at(1);
+      await vehicle(10);
+      await vehicle(0, name: 'vehicleYaw');
+      await fix(t, 1, speed: 10, heading: true);
+      final actual = d.here;
+      final path = d.progress;
+      for (int i = 1; i <= 15; i++) {
+        d.now = _at(1).add(Duration(milliseconds: i * 200));
+        await vehicle(10);
+        await vehicle(0, name: 'vehicleYaw');
+      }
+      expect(
+        d.estimatedPosition?.point.latitude,
+        greaterThan(actual!.latitude),
+      );
+      expect(d.here, same(actual));
+      expect(d.progress, same(path));
+      expect(d.readyForRoute, isFalse);
+      expect(d.panel, isEmpty);
+      expect(d.maneuverToRepeat, isNull);
+      expect(d.parked, isFalse);
+      await vehicle(null, name: 'vehicleYaw');
+      expect(d.estimatedPosition, isNull);
+      await fix(t, 5, lat: 53.5004);
+      expect(d.here!.latitude, 53.5004);
+      expect(d.readyForRoute, isTrue);
+      d.dispose();
+    },
+  );
 
   testWidgets(
     'vehicle speed arrives before GPS, updates without rematching, and falls back',

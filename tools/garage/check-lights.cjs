@@ -16,10 +16,8 @@ function checkLights({data, id, vs, fs}) {
   const gl = canvas.getContext('webgl');
   const program = gl.getParameter(gl.CURRENT_PROGRAM);
   gl.uniform1f(gl.getUniformLocation(program, 'lampLayout'), id === 'lc70' ? 1 : id === 'g63' ? 2 : 0);
-  const lights = gl.getUniformLocation(program,'vehicleLights');
-  function render(yaw,mask) {
-    gl.uniform4f(lights,mask & 1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1);
-    model.draw(yaw,72,0);
+  function render(yaw,mask,night=0,tilt=72,powers=null,extent=night?2.45:1) {
+    model.draw(yaw,tilt,night,.105,0,mask,extent,powers);
     const bytes = new Uint8Array(size*size*4);
     gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
     if (gl.getError() !== gl.NO_ERROR) throw Error(id + ' WebGL draw failed');
@@ -42,6 +40,31 @@ function checkLights({data, id, vs, fs}) {
     const restored = render(yaw,0);
     if (!restored.every((v,i)=>v===off[i])) throw Error(id + ' lights did not reset');
   }
+  // Sample the projected ground outside the body. The defaults must
+  // produce dipped lamps and tail markers, never invented braking.
+  const dark = render(0,16,1,15);
+  const preview = render(0,0,1,15);
+  const dipped = render(0,24,1,15);
+  const brake = render(0,28,1,15);
+  const turn = render(0,25,1,15);
+  if (!preview.every((v,i)=>v===dipped[i])) throw Error(id + ' night fallback mismatch');
+  const mid = render(0,16,1,15,[.5,0,.5,1]);
+  const close = render(146,31,1,56,null,1.75);
+  let white=0, red=0, strong=0, amber=0, rampAmber=0, rampRed=0;
+  for(let i=0;i<dark.length;i+=4) {
+    const x=(i/4)%size, y=Math.floor(i/4/size);
+    if(y>size*.70 && dipped[i+2]>dark[i+2]+26) white++;
+    if(y<size*.30 && dipped[i]>dark[i]+15) red++;
+    if(y<size*.30 && brake[i]>dipped[i]+18) strong++;
+    if(x<size/2 && turn[i]>dipped[i]+25 && turn[i+1]>dipped[i+1]+8) amber++;
+    if(x<size/2 && y>size*.6 && mid[i]>dipped[i]+6 && mid[i]<turn[i]-6) rampAmber++;
+    if(x>size/2 && y<size*.30 && mid[i]>dipped[i]+6 && mid[i]<brake[i]-6) rampRed++;
+    if((x===0 || x===size-1 || y===0 || y===size-1) && Math.max(brake[i+3],close[i+3])>3) {
+      throw Error(id + ' ground illumination clips against the texture');
+    }
+  }
+  const spill=[white,red,strong,amber,rampAmber,rampRed];
+  if(Math.min(...spill)<75) throw Error(id+' missing spill or fade '+spill);
   return counts;
 }
 (async()=>{

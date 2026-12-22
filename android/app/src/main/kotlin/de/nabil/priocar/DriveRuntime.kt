@@ -25,6 +25,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val phone = MethodChannel(messenger, "priocar/phone")
     private val car = MethodChannel(messenger, "priocar/projection")
+    private var finishing: Any? = null
     private var phoneReady = false
     private var carReady = false
     private var listener: CarDrive? = null
@@ -67,6 +68,15 @@ internal class DriveRuntime private constructor(private val app: Context) {
                         cluster?.sample(data)
                     }
                     result.success(null)
+                }
+                "shortRange", "confirmStation" -> {
+                    // Only the centre screen can authorize a search or commit a stop.
+                    val confirm = call.method == "confirmStation"
+                    val owner = listener
+                    val data = call.arguments as? Map<*, *>
+                    if (owner == null || data == null || !carReady) {
+                        result.success(if (confirm) false else null)
+                    } else owner.rangeChoice(confirm, data, result::success)
                 }
                 else -> result.notImplemented()
             }
@@ -114,6 +124,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     private fun connect() {
+        finishing = null
         device.vehicle.project(true)
         ProjectionLocation.enable(app)
         if (!engine.dartExecutor.isExecutingDart) {
@@ -139,7 +150,21 @@ internal class DriveRuntime private constructor(private val app: Context) {
     private fun disconnectIfIdle() {
         if (connected) return
         device.vehicle.project(false)
-        if (carReady) car.invokeMethod("detach", null)
+        if (carReady) {
+            val token = Any()
+            finishing = token
+            fun done() {
+                if (finishing !== token) return
+                finishing = null
+                releaseIfIdle()
+            }
+            main.postDelayed({ done() }, 2000L)
+            car.invokeMethod("detach", null, object : MethodChannel.Result {
+                override fun success(result: Any?) = done()
+                override fun error(code: String, message: String?, details: Any?) = done()
+                override fun notImplemented() = done()
+            })
+        }
         ProjectionLocation.disable(app)
         releaseIfIdle()
     }
@@ -159,7 +184,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     private fun releaseIfIdle() {
         // FlutterActivity still needs to detach plugins before engine teardown.
         main.post {
-            if (!connected && device.phone == null && current === this) {
+            if (finishing == null && !connected && device.phone == null && current === this) {
                 current = null
                 device.close()
                 offline.close()

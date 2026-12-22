@@ -224,7 +224,7 @@ internal class RoadFrames {
                 ?.takeIf { it.isFinite() && it in 0.0..100.0 } ?: 0.0
         }
         if ("vehicleLights" in data) {
-            vehicleLights = (data["vehicleLights"] as? Number)?.toInt()?.takeIf { it in 0..15 } ?: 0
+            vehicleLights = (data["vehicleLights"] as? Number)?.toInt()?.takeIf { it in 0..31 } ?: 0
         }
         (data["approachingStop"] as? Boolean)?.let { approachingStop = it }
         // Each screen owns its focus state. A parked animation can only

@@ -6,6 +6,7 @@ import android.car.VehicleGear
 import android.car.VehiclePropertyIds.GEAR_SELECTION
 import android.car.VehiclePropertyIds.NIGHT_MODE
 import android.car.VehiclePropertyIds.PERF_VEHICLE_SPEED
+import android.car.VehiclePropertyIds.RANGE_REMAINING
 import android.car.drivingstate.CarUxRestrictionsManager
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
@@ -36,11 +37,12 @@ internal class AutomotivePort(
     private var manager: CarPropertyManager? = null
     private var listener: CarPropertyManager.CarPropertyEventCallback? = null
     private var speedSubscribed = false
+    private var rangeSubscribed = false
 
     override fun resume(activity: Activity) {
         screen = activity
         if (started) {
-            worker.post { configureSpeed() }
+            worker.post { configureProperties() }
             return
         }
         started = true
@@ -57,9 +59,11 @@ internal class AutomotivePort(
     private fun connected(car: Car, ready: Boolean) {
         unsubscribe()
         main.post {
+            events.range(null, 0)
             events.speed(null, 0)
             events.reverse(null)
             events.night(null)
+            if (!ready) events.connected(false)
         }
         if (!ready) return
         val source = runCatching {
@@ -77,28 +81,39 @@ internal class AutomotivePort(
         }
         manager = source
         listener = sink
+        main.post { events.connected(true) }
         // Some cars expose only one of these. Failure on one property is local.
         for (id in intArrayOf(GEAR_SELECTION, NIGHT_MODE)) {
             runCatching { source.registerCallback(sink, id, CarPropertyManager.SENSOR_RATE_ONCHANGE) }
         }
-        configureSpeed()
+        configureProperties()
     }
 
-    private fun configureSpeed() {
+    private fun configureProperties() {
         val source = manager ?: return
         val sink = listener ?: return
         if (closed) return
-        if (app.checkSelfPermission(Car.PERMISSION_SPEED) == PackageManager.PERMISSION_GRANTED) {
+        val speedAllowed = app.checkSelfPermission(Car.PERMISSION_SPEED) == PackageManager.PERMISSION_GRANTED
+        val rangeAllowed = app.checkSelfPermission(Car.PERMISSION_ENERGY) == PackageManager.PERMISSION_GRANTED
+        if (speedAllowed) {
             if (!speedSubscribed) speedSubscribed = runCatching {
                 source.registerCallback(sink, PERF_VEHICLE_SPEED, CarPropertyManager.SENSOR_RATE_UI)
             }.getOrDefault(false)
-            return
-        }
-        if (speedSubscribed) {
+        } else if (speedSubscribed) {
             speedSubscribed = false
             runCatching { source.unregisterCallback(sink, PERF_VEHICLE_SPEED) }
             main.post { events.speed(null, 0) }
         }
+        if (rangeAllowed) {
+            if (!rangeSubscribed) rangeSubscribed = runCatching {
+                source.registerCallback(sink, RANGE_REMAINING, CarPropertyManager.SENSOR_RATE_ONCHANGE)
+            }.getOrDefault(false)
+        } else if (rangeSubscribed) {
+            rangeSubscribed = false
+            runCatching { source.unregisterCallback(sink, RANGE_REMAINING) }
+            main.post { events.range(null, 0) }
+        }
+        if (speedAllowed && rangeAllowed) return
         val unrestricted = runCatching {
             val ux = service?.getCarManager(Car.CAR_UX_RESTRICTION_SERVICE) as? CarUxRestrictionsManager
             ux?.currentCarUxRestrictions?.isRequiresDistractionOptimization == false
@@ -108,10 +123,19 @@ internal class AutomotivePort(
             val activity = screen ?: return@post
             if (closed || activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) return@post
             val prefs = app.getSharedPreferences("vehicle-access", Context.MODE_PRIVATE)
-            if (prefs.getBoolean("local-speed-requested", false)) return@post
-            runCatching {
-                activity.requestPermissions(arrayOf(Car.PERMISSION_SPEED), 526)
-                prefs.edit().putBoolean("local-speed-requested", true).apply()
+            val missing = mutableListOf<String>()
+            val edit = prefs.edit()
+            if (!speedAllowed && !prefs.getBoolean("local-speed-requested", false)) {
+                missing.add(Car.PERMISSION_SPEED)
+                edit.putBoolean("local-speed-requested", true)
+            }
+            if (!rangeAllowed && !prefs.getBoolean("local-range-requested", false)) {
+                missing.add(Car.PERMISSION_ENERGY)
+                edit.putBoolean("local-range-requested", true)
+            }
+            if (missing.isNotEmpty()) runCatching {
+                activity.requestPermissions(missing.toTypedArray(), 526)
+                edit.apply()
             }
         }
     }
@@ -121,6 +145,10 @@ internal class AutomotivePort(
             PERF_VEHICLE_SPEED -> {
                 val speed = (value as? Float)?.let { abs(it.toDouble()) }
                 main.post { events.speed(speed, millis) }
+            }
+            RANGE_REMAINING -> {
+                val metres = (value as? Float)?.toDouble()
+                main.post { events.range(metres, millis) }
             }
             GEAR_SELECTION -> {
                 val gear = (value as? Int)?.takeIf { it != VehicleGear.GEAR_UNKNOWN }
@@ -134,6 +162,7 @@ internal class AutomotivePort(
         listener?.let { sink -> runCatching { manager?.unregisterCallback(sink) } }
         manager = null
         listener = null
+        rangeSubscribed = false
         speedSubscribed = false
     }
 

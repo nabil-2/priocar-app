@@ -119,8 +119,13 @@ class RoadScene {
       _vehicleLights = lights;
       row['vehicleLights'] = lights;
     }
-    final fix = d.garage.speedFix;
-    final speed = fix == null ? 0.0 : d.garage.speedMps;
+    final estimate = pending == null ? d.estimatedPosition : null;
+    final fix = estimate?.at ?? d.garage.speedFix;
+    final speed = estimate != null && d.garage.car
+        ? estimate.kmh / 3.6
+        : fix == null
+        ? 0.0
+        : d.garage.speedMps;
     // A real fix at constant velocity refreshes the renderer's timeout.
     // UI rebuilds and repeated Android Auto polls of an old fix do not.
     if (speed != _speedMps || fix != _speedFix) {
@@ -151,12 +156,12 @@ class RoadScene {
     final remaining = progress?.offRoute == false ? progress!.remaining : null;
     final pose = d.located && d.here != null
         ? _driver.update(
-            point: d.here!,
-            heading: d.heading,
-            kmh: d.kmh,
-            accuracy: d.accuracy,
+            point: estimate?.point ?? d.here!,
+            heading: estimate?.heading ?? d.heading,
+            kmh: estimate?.kmh ?? d.kmh,
+            accuracy: estimate?.error ?? d.accuracy,
             now: d.now,
-            remaining: remaining,
+            remaining: estimate == null ? remaining : null,
             turnMeters: progress?.turnMeters,
           )
         : null;
@@ -229,9 +234,10 @@ class RoadScene {
       level: level,
       rotation: rotation,
     ));
-    final active = d.warning?.camera;
+    final active = estimate == null && !d.reversing ? d.warning?.camera : null;
     final seen = <LatLng>{};
     for (final camera in d.nearby) {
+      if (estimate != null || d.reversing) break;
       final p = camera.point;
       if (p == active?.point || !seen.add(p)) continue;
       pin(
@@ -244,7 +250,7 @@ class RoadScene {
     if (active != null) {
       pin('active', active.point, active.mobile ? 'activeMobile' : 'active', 2);
     }
-    if (d.approach case final a?) {
+    if (d.approach case final a? when estimate == null && !d.reversing) {
       pin('light', a.lane.stop, switch (d.current?.last.phase) {
         Phase.green => 'green',
         Phase.red => 'red',

@@ -25,6 +25,10 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var night = 0
     private var perspective = 0
     private var lights = 0
+    private var known = 0
+    private var extent = 0
+    private var lens = 0
+    private var lenses = emptyList<FloatArray>()
     private var frontAxle = 0
     private var rearAxle = 0
     private lateinit var front: AvatarMesh.Axle
@@ -70,6 +74,9 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         shadow = glGetUniformLocation(program,"shadow")
         night = glGetUniformLocation(program,"night")
         lights = glGetUniformLocation(program,"vehicleLights")
+        known = glGetUniformLocation(program,"lampsKnown")
+        extent = glGetUniformLocation(program,"extent")
+        lens = glGetUniformLocation(program,"lens")
         glGenBuffers(2,buffers,0)
         val floor = ByteBuffer.allocateDirect(48).order(ByteOrder.nativeOrder()).asFloatBuffer()
         floor.put(floatArrayOf(-1.5f,0f,-1.5f, 1.5f,0f,-1.5f, -1.5f,0f,1.5f, 1.5f,0f,1.5f)).rewind()
@@ -97,6 +104,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glBindBuffer(GL_ARRAY_BUFFER,buffers[1])
         glBufferData(GL_ARRAY_BUFFER,mesh.bytes.limit(),mesh.bytes,GL_STATIC_DRAW)
         vertices = mesh.bytes.limit()/AvatarMesh.STRIDE
+        lenses = lampCentres(mesh.bytes)
         // The two SUVs have separate low-mounted tail lamp assemblies.
         val lampLayout = when (id) {
             "lc70" -> 1f
@@ -109,6 +117,51 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(glGetUniformLocation(program,"bounds"),mesh.widthRadius,mesh.midHeight,mesh.lengthRadius,VehicleCamera.NORMALIZED_RADIUS)
         check(glGetError() == GL_NO_ERROR)
         model = id
+    }
+
+    // Mean position of each outer lens in model metres. The two sides
+    // are symmetric. Exclude the central brake strip and low fog lights.
+    private fun lampCentres(bytes: ByteBuffer): List<FloatArray> {
+        val pairs = List(2) { FloatArray(4) }
+        for (p in 0 until bytes.limit() step AvatarMesh.STRIDE) {
+            val emission = bytes.get(p + 29).toInt() and 255
+            if (emission <= 51) continue
+            val x = kotlin.math.abs(bytes.getFloat(p))
+            val y = bytes.getFloat(p + 4)
+            val z = bytes.getFloat(p + 8)
+            if (x <= .30f || y <= .46f) continue
+            val centre = when {
+                z < -1f && emission > 153 && (bytes.get(p + 26).toInt() and 255) > 229 -> pairs[0]
+                z > 1f && (bytes.get(p + 25).toInt() and 255) < 51 -> pairs[1]
+                else -> continue
+            }
+            centre[0] += x
+            centre[1] += y
+            centre[2] += z
+            centre[3] += 1f
+        }
+        return pairs.filter { it[3] > 0f }.onEach { c ->
+            for (i in 0..2) c[i] /= c[3]
+        }
+    }
+
+    private fun bloom() {
+        glDisable(GL_DEPTH_TEST)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+        glUniform1f(shadow, 2f)
+        glBindBuffer(GL_ARRAY_BUFFER, buffers[0])
+        for (i in 1..3) glDisableVertexAttribArray(i)
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
+        for (centre in lenses) {
+            for (side in 0..1) {
+                val x = if (side == 0) -centre[0] else centre[0]
+                glUniform3f(lens, x, centre[1], centre[2])
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+            }
+        }
+        glDisable(GL_BLEND)
+        glEnable(GL_DEPTH_TEST)
     }
 
     // Evaluate the angle once per axle, not once per wheel vertex.
@@ -136,9 +189,10 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(orbit,cos(yaw).toFloat(),sin(yaw).toFloat(),cos(tilt).toFloat(),sin(tilt).toFloat())
         glUniform1f(night,if (pose.night) 1f else 0f)
         glUniform1f(perspective,pose.perspective)
-        val mask = pose.vehicleLights
-        glUniform4f(lights, (mask and 1).toFloat(), ((mask ushr 1) and 1).toFloat(),
-            ((mask ushr 2) and 1).toFloat(), ((mask ushr 3) and 1).toFloat())
+        val power = pose.powers
+        glUniform1f(known, 1f) // AvatarView already resolved the night fallback before fading.
+        glUniform1f(extent, pose.extent)
+        glUniform4f(lights, power.left, power.right, power.brake, power.dipped)
         roll(frontAxle, front, pose.distance)
         roll(rearAxle, rear, pose.distance)
         glClearColor(0f,0f,0f,0f)
@@ -156,6 +210,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,24)
         glVertexAttribPointer(3,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,28)
         glDrawArrays(GL_TRIANGLES,0,vertices)
+        if (pose.night && power != LampPowers.OFF) bloom()
         check(glGetError() == GL_NO_ERROR && eglSwapBuffers(display,window))
     }
 

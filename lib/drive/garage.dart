@@ -133,7 +133,10 @@ class Garage {
     final d = _drive;
     if (d.progress?.offRoute == true) return null;
     final approach = d.approach;
-    if (approach != null && approach.meters >= 1 && approach.meters <= 12) {
+    if (approach != null &&
+        !approach.usesIndicator &&
+        approach.meters >= 1 &&
+        approach.meters <= 12) {
       final h = d.current;
       if (!_onRed ||
           h == null ||
@@ -315,6 +318,10 @@ class Garage {
   }
 
   void _checkLight(DateTime now, History? history) {
+    if (_drive.approach?.usesIndicator == true) {
+      if (_signal != null) _cancel();
+      return;
+    }
     final motion = _drive.approachState;
     final lane = motion.lane;
     final stop = motion.stoppedSince;

@@ -1,10 +1,12 @@
 package de.nabil.priocar
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.TextureView
 import android.view.View
@@ -12,9 +14,33 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** A measured, all-off mask (bit 16 alone) suppresses the night preview. */
+internal data class LampPowers(val left: Float, val right: Float, val brake: Float, val dipped: Float) {
+    companion object {
+        val OFF = LampPowers(0f,0f,0f,0f)
+
+        fun resolve(mask: Int, night: Boolean): LampPowers {
+            val bits = if (night && mask and 16 == 0) mask or 8 else mask
+            fun lamp(bit: Int) = if (bits and bit != 0) 1f else 0f
+            return LampPowers(lamp(1), lamp(2), lamp(4), lamp(8))
+        }
+    }
+
+    fun toward(target: LampPowers, elapsed: Long): LampPowers {
+        fun ramp(from: Float, to: Float, duration: Long): Float {
+            if (from == to || elapsed >= duration) return to
+            val t = elapsed.toFloat() / duration
+            return from + (to - from) * t * t * (3f - 2f*t)
+        }
+        return LampPowers(ramp(left,target.left,115), ramp(right,target.right,115),
+            ramp(brake,target.brake,145), ramp(dipped,target.dipped,235))
+    }
+}
+
 internal data class AvatarPose(
     val id: String, val yaw: Float, val tilt: Float, val night: Boolean, val pixels: Int,
-    val selection: Long, val perspective: Float, val distance: Float, val vehicleLights: Int = 0
+    val selection: Long, val perspective: Float, val distance: Float, val vehicleLights: Int = 0,
+    val extent: Float = 1f, val powers: LampPowers = LampPowers.resolve(vehicleLights, night)
 )
 
 /**
@@ -34,6 +60,24 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
     private var centerX = 0f
     private var centerY = 0f
     private var size = 0f
+
+    // Real indicator pulses are supplied by the car. Smooth only the edges.
+    // These few updates also run when stopped, without a perpetual frame loop.
+    private var from = LampPowers.OFF
+    private var target = LampPowers.OFF
+    private var started = 0L
+    private val fade = object : Runnable {
+        override fun run() {
+            val pose = current ?: return
+            val powers = from.toward(target, SystemClock.uptimeMillis() - started)
+            if (pose.powers != powers) {
+                val next = pose.copy(powers = powers)
+                current = next
+                worker?.request(next)
+            }
+            if (powers != target) postDelayed(this, 32L)
+        }
+    }
 
     init {
         isOpaque = false
@@ -72,20 +116,43 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         failed = null
         centerX = x
         centerY = y
-        size = diameter
+        // Preserve the model's physical scale. During normal navigation
+        // reserve space for the projected beams, while a close-up needs
+        // only a narrow margin beyond the screen edges.
+        val extent = if (night) (1250f / diameter).coerceIn(1.75f, 3.8f) else 1f
+        size = diameter * extent
         locate()
         val resolution = when {
-            diameter <= 200f -> 256
-            diameter <= 415f -> 512
+            size <= 220f -> 256
+            size <= 465f -> 512
+            night && size > 1130f -> 1536
             else -> 1024
         }
         // Avoid redrawing for the last fractions of a degree while following a straight road.
         // The worker can skip a superseded request. Even A → B → A must
         // signal readiness again if B never made it to the display.
         if (current?.id != id) selection++
-        val next = AvatarPose(id, (yaw * 10).roundToInt() / 10f,
+        var next = AvatarPose(id, (yaw * 10).roundToInt() / 10f,
             (tilt * 10).roundToInt() / 10f, night, resolution, selection,
-            (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights)
+            (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights, extent)
+        val previous = current
+        if (previous == null || previous.id != id || previous.night != night) {
+            removeCallbacks(fade)
+            target = next.powers
+        } else {
+            if (next.powers != target) {
+                removeCallbacks(fade)
+                target = next.powers
+                if (ready && ValueAnimator.areAnimatorsEnabled() && previous.powers != target) {
+                    from = previous.powers
+                    started = SystemClock.uptimeMillis()
+                    postDelayed(fade, 32L)
+                    next = next.copy(powers = from)
+                }
+            } else if (previous.powers != target) {
+                next = next.copy(powers = previous.powers)
+            }
+        }
         if (current == next) return
         if (current?.id != id) visibleModel(false)
         current = next
@@ -111,6 +178,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 
     fun hide() {
         if (current == null && worker == null) return
+        removeCallbacks(fade)
         current = null
         visibleModel(false)
         visibility = INVISIBLE

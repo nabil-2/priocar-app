@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/drive.dart';
@@ -34,23 +37,28 @@ class _Gps extends GeolocatorPlatform {
     return fixes.stream;
   }
 
-  void emit(DateTime now, {double? lat, double? lon, double accuracy = 3}) =>
-      fixes.add(
-        Position(
-          longitude: lon ?? _start.longitude,
-          latitude: lat ?? _start.latitude,
-          timestamp: now,
-          accuracy: accuracy,
-          altitude: 0,
-          altitudeAccuracy: 1,
-          heading: 0,
-          headingAccuracy: 3,
-          speed: 10,
-          speedAccuracy: 1,
-          hasHeading: true,
-          hasSpeed: true,
-        ),
-      );
+  void emit(
+    DateTime now, {
+    double? lat,
+    double? lon,
+    double accuracy = 3,
+    double speed = 10,
+  }) => fixes.add(
+    Position(
+      longitude: lon ?? _start.longitude,
+      latitude: lat ?? _start.latitude,
+      timestamp: now,
+      accuracy: accuracy,
+      altitude: 0,
+      altitudeAccuracy: 1,
+      heading: 0,
+      headingAccuracy: 3,
+      speed: speed,
+      speedAccuracy: 1,
+      hasHeading: true,
+      hasSpeed: true,
+    ),
+  );
 }
 
 class _Routes extends RouteService {
@@ -116,6 +124,116 @@ class _Routes extends RouteService {
   }
 }
 
+const _fuelStop = Place('Station am Park', LatLng(53.55, 9.995));
+const _fuelGoal = LatLng(53.65, 10.001);
+
+/// Keep the production waypoint decoder. Both legs share a real vertex and
+/// the route reaches the original goal rather than ending at the station.
+class _RangeRoutes extends _Routes {
+  final lookups = <bool>[];
+  int checked = 0;
+  static final _via = <bool, ({DriveRoute route, double toStop})>{};
+
+  // Decode the fixtures before entering the per-widget fake-clock zones.
+  // All tests below remain stationary at the identical origin.
+  static Future<void> prepare() async {
+    final router = RouteService(
+      client: MockClient((req) async {
+        const points = [
+          [10, 53.5],
+          [9.995, 53.55],
+          [10.001, 53.65],
+        ];
+        return http.Response(
+          jsonEncode({
+            'code': 'Ok',
+            'routes': [
+              {
+                'geometry': {'coordinates': points},
+                'distance': 16700,
+                'duration': 1200,
+                'legs': [
+                  for (int i = 0; i < 2; i++)
+                    {
+                      'distance': i == 0 ? 5570 : 11130,
+                      'steps': [
+                        {
+                          'maneuver': {'type': 'depart', 'location': points[i]},
+                          'duration': i == 0 ? 400 : 800,
+                        },
+                        {
+                          'maneuver': {
+                            'type': 'arrive',
+                            'location': points[i + 1],
+                          },
+                          'duration': 0,
+                        },
+                      ],
+                    },
+                ],
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    try {
+      for (final charge in [false, true]) {
+        _via[charge] = await router.viaStation(
+          _start,
+          _fuelStop,
+          _fuelGoal,
+          electric: charge,
+        );
+      }
+    } finally {
+      router.dispose();
+    }
+  }
+
+  @override
+  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+    if (destination != _fuelGoal) return super.directions(here, destination);
+    requests++;
+    return DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [10, 53.5],
+              [10.001, 53.65],
+            ],
+          },
+          'distance': 16680,
+          'duration': 1170,
+        },
+      ],
+    });
+  }
+
+  @override
+  Future<List<Place>> stations(LatLng near, {required bool electric}) async {
+    lookups.add(electric);
+    return const [_fuelStop];
+  }
+
+  @override
+  Future<({DriveRoute route, double toStop})> viaStation(
+    LatLng here,
+    Place station,
+    LatLng destination, {
+    required bool electric,
+  }) async {
+    checked++;
+    if (station != _fuelStop || here != _start || destination != _fuelGoal) {
+      throw StateError('Unexpected station route');
+    }
+    return _via[electric]!;
+  }
+}
+
 class _Drive extends Drive {
   _Drive(_Routes routes, {String endpoint = cameraEndpoint})
     : super(
@@ -152,6 +270,14 @@ void main() {
     );
     final response = await reply.future;
     return response == null ? null : codec.decodeEnvelope(response);
+  }
+
+  Future<void> reading(String method, Object? data) async {
+    await messenger.handlePlatformMessage(
+      media.name,
+      codec.encodeMethodCall(MethodCall(method, data)),
+      (reply) => codec.decodeEnvelope(reply!),
+    );
   }
 
   setUp(() {
@@ -197,6 +323,222 @@ void main() {
     gps.emit(d.now);
     await tester.pump(const Duration(milliseconds: 500));
   }
+
+  group('route range review', () {
+    setUpAll(_RangeRoutes.prepare);
+    const goal = Place('Ufer', _fuelGoal);
+    const request = {'name': 'Ufer', 'lat': 53.65, 'lon': 10.001};
+    late _RangeRoutes service;
+    late List<MethodCall> prompts;
+    Future<void> setup(
+      WidgetTester t, {
+      double? range = 11800,
+      bool? electric,
+    }) async {
+      routes.dispose();
+      routes = service = _RangeRoutes();
+      prompts = [];
+      await start(t);
+      gps.emit(d.now, speed: 0);
+      await t.pump();
+      await reading('vehicleRange', range);
+      await reading('vehicleElectric', electric);
+      expect(d.vehicleRangeMeters, range);
+    }
+
+    void choose(String? action, {Future<bool> Function()? confirm}) {
+      messenger.setMockMethodCallHandler(host, (call) async {
+        if (call.method == 'frame') {
+          frames.add(call.arguments as Map);
+          return null;
+        }
+        prompts.add(call);
+        if (call.method == 'shortRange') return action;
+        if (call.method == 'confirmStation') return confirm!();
+        fail('Unexpected car prompt ${call.method}');
+      });
+    }
+
+    for (final choice in ['direct', 'fuel', 'cancel']) {
+      testWidgets('phone commits only the explicit $choice decision', (
+        t,
+      ) async {
+        await setup(t);
+        (bool, Place?, bool, LatLng)? preview;
+        final result = await d.reviewRange(
+          goal,
+          countStart: true,
+          review: (origin, direct) async {
+            preview = (
+              d.working,
+              d.destination,
+              d.places.recent.isEmpty,
+              origin,
+            );
+            if (choice == 'direct') return direct;
+            if (choice == 'cancel') return null;
+            return (await service.viaStation(
+              origin,
+              _fuelStop,
+              goal.point,
+              electric: false,
+            )).route;
+          },
+        );
+        await t.pump();
+        expect(preview, (true, null, true, _start));
+        expect(result, isNull);
+        expect(service.requests, 1);
+        expect(d.working, false);
+        expect(d.destination, choice == 'cancel' ? null : goal);
+        expect(d.route?.station, choice == 'fuel' ? _fuelStop : null);
+        expect(d.fuelWarning, choice == 'direct');
+        expect(d.places.find(goal)?.visits, choice == 'cancel' ? null : 1);
+        expect(d.places.find(_fuelStop), isNull);
+        d.dispose();
+      });
+    }
+
+    for (final choice in [
+      'direct',
+      'fuel',
+      'charge',
+      'cancel',
+      'decline',
+      'expired',
+      'fallen',
+      'detached',
+    ]) {
+      testWidgets('Android Auto range decision $choice', (t) async {
+        final electric = choice == 'charge';
+        bool? untouched;
+        await setup(t, electric: electric);
+        choose(
+          choice == 'cancel'
+              ? null
+              : choice == 'direct'
+              ? 'direct'
+              : electric
+              ? 'charge'
+              : 'fuel',
+          confirm: () async {
+            untouched = d.destination == null && d.places.recent.isEmpty;
+            if (choice == 'expired') await reading('vehicleRange', null);
+            if (choice == 'fallen') await reading('vehicleRange', 5000.0);
+            if (choice == 'detached') await send('detach');
+            return choice != 'decline';
+          },
+        );
+        final result = await send('route', request);
+        await t.pump();
+        expect(result, isNull);
+        final lookup = choice != 'cancel' && choice != 'direct';
+        final commit = const ['direct', 'fuel', 'charge'].contains(choice);
+        expect(prompts.first.method, 'shortRange');
+        expect(prompts.first.arguments, {
+          'rangeKm': 11,
+          'tripKm': 17,
+          'offline': false,
+          'electric': electric,
+        });
+        expect(service.lookups, lookup ? [electric] : []);
+        expect(service.checked, lookup ? 1 : 0);
+        if (lookup) {
+          expect(untouched, isTrue);
+          expect(prompts.last.method, 'confirmStation');
+          expect(prompts.last.arguments, {
+            'km': 6,
+            'extra': 1,
+            'name': _fuelStop.name,
+            'electric': electric,
+          });
+        } else {
+          expect(prompts, hasLength(1));
+        }
+        expect(d.working, false);
+        expect(d.destination?.point, commit ? _fuelGoal : null);
+        expect(d.route?.station, commit && lookup ? _fuelStop : null);
+        expect(d.places.find(goal)?.visits, commit ? 1 : null);
+        expect(d.places.find(_fuelStop), isNull);
+        if (commit && lookup) {
+          expect(
+            d.progress?.instruction,
+            contains(electric ? 'Ladestopp' : 'Tankstopp'),
+          );
+          expect(d.fuelWarning, isFalse);
+        }
+        d.dispose();
+      });
+    }
+
+    testWidgets(
+      'expired range never prompts on phone or car, fresh position still routes',
+      (t) async {
+        await setup(t);
+        d.now = d.now.add(const Duration(seconds: 60));
+        gps.emit(d.now, speed: 0);
+        await t.pump();
+        expect(d.vehicleRangeMeters, isNull);
+        choose(null);
+        expect(await send('route', request), isNull);
+        expect(d.destination?.point, _fuelGoal);
+        expect(prompts, isEmpty);
+        final reviewed = await d.reviewRange(
+          goal,
+          countStart: false,
+          review: (_, _) async => fail('Stale range must not prompt'),
+        );
+        expect(reviewed, isNull);
+        expect(d.fuelWarning, isFalse);
+        expect(service.lookups, isEmpty);
+        d.dispose();
+      },
+    );
+
+    testWidgets(
+      'cancelling a replacement preserves the accepted route and recent visits',
+      (t) async {
+        await setup(t);
+        const prior = Place('Existing', _goal);
+        await d.navigate(prior);
+        await t.pump();
+        final route = d.route;
+        choose(null);
+        expect(await send('route', request), isNull);
+        await d.reviewRange(
+          goal,
+          countStart: true,
+          review: (_, _) async => null,
+        );
+        await t.pump();
+        expect(d.route, same(route));
+        expect(d.destination, prior);
+        expect(d.places.find(goal), isNull);
+        expect(d.places.find(prior)?.visits, 1);
+        expect(service.lookups, isEmpty);
+        d.dispose();
+      },
+    );
+
+    for (final issue in ['offline', 'wrong kind', 'expired']) {
+      testWidgets(
+        'Android Auto cannot start an unapproved lookup after $issue',
+        (t) async {
+          await setup(t, electric: true);
+          messenger.setMockMethodCallHandler(host, (call) async {
+            if (call.method != 'shortRange') return null;
+            if (issue == 'expired') await reading('vehicleRange', null);
+            if (issue == 'offline') d.offlineMode = true;
+            return issue == 'wrong kind' ? 'fuel' : 'charge';
+          });
+          expect(await send('route', request), isNull);
+          expect(service.lookups, isEmpty);
+          expect(d.destination, isNull);
+          d.dispose();
+        },
+      );
+    }
+  });
 
   for (final (stored, endpoint) in const <(Object?, String)>[
     ('retired-provider', 'native'),

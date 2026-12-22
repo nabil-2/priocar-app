@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'route.dart';
 
+part 'journey_memory.dart';
+
 enum PlaceTag { normal, home, work }
 
 enum CommuteMode { standard, google, maps, mapsWithTrip }
@@ -300,9 +302,11 @@ class PlaceLibrary extends ChangeNotifier {
   late Future<void> _tail;
   bool _disposed = false, _loaded = false, _failed = false;
   bool _enabled = true;
+  _Journey _journey = const _Journey();
   List<PlaceEntry> _entries = const [];
 
   bool get historyEnabled => _enabled;
+  Future<void> get pendingWrites => _tail;
   bool get loaded => _loaded;
   bool get failed => _failed;
 
@@ -391,6 +395,25 @@ class PlaceLibrary extends ChangeNotifier {
             entries.add(entry);
           }
           _enabled = enabled;
+          if (enabled) {
+            final stored = _Journey(
+              unfinished: _JourneyPoint.parse(root['unfinished']),
+              parking: _JourneyPoint.parse(root['parking']),
+            );
+            _journey = stored.live(_clock());
+            if (stored.unfinished != _journey.unfinished ||
+                stored.parking != _journey.parking) {
+              await _write(
+                jsonEncode({
+                  'enabled': enabled,
+                  'items': rows,
+                  if (_journey.unfinished case final goal?)
+                    'unfinished': goal.json(),
+                  if (_journey.parking case final park?) 'parking': park.json(),
+                }),
+              );
+            }
+          }
           _entries = _trim(entries);
         } else {
           throw const FormatException();
@@ -421,6 +444,7 @@ class PlaceLibrary extends ChangeNotifier {
     void Function(List<PlaceEntry>) change, {
     bool? enabled,
     bool visit = false,
+    _Journey Function(_Journey)? journey,
   }) {
     if (_disposed) return Future.value(false);
     final result = _tail.then((_) async {
@@ -431,12 +455,19 @@ class PlaceLibrary extends ChangeNotifier {
         change(next);
         final trimmed = _trim(next);
         final state = enabled ?? _enabled;
+        final nextJourney = state
+            ? (journey?.call(_journey) ?? _journey).live(_clock())
+            : const _Journey();
         final json = jsonEncode({
+          if (nextJourney.unfinished case final goal?)
+            'unfinished': goal.json(),
+          if (nextJourney.parking case final park?) 'parking': park.json(),
           'enabled': state,
           'items': trimmed.map((e) => e._json()).toList(),
         });
         if (!await _write(json)) throw StateError('Write failed');
         _entries = trimmed;
+        _journey = nextJourney;
         _enabled = state;
         _failed = false;
       } catch (_) {
@@ -545,22 +576,33 @@ class PlaceLibrary extends ChangeNotifier {
     }
   });
 
-  Future<bool> forget(Place place) => _edit((list) {
-    final e = find(place);
-    if (e == null) return;
-    if (e.saved) {
-      list[list.indexOf(e)] = e._withoutHistory();
-    } else {
-      list.remove(e);
-    }
-  });
+  Future<bool> forget(Place place) => _edit(
+    (list) {
+      final e = find(place);
+      if (e == null) return;
+      if (e.saved) {
+        list[list.indexOf(e)] = e._withoutHistory();
+      } else {
+        list.remove(e);
+      }
+    },
+    journey: (state) {
+      final pending = state.unfinished?.goal;
+      final removal = find(place);
+      return pending != null &&
+              (same(place, pending) ||
+                  removal?.entrance?.point == pending.point)
+          ? state.noRoute()
+          : state;
+    },
+  );
 
   Future<bool> clearHistory() => _edit((list) {
     list.removeWhere((e) => !e.saved);
     for (var i = 0; i < list.length; i++) {
       list[i] = list[i]._withoutHistory();
     }
-  });
+  }, journey: (_) => const _Journey());
 
   Future<bool> setHistoryEnabled(bool enabled) =>
       _edit((_) {}, enabled: enabled);

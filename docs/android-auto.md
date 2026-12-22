@@ -1,10 +1,12 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.16.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.18.0
 
 PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). In der [Nahansicht im Stand](#nahansicht-im-stand) siehst du das Fahrzeug und bei passender Live-Ampel auch die aktuelle Farbe.
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
-Unter **Fahrzeugdaten** siehst du die automatisch verwendete Tempoquelle. Das funktioniert auch bei direkter Installation auf dem Android-Radio. Im Hauptfenster von PrioCar Navi kann Android Auto mit deiner Berechtigung das Fahrzeugtempo liefern. Die [Übersicht der Schnittstellen](vehicle-inputs.md) erklärt, an welchem Gerät ein zusätzlicher Empfänger angeschlossen sein muss.
+In der Zielsuche kann **Fortsetzen** das letzte unterbrochene Ziel anbieten. Ein bestätigter Halt vor dem Trennen kann einen **Parkplatz** hinterlegen. Bei knapper gemeldeter Reichweite kannst du vor dem Start der Standardroute einen Tank- oder Ladestopp prüfen. Der Host muss die jeweilige Fahrzeugfunktion und die Ansicht unterstützen. [Bedingungen und Datenquellen](vehicle-inputs.md)
+
+Unter **Fahrzeugdaten** siehst du die automatisch verwendete Tempoquelle. Das funktioniert auch bei direkter Installation auf dem Android-Radio. Im Hauptfenster von PrioCar Navi kann Android Auto das Fahrzeugtempo und die Restreichweite liefern. Du kannst die Berechtigungen dafür einzeln erteilen. Die [Übersicht der Schnittstellen](vehicle-inputs.md) erklärt, an welchem Gerät ein zusätzlicher Empfänger angeschlossen sein muss.
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|

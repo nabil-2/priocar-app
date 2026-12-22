@@ -23,11 +23,14 @@ import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
 import 'route.dart';
+import 'route_coast.dart';
+import 'fuel.dart';
 import 'route_eta.dart';
 import 'signals.dart';
 
 part 'garage.dart';
 part 'projection.dart';
+part 'vehicle_assist.dart';
 
 // Simulated stop on the eastbound carriageway of Willy-Brandt-Straße.
 const hamburg = LatLng(53.547504, 9.987369);
@@ -96,7 +99,10 @@ class Drive extends ChangeNotifier {
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
-    if (!_canMatch || !_speedKnown || _unsafeStop) {
+    if (!_canMatch ||
+        !_speedKnown ||
+        _unsafeStop ||
+        approach?.usesIndicator == true) {
       reports.interrupt();
       return;
     }
@@ -123,21 +129,24 @@ class Drive extends ChangeNotifier {
           ? null
           : at.add(Duration(milliseconds: (arrival.seconds * 1000).round())),
     );
+    if (previous != null && previous.arrived) _vehicle.arrived();
     if (previous != null && previous.arrived && garage.available) {
       garage.show();
     }
   }
 
   bool _sdkTrip = false;
-  void sdkStarted(double? seconds) {
+  void sdkStarted(double? seconds, {Place? goal}) {
     if (_disposed || demo || !_googleGuidance) return;
     _sdkTrip = true;
+    if (goal != null) _vehicle.started(goal);
     reports.start(now, live: live, googleSeconds: seconds);
   }
 
   void sdkEnded({bool arrived = false}) {
     if (!_sdkTrip || _disposed) return;
     _sdkTrip = false;
+    if (arrived) _vehicle.arrived();
     reports.finish(now, arrived: arrived);
   }
 
@@ -242,14 +251,40 @@ class Drive extends ChangeNotifier {
   double _locationKmh = 0, accuracy = 0;
   bool _locationSpeedKnown = false;
   bool _reverse = false;
+  void dismissResume() {
+    _vehicle.hasJourney = false;
+    unawaited(places.unfinished(null));
+  }
+
+  bool get reversing => _reverse && !demo;
+  late final _vehicle = _VehicleAssist(this);
+  double? get vehicleRangeMeters => _vehicle.range;
+  bool? get vehicleElectric =>
+      vehicleRangeMeters == null ? null : _vehicle.electric;
+  int get openDoors => _vehicle.visibleDoors;
+  String? get maneuverToRepeat => _vehicle.prompt;
+  RouteEstimate? get estimatedPosition => _vehicle.estimate;
+  Place? get resumeGoal =>
+      !demo && destination == null && !_googleGuidance && !_sdkTrip && !working
+      ? places.unfinishedDestination
+      : null;
+  bool get fuelWarning =>
+      progress?.offRoute == false &&
+      !demo &&
+      !reversing &&
+      _canMatch &&
+      (route?.stationMeters == null ||
+          route!.totalMeters - progress!.meters >
+              route!.stationMeters! + 100) &&
+      needsFuelStop(vehicleRangeMeters, progress!.meters);
   bool? vehicleNight;
   ({double kmh, DateTime at})? _vehicleReading;
   ({int mask, DateTime at})? _lamps;
   Timer? _vehicleDeadline, _lampDeadline;
   static const _vehicleLifetime = Duration(milliseconds: 2200);
 
-  // The host can improve a speed reading but can never provide a position,
-  // advance a route cursor or keep an old location alive.
+  // Vehicle speed cannot advance the route cursor or prolong a GPS fix.
+  // A separate short-lived marker can be drawn during a verified GPS gap.
   double? get _vehicleKmh {
     final reading = _vehicleReading;
     if (reading == null || demo || !_active || _fix == null) return null;
@@ -288,6 +323,7 @@ class Drive extends ChangeNotifier {
   }
 
   /// Visual only. Low bits are left, right, brake and dipped headlights.
+  /// Bit 16 distinguishes a measured switch-off from no vehicle signal.
   /// Indicators do not choose a lane or arm a reminder.
   int get vehicleLights {
     final lamps = _lamps;
@@ -305,7 +341,7 @@ class Drive extends ChangeNotifier {
     final previous = _lamps;
     final at = now;
     _lampDeadline?.cancel();
-    if (raw is int && raw > 0 && raw <= 15) {
+    if (raw is int && raw > 0 && raw <= 31) {
       _lamps = (mask: raw, at: at);
       _lampDeadline = Timer(
         _vehicleLifetime,
@@ -595,9 +631,15 @@ class Drive extends ChangeNotifier {
 
   void _emit() {
     if (_disposed) return;
+    _vehicle.checkPrompt();
     garage._sync();
     _chime.update(
-      enabled: greenChime && _active && live && _stationaryFix,
+      enabled:
+          greenChime &&
+          _active &&
+          live &&
+          _stationaryFix &&
+          approach?.usesIndicator != true,
       motion: greenChime ? approachState : const ApproachState(),
       history: current,
       now: now,
@@ -613,10 +655,23 @@ class Drive extends ChangeNotifier {
       switch (call.method) {
         case 'tripStopped':
           stopTrip(native: true);
+        case 'vehicleIndicators':
+        case 'vehicleYaw':
+        case 'vehicleLinked':
+        case 'vehicleRange':
+        case 'vehicleElectric':
+        case 'vehicleDoors':
+          _vehicle.receive(call.method, call.arguments);
         case 'vehicleSpeed':
           _receiveVehicleSpeed(call.arguments);
+        case 'vehicleLampState':
+          final mask = call.arguments;
+          _receiveVehicleLights(
+            mask is int && mask >= 0 && mask <= 15 ? mask | 16 : null,
+          );
         case 'vehicleLights':
-          _receiveVehicleLights(call.arguments);
+          final mask = call.arguments;
+          _receiveVehicleLights(mask is int && mask <= 15 ? mask : null);
         case 'vehicleNight':
           final night = call.arguments;
           if (night != null && night is! bool) return;
@@ -629,8 +684,15 @@ class Drive extends ChangeNotifier {
           if (reverse == _reverse) return;
           _reverse = reverse;
           if (demo || !_active) return;
-          motion.reset();
-          _emit();
+          _vehicle.interruption();
+          approach = null;
+          _resetHistory();
+          _clearWarnings(suspend: true);
+          if (!reverse && _canMatch) {
+            _match();
+          } else {
+            _emit();
+          }
       }
     });
     unawaited(_vehicleReady());
@@ -800,6 +862,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _loseFix(String reason) {
+    _vehicle.interruption();
     reports.interrupt();
     _fix = null;
     heading = null;
@@ -834,7 +897,7 @@ class Drive extends ChangeNotifier {
 
   Map<String, Object> get panel {
     final time = now;
-    final valid = !demo && located && _freshFix(time);
+    final valid = !demo && !reversing && located && _freshFix(time);
     final data = autoPanel(
       live ? current : null,
       time,
@@ -1005,6 +1068,7 @@ class Drive extends ChangeNotifier {
     }
     _active = active;
     if (!active) {
+      _vehicle.disconnectMotion();
       _clearVehicleFeed();
       _stopGps();
       _loseFix('Standort wird ermittelt');
@@ -1012,11 +1076,13 @@ class Drive extends ChangeNotifier {
       heading = 104.28;
       _match();
     } else {
+      unawaited(_vehicleReady());
       startGps();
     }
   }
 
   void example() {
+    _vehicle.disconnectMotion();
     reports.finish(now);
     stopTrip();
     _clearVehicleFeed();
@@ -1189,7 +1255,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _match({Position? fix}) {
-    if (_canMatch && _active) {
+    if (_canMatch && _active && !reversing) {
       progress = (route ?? (googleMap ? _guidance : null))?.progress(here!);
       final path = progress?.offRoute == false ? progress!.remaining : null;
       final next =
@@ -1197,12 +1263,18 @@ class Drive extends ChangeNotifier {
               heading != null &&
               accuracy <= 18 &&
               progress?.offRoute != true
-          ? _catalog?.match(here!, heading!, route: path)
+          ? _catalog?.match(
+              here!,
+              heading!,
+              route: path,
+              indicators: _vehicle.indicator,
+            )
           : null;
       if (approach?.lane.stream != next?.lane.stream) _resetHistory();
       approach = next;
       // Commit motion and the lane together before either UI sees this fix.
       if (fix != null) {
+        _vehicle.fix(fix);
         motion.update(
           approach: next,
           fix: fix.timestamp,
@@ -1229,7 +1301,11 @@ class Drive extends ChangeNotifier {
   }
 
   void _refresh() {
-    if (!located || !_active) return;
+    if (!located || !_active || reversing) return;
+    if (!_canMatch && (approach != null || history != null)) {
+      approach = null;
+      _resetHistory();
+    }
     if (!_canMatch) {
       if (warning != null ||
           nearby.isNotEmpty ||
@@ -1364,6 +1440,12 @@ class Drive extends ChangeNotifier {
     if (!_disposed && !demo) unawaited(places.record(goal));
   }
 
+  Future<String?> reviewRange(
+    Place goal, {
+    required bool countStart,
+    required Future<DriveRoute?> Function(LatLng, DriveRoute) review,
+  }) => _navigate(goal, fromCar: false, countStart: countStart, review: review);
+
   Future<String?> navigate(Place goal) => _navigate(goal, fromCar: false);
 
   /// Switching providers for an already counted journey.
@@ -1384,7 +1466,7 @@ class Drive extends ChangeNotifier {
     working = false;
   }
 
-  bool get readyForRoute => _active && !_disposed && _canMatch;
+  bool get readyForRoute => _active && !_disposed && !reversing && _canMatch;
 
   bool get canCompare =>
       readyForRoute &&
@@ -1428,6 +1510,7 @@ class Drive extends ChangeNotifier {
     required bool fromCar,
     bool countStart = true,
     DriveRoute? chosen,
+    Future<DriveRoute?> Function(LatLng, DriveRoute)? review,
   }) async {
     if (!readyForRoute) {
       return 'Zuerst Standort aktivieren';
@@ -1438,14 +1521,32 @@ class Drive extends ChangeNotifier {
     working = true;
     _emit();
     try {
-      final result = chosen ?? await services.directions(here!, goal.point);
+      final origin = here!;
+      var result = chosen ?? await services.directions(origin, goal.point);
       if (token != _routes || _disposed) return null;
+      if (reversing) return 'Navigation beim Rückwärtsfahren pausiert.';
+      if (chosen == null &&
+          !demo &&
+          (destination == null || !PlaceLibrary.same(goal, destination!)) &&
+          needsFuelStop(vehicleRangeMeters, result.totalMeters) &&
+          (fromCar || review != null && visible && parked && speedKnown)) {
+        final reviewed = fromCar
+            ? await _projection.lowRange(origin, goal, result, token)
+            : await review!(origin, result);
+        if (token != _routes || _disposed || reviewed == null) return null;
+        if (!readyForRoute || CameraIndex.distance(origin, here!) > 35) {
+          return 'Standort geändert. Route erneut berechnen.';
+        }
+        result = reviewed;
+      }
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.
       progress = null;
       final previous = destination;
       destination = goal;
       route = result;
+      _vehicle.interruption();
+      _vehicle.started(goal);
       reports.start(
         now,
         route: result,
@@ -1485,6 +1586,8 @@ class Drive extends ChangeNotifier {
   }
 
   void stopRoute() {
+    _vehicle.interruption();
+    if (!_disposed && route != null && !demo) _vehicle.arrived();
     if (!_disposed && route != null) {
       if (!(reports.last?.arrived == true &&
           identical(reports.last?.route, route))) {
@@ -1503,6 +1606,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _vehicle.dispose();
     _clearVehicleFeed();
     garage._cancel();
     _wave.reset();

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.net.Uri
@@ -17,9 +18,14 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val chime = GreenTone(app)
     private val routes = RoutesBridge(app, messenger) { phone }
+    private var prompt: CarVoice? = null
+    private val promptTimeout = Runnable { cancelManeuver() }
     var phone: Activity? = null
         set(value) {
-            if (field != null && field !== value) routes.cancel()
+            if (field != null && field !== value) {
+                routes.cancel()
+                cancelManeuver()
+            }
             field = value
             if (awake) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -46,6 +52,14 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "vehicleStatus" -> result.success(vehicle.status())
+                "repeatManeuver" -> {
+                    repeatManeuver(call.arguments as? String)
+                    result.success(null)
+                }
+                "cancelManeuver" -> {
+                    cancelManeuver()
+                    result.success(null)
+                }
                 "greenChime" -> {
                     (call.arguments as? Number)?.toLong()?.let(chime::play)
                     result.success(null)
@@ -130,6 +144,28 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         }
     }
 
+    // This one-shot voice is independent of the Android Auto guidance session.
+    // Flutter cancels it when the maneuver changes or the fix expires.
+    private fun repeatManeuver(text: String?) {
+        val activity = phone ?: return
+        if (!activity.hasWindowFocus() || text.isNullOrBlank() ||
+            text.length > 120 || '·' in text) return
+        val requested = SystemClock.elapsedRealtime()
+        val voice = prompt ?: CarVoice(app).also { prompt = it }
+        main.removeCallbacks(promptTimeout)
+        main.postDelayed(promptTimeout, 8000)
+        voice.repeat(text) {
+            phone === activity && activity.hasWindowFocus() &&
+                SystemClock.elapsedRealtime() - requested < 1500
+        }
+    }
+
+    private fun cancelManeuver() {
+        main.removeCallbacks(promptTimeout)
+        prompt?.close()
+        prompt = null
+    }
+
     // The local provider handles stop synchronously without a database read.
     // Never queue an opt-out behind a lookup or drop it during engine shutdown.
     private fun stopCameras() {
@@ -160,6 +196,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         else null
 
     fun close() {
+        cancelManeuver()
         vehicle.close()
         routes.close()
         chime.close()

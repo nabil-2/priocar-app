@@ -1,8 +1,22 @@
-# Fahrzeuge in PrioCar 2.17.0
+# Fahrzeuge in PrioCar 2.18.0
 
 Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen.
 
 Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+
+## Licht bei Nacht
+
+<img src="screens/vehicle-light-front.jpg" width="31%" alt="Der Golf mit beiden Lichtkegeln auf der Hamburger Straße."> <img src="screens/vehicle-light-turn.jpg" width="31%" alt="Der linke Blinker leuchtet orange."> <img src="screens/vehicle-light-rear.jpg" width="31%" alt="Roter Lichtschein hinter dem Golf beim Bremsen.">
+
+Drei Bilder aus der Nachtfahrt mit [simulierten Fahrzeugdaten](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) in der Hamburger Kartenansicht, Version 2.18.0. Fahrposition und Ampelphase sind simuliert.
+
+Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei aktiver Nahansicht prüft die Standardkarte außerdem die Umrisse naher Gebäude. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen. Bei der Google-Kartenvorschau gibt es keine Fassadenbeleuchtung.
+
+Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Fehlen Messwerte, verwendet die Nachtkarte am Modell simuliertes Abblendlicht. Bremslicht und Blinker reagieren auf empfangene Signale. Der gewählte Navigationspfeil bleibt unverändert.
+
+<img src="screens/vehicle-wall-off.png" width="46%" alt="Der Golf mit ausgeschaltetem Abblendlicht vor einer dunklen Hauswand."> <img src="screens/vehicle-wall-on.png" width="46%" alt="Scheinwerferlicht auf der Straße und an der Gebäudefassade.">
+
+[Vergleich mit demselben Golf](../android/app/src/androidTest/java/de/nabil/priocar/FacadeMapTest.kt) in der Kartenansicht des Android-Emulators, Version 2.18.0. Die simulierte Position liegt vor einer Fassade der Hamburger Karte. Links meldet das Fahrzeug ausgeschaltetes Licht, rechts eingeschaltetes Abblendlicht.
 
 ## VW Golf 6 R
 
@@ -51,9 +65,13 @@ Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Meter
 
 ## Android Auto
 
+<img src="screens/golf-light-drive.png" width="48%" alt="Der Golf mit Abblendlicht auf der nächtlichen Route."> <img src="screens/golf-light.png" width="48%" alt="Der Golf mit zwei Lichtkegeln in der 3D-Nahansicht bei Nacht.">
+
+Die beiden Nachtansichten aus Version 2.18.0 zeigen die Fahrt und die Nahansicht mit simulierter Parkfreigabe. Der Projektionstest verwendet eine simulierte Route und Ampelphase. Ohne Messwerte leuchtet am Modell das simulierte Abblendlicht.
+
 <img src="screens/golf-drive.png" width="32%" alt="Der Golf auf der Route in Hamburg in der normalen Fahransicht."> <img src="screens/golf-red.png" width="32%" alt="Der blaue Golf 6 R beim Halt vor einer roten Ampel."> <img src="screens/golf-auto.png" width="32%" alt="Nahansicht des Golf 6 R bei Nacht mit simulierter Parkfreigabe.">
 
-Die drei Golf-Aufnahmen stammen aus 2.17.0. Die Beispiele mit dem 458 Spider zeigen 2.15.0.
+Die drei älteren Golf-Aufnahmen stammen aus 2.17.0. Die Beispiele mit dem 458 Spider zeigen 2.15.0.
 
 <img src="screens/vehicle-auto-day.png" width="48%" alt="Helle Android-Auto-Karte mit dem roten Ferrari vor einer roten Ampel"> <img src="screens/vehicle-auto.png" width="48%" alt="Nachtkarte mit dem 458 Spider und einer grünen Ampel">
 

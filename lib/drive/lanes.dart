@@ -33,7 +33,10 @@ class Lane {
 class Approach {
   final Lane lane;
   final double meters;
-  const Approach(this.lane, this.meters);
+
+  /// A tie broken with the driver's current intent is for display only.
+  final bool usesIndicator;
+  const Approach(this.lane, this.meters, {this.usesIndicator = false});
 }
 
 class LaneCatalog {
@@ -214,8 +217,15 @@ class LaneCatalog {
   /// Pick the first unambiguous approach ahead. [heading] is degrees
   /// clockwise from true north. A supplied [route] starts at the current
   /// position and contains only future geometry. An unusable route never
-  /// silently falls back to a guess based on heading alone.
-  Approach? match(LatLng here, double heading, {List<LatLng>? route}) {
+  /// silently falls back to a guess based on heading alone. [indicators]
+  /// must be the current reading (1 left, 2 right) or zero when expired.
+  /// The catalogue never retains a hint between fixes.
+  Approach? match(
+    LatLng here,
+    double heading, {
+    List<LatLng>? route,
+    int indicators = 0,
+  }) {
     if (!_valid(here) || !heading.isFinite || heading < 0 || heading > 360) {
       return null;
     }
@@ -236,7 +246,7 @@ class LaneCatalog {
       return null;
     }
 
-    final candidates = <({Approach approach, double error})>[];
+    final candidates = <_Candidate>[];
     for (final lane in lanes) {
       if ((lane.stop.latitude - here.latitude).abs() > 0.003) continue;
       final stop = local(lane.stop);
@@ -276,7 +286,15 @@ class LaneCatalog {
     final near = best.approach.meters + 20;
     for (final next in candidates.skip(1)) {
       if (next.approach.meters > near) break;
-      if (!best.approach.lane._sameSignal(next.approach.lane)) return null;
+      if (!best.approach.lane._sameSignal(next.approach.lane)) {
+        if (route != null || (indicators != 1 && indicators != 2)) return null;
+        return _indicated(
+          candidates.takeWhile((c) => c.approach.meters <= near),
+          indicators,
+          forward,
+          local,
+        );
+      }
       if (next.error < best.error ||
           (next.error == best.error &&
               next.approach.lane.stream < best.approach.lane.stream)) {
@@ -285,10 +303,101 @@ class LaneCatalog {
     }
     return best.approach;
   }
+
+  // Only break a tie at one stop line. A second junction, an offset fork,
+  // or multiple signal groups serving the same turn remain unresolved.
+  static Approach? _indicated(
+    Iterable<_Candidate> nearby,
+    int indicators,
+    _XY forward,
+    _XY Function(LatLng) local,
+  ) {
+    final first = nearby.first.approach.lane;
+    final line = local(first.stop);
+    final axis = line - local(first.approach);
+    final groups = <String>{};
+    _Candidate? selected;
+    double bestLateral = double.infinity, selectedLateral = double.infinity;
+    for (final candidate in nearby) {
+      final lane = candidate.approach.lane;
+      final stop = local(lane.stop);
+      final incoming = stop - local(lane.approach);
+      groups.add(lane.group);
+      if (lane.junction != first.junction ||
+          lane.group.isEmpty ||
+          groups.length > 2 ||
+          candidate.approach.meters > 100 ||
+          line.distanceTo(stop) > 10 ||
+          !_aligned(axis, incoming, .97) ||
+          !_aligned(incoming, forward, .97)) {
+        return null;
+      }
+      final lateral = _cross(stop, incoming).abs() / incoming.magnitude;
+      bestLateral = math.min(bestLateral, lateral);
+      final turn = _movement(
+        incoming,
+        stop,
+        local(lane.departure),
+        local(lane.exit),
+      );
+      if (turn == null) return null;
+      if (turn != indicators) continue;
+      if (selected != null) {
+        if (!selected.approach.lane._sameSignal(lane)) return null;
+        if (candidate.error > selected.error ||
+            (candidate.error == selected.error &&
+                lane.stream >= selected.approach.lane.stream)) {
+          continue;
+        }
+      }
+      selected = candidate;
+      selectedLateral = lateral;
+    }
+    // The chosen ingress must fit the measured position independently.
+    // Do not jump across a whole lane just because a blinker is on.
+    if (selected == null ||
+        selectedLateral > 4 ||
+        selectedLateral > bestLateral + 2.5) {
+      return null;
+    }
+    final approach = selected.approach;
+    return Approach(approach.lane, approach.meters, usesIndicator: true);
+  }
+
+  // Signed angles in local east/north metres. A turn must be apparent
+  // both in the exit's position and in the outgoing direction. Shallow
+  // forks, reversals and contradictory geometry cannot disambiguate a light.
+  static int? _movement(_XY incoming, _XY stop, _XY departure, _XY exit) {
+    final crossing = exit - stop;
+    final leaving = exit - departure;
+    if (incoming.magnitude < 5 ||
+        (departure - stop).magnitude < 5 ||
+        crossing.magnitude < 10 ||
+        leaving.magnitude < 5) {
+      return null;
+    }
+    double angle(_XY v) =>
+        math.atan2(_cross(incoming, v), _dot(incoming, v)) * 180 / math.pi;
+    final net = angle(crossing);
+    final end = angle(leaving);
+    final start = angle(departure - stop);
+    if (net.abs() <= 20 && end.abs() <= 20 && start.abs() <= 20) return 0;
+    if (net.abs() < 25 ||
+        net.abs() > 125 ||
+        end.abs() < 45 ||
+        end.abs() > 135 ||
+        net.sign != end.sign ||
+        start * net.sign < -10 ||
+        start.abs() > 120) {
+      return null;
+    }
+    return net > 0 ? 1 : 2;
+  }
 }
 
 typedef RouteLight = ({double meters, Lane? lane});
 
+typedef _Candidate = ({Approach approach, double error});
 typedef _XY = math.Point<double>;
 
 bool _valid(LatLng p) => p.longitude.abs() <= 180 && p.latitude.abs() <= 90;

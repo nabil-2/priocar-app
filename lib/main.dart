@@ -13,7 +13,9 @@ import 'drive/maneuver.dart';
 import 'drive/map.dart';
 import 'drive/places.dart';
 import 'drive/route.dart';
+import 'drive/route_fuel_stop.dart';
 import 'drive/sheets.dart';
+import 'drive/vehicle_notices.dart';
 import 'maps_share/maps_share.dart';
 
 // Both Android Auto and the handset can be the first client. Only attach
@@ -411,7 +413,27 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       // Only a deliberate tap on "Standardroute berechnen" shares this
       // destination with the independent routing service.
     }
-    final problem = selected == null || selected.used
+    final problem = d.vehicleRangeMeters != null && !d.demo
+        ? await d.reviewRange(
+            goal,
+            countStart: selected != null && !selected.used,
+            review: (origin, route) async {
+              if (!mounted ||
+                  _selected != selected ||
+                  ModalRoute.isCurrentOf(context) != true) {
+                return null;
+              }
+              return showFuelStops(
+                context,
+                d,
+                origin,
+                goal,
+                route: route,
+                warn: true,
+              );
+            },
+          )
+        : selected == null || selected.used
         ? await d.continueRoute(goal)
         : await d.navigate(goal);
     if (!mounted) return;
@@ -462,8 +484,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final canDrive = d.located;
     final approach = d.approach;
     final showWarnings = canDrive && d.warnings && d.warning != null;
+    final resume = selection == null && d.parked && !d.reversing && d.visible
+        ? d.resumeGoal
+        : null;
     final quiet =
-        selection == null && canDrive && approach == null && !showWarnings;
+        resume == null &&
+        d.openDoors == 0 &&
+        selection == null &&
+        canDrive &&
+        approach == null &&
+        !showWarnings;
     if (quiet && !d.working) {
       return d.demo && !demoOnMap
           ? SimulationBar(onGps: gps)
@@ -488,6 +518,24 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (d.openDoors != 0) DoorNotice(d.openDoors),
+                if (resume != null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.route_rounded, color: context.accent),
+                    title: Text(
+                      d.places.displayName(resume),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: const Text('Route fortsetzen'),
+                    onTap: () => choose(resume),
+                    trailing: IconButton(
+                      tooltip: 'Route verwerfen',
+                      icon: const Icon(Icons.close),
+                      onPressed: d.dismissResume,
+                    ),
+                  ),
                 if (showWarnings) CameraNotice(d),
                 if (selection != null)
                   DestinationPanel(
@@ -572,9 +620,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ),
               header: goal != null
                   ? ManeuverBanner(
-                      path: d.located ? d.progress : null,
+                      path:
+                          d.located &&
+                              !d.reversing &&
+                              d.estimatedPosition == null
+                          ? d.progress
+                          : null,
                       destination: d.places.displayName(goal),
-                      location: d.location,
+                      location: d.reversing
+                          ? 'Rückwärtsgang'
+                          : d.estimatedPosition != null
+                          ? 'Position geschätzt'
+                          : d.location,
                     )
                   : floating
                   ? const SizedBox.shrink()

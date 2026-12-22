@@ -21,11 +21,11 @@ Beide Programme nehmen auch eine einzelne Modell-ID an. Ohne `THUMB` erzeugt das
 
 ## Leuchten prüfen
 
-`node tools/garage/check-lights.cjs` rendert alle zehn Modelle mit und ohne Blinklicht, Bremslicht und Abblendlicht. Der Test prüft die jeweilige Fahrzeugseite und die Rückkehr zur ursprünglichen Darstellung. Die [Quelle der Lampensignale](../../docs/vehicle-inputs.md) wird unabhängig davon getestet.
+`node tools/garage/check-lights.cjs` rendert alle zehn Modelle mit und ohne Blinklicht, Bremslicht und Abblendlicht. Der Test prüft die jeweilige Fahrzeugseite und die Rückkehr zur ursprünglichen Darstellung. Zusätzlich prüft er das automatische Nachtlicht, gemeldetes Ausschalten, den Lichtschein auf der Fahrbahn, Übergänge und transparente Ränder. Die Instrumentierung `FacadeGlowTest` prüft die Wandgeometrie. `FacadeMapTest` verwendet mit `-e facadeMap true` geladene Hamburger Gebäude im Emulator. Die [Quelle der Lampensignale](../../docs/vehicle-inputs.md) wird unabhängig davon getestet.
 
 ## Aufnahmen für die Website
 
-[AvatarFilmTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) beschreibt die Befehle für die drei Filme der Standardkarte. `-e film golf` wählt den VW Golf 6 R, `-e film day` den 458 Spider und `-e film night` den 911 GT3 RS. Der Test läuft nur auf ausdrücklichen Aufruf. Er setzt auf einem virtuellen Display die Animationszeit in Schritten von 1/60 Sekunde und speichert 960 Bilder. Das ergibt 16 Sekunden mit 60 Bildern pro Sekunde. Die Abspielgeschwindigkeit sagt nichts über die Bildrate des jeweiligen Geräts aus. Anfahrt, Bremsen, Stillstand, Ampelwechsel und Anfahren sind simuliert. Die Karte verwendet reale Hamburger Kartendaten. Bei einer Veröffentlichung müssen diese Angaben und die Kartenquellen sichtbar bleiben.
+[AvatarFilmTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) beschreibt die Befehle für die vier Filme der Standardkarte. `-e film lamps` zeigt den Golf mit simulierten Lichtsignalen bei Nacht, `-e film golf` wählt den VW Golf 6 R bei Tag, `-e film day` den 458 Spider und `-e film night` den 911 GT3 RS. Der Test läuft nur auf ausdrücklichen Aufruf. Er setzt auf einem virtuellen Display die Animationszeit in Schritten von 1/60 Sekunde und speichert 960 Bilder. Das ergibt 16 Sekunden mit 60 Bildern pro Sekunde. Die Abspielgeschwindigkeit sagt nichts über die Bildrate des jeweiligen Geräts aus. Anfahrt, Bremsen, Stillstand, Ampelwechsel und Anfahren sind simuliert. Die Karte verwendet reale Hamburger Kartendaten. Bei einer Veröffentlichung müssen diese Angaben und die Kartenquellen sichtbar bleiben.
 
 ## Referenzen für die Modellierung
 

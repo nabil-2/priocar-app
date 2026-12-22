@@ -285,6 +285,43 @@ class _SearchState extends State<SearchPage> {
                   ),
                 ),
               if (field.hasFocus || query.isNotEmpty) _disclosure(),
+              if (!assigning && query.isEmpty && !widget.drive.demo) ...[
+                if (widget.drive.resumeGoal case final goal?)
+                  ListTile(
+                    leading: Icon(Icons.route_outlined, color: context.accent),
+                    title: Text(
+                      widget.drive.places.displayName(goal),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: const Text('Route fortsetzen'),
+                    onTap: () => choose(goal),
+                    trailing: IconButton(
+                      tooltip: 'Route verwerfen',
+                      icon: const Icon(Icons.close),
+                      onPressed: widget.drive.dismissResume,
+                    ),
+                  ),
+                if (widget.drive.places.lastParking case final park?)
+                  ListTile(
+                    leading: Icon(
+                      Icons.local_parking_rounded,
+                      color: context.accent,
+                    ),
+                    title: Text(park.name),
+                    subtitle: Text(
+                      park.offlineDetail(
+                        widget.drive.located ? widget.drive.here : null,
+                      ),
+                    ),
+                    onTap: () => choose(park),
+                    trailing: IconButton(
+                      tooltip: 'Parkplatz löschen',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => widget.drive.places.parkAt(null),
+                    ),
+                  ),
+              ],
               ..._placeSuggestions(
                 context,
                 widget.drive,

@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2170)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2180)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,13 +8,17 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Automatische Fahrzeugdaten ab 2.16.0
+## Automatische Fahrzeugdaten in 2.18.0
 
 PrioCar erkennt verfügbare Datenquellen auf dem Handy, direkt auf dem Android-Radio und in Android Auto. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** zeigt die App die aktuelle Tempoquelle und verfügbare Zusatzsignale. Wenn das Fahrzeugtempo ausbleibt, übernimmt die Ortung.
+
+Auf einer Standardroute prüft PrioCar die gemeldete Restreichweite vor der Abfahrt. Bei knapper Reserve kannst du direkt starten oder eine Tankstelle oder einen Ladepunkt als Stopp wählen. Die [Liste der zehn Fahrzeugfunktionen](docs/vehicle-ideas.md) zeigt die nötigen Datenquellen. Die [Übersicht](docs/vehicle-inputs.md) erklärt die automatische Zuordnung von Ampeln, die kurzzeitig geschätzte Position bei GPS-Ausfall und die Bedienung am Radio.
 
 Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.
 
 ## Fahrzeuge in 3D
+
+Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Rundblick können nahe Hauswände den Lichtschein auffangen. Mit passenden Messwerten wechseln Blinker und Bremslicht am Modell mit dem Fahrzeug. Ohne Lichtsignal verwendet die Nachtansicht eine simulierte Beleuchtung.
 
 Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als blauen Dreitürer mit silbernen Talladega-Felgen und mittigem Doppelendrohr.
 
@@ -131,6 +135,8 @@ PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Ger�
 * **Fahrtrückblick** hält die aktuelle und letzte Auswertung im Arbeitsspeicher. Auf Wunsch speichert PrioCar Zusammenfassungen von Standardfahrten bis zu 180 Tage und Lerndaten zu einzelnen Zufahrten bis zu 90 Tage. Beides kann Rückschlüsse auf deine Wege erlauben. [Inhalt, Aufbewahrung und Löschen](docs/reports.md#zeitvergleiche-und-datenschutz)
 * **Google-Fahrzeit mit Verkehr** sendet nach Bestätigung einmalig Start und Ziel an Google. Für diese optionale [Abfrage](docs/reports.md#google-fahrzeit-mit-verkehr) brauchst du einen eigenen Routes-API-Schlüssel. Es können [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) entstehen. Die manuelle Zeitangabe funktioniert ohne Schlüssel.
 * **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen, eine Einfahrt, die Zuordnung zu Zuhause oder Arbeit und die Auswahl für den Kurzbefehl. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
+* **Fahrt fortsetzen und Parkplatz** verwenden denselben Schalter wie der Zielverlauf. Ein unterbrochenes Ziel steht bis zu 24 Stunden zur Auswahl. Beim Trennen einer erkannten Fahrzeugverbindung nach einem gemessenen Halt kann PrioCar einen einzelnen Parkplatz für bis zu 48 Stunden vormerken. Beim Ausschalten oder Löschen des Verlaufs entfernt die App beide Einträge.
+* **Tank- und Ladestopp** verwendet die vom Auto gemeldete Reichweite. Erst auf Wunsch erhält Photon einen gerundeten Streckenpunkt zur Stationssuche. Die Prüfung eines Stopps sendet Start, Station und Ziel an OSRM.
 * **Zielverlauf** ist standardmäßig aktiv. Er merkt sich bis zu 100 unterschiedliche Ziele mit Name, Koordinaten, Anzahl, letztem Startzeitpunkt und einem Wert für die Sortierung. Bei neuen Zielen fällt der jeweils älteste Verlaufseintrag heraus. Favoriten bleiben gespeichert. Gezählt werden erfolgreiche Routenstarts und die erfolgreiche Übergabe an die externe Maps-App. Das bestätigt keine Ankunft. Die Vorschau, eine abgebrochene Anfrage, eine Neuberechnung und das Hamburg-Beispiel zählen nicht. Ab zwei Starts kann ein Ort unter **Häufig** erscheinen. Das Gewicht eines Starts halbiert sich alle 30 Tage. Unter **Ziel suchen → Alle Orte & Verlauf → Verlauf** kannst du den Verlauf pausieren oder löschen.
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)

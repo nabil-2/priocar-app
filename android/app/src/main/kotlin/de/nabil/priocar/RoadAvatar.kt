@@ -111,7 +111,7 @@ internal class RoadAvatar(
         frame.camera?.let { road = it }
         driver = frame.pins.firstOrNull { it.id == "car" }
         id = frame.avatar.takeIf { it in AvatarMesh.models } ?: "arrow"
-        vehicleLights = if (selected && frame.vehicleLights in 0..15) frame.vehicleLights else 0
+        vehicleLights = if (selected && frame.vehicleLights in 0..31) frame.vehicleLights else 0
         if (!selected) hideModel()
         top = frame.focusTop * dp
         bottom = frame.focusBottom * dp

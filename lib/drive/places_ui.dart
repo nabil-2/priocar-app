@@ -673,7 +673,7 @@ class _PlacesPageState extends State<_PlacesPage> {
       context,
       entry == null ? 'Verlauf löschen?' : 'Aus Verlauf löschen?',
       entry == null
-          ? 'Alle bisherigen Ziele und ihre Häufigkeit werden gelöscht. Gespeicherte Orte bleiben erhalten.'
+          ? 'Zielverlauf, letzte offene Route und Parkplatz werden gelöscht. Gespeicherte Orte bleiben erhalten.'
           : '„${entry.place.name}“ aus dem Verlauf löschen? Gespeicherte Orte bleiben erhalten.',
       'Löschen',
     );
@@ -752,8 +752,8 @@ class _PlacesPageState extends State<_PlacesPage> {
                           title: const Text('Zielverlauf'),
                           subtitle: Text(
                             library.historyEnabled
-                                ? 'Ziele auf diesem Gerät merken.'
-                                : 'Pausiert. Bisherige Ziele bleiben erhalten.',
+                                ? 'Ziele, letzte offene Route (24 Std.) und Parkplatz (48 Std.) lokal merken.'
+                                : 'Pausiert. Offene Route und Parkplatz gelöscht. Bisherige Ziele bleiben erhalten.',
                           ),
                           value: library.historyEnabled,
                           onChanged: busy

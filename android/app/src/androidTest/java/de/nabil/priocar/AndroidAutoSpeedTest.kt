@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import androidx.car.app.hardware.common.CarValue
 import androidx.car.app.hardware.common.OnCarDataAvailableListener
 import androidx.car.app.hardware.info.Speed
+import androidx.car.app.hardware.info.EnergyLevel
+import androidx.car.app.hardware.info.EnergyProfile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -17,6 +19,13 @@ class AndroidAutoSpeedTest {
         override var supported = true
         override var located = true
         override var allowed = true
+        override var energyAllowed = true
+        var energy: OnCarDataAvailableListener<EnergyLevel>? = null
+        override fun addEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) { energy = listener }
+        override fun removeEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) {
+            assertSame(energy, listener)
+            energy = null
+        }
         var requests = 0
         var adds = 0
         var removes = 0
@@ -25,7 +34,9 @@ class AndroidAutoSpeedTest {
         var callback: OnCarDataAvailableListener<Speed>? = null
         var now = 10000L
         val samples = mutableListOf<Pair<Double?, Long>>()
-        val speed = AndroidAutoSpeed(this, { value, at -> samples.add(value to at) }, { now })
+        val ranges = mutableListOf<Pair<Double?, Long>>()
+        val speed = AndroidAutoSpeed(this, { value, at -> samples.add(value to at) }, { now },
+            { value, at -> ranges.add(value to at) }, {})
 
         override fun requestOnce(done: () -> Unit) {
             requests++
@@ -181,5 +192,32 @@ class AndroidAutoSpeedTest {
             assertNull(callback)
             assertNull(samples.last().first)
         }
+    }
+
+    @Test fun projectedRangeIsIndependentOfSpeedAndFuelPercent() {
+        with(Fake()) {
+            allowed = false
+            speed.sync(true)
+            val old = energy!!
+            val level = EnergyLevel.Builder().setRangeRemainingMeters(
+                CarValue(32100f, 9100, CarValue.STATUS_SUCCESS)).build()
+            old.onCarDataAvailable(level)
+            assertEquals(32100.0 to 9100L, ranges.last())
+            old.onCarDataAvailable(EnergyLevel.Builder().setFuelPercent(
+                CarValue(63f, 9200, CarValue.STATUS_SUCCESS)).build())
+            assertNull(ranges.last().first)
+            energyAllowed = false
+            speed.sync(false)
+            assertNull(energy)
+            old.onCarDataAvailable(level)
+            assertNull(ranges.last().first)
+            speed.close()
+        }
+        val electric = EnergyProfile.FUEL_TYPE_ELECTRIC
+        val petrol = EnergyProfile.FUEL_TYPE_UNLEADED
+        assertEquals(true, AndroidAutoSpeed.electric(listOf(electric)))
+        assertEquals(false, AndroidAutoSpeed.electric(listOf(petrol)))
+        assertNull(AndroidAutoSpeed.electric(listOf(petrol, electric)))
+        assertNull(AndroidAutoSpeed.electric(listOf(EnergyProfile.FUEL_TYPE_UNKNOWN)))
     }
 }

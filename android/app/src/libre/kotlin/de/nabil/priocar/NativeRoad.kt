@@ -73,6 +73,7 @@ class NativeRoad(
     private val light = RoadLight(context, icons)
     private var map: MapLibreMap? = null
     private var style: Style? = null
+    private var headlights: FacadeGlow? = null
     private var destroyed = false
     private var placed = false
     private var camera: RoadCamera? = initialCamera
@@ -156,6 +157,7 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        headlights = null
         style = null
         val json = if (night) nightStyle(daylight) else daylight
         road.setStyle(Style.Builder().fromJson(json)) { loaded ->
@@ -172,6 +174,7 @@ class NativeRoad(
                 iconIgnorePlacement(true), symbolSortKey(get("priority")),
                 iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
             style = loaded
+            if (night) headlights = FacadeGlow(loaded)
             latest?.let { paint(loaded, it) }
             placeOverlays()
         }
@@ -304,8 +307,10 @@ class NativeRoad(
         }
         if (avatar.light(lamp, lampPoint)) light.view.visibility = View.INVISIBLE
         else lampPoint?.let(light::place)
-        val pin = driver ?: return
+        val pin = driver
         val current = road.cameraPosition
+        headlights?.update(latest, pin, avatar.active && avatar.hasPixels && current.zoom >= 18)
+        if (pin == null) return
         val point = if (!avatar.active && camera?.target == pin.point) current.target else null
         val pixel = road.projection.toScreenLocation(point ?: LatLng(pin.point.lat,pin.point.lon))
         avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0)
@@ -328,6 +333,7 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        headlights = null
         avatar.dispose()
         map = null
         style = null

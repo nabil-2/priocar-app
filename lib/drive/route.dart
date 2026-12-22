@@ -240,10 +240,40 @@ class RouteService {
         'lon': near.longitude.toStringAsFixed(1),
       },
     });
+    return _cachedPlaces(uri, budget);
+  }
+
+  /// A single coarse focus for an explicit station search. Never query
+  /// Photon's public instance automatically or send it the route polyline.
+  Future<List<Place>> stations(LatLng near, {required bool electric}) async {
+    if (!_valid(near)) throw const RouteException('Ungültiger Suchbereich.');
+    final amenity = electric ? 'charging_station' : 'fuel';
+    String coarse(double coordinate) =>
+        ((coordinate * 50).round() / 50).toStringAsFixed(2);
+    final uri = Uri.https('photon.komoot.io', '/reverse', {
+      'lat': coarse(near.latitude),
+      'lon': coarse(near.longitude),
+      'include': 'osm.amenity.$amenity',
+      'lang': 'de',
+      'radius': '12',
+      'limit': '40',
+    });
+    return _resolve(
+      (budget) => _cachedPlaces(uri, budget, amenity: amenity),
+      (_) async =>
+          throw const RouteException('Stationssuche benötigt Internet.'),
+    );
+  }
+
+  Future<List<Place>> _cachedPlaces(
+    Uri uri,
+    Stopwatch? budget, {
+    String? amenity,
+  }) async {
     final cached = _searches[uri];
     if (cached != null) return cached;
     if (_searches.length >= 32) _searches.remove(_searches.keys.first);
-    final pending = _places(uri, budget);
+    final pending = _places(uri, budget, amenity: amenity);
     _searches[uri] = pending;
     try {
       return await pending;
@@ -253,7 +283,11 @@ class RouteService {
     }
   }
 
-  Future<List<Place>> _places(Uri uri, Stopwatch? budget) async {
+  Future<List<Place>> _places(
+    Uri uri,
+    Stopwatch? budget, {
+    String? amenity,
+  }) async {
     final features = (await _get(uri, _geocoding, budget))['features'];
     if (features is! List) {
       throw const RouteException('Ungültige Suchergebnisse.');
@@ -264,12 +298,25 @@ class RouteService {
         'geometry': {'coordinates': final coords},
         'properties': Map props,
       }) {
+        if (amenity != null) {
+          final extra = props['extra'];
+          if (props['osm_key'] != 'amenity' ||
+              props['osm_value'] != amenity ||
+              feature['geometry']['type'] != 'Point' ||
+              (extra is Map &&
+                  (extra['access'] == 'private' ||
+                      extra['access'] == 'no' ||
+                      extra['motor_vehicle'] == 'no'))) {
+            continue;
+          }
+        }
         final p = _point(coords);
         if (p == null || results.containsKey(p)) continue;
         final street = _text(props['street']);
         final number = _text(props['housenumber']);
         final city = _text(props['city']);
         final name = _text(props['name']);
+        if (amenity != null && name.isEmpty && street.isEmpty) continue;
         final parts = <String>{
           if (name.isNotEmpty && name != street && name != city) name,
           if (street.isNotEmpty) '$street $number'.trim(),
@@ -290,6 +337,85 @@ class RouteService {
 
   Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
       (await _directions(here, destination)).single;
+
+  /// OSRM must route both legs in one request. Never draw a straight link
+  /// between independently snapped roads, or treat a waypoint as the goal.
+  Future<({DriveRoute route, double toStop})> viaStation(
+    LatLng here,
+    Place station,
+    LatLng destination, {
+    required bool electric,
+  }) async {
+    final points = [here, station.point, destination];
+    if (!points.every(_valid)) throw const RouteException('Ungültiger Stopp.');
+    final uri = _roadUri(points);
+    final data = await _resolve(
+      (budget) => _get(uri, _routing, budget),
+      (_) async =>
+          throw const RouteException('Eine Route mit Stopp benötigt Internet.'),
+    );
+    const invalid = RouteException(
+      'Keine durchgehende Route über diese Station.',
+    );
+    const distance = DistanceHaversine(roundResult: false);
+    if (data case {
+      'routes': [
+        {
+          'legs': [
+            {
+              'distance': num first,
+              'steps': [
+                ...,
+                {'maneuver': {'type': 'arrive', 'location': final arrival}},
+              ],
+            },
+            {
+              'steps': [
+                {'maneuver': {'type': 'depart', 'location': final departure}},
+                ...,
+              ],
+            },
+          ],
+        },
+        ...,
+      ],
+    }) {
+      final stop = _point(arrival);
+      if (stop == null ||
+          stop != _point(departure) ||
+          distance(stop, station.point) > 100 ||
+          !first.isFinite ||
+          first <= 0) {
+        throw invalid;
+      }
+      final route = DriveRoute.fromOsrm(data);
+      final steps = route._steps;
+      final split = steps.indexWhere((s) => s.at > 0 && s.type == 'depart');
+      if (split < 0 ||
+          distance(route.points.first, here) > 120 ||
+          distance(route.points.last, destination) > 150) {
+        throw invalid;
+      }
+      final step = steps[split];
+      if (step.at >= route.totalMeters ||
+          (step.at - first).abs() > math.max(25, first * .05) ||
+          route.points[route._offsets.indexOf(step.at)] != stop) {
+        throw invalid;
+      }
+      final kind = electric ? 'Ladestopp' : 'Tankstopp';
+      steps[split] = (
+        at: step.at,
+        street: step.street,
+        instruction: '$kind · ${station.name.split(',').first}',
+        type: 'notification',
+        modifier: '',
+      );
+      route._station = station;
+      route._stationMeters = step.at;
+      return (route: route, toStop: math.max(step.at, first.toDouble()));
+    }
+    throw invalid;
+  }
 
   Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) =>
       _directions(here, destination, alternatives: true);
@@ -316,6 +442,21 @@ class RouteService {
     throw const RouteException('Keine Autoroute gefunden.');
   }
 
+  Uri _roadUri(List<LatLng> points, {bool alternatives = false}) {
+    String coord(LatLng p) =>
+        '${p.longitude.toStringAsFixed(6)},${p.latitude.toStringAsFixed(6)}';
+    return Uri.https(
+      'routing.openstreetmap.de',
+      '/routed-car/route/v1/driving/${points.map(coord).join(';')}',
+      {
+        'steps': 'true',
+        'geometries': 'geojson',
+        'overview': 'full',
+        if (alternatives) 'alternatives': 'true',
+      },
+    );
+  }
+
   Future<List<DriveRoute>> _directions(
     LatLng here,
     LatLng destination, {
@@ -325,18 +466,7 @@ class RouteService {
     if (!_valid(here) || !_valid(destination)) {
       throw const RouteException('Ungültiger Start- oder Zielpunkt.');
     }
-    String coord(LatLng p) =>
-        '${p.longitude.toStringAsFixed(6)},${p.latitude.toStringAsFixed(6)}';
-    final uri = Uri.https(
-      'routing.openstreetmap.de',
-      '/routed-car/route/v1/driving/${coord(here)};${coord(destination)}',
-      {
-        'steps': 'true',
-        'geometries': 'geojson',
-        'overview': 'full',
-        if (alternatives) 'alternatives': 'true',
-      },
-    );
+    final uri = _roadUri([here, destination], alternatives: alternatives);
     List<DriveRoute> decode(Map<String, dynamic> data, {required bool local}) {
       final result = {...data, 'offline': local};
       return alternatives ? _choices(result) : [DriveRoute.fromOsrm(result)];
@@ -444,6 +574,10 @@ class DriveRoute {
   final List<_Step> _steps;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
+  Place? _station;
+  double? _stationMeters;
+  Place? get station => _station;
+  double? get stationMeters => _stationMeters;
 
   /// Elapsed time at a road offset, independent of the mutable GPS cursor.
   /// A step's duration belongs to the stretch *after* its maneuver.

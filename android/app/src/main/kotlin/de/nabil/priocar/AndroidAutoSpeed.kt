@@ -11,6 +11,8 @@ import androidx.car.app.hardware.common.CarValue
 import androidx.car.app.hardware.common.OnCarDataAvailableListener
 import androidx.car.app.hardware.info.CarInfo
 import androidx.car.app.hardware.info.Speed
+import androidx.car.app.hardware.info.EnergyLevel
+import androidx.car.app.hardware.info.EnergyProfile
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
@@ -19,12 +21,18 @@ import kotlin.math.abs
 internal class AndroidAutoSpeed(
     private val host: Host,
     private val output: (Double?, Long) -> Unit,
-    private val clock: () -> Long
+    private val clock: () -> Long,
+    private val rangeOutput: (Double?, Long) -> Unit = { metres, at -> VehicleInputs.autoRange(metres, at) },
+    private val electricOutput: (Boolean?) -> Unit = { VehicleInputs.autoElectric(it) }
 ) {
     constructor(car: CarContext) : this(ProjectedHost(car),
         { value, at -> VehicleInputs.autoSpeed(value, at) }, SystemClock::elapsedRealtime)
 
     internal interface Host {
+        val energyAllowed: Boolean get() = false
+        fun addEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) {}
+        fun profile(listener: OnCarDataAvailableListener<EnergyProfile>) {}
+        fun removeEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) {}
         val supported: Boolean
         val located: Boolean
         val allowed: Boolean
@@ -47,21 +55,40 @@ internal class AndroidAutoSpeed(
             PackageManager.PERMISSION_GRANTED
         override val allowed get() = car.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
+        override val energyAllowed get() = car.checkSelfPermission(ENERGY) == PackageManager.PERMISSION_GRANTED
+
         @Suppress("DEPRECATION")
         override fun requestOnce(done: () -> Unit) {
-            // Some phones have no provider for this permission. A signature
-            // permission cannot be granted by the user either.
-            val declaration = try {
-                car.packageManager.getPermissionInfo(PERMISSION, 0)
-            } catch (_: PackageManager.NameNotFoundException) { return }
-            if (declaration.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE !=
-                PermissionInfo.PROTECTION_DANGEROUS) return
             val prefs = car.getSharedPreferences("projected-speed", Context.MODE_PRIVATE)
-            if (prefs.getBoolean("asked", false)) return
-            // Persist first. The host may suppress the request when unsafe
-            // or destroy this session without delivering a result.
-            prefs.edit().putBoolean("asked", true).apply()
-            car.requestPermissions(listOf(PERMISSION)) { _, _ -> done() }
+            val edit = prefs.edit()
+            val missing = mutableListOf<String>()
+            for ((permission, key) in listOf(PERMISSION to "asked", ENERGY to "asked-range")) {
+                if (prefs.getBoolean(key, false) ||
+                    car.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) continue
+                val declaration = try {
+                    car.packageManager.getPermissionInfo(permission, 0)
+                } catch (_: PackageManager.NameNotFoundException) { continue }
+                if (declaration.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE !=
+                    PermissionInfo.PROTECTION_DANGEROUS) continue
+                missing.add(permission)
+                edit.putBoolean(key, true)
+            }
+            if (missing.isEmpty()) return
+            // The host may suppress unsafe requests or close without replying.
+            edit.apply()
+            car.requestPermissions(missing) { _, _ -> done() }
+        }
+
+        override fun addEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) {
+            checkNotNull(info).addEnergyLevelListener(ContextCompat.getMainExecutor(car), listener)
+        }
+
+        override fun profile(listener: OnCarDataAvailableListener<EnergyProfile>) {
+            checkNotNull(info).fetchEnergyProfile(ContextCompat.getMainExecutor(car), listener)
+        }
+
+        override fun removeEnergy(listener: OnCarDataAvailableListener<EnergyLevel>) {
+            info?.removeEnergyLevelListener(listener)
         }
 
         override fun add(listener: OnCarDataAvailableListener<Speed>) {
@@ -74,6 +101,8 @@ internal class AndroidAutoSpeed(
     }
 
     private var listener: OnCarDataAvailableListener<Speed>? = null
+    private var energy: OnCarDataAvailableListener<EnergyLevel>? = null
+    private var energyFailed = false
     private var asked = false
     private var failed = false
     private var closed = false
@@ -84,19 +113,24 @@ internal class AndroidAutoSpeed(
     fun sync(mayAsk: Boolean) {
         if (closed || !host.supported) return
         val located = host.located
-        if (!located || !host.allowed) {
-            detach()
-            failed = false
-            if (located && mayAsk && !asked) {
-                asked = true
+        if (located && mayAsk && !asked) {
+            asked = true
+            if (!host.allowed || !host.energyAllowed) {
                 try { host.requestOnce { sync(false) } } catch (_: RuntimeException) {
                     // A host can reject permission requests. Leave GPS active.
                 }
             }
+        }
+        if (located && host.energyAllowed) attachEnergy() else {
+            energyFailed = false
+            detachEnergy()
+        }
+        if (!located || !host.allowed) {
+            detach()
+            failed = false
             return
         }
         if (listener != null || failed) return
-        asked = true
         val current = object : OnCarDataAvailableListener<Speed> {
             override fun onCarDataAvailable(data: Speed) {
                 if (closed || listener !== this) return
@@ -116,6 +150,48 @@ internal class AndroidAutoSpeed(
             failed = true
             detach()
         }
+    }
+
+    private fun attachEnergy() {
+        if (energy != null || energyFailed) return
+        val current = object : OnCarDataAvailableListener<EnergyLevel> {
+            override fun onCarDataAvailable(data: EnergyLevel) {
+                if (closed || energy !== this) return
+                if (!host.located || !host.energyAllowed) {
+                    detachEnergy()
+                    return
+                }
+                val raw = data.rangeRemainingMeters
+                val metres = raw.value?.toDouble()?.takeIf { raw.status == CarValue.STATUS_SUCCESS }
+                rangeOutput(metres, raw.timestampMillis)
+            }
+        }
+        energy = current
+        try {
+            host.addEnergy(current)
+        } catch (_: RuntimeException) {
+            energyFailed = true
+            detachEnergy()
+            return
+        }
+        try {
+            host.profile { data ->
+                if (!closed && energy === current && host.located && host.energyAllowed) {
+                    val raw = data.fuelTypes
+                    electricOutput(electric(raw.value?.takeIf { raw.status == CarValue.STATUS_SUCCESS }))
+                }
+            }
+        } catch (_: RuntimeException) {
+            // The profile is optional even when the range is available.
+        }
+    }
+
+    private fun detachEnergy() {
+        val current = energy ?: return
+        energy = null
+        runCatching { host.removeEnergy(current) }
+        rangeOutput(null, 0)
+        electricOutput(null)
     }
 
     private fun accept(raw: CarValue<Float>) {
@@ -151,10 +227,23 @@ internal class AndroidAutoSpeed(
     fun close() {
         if (closed) return
         closed = true
+        detachEnergy()
         detach()
     }
 
     companion object {
+        const val ENERGY = "com.google.android.gms.permission.CAR_FUEL"
+        fun electric(types: List<Int>?): Boolean? {
+            if (types.isNullOrEmpty()) return null
+            return when {
+                types.all { it == EnergyProfile.FUEL_TYPE_ELECTRIC } -> true
+                types.all { it in setOf(EnergyProfile.FUEL_TYPE_UNLEADED, EnergyProfile.FUEL_TYPE_LEADED,
+                    EnergyProfile.FUEL_TYPE_DIESEL_1, EnergyProfile.FUEL_TYPE_DIESEL_2,
+                    EnergyProfile.FUEL_TYPE_BIODIESEL, EnergyProfile.FUEL_TYPE_E85) } -> false
+                else -> null
+            }
+        }
+
         const val PERMISSION = "com.google.android.gms.permission.CAR_SPEED"
     }
 }

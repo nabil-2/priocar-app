@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * No recording, no raw frames over Flutter channels and no network forwarding. */
 internal class CanAccess(
     private val app: Context,
+    private val linked: (Boolean?) -> Unit,
     private val changed: (String?, PqSignals.Sample?) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -27,6 +28,11 @@ internal class CanAccess(
     private val workers = Executors.newFixedThreadPool(3) { Thread(it, "PrioCarCan") }
     private val readers = mutableMapOf<String, AtomicBoolean>()
     private val latest = linkedMapOf<String, PqSignals.Sample>()
+    // A verified, still-open port survives gaps in individual messages.
+    private val verified = mutableSetOf<String>()
+    private fun lost(name: String, disconnected: Boolean = true) {
+        if (verified.remove(name) && verified.isEmpty()) linked(if (disconnected) false else null)
+    }
     private var running = false
     private var prompting = false
     private var registered = false
@@ -67,6 +73,11 @@ internal class CanAccess(
             latest.clear()
             adapter = null
             select()
+            if (verified.isNotEmpty()) {
+                verified.clear()
+                // An app pause or permission loss is not a parking event.
+                linked(null)
+            }
             return
         }
         val filter = IntentFilter(action).apply {
@@ -99,13 +110,16 @@ internal class CanAccess(
         val manager = usb ?: return
         // Never trust a broadcast's extras. Select only a unique supported device
         // returned by UsbManager, and recheck the system grant on every use.
-        val current = runCatching { manager.deviceList.values.singleOrNull(UsbCan::accepts) }.getOrNull()
+        val devices = runCatching { manager.deviceList.values.toList() }.getOrNull() ?: return
+        val current = devices.singleOrNull(UsbCan::accepts)
         if (current?.deviceId != adapter?.deviceId) {
+            val disconnected = devices.none { it.deviceId == adapter?.deviceId }
             readers.remove("USB")?.set(false)
             latest.remove("USB")
             adapter = current
             if (current == null) asked = null
             select()
+            lost("USB", disconnected)
         }
         current ?: return
         if (runCatching { manager.hasPermission(current) }.getOrDefault(false)) {
@@ -134,14 +148,21 @@ internal class CanAccess(
                 decoder.accept(id, bytes, now)
                 val value = decoder.sample(now)
                 val previous = emitted
-                // Coalesce speed at 5 Hz. Propagate light/gear edges and failures immediately.
+                // Coalesce speed at 5 Hz, or 10 Hz with a valid yaw rate.
+                // Propagate edges, faults and disconnects immediately.
                 if (value != previous && (value == null || previous == null ||
                         value.time - previous.time >= 200 || previous.lamps != value.lamps ||
-                        previous.reverse != value.reverse)) {
+                        previous.reverse != value.reverse || previous.doors != value.doors ||
+                        previous.indicators != value.indicators || (previous.yaw == null) != (value.yaw == null) ||
+                        (value.yaw != null && value.yawTime - previous.yawTime >= 100))) {
                     emitted = value
                     main.post {
                         if (live.get()) {
-                            if (value == null) latest.remove(name) else latest[name] = value
+                            if (value == null) latest.remove(name) else {
+                                latest[name] = value
+                                if (value.current(SystemClock.elapsedRealtime()) && verified.add(name) &&
+                                    verified.size == 1) linked(true)
+                            }
                             select()
                         }
                     }
@@ -159,6 +180,7 @@ internal class CanAccess(
                         readers.remove(name)
                         latest.remove(name)
                         select()
+                        lost(name)
                     }
                 }
             }
@@ -175,6 +197,7 @@ internal class CanAccess(
         if (sample != null) {
             var until = sample.time + PqSignals.EXPIRY
             if (sample.bodyCurrent(now)) until = minOf(until, sample.bodyTime + PqSignals.EXPIRY)
+            if (sample.yawCurrent(now)) until = minOf(until, sample.yawTime + PqSignals.EXPIRY)
             main.postDelayed(expiry, (until - now).coerceAtLeast(1L))
         }
         if (sample != null || old != null) changed(source, sample)

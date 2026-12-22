@@ -10,7 +10,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
-/** Session-only navigation prompts. Called on the car screen's main thread. */
+/** Session-only navigation prompts. One instance per surface, on the main thread. */
 internal class CarVoice(context: Context, private val onError: (String) -> Unit = {}) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -28,11 +28,13 @@ internal class CarVoice(context: Context, private val onError: (String) -> Unit 
     private var utterance: String? = null
     private var previous: CarTurn? = null
     private var announced = false
+    private var manual: (() -> Unit)? = null
 
     var enabled = false
         private set
 
     private val loadTimeout = Runnable { if (enabled && !ready) unavailable() }
+    private val manualStartTimeout = Runnable { silence() }
     private val stale = Runnable { silence() }
     private val speechTimeout = Runnable { silence() }
 
@@ -70,12 +72,30 @@ internal class CarVoice(context: Context, private val onError: (String) -> Unit 
                 tts.setAudioAttributes(attributes) == TextToSpeech.SUCCESS &&
                 tts.setOnUtteranceProgressListener(listener) == TextToSpeech.SUCCESS
         }.getOrDefault(false)
-        // Do not speak a turn captured before the engine finished loading.
-        if (!ready) unavailable()
+        if (!ready) return unavailable()
+        // Automatic guidance still waits for the next current frame. The phone
+        // can request one prompt while loading, subject to a fresh validity check.
+        val pending = manual
+        manual = null
+        pending?.invoke()
+    }
+
+    fun repeat(phrase: String, current: () -> Boolean) {
+        if (closed) return
+        silence()
+        if (!enabled) toggle()
+        if (!enabled) return
+        // A slow voice can acknowledge speak() well before audio actually
+        // starts. Drop a queued phrase if that delay makes it stale.
+        main.postDelayed(manualStartTimeout, 1800)
+        val play: () -> Unit = { if (current()) speak(phrase) }
+        if (ready) play() else manual = play
     }
 
     private val listener = object : UtteranceProgressListener() {
-        override fun onStart(id: String?) = Unit
+        override fun onStart(id: String?) {
+            main.post { if (id != null && id == utterance) main.removeCallbacks(manualStartTimeout) }
+        }
         override fun onDone(id: String?) {
             main.post { if (id != null && id == utterance) release() }
         }
@@ -135,6 +155,7 @@ internal class CarVoice(context: Context, private val onError: (String) -> Unit 
     }
 
     private fun release() {
+        main.removeCallbacks(manualStartTimeout)
         main.removeCallbacks(stale)
         main.removeCallbacks(speechTimeout)
         utterance = null
@@ -143,6 +164,7 @@ internal class CarVoice(context: Context, private val onError: (String) -> Unit 
     }
 
     private fun silence() {
+        manual = null
         if (utterance != null) runCatching { engine?.stop() }
         release()
     }

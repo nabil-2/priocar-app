@@ -119,6 +119,86 @@ void main() {
     expect(_catalog([a, _lane(20, junction: '200')]).match(_here, 0), isNull);
   });
 
+  group('current turn indicators in free driving', () {
+    final left = _lane(2, group: 'K2', exit: _point(-30, 80));
+    final right = _lane(3, group: 'K3', exit: _point(30, 80));
+
+    test('only an individual active direction can resolve a tie', () {
+      final catalog = _catalog([left, right]);
+      final a = catalog.match(_here, 0, indicators: 1);
+      expect(a?.lane.stream, 2);
+      expect(a?.usesIndicator, isTrue);
+      expect(a?.meters, closeTo(60, .01));
+      for (final mask in [0, 3, 5, -1]) {
+        expect(catalog.match(_here, 0, indicators: mask), isNull);
+      }
+      expect(catalog.match(_here, 0, indicators: 2)?.lane.stream, 3);
+      expect(catalog.match(_here, 0), isNull);
+      expect(catalog.match(_here, 180, indicators: 1), isNull);
+      expect(catalog.match(_point(0, -50), 0, indicators: 1), isNull);
+    });
+
+    test('leaves unambiguous groups and all route decisions alone', () {
+      final single = _catalog([_lane(1)]);
+      expect(single.match(_here, 0, indicators: 1)?.usesIndicator, isFalse);
+      final catalog = _catalog([_lane(1), right]);
+      final route = [_here, _point(0, 60), _point(0, 110)];
+      final straight = catalog.match(_here, 0, indicators: 2, route: route);
+      expect(straight?.lane.stream, 1);
+      expect(straight?.usesIndicator, isFalse);
+      expect(catalog.match(_here, 0, indicators: 2, route: []), isNull);
+      expect(catalog.match(_here, 0, indicators: 1), isNull);
+      expect(catalog.match(_here, 0, indicators: 2)?.lane.stream, 3);
+    });
+
+    test('requires a single matching group on one physical approach', () {
+      for (final other in [
+        _lane(4, exit: _point(-28, 79)),
+        _lane(4, junction: '200'),
+        _lane(4, y: 73),
+        _lane(4, exit: _point(-18, 99)), // shallow fork
+        _lane(4, exit: _point(0, 75)), // missing outbound heading
+        _lane(4, exit: _point(2, 30)), // U-turn
+        _lane(4, departure: _point(12, 72), exit: _point(-35, 83)),
+      ]) {
+        expect(_catalog([other, left]).match(_here, 0, indicators: 1), isNull);
+      }
+      final shared = _lane(1, group: 'K2', exit: _point(-29, 81));
+      for (final rows in [
+        [left, right, shared],
+        [right, shared, left],
+      ]) {
+        expect(_catalog(rows).match(_here, 0, indicators: 1)?.lane.stream, 1);
+      }
+    });
+
+    test('a turn cannot pull the fix over to an adjacent lane', () {
+      final offset = _lane(2, x: -3.2, group: 'K2', exit: _point(-34, 80));
+      final catalog = _catalog([_lane(1), offset]);
+      expect(catalog.match(_here, 0, indicators: 1), isNull);
+      final here = _point(-3.2, 0);
+      expect(catalog.match(here, 0), isNull);
+      expect(catalog.match(here, 0, indicators: 1)?.lane.stream, 2);
+    });
+
+    test('resolves both turn directions on published Hamburg geometry', () {
+      final data = jsonDecode(
+        File('assets/drive/hamburg.json').readAsStringSync(),
+      );
+      final catalog = LaneCatalog.fromJson(data);
+      for (final (here, heading, side, stream) in [
+        (const LatLng(53.5498411, 9.9725113), 108.54, 1, 35),
+        (const LatLng(53.5499279, 9.9960093), 160.31, 2, 2017),
+      ]) {
+        expect(catalog.match(here, heading), isNull);
+        final hit = catalog.match(here, heading, indicators: side);
+        expect(hit?.lane.stream, stream);
+        expect(hit?.usesIndicator, isTrue);
+        expect(catalog.match(here, heading, indicators: 3), isNull);
+      }
+    });
+  });
+
   test(
     'incomplete or misdirected planned routes never fall back to free driving',
     () {

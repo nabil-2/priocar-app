@@ -8,13 +8,14 @@ import androidx.car.app.model.*
 import androidx.lifecycle.Lifecycle
 
 internal data class CarDestination @JvmOverloads constructor(
-    val name: String, val lat: Double? = null, val lon: Double? = null, val saved: Boolean = false
+    val name: String, val lat: Double? = null, val lon: Double? = null, val saved: Boolean = false, val journey: String? = null
 ) {
     fun args() = buildMap<String, Any?> {
         put("name", name)
         put("lat", lat)
         put("lon", lon)
         if (saved) put("saved", true)
+        if (journey != null) put("journey", journey)
     }
 
     companion object {
@@ -125,7 +126,7 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
                 if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
                 val title = (row["title"] as? String)?.trim()?.ifBlank { null } ?: name
                 val source = (row["source"] as? String)?.trim()?.ifBlank { null }
-                Match(CarDestination(name, lat, lon, row["saved"] == true), title, source)
+                Match(CarDestination(name, lat, lon, row["saved"] == true, row["journey"] as? String), title, source)
             }?.take(5).orEmpty()
             invalidate()
         }

@@ -103,4 +103,75 @@ class VehicleSignalsTest {
             assertNull(read(4000).mps)
         }
     }
+
+    @Test fun signedYawNeedsGoodCounterStatusAndChecksum() {
+        for (i in 0..20) feed(i)
+        fun rotation(i: Int, high: Int, bad: Boolean = false) {
+            val data = byteArrayOf(123, high.toByte(), 0, 0, 0, 0, (i shl 4).toByte(), 0)
+            for (p in 0..6) data[7] = (data[7].toInt() xor data[p].toInt()).toByte()
+            if (bad) data[7] = (data[7].toInt() xor 1).toByte()
+            decoder.accept(0x4a8, data, 1400L + i * 20)
+        }
+        rotation(0, 0)
+        rotation(1, 0)
+        assertNull(decoder.sample(1420)!!.yaw)
+        rotation(2, 0)
+        assertEquals(-1.23, decoder.sample(1440)!!.yaw!!, 1e-6)
+        rotation(3, 128)
+        assertEquals(1.23, decoder.sample(1460)!!.yaw!!, 1e-6)
+        rotation(4, 64)
+        assertNull(decoder.sample(1480)!!.yaw)
+        for (i in 5..7) rotation(i, 0)
+        rotation(8, 0, true)
+        assertNull(decoder.sample(1560)!!.yaw)
+    }
+
+    @Test fun doorsAndHazardsAreIndependentOfTheFlashingLampState() {
+        for (i in 0..20) feed(i)
+        val data = byteArrayOf(0, 0, 1, 12, 12, 10, 0, 0)
+        for (i in 0..2) decoder.accept(0x390, data, 1400L + i * 20)
+        assertEquals(31, decoder.sample(1440)!!.doors)
+        assertEquals(3, decoder.sample(1440)!!.indicators)
+        decoder.accept(0x390, ByteArray(8), 1480)
+        assertEquals(3, decoder.sample(1480)!!.indicators)
+        assertEquals(0, decoder.sample(1480)!!.lamps)
+        assertEquals(0, decoder.sample(1480)!!.doors)
+        for (i in 25..49) feed(i)
+        assertNull(decoder.sample(1980)!!.indicators)
+        assertNull(decoder.sample(1980)!!.doors)
+    }
+
+    @Test fun rangeExpiresAtMeasurementDeadlineEvenOnAConnectedPort() {
+        val state = VehicleReadings()
+        fun read(t: Long) = state.snapshot(t, "Android Auto", null, null, true)
+        assertTrue(state.putRange(0.0, 5000, 5001))
+        assertEquals(0.0, read(5001).range!!, 0.0)
+        assertTrue(state.putRange(120000.0, 6000, 6002))
+        assertFalse(state.putRange(10000.0, 5999, 6005))
+        assertFalse(state.putRange(10000.0, 7001, 7000))
+        assertEquals(120000.0, read(65999).range!!, 0.0)
+        assertNull(read(66000).range)
+        assertEquals(true, read(66000).linked)
+        state.putRange(Double.NaN, 67000, 67000)
+        assertNull(read(67000).range)
+        assertFalse(state.putRange(190000.0, 66000, 68000))
+        assertFalse(state.putRange(190000.0, 67000, 68000))
+        assertTrue(state.putRange(190000.0, 68000, 68000))
+    }
+
+    @Test fun yawAndBodyAgeIndependentlyAndLinkSuspensionIsUnknown() {
+        val state = VehicleReadings()
+        val pq = PqSignals.Sample(10.0, 1400, false, 1, 1200, 1, 4, -3.2, 1000)
+        fun read(t: Long) = state.snapshot(t, "Android Auto", "USB", pq, true)
+        assertEquals(-3.2, read(1499).yaw!!, 1e-6)
+        assertNull(read(1500).yaw)
+        assertEquals(4, read(1500).doors)
+        assertEquals(1, read(1699).indicators)
+        assertNull(read(1700).doors)
+        assertEquals(10.0, read(1700).mps!!, 0.0)
+        assertNull(read(1900).mps)
+        assertEquals(true, read(1900).linked)
+        assertNull(state.snapshot(1900, "Android Auto", null, null).linked)
+        assertEquals(false, state.snapshot(1900, "Android Auto", null, null, false).linked)
+    }
 }
