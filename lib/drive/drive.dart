@@ -59,6 +59,18 @@ class Drive extends ChangeNotifier {
         : null;
   }
 
+  String get signalStatus => !live
+      ? 'Ampelanzeige ausgeschaltet'
+      : catalogFailed
+      ? 'Ampeldaten fehlen'
+      : catalog == null
+      ? 'Ampelkatalog wird geladen …'
+      : !hasLocalSignal
+      ? 'Keine Live-Ampeln in der Nähe'
+      : heading == null
+      ? 'Warte auf Fahrtrichtung'
+      : 'Keine eindeutige Ampel voraus';
+
   String get sourceStatus {
     if (_useOriginal) {
       if (!located) return 'Blitzer.de · Warte auf GPS';

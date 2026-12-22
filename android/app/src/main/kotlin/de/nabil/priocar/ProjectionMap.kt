@@ -49,6 +49,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     private val clearPanel = Runnable {
         panel = null
         overlay?.status(frame != null, null, night)
+        layout()
     }
     private val clearPosition = Runnable { update(null, null, night) }
 
@@ -117,9 +118,9 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         val area = Rect(screen)
         if (!visible.isEmpty && !area.intersect(visible)) area.setEmpty()
         if (!stable.isEmpty && !area.intersect(stable)) area.setEmpty()
-        overlay?.insets(area)
-        if (area.height() > 80) area.bottom -= min((20 * dpi / 160f).roundToInt(), area.height() / 6)
-        road?.viewport(area)
+        val layer = overlay ?: return
+        layer.insets(area)
+        road?.viewport(layer.viewport())
     }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
@@ -146,7 +147,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         val content = root ?: return
         val data = frame
         val input = data?.camera
-        overlay?.status(input != null, panel, night)
+        if (overlay?.status(input != null, panel, night) == true) layout()
         if (input == null) {
             // Do not display a prior position or the phone's initial city.
             road?.view?.visibility = View.INVISIBLE
@@ -245,7 +246,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 }
 
 /** Draw directly at display resolution, with no full-screen bitmap per tick. */
-private class MapOverlay(context: Context) : View(context) {
+internal class MapOverlay(context: Context) : View(context) {
     private val safe = Rect()
     private val dp = resources.displayMetrics.density
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
@@ -269,12 +270,39 @@ private class MapOverlay(context: Context) : View(context) {
         invalidate()
     }
 
-    fun status(located: Boolean, panel: PanelFrame?, night: Boolean) {
-        if (this.located == located && this.panel == panel && this.night == night) return
+    fun status(located: Boolean, panel: PanelFrame?, night: Boolean): Boolean {
+        if (this.located == located && this.panel == panel && this.night == night) return false
+        val changed = hasBadge() != hasBadge(panel)
         this.located = located
         this.night = night
         this.panel = panel
         invalidate()
+        return changed
+    }
+
+    private fun hasBadge(data: PanelFrame? = panel) =
+        data?.phase != null || data?.metres != null || data?.queueMetres != null
+
+    private val unit get() = min(dp, min(safe.width() / 210f, safe.height() / 176f))
+    private fun compact(w: Float, h: Float) = h < 190f || w < 430f && h < 350f
+    private fun creditHeight(w: Float) = if (w < 270f) 32f else 19f
+
+    // Reserve road space only when a narrow host leaves the badge directly
+    // above the marker. Timer changes must never move the camera.
+    fun viewport(): Rect {
+        val result = Rect(safe)
+        if (result.isEmpty) return result
+        val scale = unit
+        val w = result.width() / scale
+        val h = result.height() / scale
+        result.bottom -= (creditHeight(w) * scale).roundToInt()
+        if (hasBadge() && w < 430f) {
+            val edge = if (compact(w, h)) 83f else 154f
+            val available = result.height() / scale
+            val shift = (2 * (edge + 26) - available).coerceIn(0f, available - 72f)
+            result.top += (shift * scale).roundToInt()
+        }
+        return result
     }
 
     private fun Canvas.line(value: String, x: Float, y: Float, size: Float, max: Float,
@@ -290,89 +318,115 @@ private class MapOverlay(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (!located) canvas.drawColor(if (night) 0xff172332.toInt() else 0xffe6edf2.toInt())
+        // The host already gives the specific reason (GPS, permission, demo
+        // or another navigation session). A second waiting label can conflict.
+        if (!located) {
+            canvas.drawColor(if (night) 0xff172332.toInt() else 0xffe6edf2.toInt())
+            return
+        }
         if (safe.isEmpty) return
         canvas.save()
         canvas.clipRect(safe)
-        val unit = min(dp, min(safe.width() / 210f, safe.height() / 176f))
+        val scale = unit
         canvas.translate(safe.left.toFloat(), safe.top.toFloat())
-        canvas.scale(unit, unit)
-        val w = safe.width() / unit
-        val h = safe.height() / unit
-        if (!located || failure) {
-            val label = if (located) "Karte nicht verfügbar" else "Warte auf Standort"
+        canvas.scale(scale, scale)
+        val w = safe.width() / scale
+        val h = safe.height() / scale
+        if (failure) {
             ink.color = 0xff263c50.toInt()
             val half = min(112f, w / 2 - 8)
             canvas.drawRoundRect(w/2-half, h/2-21, w/2+half, h/2+21, 12f, 12f, ink)
-            canvas.line(label, w / 2, h / 2, 17f, half * 2 - 14, Color.WHITE)
+            canvas.line("Karte nicht verfügbar", w / 2, h / 2, 17f, half * 2 - 14, Color.WHITE)
         }
-        if (located) {
-            val credit = "OpenFreeMap · © OpenMapTiles · © OpenStreetMap"
-            val length = min(w - 8, 276f)
-            ink.color = if (night) 0xe6152433.toInt() else 0xe6ffffff.toInt()
-            canvas.drawRoundRect(w - length - 4, h - 19, w - 4, h - 2, 4f, 4f, ink)
-            canvas.line(credit, w - length / 2 - 4, h - 10.5f, 11f, length - 8,
-                if (night) light else 0xff243545.toInt())
-            if (!failure) panel?.let { badge(canvas, it, w) }
-        }
+        credit(canvas, w, h)
+        if (!failure) panel?.let { badge(canvas, it, w, compact(w, h)) }
         canvas.restore()
     }
 
-    private fun badge(canvas: Canvas, data: PanelFrame, available: Float) {
+    private fun credit(canvas: Canvas, w: Float, h: Float) {
+        val split = creditHeight(w) > 20f
+        val length = if (split) 148f else 260f
+        val center = w - length / 2 - 4
+        val color = if (night) light else 0xff243545.toInt()
+        ink.color = if (night) 0xe6152433.toInt() else 0xe6ffffff.toInt()
+        canvas.drawRoundRect(w - length - 4, h - creditHeight(w), w - 4, h - 2, 4f, 4f, ink)
+        if (split) {
+            canvas.line("© OpenMapTiles.org", center, h - 23f, 11f, length - 8, color)
+            canvas.line("© OpenStreetMap (ODbL)", center, h - 10f, 11f, length - 8, color)
+        } else {
+            canvas.line("© OpenMapTiles.org · © OpenStreetMap (ODbL)", center,
+                h - 10.5f, 11f, length - 8, color)
+        }
+    }
+
+    private fun badge(canvas: Canvas, data: PanelFrame, available: Float, compact: Boolean) {
+        if (!hasBadge(data)) return
         val phase = data.phase
         val queue = data.queueMetres
-        val arrival = data.arrival
-        if (phase == null && data.metres == null && queue == null) return
+        val arrival = data.arrival?.takeUnless { compact }
+        val timer = data.seconds?.takeIf { data.target != null }
+        val speed = data.speed?.takeIf { timer != null && data.bound != null }
+        val camera = data.metres
+        val street = data.street?.takeUnless { compact }
         val current = when (data.signal) {
             "green" -> 0xff5aecb2.toInt()
             "red" -> 0xffff7772.toInt()
             else -> amber
         }
-        val timer = data.seconds?.takeIf { data.target != null }
-        val speed = data.speed?.takeIf { timer != null && data.bound != null }
-        val camera = data.metres
-        val w = if (speed != null || camera != null || queue != null || arrival != null) 190f else 104f
+        val wide = speed != null || camera != null || queue != null || arrival != null
+        val w = when {
+            !wide -> 100f
+            compact -> 168f
+            else -> 184f
+        }
         val h = when {
-            queue != null -> 60f
-            phase == null -> 0f
-            timer == null -> 42f
-            else -> 69f
-        } + if (arrival == null) 0f else 22f
-        val total = h + if (camera == null) 0 else if (data.street == null) 38 else 60
-        canvas.translate(available - w - 10f, 10f)
+            phase == null && queue == null -> 0f
+            compact && (queue != null || timer != null) -> 46f
+            queue != null -> 54f
+            timer == null -> 36f
+            else -> 62f
+        } + if (arrival == null) 0f else 24f
+        val cameraRow = if (compact) 30f else 36f
+        val total = h + if (camera == null) 0f else cameraRow + if (street == null) 0f else 21f
+        val inset = if (compact) 6f else 10f
+        canvas.translate(available - w - inset, inset)
         ink.color = 0x30000000
-        canvas.drawRoundRect(-1f, 2f, w + 1, total + 3, 15f, 15f, ink)
+        canvas.drawRoundRect(-1f, 2f, w + 1, total + 3, 14f, 14f, ink)
         ink.color = 0xff141e2c.toInt()
-        canvas.drawRoundRect(0f, 0f, w, total, 14f, 14f, ink)
+        canvas.drawRoundRect(0f, 0f, w, total, 13f, 13f, ink)
         if (queue != null) {
             if (phase != null) {
                 ink.color = current
-                canvas.drawCircle(17f, 18f, 5f, ink)
-                canvas.line(phase, 56f, 18f, 16f, 65f, current, true)
+                canvas.drawCircle(15f, h * .31f, 5f, ink)
+                canvas.line(phase, 52f, h * .31f, 16f, 62f, current, true)
             }
-            canvas.line("$queue m", if (phase == null) w/2 else 136f, 18f, 20f, 82f, Color.WHITE, true)
-            canvas.line("Stockender Verkehr", w/2, 42f, 16f, w - 18, light)
+            canvas.line("$queue m", if (phase == null) w/2 else w * .74f,
+                h * .31f, 19f, w * .43f, Color.WHITE, true)
+            canvas.line("Stockender Verkehr", w/2, h * .74f, 15f, w - 16, light)
         } else if (phase != null) {
-            val mid = if (speed == null) w/2 else 49f
-            val label = if (timer == null) phase else "BIS ${data.target!!.uppercase()}"
-            val y = if (timer == null) 21f else 17f
+            val mid = if (speed == null) w/2 else w/4
+            val label = if (timer == null) phase else "Bis ${data.target}"
+            val y = if (timer == null) 18f else if (compact) 11f else 15f
             ink.color = current
-            canvas.drawCircle(mid - 35, y, 5f, ink)
-            canvas.line(label, mid + 7, y, if (timer == null) 17f else 13f,
-                66f, if (timer == null) current else light, true)
+            canvas.drawCircle(mid - 33, y, 5f, ink)
+            canvas.line(label, mid + 6, y, if (timer == null) 17f else 14f,
+                62f, if (timer == null) current else light, true)
             val prefix = if (data.uncertain) "≈" else ""
             val color = if (data.uncertain) amber else Color.WHITE
-            if (timer != null) canvas.line("$prefix$timer s", mid, 45f, 29f, 82f, color, true)
+            val baseline = if (compact) 32f else 42f
+            val size = if (compact) 23f else 29f
+            val timeWidth = if (speed == null) w - 12 else w / 2 - 8
+            if (timer != null) canvas.line("$prefix$timer s", mid, baseline, size, timeWidth, color, true)
             if (speed != null) {
                 ink.color = 0xff38475b.toInt()
-                canvas.drawRect(97f, 12f, 98f, 57f, ink)
-                val bound = if (data.bound == "max") "MAX." else "MIN."
-                canvas.line("$bound KM/H", 144f, 17f, 13f, 77f, light, true)
-                canvas.line("$prefix$speed", 144f, 45f, 29f, 77f, color, true)
+                canvas.drawRect(w/2, 9f, w/2 + 1, if (compact) 37f else 53f, ink)
+                val bound = if (data.bound == "max") "max." else "min."
+                canvas.line("$bound km/h", w * .75f, y, 14f, w/2 - 8, light, true)
+                canvas.line("$prefix$speed", w * .75f, baseline, size, w/2 - 8, color, true)
             }
             arrival?.let {
-                it.symbol(canvas, 18f, h - 15f, 7f)
-                canvas.line(it.label, 105f, h - 15f, 14f, 150f, it.accent, true)
+                it.symbol(canvas, 17f, h - 14f, 7f)
+                canvas.line(it.label, w/2 + 10, h - 14f, 14f, w - 36, it.accent, true)
             }
         }
         if (camera == null) return
@@ -380,7 +434,7 @@ private class MapOverlay(context: Context) : View(context) {
             ink.color = 0xff38475b.toInt()
             canvas.drawRect(10f, h, w - 10, h + 1, ink)
         }
-        val y = h + 19f
+        val y = h + cameraRow / 2
         ink.color = amber
         canvas.drawRoundRect(11f, y - 6, 30f, y + 7, 3f, 3f, ink)
         canvas.drawRect(16f, y - 8, 25f, y - 5, ink)
@@ -388,14 +442,24 @@ private class MapOverlay(context: Context) : View(context) {
         canvas.drawCircle(20.5f, y, 4f, ink)
         ink.color = amber
         canvas.drawCircle(20.5f, y, 2f, ink)
-        canvas.line("$camera m", 68f, y, 17f, 66f, amber, true)
-        val direction = data.compass?.let { "Richtung $it" } ?: "Blitzer"
-        canvas.line(direction, 142f, y, 14f, 80f, light)
-        data.street?.let {
-            ink.textSize = 14f
+        canvas.line("$camera m", 68f, y, 18f, 66f, amber, true)
+        val direction = when (data.compass) {
+            "N" -> "Nord"
+            "NO" -> "Nordost"
+            "O" -> "Ost"
+            "SO" -> "Südost"
+            "S" -> "Süd"
+            "SW" -> "Südwest"
+            "W" -> "West"
+            "NW" -> "Nordwest"
+            else -> "Blitzer"
+        }
+        canvas.line(direction, (w + 99) / 2, y, 15f, w - 112, light)
+        street?.let {
+            ink.textSize = 15f
             ink.typeface = bold
             val label = TextUtils.ellipsize(it, ink, w - 18, TextUtils.TruncateAt.END)
-            canvas.line(label.toString(), w / 2, h + 43, 16f, w - 18, Color.WHITE, true)
+            canvas.line(label.toString(), w/2, h + cameraRow + 6, 15f, w - 18, Color.WHITE, true)
         }
     }
 }

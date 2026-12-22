@@ -34,13 +34,13 @@ class _Drive extends Drive {
   void stopRoute() => destination = null;
 }
 
-void _alerts(Drive d) {
+void _alerts(Drive d, {int stream = 10}) {
   d.accuracy = 3;
   d.kmh = 30;
   final lanes = LaneCatalog.fromJson({
     'names': {'42': 'Neuer Wall / Stadthausbrücke'},
     'lanes': [
-      [10, '42', '1', '2', '3', 'K1', 10, 53, 10, 53, 10, 53, 10, 53],
+      [stream, '42', '1', '2', '3', 'K1', 10, 53, 10, 53, 10, 53, 10, 53],
     ],
   });
   d.approach = Approach(lanes.lanes.single, 95);
@@ -130,13 +130,23 @@ void main() {
       await render(tester, const Size(393, 810));
       expect(find.byIcon(Icons.turn_right), findsOneWidget);
       expect(find.text('170 m'), findsOneWidget);
-      expect(find.text('Rechts abbiegen'), findsOneWidget);
+      expect(find.text('Rechts'), findsOneWidget);
       expect(find.text('Willy-Brandt-Straße'), findsOneWidget);
       expect(find.text('Kanalstraße'), findsNothing);
       expect(find.text('3,4 km'), findsOneWidget);
-      expect(find.text(d.destination!.name), findsOneWidget);
+      expect(find.text(d.destination!.name), findsNothing);
+      expect(find.textContaining('Ampel'), findsNothing);
+      expect(find.byType(SignalSummary), findsNothing);
       expect(tester.getSize(find.byKey(_map)).height, greaterThan(520));
       await tester.tap(find.byTooltip('Ziel ändern'));
+      await tester.tap(find.byTooltip('Routenoptionen'));
+      await tester.pumpAndSettle();
+      expect(find.text(d.destination!.name), findsOneWidget);
+      await tester.tap(find.text('Kartendaten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Routenoptionen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('In Google Maps starten'));
@@ -180,13 +190,26 @@ void main() {
     d.demo = true;
     await render(tester, const Size(390, 790));
     expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
-    expect(find.text('95 m · Rot'), findsOneWidget);
-    expect(find.text('≈ 24–28 km/h'), findsOneWidget);
-    expect(find.text('Grün geschätzt in 14–25 s'), findsOneWidget);
-    expect(tester.getSize(find.byKey(_map)).height, greaterThan(400));
-    await tester.tap(find.text('95 m · Rot'));
+    expect(find.text('95 m'), findsOneWidget);
+    expect(find.text('≈ 24–28'), findsOneWidget);
+    expect(find.text('≈ 14 s'), findsOneWidget);
+    expect(find.text('Grün geschätzt in 14–25 s'), findsNothing);
+    expect(find.textContaining('Ampel beachten'), findsNothing);
+    expect(
+      find.bySemanticsLabel(
+        RegExp('Rot.*Bis zum Grünfenster etwa 14 Sekunden'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getSize(find.byKey(_map)).height, greaterThan(440));
+    await tester.tap(find.text('95 m'));
     await tester.pump();
-    expect(find.text('Neuer Wall / Stadthausbrücke'), findsOneWidget);
+    expect(find.text('Rot · Neuer Wall / Stadthausbrücke'), findsOneWidget);
+    expect(find.text('Grün geschätzt in 14–25 s'), findsOneWidget);
+    expect(find.textContaining('Ampel beachten'), findsOneWidget);
+    await tester.tap(find.text('95 m'));
+    await tester.pump();
+    expect(find.textContaining('Ampel beachten'), findsNothing);
     await tester.tap(find.text('Zum GPS'));
     expect(calls, ['gps']);
   });
@@ -198,10 +221,13 @@ void main() {
     d.demo = true;
     d.history = History(d.history!.events.skip(4).toList(), d.now);
     await render(tester, const Size(390, 790));
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.textContaining('Unsicher ·'), findsNothing);
+    expect(find.textContaining('Ampel beachten'), findsNothing);
+    await tester.tap(find.text('95 m'));
+    await tester.pump();
     expect(find.textContaining('Unsicher ·'), findsOneWidget);
-    expect(find.textContaining('≈'), findsOneWidget);
-    expect(find.textContaining('Nur theoretisch.'), findsOneWidget);
-    expect(find.text('≈ 24–28 km/h'), findsNothing);
+    expect(find.text('≈ 24–28'), findsNothing);
   });
 
   testWidgets(
@@ -213,8 +239,8 @@ void main() {
       d.history = History(d.history!.events.skip(4).toList(), d.now);
       for (final size in const [Size(320, 544), Size(560, 295)]) {
         await render(tester, size, scale: 1.3);
-        final speed = find.textContaining('≈');
-        final label = find.text('Unsicher');
+        final speed = find.text('Ø ${d.phoneEstimate.kmh!.label}');
+        final label = find.byIcon(Icons.warning_amber_rounded);
         expect(label.hitTestable(), findsOneWidget);
         expect(speed.hitTestable(), findsOneWidget);
         expect(
@@ -227,6 +253,44 @@ void main() {
     },
   );
 
+  testWidgets('new signal hides old details without losing its countdown', (
+    tester,
+  ) async {
+    _alerts(d);
+    d.demo = true;
+    const size = Size(400, 780);
+    await render(tester, size);
+    await tester.tap(find.text('95 m'));
+    await tester.pump();
+    expect(find.textContaining('Obergrenze'), findsOneWidget);
+    _alerts(d, stream: 11);
+    await render(tester, size);
+    expect(find.textContaining('Obergrenze'), findsNothing);
+    expect(find.text('≈ 14 s'), findsOneWidget);
+  });
+
+  testWidgets('no match removes the entire alert area and frees the map', (
+    tester,
+  ) async {
+    const size = Size(390, 790);
+    _alerts(d);
+    d.demo = true;
+    await render(tester, size);
+    final withAlerts = tester.getSize(find.byKey(_map)).height;
+    d.warning = null;
+    d.approach = null;
+    await render(tester, size);
+    expect(
+      tester.getSize(find.byKey(_map)).height,
+      greaterThan(withAlerts + 90),
+    );
+    expect(find.byType(SignalSummary), findsNothing);
+    expect(find.byType(CameraNotice), findsNothing);
+    expect(find.text(d.signalStatus), findsNothing);
+    expect(find.text('3,4 km'), findsOneWidget);
+    expect(find.byTooltip('Route beenden').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('stale phases remove estimates without hiding the camera', (
     tester,
   ) async {
@@ -234,11 +298,14 @@ void main() {
     d.demo = true;
     d.now = d.now.add(const Duration(seconds: 10));
     await render(tester, const Size(750, 320));
-    expect(find.text('95 m · Daten zu alt'), findsOneWidget);
-    expect(find.textContaining('Daten zu alt'), findsOneWidget);
-    expect(find.text('30 km/h'), findsOneWidget);
-    expect(find.textContaining('Vergleich ·'), findsOneWidget);
-    expect(find.text('≈ 24–28 km/h'), findsNothing);
+    expect(find.text('95 m'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Daten zu alt')), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
+    expect(find.text('Vergleich'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.timer_outlined), findsNothing);
+    expect(find.textContaining('≈'), findsNothing);
+    expect(find.text('≈ 24–28'), findsNothing);
     expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
     expect(find.text('Neuer Wall / Stadthausbrücke'), findsNothing);
   });

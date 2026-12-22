@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/map.dart';
+import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/sheets.dart';
+
+class _Drive extends Drive {
+  _Drive() : super(places: PlaceLibrary.memory());
+
+  @override
+  bool get located => here != null;
+
+  void fix(double speed) {
+    here = LatLng(53.5 + speed / 100000, 10.1);
+    kmh = speed;
+    accuracy = 4;
+    notifyListeners();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+  late _Drive drive;
+  final road = <MethodChannel>[];
+  final launched = <String>[];
+  final tiles = find.text('© OpenMapTiles');
+  final osm = find.text('© OpenStreetMap');
+  final center = find.byTooltip('Zentrieren');
+
+  setUp(() {
+    drive = _Drive();
+    messenger.setMockMethodCallHandler(launcher, (call) async {
+      expect(call.method, 'launch');
+      launched.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      if (call.method == 'resize') {
+        final data = call.arguments as Map;
+        return {'width': data['width'], 'height': data['height']};
+      }
+      if (call.method != 'create') return null;
+      final data = call.arguments as Map;
+      expect(data['viewType'], 'priocar/road');
+      final channel = MethodChannel("priocar/road/${data['id']}");
+      road.add(channel);
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      return data['hybrid'] == true ? null : 1;
+    });
+  });
+  tearDown(() {
+    drive.dispose();
+    for (final channel in [launcher, SystemChannels.platform_views, ...road]) {
+      messenger.setMockMethodCallHandler(channel, null);
+    }
+    road.clear();
+    launched.clear();
+  });
+
+  Future<void> start(
+    WidgetTester t, {
+    bool google = false,
+    Size size = const Size(380, 420),
+  }) async {
+    await t.binding.setSurfaceSize(size);
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    drive.googleEnabled = google;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: driveTheme(),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: drive,
+            builder: (_, _) =>
+                RoadMap(drive, (_) {}, key: ValueKey(drive.googleMap)),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> signal(WidgetTester t, String event) async {
+    final channel = road.last;
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(MethodCall(event)),
+      (_) {},
+    );
+    await t.pump();
+  }
+
+  testWidgets(
+    'ready starts one five-second display that survives GPS changes and repeated loaded events',
+    (t) async {
+      await start(t);
+      await t.pump(const Duration(seconds: 6));
+      expect(tiles, findsNothing);
+      expect(osm, findsNothing);
+      final button = t.getCenter(center);
+      await signal(t, 'loaded');
+      expect(tiles, findsOneWidget);
+      expect(osm, findsOneWidget);
+      expect(find.text('OpenFreeMap'), findsNothing);
+      final position = t.getCenter(tiles);
+      await t.pump(const Duration(seconds: 3));
+      drive.fix(15);
+      await t.pump();
+      await signal(t, 'loaded');
+      drive.fix(16);
+      await t.pump(const Duration(milliseconds: 1999));
+      expect(t.getCenter(tiles), position);
+      expect(t.getCenter(center), button);
+      expect(tiles.hitTestable(), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 1));
+      expect(tiles, findsOneWidget);
+      expect(tiles.hitTestable(), findsNothing);
+      await t.pumpAndSettle();
+      expect(tiles, findsNothing);
+      expect(osm, findsNothing);
+      expect(t.getCenter(center), button);
+      drive.fix(17);
+      await signal(t, 'loaded');
+      expect(tiles, findsNothing);
+      expect(road, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'both initial credits link directly and leave map buttons usable on a short map',
+    (t) async {
+      drive.fix(18);
+      await start(t, size: const Size(320, 110));
+      await signal(t, 'loaded');
+      expect(center.hitTestable(), findsOneWidget);
+      await t.tap(tiles);
+      await t.pump();
+      await t.tap(osm);
+      await t.pump();
+      expect(launched, ['https://openmaptiles.org/', copyrightUrl]);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(seconds: 6));
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a manual reload starts a fresh display on the replacement map only',
+    (t) async {
+      await start(t);
+      await signal(t, 'loaded');
+      await t.pump(const Duration(seconds: 4));
+      await signal(t, 'failed');
+      await t.tap(find.text('Karte neu laden'));
+      await t.pumpAndSettle();
+      expect(road, hasLength(2));
+      expect(tiles, findsNothing);
+      await signal(t, 'loaded');
+      await t.pump(const Duration(seconds: 2));
+      expect(tiles, findsOneWidget);
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(tiles, findsNothing);
+    },
+  );
+
+  testWidgets('Google surface keeps its own attribution only', (t) async {
+    await start(t, google: true);
+    expect(find.byType(GoogleSurface), findsOneWidget);
+    await signal(t, 'loaded');
+    expect(tiles, findsNothing);
+    expect(osm, findsNothing);
+    expect(center, findsOneWidget);
+  });
+
+  testWidgets(
+    'credits sheet keeps all source and license links accessible in a small window',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 360));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showMapCredits(context),
+                child: const Text('Kartenquellen'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Kartenquellen'));
+      await t.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+      for (final label in [
+        '© OpenMapTiles',
+        'CC BY 4.0',
+        credits,
+        'OpenFreeMap',
+      ]) {
+        final target = find.text(label);
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+      expect(launched, [
+        'https://openmaptiles.org/',
+        'https://creativecommons.org/licenses/by/4.0/',
+        copyrightUrl,
+        'https://openfreemap.org/',
+      ]);
+      final close = find.byTooltip('Schließen');
+      await t.ensureVisible(close);
+      await t.pumpAndSettle();
+      await t.tap(close);
+      await t.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsNothing);
+    },
+  );
+}

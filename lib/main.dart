@@ -422,11 +422,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget summary(bool wide, bool demoOnMap) {
+  Widget summary(bool demoOnMap) {
     final selection = _selected;
     final canDrive = d.located;
     final approach = d.approach;
-    final showWarnings = canDrive && d.warnings;
+    final showWarnings = canDrive && d.warnings && d.warning != null;
+    final quiet =
+        selection == null && canDrive && approach == null && !showWarnings;
+    if (quiet && !d.working) {
+      return d.demo && !demoOnMap
+          ? SimulationBar(onGps: gps)
+          : const SizedBox.shrink();
+    }
     return SingleChildScrollView(
       primary: false,
       key: ObjectKey(selection),
@@ -437,19 +444,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           if (d.demo && !demoOnMap) SimulationBar(onGps: gps),
           Padding(
             padding: EdgeInsets.fromLTRB(
-              16,
-              selection == null && !canDrive ? 20 : 10,
-              16,
-              8,
+              14,
+              selection == null ? (canDrive ? 4 : 20) : 10,
+              14,
+              selection == null && canDrive ? 4 : 8,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (showWarnings && d.warning != null) ...[
-                  CameraNotice(d),
-                  const SizedBox(height: 5),
-                ],
+                if (showWarnings) CameraNotice(d),
                 if (selection != null)
                   DestinationPanel(
                     selection,
@@ -461,55 +465,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     onGps: gps,
                   )
                 else if (!canDrive)
-                  LocationPrompt(d, onGps: gps)
-                else if (approach == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.navigation_rounded,
-                          color: context.accent,
-                          size: 25,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'Freie Fahrt',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 18,
-                                ),
-                              ),
-                              Text(
-                                signalStatus(d),
-                                style: TextStyle(
-                                  color: context.muted,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  LocationPrompt(d, onGps: gps),
                 if (canDrive &&
                     approach != null &&
                     (selection == null || !d.parked)) ...[
                   if (selection != null) const Divider(height: 16),
-                  SignalSummary(
-                    d,
-                    freeDrive: true,
-                    expanded: wide && MediaQuery.sizeOf(context).height >= 450,
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: SignalSummary(d),
+                    ),
                   ),
                 ],
-                if (selection == null && showWarnings && d.warning == null)
-                  CameraNotice(d),
                 if (selection == null && d.working)
                   const LinearProgressIndicator(),
               ],
@@ -538,7 +505,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             final wide = DriveLayout.sideBySide(
               BoxConstraints.tight(safe.deflateSize(bounds.biggest)),
             );
-            final floating = goal == null && !wide;
+            // In landscape, free driving would otherwise leave an empty
+            // sidebar between alerts. Keep the map mounted as signals come and go.
+            final sidePanel =
+                wide && (goal != null || pending != null || !d.located);
+            final floating = goal == null && !sidePanel;
             // Keep simulated positioning clear without dedicating a permanent
             // strip to it on phones with enough space around the map marker.
             final demoOnMap =
@@ -554,7 +525,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               onSettings: settings,
             );
             final layout = DriveLayout(
-              wide: wide,
+              wide: sidePanel,
               navigating: goal != null,
               map: RoadMap(
                 d,
@@ -577,7 +548,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       child: SizedBox(height: 52, child: bar),
                     ),
               panel: (wide) => goal == null
-                  ? summary(wide, demoOnMap)
+                  ? summary(demoOnMap)
                   : NavigationSummary(
                       d,
                       wide: wide,

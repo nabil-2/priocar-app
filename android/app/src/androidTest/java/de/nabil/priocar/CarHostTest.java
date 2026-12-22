@@ -3,6 +3,10 @@ package de.nabil.priocar;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.SystemClock;
 
@@ -15,6 +19,7 @@ import androidx.car.app.navigation.model.Maneuver;
 import androidx.car.app.navigation.model.MessageInfo;
 import androidx.car.app.navigation.model.NavigationTemplate;
 import androidx.car.app.navigation.model.RoutingInfo;
+import androidx.car.app.navigation.model.Step;
 import androidx.car.app.navigation.model.Trip;
 import androidx.car.app.testing.SessionController;
 import androidx.car.app.testing.TestAppManager;
@@ -321,6 +326,9 @@ public class CarHostTest {
         drive.sample(input);
         NavigationTemplate lost = template("Neu berechnen", "Route beenden", "Ziel suchen");
         assertTrue(lost.getNavigationInfo() instanceof MessageInfo);
+        MessageInfo warning = (MessageInfo) lost.getNavigationInfo();
+        assertEquals("Route verlassen", warning.getTitle().toString());
+        assertNull(warning.getText());
         List<Trip> trips = navigation.getTripsSent();
         assertTrue(trips.get(trips.size() - 1).isLoading());
         assertEquals(1, navigation.getNavigationStartedCount());
@@ -334,6 +342,90 @@ public class CarHostTest {
         assertEquals(1, navigation.getNavigationStartedCount());
         assertFalse(app.getTemplatesReturned().isEmpty());
         noPhone();
+    }
+
+    @Test public void shortDisplayCuesKeepTheTurnRoadAndOriginalVoiceInstruction() {
+        Map<String, Object> input = new HashMap<>();
+        input.put("turn", 152);
+        input.put("turnSeconds", 18);
+        input.put("remaining", 1350);
+        input.put("remainingSeconds", 160);
+        input.put("type", "turn");
+        input.put("modifier", "slight right");
+        input.put("street", "Alter Weg");
+        input.put("cue", "Leicht rechts abbiegen · Neuer Wall");
+        CarTurn turn = CarTurn.Companion.read(input);
+        Step step = turn.trip().getSteps().get(0);
+        assertEquals("Leicht rechts · Neuer Wall", step.getCue().toString());
+        assertEquals("Leicht rechts", step.getCue().getVariants().get(0).toString());
+        assertEquals("Neuer Wall", step.getRoad().toString());
+        assertEquals(Maneuver.TYPE_TURN_SLIGHT_RIGHT, step.getManeuver().getType());
+        assertEquals(input.get("cue"), turn.getCue());
+
+        input.put("type", "roundabout");
+        input.put("cue", "Im Kreisverkehr die 3. Ausfahrt nehmen · Am Markt");
+        turn = CarTurn.Companion.read(input);
+        step = turn.trip().getSteps().get(0);
+        assertEquals("Kreisverkehr, 3. Ausfahrt · Am Markt", step.getCue().toString());
+        assertEquals("3. Ausfahrt", step.getCue().getVariants().get(1).toString());
+        assertEquals("Am Markt", step.getRoad().toString());
+        assertEquals(input.get("cue"), turn.getCue());
+    }
+
+    @Test public void narrowProjectionKeepsTheCarClearOfWarningsAndCredits() throws Throwable {
+        main(() -> {
+            Configuration config = new Configuration();
+            config.densityDpi = 160;
+            MapOverlay overlay = new MapOverlay(instrumentation.getTargetContext()
+                .createConfigurationContext(config));
+            overlay.layout(0, 0, 800, 480);
+            Rect safe = new Rect(250, 81, 460, 257);
+            overlay.insets(safe);
+            Map<String, Object> live = new HashMap<>();
+            live.put("signal", "red");
+            live.put("seconds", 118);
+            live.put("bound", "max");
+            live.put("kmh", 32);
+            live.put("uncertain", true);
+            live.put("arrival", "stop");
+            live.put("metres", 1600);
+            live.put("direction", 315);
+            live.put("street", "An der sehr langen Beispielstraße");
+            overlay.status(true, PanelFrame.Companion.read(live), false);
+            Rect viewport = overlay.viewport();
+            assertTrue(safe.contains(viewport));
+            assertTrue(viewport.height() >= 72);
+            Bitmap frame = Bitmap.createBitmap(800, 480, Bitmap.Config.ARGB_8888);
+            try {
+                overlay.draw(new Canvas(frame));
+                int red = 0, amber = 0, credit = 0;
+                for (int y = 0; y < frame.getHeight(); y++) {
+                    int[] row = new int[frame.getWidth()];
+                    frame.getPixels(row, 0, row.length, 0, y, row.length, 1);
+                    for (int x = 0; x < row.length; x++) {
+                        int color = row[x];
+                        if (color == 0) continue;
+                        if (!safe.contains(x, y)) fail("Overlay escaped host bounds");
+                        if (color == 0xffff7772) red++;
+                        if (color == 0xffffc365) amber++;
+                        if (y >= viewport.bottom) credit++;
+                        if (Math.abs(viewport.centerX() - x) <= 21 &&
+                            Math.abs(viewport.centerY() - y) <= 21) fail("Car marker obscured");
+                    }
+                }
+                assertTrue(red > 10 && amber > 100 && credit > 200);
+                live.put("seconds", 117);
+                overlay.status(true, PanelFrame.Companion.read(live), true);
+                assertEquals(viewport, overlay.viewport());
+                overlay.status(true, null, true);
+                assertEquals(safe.top, overlay.viewport().top);
+                frame.eraseColor(0);
+                overlay.draw(new Canvas(frame));
+                assertEquals(0, frame.getPixel(safe.centerX(), safe.top + 16));
+            } finally {
+                frame.recycle();
+            }
+        });
     }
 
     @Test public void unsignedForkAndRampDoNotInventALeftTurn() {

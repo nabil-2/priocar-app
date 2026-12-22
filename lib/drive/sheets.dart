@@ -453,6 +453,9 @@ class SettingsPage extends StatelessWidget {
               children: [
                 SwitchListTile(
                   title: const Text('Live-Ampeln'),
+                  subtitle: d.live && d.approach == null
+                      ? Text(d.signalStatus)
+                      : null,
                   value: d.live,
                   onChanged: d.setLive,
                 ),

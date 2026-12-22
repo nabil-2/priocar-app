@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import androidx.car.app.model.CarText
 import androidx.car.app.model.DateTimeWithZone
 import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.*
@@ -14,6 +15,8 @@ internal data class CarTurn(
     val seconds: Long?, val nextSeconds: Long?, val offRoute: Boolean
 ) {
     companion object {
+        private val roundabout = Regex("""Im Kreisverkehr die ([1-9][0-9]*)[.] Ausfahrt nehmen""")
+
         fun read(nav: Map<*, *>): CarTurn {
             fun number(key: String) = (nav[key] as? Number)?.toDouble()
                 ?.takeIf { it.isFinite() && it >= 0.0 }
@@ -64,14 +67,30 @@ internal data class CarTurn(
                 .setRemainingTimeSeconds(s).build()
     }
 
-    private fun step() = Step.Builder(cue).apply {
-        if (kind != Maneuver.TYPE_UNKNOWN) setManeuver(Maneuver.Builder(kind).build())
-    }.build()
+    // Keep the original phrasing for CarVoice. The cue suffix is the road
+    // after the turn. The separate GNSS street field describes the current road.
+    private fun step(): Step {
+        val action = cue.substringBefore(" · ")
+        val road = cue.substringAfter(" · ", "").trim()
+        val exit = roundabout.matchEntire(action)?.groupValues?.get(1)
+        val short = when {
+            exit != null -> "Kreisverkehr, $exit. Ausfahrt"
+            road.isNotEmpty() && action.endsWith(" abbiegen") -> action.removeSuffix(" abbiegen")
+            else -> action
+        }
+        val text = CarText.Builder(if (road.isEmpty()) short else "$short · $road").apply {
+            if (road.isNotEmpty()) addVariant(short)
+            if (exit != null) addVariant("$exit. Ausfahrt")
+        }.build()
+        return Step.Builder(text).apply {
+            if (road.isNotEmpty()) setRoad(road)
+            if (kind != Maneuver.TYPE_UNKNOWN) setManeuver(Maneuver.Builder(kind).build())
+        }.build()
+    }
 
     fun describe(template: NavigationTemplate.Builder) {
         if (offRoute) {
-            template.setNavigationInfo(MessageInfo.Builder("Route verlassen")
-                .setText("Neu berechnen oder zur Route zurückkehren").build())
+            template.setNavigationInfo(MessageInfo.Builder("Route verlassen").build())
         } else {
             template.setNavigationInfo(RoutingInfo.Builder().setCurrentStep(step(), distance(next)).build())
             seconds?.let { template.setDestinationTravelEstimate(estimate(left, it)) }

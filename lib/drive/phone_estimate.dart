@@ -8,6 +8,8 @@ import 'signals.dart';
 int _untilGreen(Duration wait) =>
     (wait.inMicroseconds / Duration.microsecondsPerSecond).ceil();
 
+enum ReferenceReason { comparison, queue, staleFix }
+
 /// Separate a speed based on signal timing from the approach reference.
 /// A missing forecast must never leave the old speed or colour on screen.
 class PhoneEstimate {
@@ -18,7 +20,10 @@ class PhoneEstimate {
     this.average = false,
     this.distanceSensitive = false,
     this.uncertain = false,
-    this.referenceText,
+    this.referenceReason = ReferenceReason.comparison,
+    this.lightCount = 1,
+    this.referenceKmh,
+    this.countdownSeconds,
     this.arrival,
     this.transition,
   });
@@ -29,7 +34,16 @@ class PhoneEstimate {
   final bool distanceSensitive;
   String? get speedText =>
       kmh == null ? null : "${average ? 'Ø ' : ''}≈ ${kmh!.label} km/h";
-  final String? referenceText;
+  final int lightCount;
+  final ReferenceReason referenceReason;
+  String? get referenceText =>
+      referenceKmh == null ? null : '$referenceKmh km/h';
+  final int? referenceKmh;
+
+  /// Seconds to the displayed green opening or closing. When [nextCycle]
+  /// is set, count down to the next green even during a green phase.
+  /// A travel time to the line alone does not establish a countdown.
+  final int? countdownSeconds;
   final LineArrival? arrival;
 
   /// Target of a visible point estimate. A buffered arrival window is not
@@ -63,17 +77,20 @@ PhoneEstimate estimateForPhone({
       cap > 70) {
     return const PhoneEstimate('Genauer, aktueller Standort fehlt');
   }
+  final measured = kmh.round();
   if (!freshFix || !accuracy.isFinite || accuracy <= 0 || accuracy > 18) {
     return PhoneEstimate(
       'Letztes Tempo · GPS zu alt oder ungenau',
-      referenceText: '${kmh.round()} km/h',
+      referenceReason: ReferenceReason.staleFix,
+      referenceKmh: measured,
     );
   }
   final ceiling = math.min(cap, kmh.floor());
   if (motion.queued) {
     return PhoneEstimate(
       'Stockender Verkehr · Vergleichstempo',
-      referenceText: '${kmh.round()} km/h',
+      referenceReason: ReferenceReason.queue,
+      referenceKmh: measured,
     );
   }
   final arrival = kmh <= cap && history?.fresh(now) == true
@@ -88,7 +105,7 @@ PhoneEstimate estimateForPhone({
       v == 0
           ? 'Stillstand · $reason'
           : 'Vergleich · ca. $seconds s bis zur Linie · $reason',
-      referenceText: '$v km/h',
+      referenceKmh: v,
       arrival: arrival,
     );
   }
@@ -108,13 +125,16 @@ PhoneEstimate estimateForPhone({
   final strict = history.estimate(now);
   if (strict != null && band != null && correction == null && !unstable) {
     final end = strict.end.difference(now).inSeconds;
+    final countdown = red ? _untilGreen(strict.begin.difference(now)) : end;
     return PhoneEstimate(
       lightCount > 1
           ? 'Grüne Welle · $lightCount Ampeln'
           : red
-          ? 'Grün geschätzt in ${_untilGreen(strict.begin.difference(now))}–$end s'
+          ? 'Grün geschätzt in $countdown–$end s'
           : 'Geschätztes Grünfenster noch $end s',
+      countdownSeconds: countdown,
       kmh: band,
+      lightCount: lightCount,
       arrival: arrival,
     );
   }
@@ -147,6 +167,7 @@ PhoneEstimate estimateForPhone({
       uncertain: true,
       arrival: arrival,
       transition: fit.transition,
+      countdownSeconds: seconds,
     );
   }
 
@@ -160,6 +181,7 @@ PhoneEstimate estimateForPhone({
       return PhoneEstimate(
         '$timing · bei gleichem Tempo',
         transition: fit.transition,
+        countdownSeconds: seconds,
         arrival: arrival,
         kmh: SpeedBand(ceiling, ceiling),
         uncertain: true,
@@ -208,14 +230,14 @@ PhoneEstimate estimateForPhone({
   final distance = sensitive ? 'Nur bei ${meters.round()} m · ' : '';
   final wait = fit.nextGreen?.difference(now);
   final label = red ? 'Grün' : 'Nächstes Grün';
-  final when = wait == null
-      ? 'schwankt'
-      : 'in ca. ${math.max(1, _untilGreen(wait))} s';
+  final nextSeconds = wait == null ? null : math.max(1, _untilGreen(wait));
+  final when = nextSeconds == null ? 'schwankt' : 'in ca. $nextSeconds s';
   return PhoneEstimate(
     '$distance$label $when · Ø inkl. Halt',
     arrival: arrival,
     average: true,
     transition: red ? fit.nextGreen : null,
+    countdownSeconds: nextSeconds,
     distanceSensitive: sensitive,
     kmh: SpeedBand(selected, selected),
     nextCycle: !red,

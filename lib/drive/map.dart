@@ -301,6 +301,7 @@ class _RoadMapState extends State<RoadMap> {
   MethodChannel? _map;
   Timer? _timeout, _slowLoad;
   bool _waitingForTiles = false;
+  bool _ready = false;
   bool _failed = false;
   int _revision = 0;
   bool? _night;
@@ -346,6 +347,7 @@ class _RoadMapState extends State<RoadMap> {
     _timeout?.cancel();
     _slowLoad?.cancel();
     _waitingForTiles = false;
+    _ready = false;
     _map?.setMethodCallHandler(null);
     _map = null;
   }
@@ -382,8 +384,9 @@ class _RoadMapState extends State<RoadMap> {
         case 'loaded':
           _timeout?.cancel();
           _slowLoad?.cancel();
-          if (_failed || _waitingForTiles) {
+          if (!_ready || _failed || _waitingForTiles) {
             setState(() {
+              _ready = true;
               _waitingForTiles = false;
               _failed = false;
             });
@@ -511,20 +514,19 @@ class _RoadMapState extends State<RoadMap> {
       final status = MediaQuery.paddingOf(context).top;
       final floating = widget.toolbar != null;
       final top = floating ? status + 72 : 0.0;
-      final bottom = d.googleMap ? 44.0 : 33.0;
+      final bottom = d.googleMap ? 44.0 : 14.0;
       final space = bounds.maxHeight - top - bottom;
       final short = space < 110;
+      final speedFits = space >= 60 && (!short || bounds.maxWidth >= 206);
+      // Keep the controls fixed throughout the fade. On small maps put the
+      // credits above the speed/centering controls when there is room.
+      final left = speedFits ? 80.0 : 6.0;
+      final right = space >= 48 ? (short ? 117.0 : 68.0) : 6.0;
+      final above = bounds.maxWidth - left - right < 180 && space >= 82;
       return Stack(
         fit: StackFit.expand,
         children: [
           _mapSurface(),
-          if (!d.googleMap)
-            const Positioned(
-              left: 0,
-              bottom: 0,
-              right: 0,
-              child: _Attribution(),
-            ),
           if (floating) ...[
             Positioned(
               top: 0,
@@ -595,60 +597,159 @@ class _RoadMapState extends State<RoadMap> {
             )
           else if (space >= 48) ...[
             Positioned(right: 14, bottom: bottom, child: _mapControls(short)),
-            if (d.located && space >= 60 && (!short || bounds.maxWidth >= 206))
+            if (speedFits && d.located)
               Positioned(
                 left: 14,
                 bottom: bottom,
                 child: _Speed(d.kmh.round()),
               ),
           ],
+          if (_ready && !d.googleMap)
+            Positioned(
+              key: ValueKey(_map),
+              left: above ? 6 : left,
+              right: above && short ? 6 : right,
+              bottom: above ? 78 : 5,
+              child: const Center(child: _Attribution()),
+            ),
         ],
       );
     },
   );
 }
 
-class _Attribution extends StatelessWidget {
+const _openMapTiles = 'https://openmaptiles.org/';
+const _mapLicense = 'https://creativecommons.org/licenses/by/4.0/';
+const _openFreeMap = 'https://openfreemap.org/';
+
+/// Permanent access to the attribution and license links in route options.
+void showMapCredits(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Kartendaten und Lizenzen',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Schließen',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final (label, description, url) in const [
+              ('© OpenMapTiles', 'Kartenschema', _openMapTiles),
+              ('CC BY 4.0', 'Lizenz des Kartenschemas', _mapLicense),
+              (credits, 'Kartendaten und Nutzungsbedingungen', copyrightUrl),
+              ('OpenFreeMap', 'Kartenkacheln', _openFreeMap),
+            ])
+              Semantics(
+                link: true,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text(label),
+                  subtitle: Text(description),
+                  trailing: const Icon(Icons.open_in_new_rounded),
+                  onTap: () => openLink(url),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Attribution extends StatefulWidget {
   const _Attribution();
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.panel.withValues(alpha: .94),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final (name, url) in const [
-          ('OpenFreeMap', 'https://openfreemap.org/'),
-          ('© OpenMapTiles', 'https://openmaptiles.org/'),
-          ('© OpenStreetMap', copyrightUrl),
-        ])
-          Flexible(
-            child: Semantics(
-              link: true,
-              child: InkWell(
-                onTap: () => openLink(url),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.primaryText,
+  State<_Attribution> createState() => _AttributionState();
+}
+
+class _AttributionState extends State<_Attribution> {
+  late final Timer _timer;
+  bool _fading = false;
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      const Duration(seconds: 5),
+      () => setState(() => _fading = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hidden) return const SizedBox.shrink();
+    return IgnorePointer(
+      ignoring: _fading,
+      child: AnimatedOpacity(
+        opacity: _fading ? 0 : 1,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOut,
+        onEnd: () => setState(() => _hidden = true),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Material(
+            color: context.panel.withValues(alpha: .93),
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: DefaultTextStyle(
+              style: TextStyle(fontSize: 11.5, color: context.primaryText),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (name, url) in const [
+                    ('© OpenMapTiles', _openMapTiles),
+                    ('© OpenStreetMap', copyrightUrl),
+                  ]) ...[
+                    if (url == copyrightUrl) const Text('·'),
+                    Semantics(
+                      link: true,
+                      child: InkWell(
+                        onTap: () => openLink(url),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 6,
+                          ),
+                          child: Text(name),
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  ],
+                ],
               ),
             ),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class _Speed extends StatelessWidget {

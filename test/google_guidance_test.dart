@@ -260,7 +260,8 @@ void main() {
       await post('guiding');
       await post('guiding');
       expect(drive.places.find(destination)?.visits, 1);
-      expect(find.text(destination.name), findsOneWidget);
+      expect(find.text(destination.name), findsNothing);
+      expect(find.text('Google berechnet die Route …'), findsNothing);
       expect(find.byTooltip('Navigation beenden'), findsOneWidget);
       drive.setLive(false);
       await tester.pump();

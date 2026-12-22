@@ -233,14 +233,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!_guiding)
-                      const Text('Google berechnet die Route …')
-                    else if (!signal && !warning)
-                      Text(
-                        widget.goal.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    if (!_guiding) const Text('Google berechnet die Route …'),
                     if (warning) CameraNotice(d),
                     if (_guiding && signal) SignalSummary(d),
                   ],
