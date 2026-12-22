@@ -40,6 +40,18 @@ DriveRoute route([double bend = 10]) => DriveRoute.fromOsrm({
 });
 
 void main() {
+  test('an old free drive cannot consume the next manual baseline', () {
+    final next = day.add(const Duration(days: 1));
+    final r = TripReports.memory(clock: () => next);
+    r.observe(day, accuracy: 3, kmh: 12);
+    r.observe(at(8), accuracy: 3, kmh: 20);
+    r.setManual(1670);
+    expect(r.last!.elapsed, 8);
+    expect(r.last!.arrived, isFalse);
+    r.start(next, route: route());
+    expect(r.current!.google, 1670);
+  });
+
   test('stationary, simulated and bad fixes never start free reports', () {
     final r = TripReports.memory();
     r.observe(day, accuracy: 3);
@@ -339,6 +351,9 @@ void main() {
     await tester.tap(find.text('Ankunft bestätigen'));
     await tester.pumpAndSettle();
     expect(r.last!.arrived, isTrue);
-    expect(find.textContaining('Google bei Abfahrt'), findsOneWidget);
+    expect(r.last!.google, 1680);
+    await tester.scrollUntilVisible(find.text('Google Maps'), -100);
+    await tester.pumpAndSettle();
+    expect(find.text('Google Maps'), findsOneWidget);
   });
 }

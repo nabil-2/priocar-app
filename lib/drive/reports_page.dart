@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'lanes.dart';
 import 'reports.dart';
 import 'signals.dart';
+
+part 'learning_page.dart';
 
 String _duration(num seconds) {
   final s = seconds.round();
@@ -24,10 +27,32 @@ String _label(Phase phase) => switch (phase) {
   _ => 'Rotbeginn',
 };
 
-class ReportsPage extends StatelessWidget {
-  const ReportsPage(this.reports, {required this.parked, super.key});
+class ReportsPage extends StatefulWidget {
+  const ReportsPage(
+    this.reports, {
+    required this.parked,
+    this.routesComparison,
+    super.key,
+  });
   final TripReports reports;
   final bool Function() parked;
+  final Widget? routesComparison;
+
+  @override
+  State<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends State<ReportsPage> {
+  TripReports get reports => widget.reports;
+  bool parked() => widget.parked();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) reports.expireIdle();
+    });
+  }
 
   Future<void> _manual(BuildContext context) async {
     if (!parked()) return;
@@ -150,10 +175,21 @@ class ReportsPage extends StatelessWidget {
                       Text(
                         'OSRM bei Abfahrt · ${_duration(seconds)}\n${_difference(seconds, last.elapsed)}',
                       ),
-                    if (last.google case final seconds?)
-                      Text(
-                        'Google bei Abfahrt${last.manual ? " (eingetragen)" : ""} · ${_duration(seconds)}\n${_difference(seconds, last.elapsed)}',
+                    if (last.google case final seconds?) ...[
+                      const Text(
+                        'Google Maps',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                        ),
                       ),
+                      Text(
+                        'Schätzung bei Abfahrt${last.manual ? " (eingetragen)" : ""} · ${_duration(seconds)}\n${_difference(seconds, last.elapsed)}',
+                      ),
+                      const Text('Google Maps kann einen anderen Weg wählen.'),
+                    ],
                     if (last.google == null)
                       const Text('Keine Google-Schätzung bei Abfahrt.'),
                     if (last.comparison case final c?)
@@ -184,11 +220,15 @@ class ReportsPage extends StatelessWidget {
                 'Nur der letzte Rückblick bleibt im Arbeitsspeicher. Er verschwindet beim Beenden des App-Prozesses.',
               ),
               _Card('Vor der Abfahrt', [
+                ?widget.routesComparison,
                 const Text(
                   'Google Maps gibt bei externer Navigation keine Dauer zurück. Du kannst sie einmalig für die nächste Fahrt eintragen.',
                 ),
                 OutlinedButton(
-                  onPressed: ready ? () => _manual(context) : null,
+                  onPressed:
+                      ready && (current?.google == null || current!.manual)
+                      ? () => _manual(context)
+                      : null,
                   child: Text(
                     manual == null
                         ? 'Google-Fahrzeit eintragen'

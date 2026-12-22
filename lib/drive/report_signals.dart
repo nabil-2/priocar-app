@@ -31,9 +31,9 @@ typedef _Trigger = (String, String, Phase, int);
 typedef _ForecastKey = (_Trigger, Phase, int);
 
 class _Prediction {
-  _Prediction(this.when, this.shown, this.raw, this.target);
+  _Prediction(this.when, this.shown, this.target);
   final DateTime when;
-  final DateTime? shown, raw;
+  final DateTime? shown;
   final Phase target;
 }
 
@@ -42,6 +42,7 @@ class _Watch {
   final Lane lane;
   final SignalEvent origin;
   final shots = <_ForecastKey, _Prediction>{};
+  final probes = <int, _Probe>{};
   DateTime? arrival, left, nextRead;
   int reads = 0;
 }
@@ -53,10 +54,12 @@ class _SignalNotes {
   final _pending = <_Trigger, _Watch>{};
   final _taken = <_ForecastKey>{};
   final _arrivals = <_Trigger>{};
+  final _tested = <(_Trigger, int)>{};
   bool _reading = false;
   int _revision = 0;
 
   void interrupt() {
+    owner.learning._visit = null;
     _revision++;
     for (final w in _pending.values) {
       _missing(w);
@@ -92,6 +95,7 @@ class _SignalNotes {
     DateTime? phoneChange,
   ) {
     final lane = a?.lane;
+    owner.learning._position(now, a, h, kmh);
     final usable = h != null && h.fresh(now);
     for (final item in _pending.entries.toList()) {
       final w = item.value;
@@ -120,7 +124,7 @@ class _SignalNotes {
     }
     if (!usable ||
         lane == null ||
-        (!phone && !auto) ||
+        (!phone && !auto && !owner.learning.enabled) ||
         !a!.meters.isFinite ||
         a.meters < .5 ||
         a.meters > 250) {
@@ -135,14 +139,21 @@ class _SignalNotes {
       h.last.when.microsecondsSinceEpoch,
     );
     final w = _pending.putIfAbsent(id, () => _Watch(lane, h.last));
-    void capture(Phase target, DateTime? change, {DateTime? raw}) {
+    final probe = owner.learning._probe(w.lane, h, now);
+    if (probe != null &&
+        (probe.raw != null || w.probes.isEmpty) &&
+        _tested.add((id, probe.key.lead))) {
+      if (probe.raw != null) w.probes.remove(-1);
+      w.probes[probe.key.lead] = probe;
+    }
+    void capture(Phase target, DateTime? change) {
       final time = change != null && change.isAfter(now) ? change : null;
       final lead = time == null ? -1 : _lead(now, time);
       final key = (id, target, lead);
       if (time == null && w.shots.keys.any((k) => k.$2 == target)) return;
       if (!_taken.add(key)) return;
       if (time != null) w.shots.remove((id, target, -1));
-      w.shots[key] = _Prediction(now, time, raw, target);
+      w.shots[key] = _Prediction(now, time, target);
     }
 
     final autoSeconds = auto
@@ -161,11 +172,9 @@ class _SignalNotes {
         ? null
         : now.add(Duration(seconds: autoSeconds));
     if (phone) {
-      final raw = forecast(h, now)?.transition;
       capture(
         phase == Phase.red ? Phase.green : Phase.amber,
         phoneChange ?? (phase == Phase.red ? countdown : null),
-        raw: raw,
       );
     }
     if (auto && (phase == Phase.green || !phone)) {
@@ -174,7 +183,9 @@ class _SignalNotes {
     if (arrival != null && arrival.isAfter(now) && _arrivals.add(id)) {
       w.arrival = arrival;
     }
-    if (w.shots.isEmpty && w.arrival == null) _pending.remove(id);
+    if (w.shots.isEmpty && w.arrival == null && w.probes.isEmpty) {
+      _pending.remove(id);
+    }
     while (_pending.length > 6) {
       _missing(_pending.remove(_pending.keys.first)!);
     }
@@ -229,6 +240,13 @@ class _SignalNotes {
       amber = events[i].when;
       if (advance(Phase.red, max: 6)) red = events[i].when;
     }
+    final switchTime = w.origin.phase == Phase.red ? green : amber;
+    if (switchTime != null) {
+      for (final probe in w.probes.values) {
+        owner.learning._confirm(probe, switchTime);
+      }
+      w.probes.clear();
+    }
     for (final entry in w.shots.entries.toList()) {
       final p = entry.value;
       final actual = switch (p.target) {
@@ -253,6 +271,8 @@ class _SignalNotes {
       }
       w.arrival = null;
     }
-    if (w.shots.isEmpty && w.arrival == null) _pending.remove(key);
+    if (w.shots.isEmpty && w.arrival == null && w.probes.isEmpty) {
+      _pending.remove(key);
+    }
   }
 }

@@ -14,6 +14,7 @@ import 'google_messages.dart';
 import 'map.dart' show RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
+import 'routes_comparison.dart';
 import 'trip_page.dart';
 import 'route.dart';
 
@@ -383,8 +384,24 @@ class SettingsPage extends StatelessWidget {
               onTap: () => Navigator.push(
                 ctx,
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ReportsPage(d.reports, parked: () => d.parked),
+                  builder: (_) => ReportsPage(
+                    d.reports,
+                    parked: () => d.parked,
+                    routesComparison: RoutesComparison(d),
+                  ),
+                ),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Lernen auf diesem Gerät'),
+              leading: const Icon(Icons.timeline_rounded, color: mint),
+              subtitle: const Text('Häufig befahrene Kreuzungen auswerten'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                ctx,
+                MaterialPageRoute<void>(
+                  builder: (_) => LearningPage(d.reports, catalog: d.catalog),
                 ),
               ),
             ),

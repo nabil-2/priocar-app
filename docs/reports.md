@@ -8,6 +8,8 @@ PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fa
 
 Bei freier Fahrt oder nach Übergabe an eine externe App im Stand **Rückblick abschließen** wählen. Nur bei gleicher Strecke ohne Umweg und Zwischenstopp die Ankunft bestätigen. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
 
+Nach 15 Minuten ohne verwertbare Position endet eine freie Messung beim nächsten Aufruf oder bei einer neuen Fahrt mit der letzten bekannten Messzeit. Sie erhält keine bestätigte Ankunft. So bleibt die Eingabe für die nächste Fahrt frei.
+
 ## Ampeln auswerten
 
 Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet die App den Gelbbeginn und den Countdown bis Rot getrennt. Bei gleichzeitiger Anzeige desselben Wechsels auf Handy und Auto hat die Zeitprognose am Handy Vorrang.
@@ -29,4 +31,26 @@ Für diesen Vergleich zählen dieselbe aus der Route abgeleitete Streckenkennung
 
 Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendertag, Zeitfenster, Verkehrslage, Dauer, OSRM-Schätzung und Einstellung der Ampelhinweise. Werte über 180 Tage werden beim Laden und bei neuen Einträgen verworfen. Es werden keine Ortsnamen oder GPS-Spuren in diese Liste geschrieben. Ausschalten pausiert die Erfassung. **Vergleichsfahrten löschen** entfernt die Zusammenfassungen.
 
-[Tests für die Auswertung](../test/reports_test.dart) verwenden simulierte Fahrten. Sie messen keine Genauigkeit im Straßenverkehr.
+## Lernen an Kreuzungen
+
+Unter **Fahrt & Daten → Lernen auf diesem Gerät** kannst du das Lernen unabhängig von den Vergleichsfahrten einschalten. Standardmäßig ist es aus. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
+
+Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Anzeige fasst die Tageswerte je Kreuzung zusammen.
+
+1. Nach vier passenden Tagen ermittelt PrioCar aus den vorangegangenen Fehlern einen gewichteten Median. Nach 30 Tagen halbiert sich das Gewicht eines Werts. Die Korrektur startet abgeschwächt und bleibt auf sechs Sekunden begrenzt.
+2. Der Vorschlag läuft zunächst nur zum Vergleich mit. Frühestens nach vier weiteren bestätigten Tagen kommt eine Korrektur infrage. Die mittlere absolute Abweichung muss für dieselben neuen Prognosen um mehr als eine Viertelsekunde sinken. Zu früh erwartetes Grün und zu spät erwartetes Gelb dürfen jeweils nicht häufiger werden.
+3. Die Korrektur kann Grün nur später und Gelb nur früher ansetzen. Bei großer Streuung, einer Verschlechterung oder einem erkennbaren Wechsel des Schaltplans hat die Live-Schätzung Vorrang. Beim Ausfall der Live-Meldung gibt es keine persönliche Ersatzprognose. Die Ampel vor Ort entscheidet.
+
+Für die Haltestatistik muss die Zuordnung spätestens 35 m vor der Linie beginnen und bis auf 12 m reichen. Ein Halt zählt ab zwei Sekunden unter 2 km/h bis zur Weiterfahrt mit mindestens 4 km/h. Der Abstand zwischen Grün und Anfahren wird gesondert berechnet. Ab vier vollständigen Tageswerten stehen der Anteil mit Halt und die mittlere Wartezeit einschließlich Fahrten ohne Halt zur Verfügung. Weder der Grund für einen Stopp noch die Länge einer möglichen Schlange ist damit bekannt.
+
+Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer und Haltewerte. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die App schließt ihre Daten von Android-Backups aus. Beim Laden und bei neuen Beobachtungen verwirft PrioCar Werte, die älter als 90 Tage sind. Es bleiben höchstens 18 Tageswerte pro Kategorie und insgesamt höchstens 1.800 Stichproben.
+
+## Daten löschen
+
+* **Fahrt & Daten → Fahrtrückblick → Rückblick verwerfen** entfernt den letzten Bericht aus dem Arbeitsspeicher.
+* **Fahrt & Daten → Fahrtrückblick → Vergleichsfahrten löschen → Löschen** entfernt alle gespeicherten Fahrtzeiten.
+* **Fahrt & Daten → Lernen auf diesem Gerät** öffnen. Bei einem Eintrag **Kreuzung vergessen → Löschen** wählen oder über **Alle Lerndaten löschen → Löschen** sämtliche Stichproben und die daraus berechneten Korrekturen entfernen.
+
+Die Schalter zum Erfassen bleiben beim Löschen unverändert. Zum dauerhaften Beenden auch den jeweiligen Schalter ausschalten. Ausschalten allein lässt gespeicherte Werte bestehen. Gespeicherte Ziele bleiben von beidem unberührt.
+
+[Tests für die Auswertung](../test/reports_test.dart) und [Tests für die Korrekturen](../test/report_learning_test.dart) verwenden simulierte Fahrten. Sie messen keine Genauigkeit im Straßenverkehr.

@@ -13,6 +13,7 @@ import 'route.dart';
 import 'signals.dart';
 
 part 'report_signals.dart';
+part 'report_learning.dart';
 
 enum TrafficLoad {
   light('Wenig'),
@@ -172,7 +173,8 @@ class TripReports extends ChangeNotifier {
   }) : _read = read ?? _fromPrefs,
        _write = write ?? _toPrefs,
        _clock = clock ?? DateTime.now {
-    ready = _load();
+    learning = SignalLearning._(this);
+    ready = Future.wait([_load(), learning._load()]).then((_) {});
     _queue = ready;
   }
 
@@ -187,6 +189,7 @@ class TripReports extends ChangeNotifier {
        );
 
   final Future<History> Function(int)? followUp;
+  late final SignalLearning learning;
   final DateTime Function() _clock;
   final Future<String?> Function(String) _read;
   final Future<bool> Function(String, String) _write;
@@ -326,6 +329,7 @@ class TripReports extends ChangeNotifier {
   }
 
   void setManual(double? seconds) {
+    expireIdle();
     if (current?.departure != null ||
         seconds != null && !_validDuration(seconds)) {
       return;
@@ -430,6 +434,7 @@ class TripReports extends ChangeNotifier {
     bool free = false,
   }) {
     if (_disposed || demo) return;
+    expireIdle(at: now);
     if (current != null) {
       if (reroute) {
         interrupt();
@@ -476,6 +481,7 @@ class TripReports extends ChangeNotifier {
     DateTime? phoneChange,
   }) {
     if (_disposed) return;
+    expireIdle(at: now);
     if (demo ||
         !fresh ||
         !accuracy.isFinite ||
@@ -521,6 +527,17 @@ class TripReports extends ChangeNotifier {
     if (arrived) finish(trip._near!, arrived: true);
   }
 
+  /// Don't carry a free drive across an overnight break or block entering
+  /// the manual departure time for tomorrow's journey.
+  void expireIdle({DateTime? at}) {
+    final trip = current;
+    if (trip == null || !trip.free) return;
+    final previous = trip._lastFix ?? trip.started;
+    if ((at ?? _clock()).difference(previous) >= const Duration(minutes: 15)) {
+      finish(previous);
+    }
+  }
+
   void interrupt() {
     _notes?.interrupt();
     current?._near = null;
@@ -547,16 +564,24 @@ class TripReports extends ChangeNotifier {
     _notify();
   }
 
-  // Local calibration is optional. No observations are stored by default.
-  Duration? correction(Lane lane, History? h, DateTime now) => null;
-  bool unstable(Lane lane, History? h, DateTime now) => false;
-  double? stopProbability(Lane lane, DateTime when) => null;
-  double? usualWait(Lane lane, DateTime when) => null;
+  Duration? correction(Lane lane, History? h, DateTime now) {
+    final p = learning._probe(lane, h, now);
+    if (p == null || !p.apply || p.trial == null) return null;
+    return Duration(milliseconds: (p.trial! * 1000).round());
+  }
+
+  bool unstable(Lane lane, History? h, DateTime now) =>
+      learning._probe(lane, h, now)?.unstable ?? false;
+  double? stopProbability(Lane lane, DateTime when) =>
+      learning._stops(lane, when)?.probability;
+  double? usualWait(Lane lane, DateTime when) =>
+      learning._stops(lane, when)?.wait;
 
   @override
   void dispose() {
     _disposed = true;
     interrupt();
+    learning.dispose();
     super.dispose();
   }
 }
