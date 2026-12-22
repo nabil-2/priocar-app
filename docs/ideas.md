@@ -1,6 +1,6 @@
 # Ideen für PrioCar
 
-Diese Liste sammelt Vorschläge für künftige Versionen. Die drei Funktionen sind noch offen.
+Diese Liste sammelt Vorschläge für künftige Versionen. Alle aufgeführten Funktionen sind Ideen. Der Entwicklungsstand der App ist in der [README](../README.md) beschrieben.
 
 ## 1. Grüne Welle
 
@@ -44,3 +44,39 @@ Unter **Fahrt & Daten → Google-Dienste → API-Schlüssel eingeben** soll sich
 * **Beim Einrichten** zeigt die App getrennt an, ob die Google-Karte und die Fahrzeitabfrage verfügbar sind. Der Kartenschlüssel allein belegt keinen Zugriff auf die Routes API. Vor der ersten Abfrage erklärt die App, welche Daten an Google gehen und wann Kosten entstehen können. Die automatische Abfrage bei Abfahrt ist zunächst aus.
 * **Bei einer fehlenden Freischaltung, einem ungültigen Schlüssel oder einem erschöpften Kontingent** bleibt die Fahrtanzeige aktiv. Der Bericht weist auf den fehlenden Google-Vergleich hin und bietet die manuelle Eingabe an.
 * **Für die Umsetzung** nur passend eingeschränkte Schlüssel akzeptieren, die Eingabe verdecken, lokale Schlüssel mit dem Android Keystore schützen und aus Protokollen, Backups und Exporten ausschließen. Wenn ein Dienst einen geheimen Serverschlüssel erfordert, soll dieser auf einem geschützten Server bleiben. In der App würde man dann den Zugang zu diesem Dienst einrichten. [Sicherheitshinweise von Google](https://developers.google.com/maps/api-security-best-practices)
+
+## 4. Reicht mein jetziges Tempo?
+
+**Bei 30 km/h in 12 s an der Linie · voraussichtlich Grün** wäre die kurze Antwort bei 100 m Abstand. PrioCar könnte die Ankunft bei unverändertem Tempo mit dem Grünfenster vergleichen. Wenn es knapp wird, würde **Wechsel möglich** die Unsicherheit deutlich machen. Bei Rot wäre besonders hilfreich, wie lange man bei gleichbleibendem Tempo voraussichtlich noch warten müsste.
+
+Das würde die Geschwindigkeitsanzeige ergänzen. Ein Durchschnitt einschließlich Halt kann sehr niedrig sein, obwohl es sinnvoll ist, einen normalen Stopp einzuplanen. Bei schlechtem GPS, während eines Halts und bei stark wechselndem Tempo wäre keine genaue Ankunftszeit sinnvoll.
+
+## 5. Mit einem Tipp in den Arbeitsweg starten
+
+Ein Kurzbefehl **Zur Arbeit** auf dem Startbildschirm könnte die PrioCar-Fahrtanzeige starten und das gespeicherte Ziel an Google Maps übergeben. So würde eine Zieleingabe reichen. Für die Heimfahrt gäbe es einen zweiten Kurzbefehl.
+
+Wenn Google Maps einen anderen Weg wählt, kennt PrioCar diese Abweichung nicht automatisch. Die App sollte sich an der tatsächlich gefahrenen Strecke orientieren und bei unklarer Abbiegerichtung keine Ampel raten.
+
+## 6. Stop-and-go erkennen
+
+**Grün, aber die Schlange steht noch.** Wer 80 m vor der Linie steht und bereits mehrfach kurz angefahren ist, braucht eine andere Einschätzung als bei freier Fahrt. PrioCar könnte an den eigenen Geschwindigkeitsänderungen erkennen, wann eine Rechnung mit konstanter Geschwindigkeit wenig aussagt.
+
+Bis die Fahrt wieder gleichmäßig läuft, würden die letzte Ampelfarbe, die Entfernung und ein klar gekennzeichneter Vergleichswert im Vordergrund stehen. Aus dem eigenen GPS lässt sich die Zahl der wartenden Fahrzeuge nicht sicher bestimmen.
+
+## 7. Die ruhigere Route wählen
+
+Schon vor der Abfahrt zwei Wege vergleichen. Ein Beispiel wäre **22 min · etwa 5 Stopps** gegenüber **23 min · etwa 2 Stopps**. So könnte man bei fast gleicher Fahrzeit die Strecke mit weniger Anhalten wählen.
+
+Für die erste Kreuzung könnte die aktuelle Meldung einfließen. Für weiter entfernte Ampeln wären typische Wartezeiten zur jeweiligen Tageszeit hilfreicher. Damit der Weg mit weniger Messstellen nicht automatisch besser aussieht, müsste die Abdeckung beider Strecken sichtbar sein.
+
+## 8. Ankunftszeit am Ziel mit Ampelwartezeiten
+
+PrioCar könnte aus der Dauer der geplanten Route eine eigene Ankunftsspanne ableiten, etwa **08:31–08:34 Uhr**. Das funktioniert auch ohne Google-Schlüssel, sofern der verwendete Routendienst Fahrzeiten liefert. Die App müsste sie beim Einlesen der Route übernehmen.
+
+Bei jeder nächsten Ampel würde PrioCar prüfen, ob der erwartete Halt länger oder kürzer als üblich ausfällt. Nur diese Differenz würde die Ankunftszeit verändern. Dadurch würden Wartezeiten, die schon in der Fahrzeit enthalten sind, nicht doppelt zählen. Wenn die übliche Wartezeit unbekannt ist, bleibt die ursprüngliche Fahrzeit bestehen. Die Schätzung bei Abfahrt bleibt für den [Rückblick](#3-rückblick-nach-der-fahrt) separat erhalten.
+
+## 9. Aus früheren Fehlprognosen lernen
+
+**An dieser Kreuzung endet Grün morgens oft früher.** PrioCar könnte je Fahrtrichtung und Tageszeit lokal vergleichen, was es erwartet hat und wann die Ampel tatsächlich umgeschaltet hat. Bei wiederholten Abweichungen könnte es den angezeigten Zeitbereich vergrößern oder die Prognose als unsicher kennzeichnen.
+
+Ein Beispiel sind Ampeln mit kurzen und verlängerten Grünphasen. Wenn bei einem frischen Abruf die kurze Variante bereits vorüber ist und weiterhin Grün gemeldet wird, könnten frühere lange Phasen die verbleibende Zeit besser beschreiben. Bei ausbleibenden Meldungen darf die App keine Verlängerung annehmen. Alte Erfahrungswerte sollten nach einem Wechsel des Schaltplans verfallen.
