@@ -19,3 +19,20 @@ Die Funktion wäre standardmäßig ausgeschaltet. Bei Bewegung, unklarer Zuordnu
 **Wie gut waren die Schätzungen auf meiner Strecke?** PrioCar könnte nach der Fahrt die Vorhersagen mit den später gemeldeten Signalwechseln vergleichen. Ein Beispiel für die Auswertung wäre **8 von 10 Wechseln auf vier Sekunden genau · im Mittel 2,3 s Abweichung**.
 
 Der Rückblick könnte zeigen, an welchen Kreuzungen die Prognose meist zu früh oder zu spät lag. Fehlende Messungen würden getrennt gezählt. Für die Auswertung genügen lokale Werte pro Signalgruppe. Die gefahrene Strecke müsste nicht gespeichert werden.
+
+### Wie viel Zeit habe ich gespart?
+
+Der Rückblick könnte die gemessene Fahrzeit mit zwei Werten vergleichen. Ein Beispiel mit erfundenen Zahlen zeigt den Unterschied.
+
+| Vergleich | Dauer | Ergebnis bei 25 min Fahrzeit |
+|---|---:|---|
+| Google Maps bei Abfahrt | 28 min | 3 min früher als erwartet |
+| Eigene vergleichbare Fahrten ohne Ampelhinweise | 27 min | Geschätzt 2 min gespart |
+
+**Vergleich mit Google Maps.** Bei der Abfahrt die verkehrsabhängige Fahrzeit für dieselbe Strecke festhalten und bei Ankunft die tatsächlich vergangene Zeit einschließlich der Rotphasen abziehen. Eine unterwegs aktualisierte Ankunftszeit würde bereits Teile der Fahrt berücksichtigen. Bei einer anderen Route, einem Zwischenstopp oder einer fehlenden Startprognose entfällt der Vergleich. Ändert sich der Verkehr, kann die Fahrt auch ohne Ampelhinweise kürzer oder länger ausfallen.
+
+[Google Maps öffnen](https://developers.google.com/maps/documentation/urls/get-started) liefert PrioCar keine Fahrzeit zurück. Für eine automatische Abfrage käme die [Google Routes API mit Verkehrsdaten](https://developers.google.com/maps/documentation/routes/config_trade_offs) infrage. Dafür müsste die [Abrechnung aktiviert](https://developers.google.com/maps/documentation/routes/usage-and-billing) sein. Diese Option wäre freiwillig. Alternativ könnte man die angezeigte Dauer vor der Fahrt im Stand eingeben.
+
+**Persönlicher Vergleich ohne Google-Schlüssel.** Auf häufig gefahrenen Strecken könnte man vor der Abfahrt freiwillig zwischen Fahrten mit und ohne Ampelhinweise wechseln. Die Ampeln selbst bleiben natürlich Teil beider Fahrten. Als Vergleich dient die mittlere Fahrzeit (Median) ohne Hinweise bei ähnlicher Verkehrslage, gleichem Streckenverlauf, vergleichbarem Wochentag und ähnlicher Abfahrtszeit. Der Bericht würde die Zahl der Vergleichsfahrten und ihre typische Zeitspanne nennen. So ließe sich auch erkennen, ob die Abweichung im normalen Schwankungsbereich liegt.
+
+Bei längeren Fahrten als erwartet wird die zusätzliche Zeit ausgewiesen. Fehlen passende Vergleichsfahrten, erscheint **Noch keine Vergleichsbasis**. Die beiden Ergebnisse werden getrennt angezeigt und nie addiert. Für den persönlichen Vergleich würden nur nach Zustimmung lokale, löschbare Fahrtzusammenfassungen mit Streckenkennung gespeichert.
