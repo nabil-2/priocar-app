@@ -217,7 +217,8 @@ internal class GuidanceView(
             if (previous?.first == pin) continue
             previous?.second?.remove()
             val m = ready.addMarker(MarkerOptions()
-                .position(LatLng(pin.point.lat, pin.point.lon)).anchor(.5f, .5f)
+                .position(LatLng(pin.point.lat, pin.point.lon)).flat(false)
+                .anchor(.5f, pin.anchor.y)
                 .icon(BitmapDescriptorFactory.fromBitmap(icons.get(pin.icon)))
                 .zIndex(pin.level.toFloat())) ?: continue
             markers[pin.id] = pin to m

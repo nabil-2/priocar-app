@@ -159,7 +159,7 @@ class NativeRoad(
             images.clear()
             loaded.addSource(GeoJsonSource("pins", emptyFeatures()))
             loaded.addLayer(SymbolLayer("pins","pins").withProperties(
-                iconImage(get("symbol")), iconAllowOverlap(true),
+                iconImage(get("symbol")), iconAnchor(get("anchor")), iconAllowOverlap(true),
                 iconIgnorePlacement(true), symbolSortKey(get("priority")),
                 iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
             style = loaded
@@ -243,6 +243,7 @@ class NativeRoad(
                 if (images.add(pin.icon)) style.addImage(pin.icon, icons.get(pin.icon))
                 Feature.fromGeometry(pin.point.point()).apply {
                     addStringProperty("symbol", pin.icon)
+                    addStringProperty("anchor", pin.anchor.alignment)
                     addNumberProperty("priority", pin.level)
                 }
             }

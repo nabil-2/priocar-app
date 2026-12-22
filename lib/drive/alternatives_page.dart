@@ -244,9 +244,6 @@ class _AlternativesState extends State<AlternativesPage> {
                     background: context.surface,
                     active: context.accent,
                     other: context.muted,
-                    outline: context.ink,
-                    start: context.primaryText,
-                    end: context.gold,
                   )),
                 ),
               ),
@@ -364,15 +361,7 @@ class _RouteSketch extends CustomPainter {
   _RouteSketch(this.routes, this.selected, this.colors);
   final List<DriveRoute> routes;
   final int selected;
-  final ({
-    Color background,
-    Color active,
-    Color other,
-    Color outline,
-    Color start,
-    Color end,
-  })
-  colors;
+  final ({Color background, Color active, Color other}) colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -388,12 +377,14 @@ class _RouteSketch extends CustomPainter {
         bounds = bounds.expandToInclude(Rect.fromPoints(local(p), local(p)));
       }
     }
+    // Reserve room above every possible endpoint so switching routes never
+    // moves the sketch. The finish flag extends 27 dp above its coordinate.
+    final area = Rect.fromLTRB(20, 34, size.width - 20, size.height - 14);
     final k = math.min(
-      (size.width - 32) / math.max(.00001, bounds.width),
-      (size.height - 32) / math.max(.00001, bounds.height),
+      area.width / math.max(.00001, bounds.width),
+      area.height / math.max(.00001, bounds.height),
     );
-    Offset project(LatLng p) =>
-        (local(p) - bounds.center) * k + size.center(Offset.zero);
+    Offset project(LatLng p) => (local(p) - bounds.center) * k + area.center;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
       Paint()..color = colors.background,
@@ -414,14 +405,61 @@ class _RouteSketch extends CustomPainter {
           ..color = i == selected ? colors.active : colors.other,
       );
     }
-    for (final p in [first, routes[selected].points.last]) {
-      canvas.drawCircle(project(p), 8, Paint()..color = colors.outline);
-      canvas.drawCircle(
-        project(p),
-        5,
-        Paint()..color = p == first ? colors.start : colors.end,
-      );
-    }
+    final points = routes[selected].points;
+    final start = project(points.first);
+    canvas.drawCircle(start, 8.5, Paint()..color = const Color(0x40082340));
+    canvas.drawCircle(start, 7.5, Paint()..color = Colors.white);
+    canvas.drawCircle(start, 5.3, Paint()..color = const Color(0xff146ef2));
+    _finish(canvas, project(points.last));
+  }
+
+  void _finish(Canvas canvas, Offset tip) {
+    canvas.save();
+    canvas.translate(tip.dx, tip.dy);
+    final pin = Path()
+      ..moveTo(0, 0)
+      ..lineTo(-4.2, -5.3)
+      ..quadraticBezierTo(-11, -6, -11, -13)
+      ..lineTo(-11, -19)
+      ..quadraticBezierTo(-11, -27, -3, -27)
+      ..lineTo(3, -27)
+      ..quadraticBezierTo(11, -27, 11, -19)
+      ..lineTo(11, -13)
+      ..quadraticBezierTo(11, -6, 4.2, -5.3)
+      ..close();
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 5
+      ..color = const Color(0x40082340);
+    canvas.drawPath(pin, rim);
+    canvas.drawPath(
+      pin,
+      rim
+        ..strokeWidth = 3
+        ..color = Colors.white,
+    );
+    const red = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xffff4955), Color(0xffce1640)],
+    );
+    canvas.drawPath(pin, Paint()..shader = red.createShader(pin.getBounds()));
+    canvas.drawLine(
+      const Offset(-4.5, -21.5),
+      const Offset(-4.5, -10.5),
+      rim
+        ..strokeWidth = 1.7
+        ..strokeCap = StrokeCap.round,
+    );
+    final flag = Path()
+      ..moveTo(-4.5, -21.6)
+      ..cubicTo(-1, -24, 1.6, -19.8, 5.4, -22)
+      ..lineTo(5.4, -15.1)
+      ..cubicTo(1.6, -12.9, -1, -17.1, -4.5, -14.7)
+      ..close();
+    canvas.drawPath(flag, Paint()..color = Colors.white);
+    canvas.restore();
   }
 
   @override

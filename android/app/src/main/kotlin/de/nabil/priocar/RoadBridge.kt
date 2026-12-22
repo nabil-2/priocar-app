@@ -14,7 +14,15 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
 data class RoadPoint(val lat: Double, val lon: Double)
-data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val level: Int, val rotation: Double)
+// Both SDKs place the same point on the bitmap at the geographic coordinate.
+// Horizontal alignment is always centred, independent of heading and tilt.
+enum class RoadAnchor(val y: Float, val alignment: String) {
+    CENTER(.5f, "center"), BOTTOM(1f, "bottom")
+}
+
+data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val level: Int, val rotation: Double) {
+    val anchor: RoadAnchor get() = if (icon == "goal") RoadAnchor.BOTTOM else RoadAnchor.CENTER
+}
 data class RoadCamera(
     val target: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,
     val ahead: Boolean, val animate: Boolean

@@ -133,14 +133,18 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             ids.add(pin.id)
             val current = markers[pin.id]
             if (current == null) {
-                val options = MarkerOptions().position(pin.point.coords()).anchor(.5f, .5f)
+                val options = MarkerOptions().position(pin.point.coords()).flat(false)
+                    .anchor(.5f, pin.anchor.y)
                     .icon(icon(pin.icon)).zIndex(pin.level.toFloat()).rotation(pin.rotation.toFloat())
                 val marker = ready.addMarker(options) ?: continue
                 markers[pin.id] = Pin(pin, marker)
             } else if (current.data != pin) {
                 val old = current.data
                 val marker = current.marker
-                if (old.icon != pin.icon) marker.setIcon(icon(pin.icon))
+                if (old.icon != pin.icon) {
+                    marker.setIcon(icon(pin.icon))
+                    marker.setAnchor(.5f, pin.anchor.y)
+                }
                 if (old.level != pin.level) marker.zIndex = pin.level.toFloat()
                 if (pin.id != "car") {
                     if (old.point != pin.point) marker.position = pin.point.coords()

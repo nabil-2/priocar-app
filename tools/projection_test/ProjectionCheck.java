@@ -113,15 +113,17 @@ public final class ProjectionCheck extends Instrumentation {
         Object here = point(53.54753, 9.98738);
         Object light = point(53.54737, 9.98841);
         Object warning = point(53.54709, 9.99016);
+        Object goal = point(53.54688, 9.99225);
         Object camera = type("RoadCamera").getConstructor(type("RoadPoint"), double.class,
             double.class, double.class, boolean.class, boolean.class)
             .newInstance(here, 16.8, 104.0, 40.0, true, false);
         List<Object> pins = Arrays.asList(
             pin("active", warning, "active", 2, 0),
             pin("light", light, night ? "green" : "red", 3, 0),
+            pin("goal", goal, "goal", 4, 0),
             pin("car", here, "car", 5, 104));
         List<Object> path = Arrays.asList(here, light, warning,
-            point(53.54698, 9.99102), point(53.54688, 9.99225));
+            point(53.54698, 9.99102), goal);
         return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class)
             .newInstance(camera, pins, path);
     }
@@ -169,7 +171,7 @@ public final class ProjectionCheck extends Instrumentation {
     }
 
     private static final class Counts {
-        int badge, signal, route, waiting;
+        int badge, signal, route, goal, camera, waiting;
         Counts(Bitmap frame, boolean night) {
             int width = frame.getWidth(), height = frame.getHeight();
             int[] row = new int[width];
@@ -180,16 +182,23 @@ public final class ProjectionCheck extends Instrumentation {
                     if ((color >>> 24) < 200) continue;
                     if (near(color, 0xe6edf2)) waiting++;
                     if (near(color, night ? 0x439aff : 0x267bff)) route++;
+                    // Only the route corridor. Exclude the status panel and
+                    // the red traffic lamp below the camera in the day scene.
+                    if (Math.abs(x - width / 2) < width / 12) {
+                        if (y < height / 4 && near(color, 0xee304a)) goal++;
+                        if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
+                    }
                     if (x < width / 2 || y > height / 2) continue;
                     if (near(color, 0x102331)) badge++;
                     if (near(color, night ? 0x5aecb2 : 0xff7772)) signal++;
                 }
             }
         }
-        boolean live() { return badge > 300 && signal >= 5 && route > 12; }
-        boolean cleared(int area) { return badge < 20 && route < 5 && waiting > area / 6; }
+        boolean live() { return badge > 300 && signal >= 5 && route > 12 && goal > 8 && camera > 8; }
+        boolean cleared(int area) { return badge < 20 && route < 5 && goal == 0 && camera == 0 && waiting > area / 6; }
         @Override public String toString() {
-            return "badge=" + badge + " signal=" + signal + " route=" + route + " waiting=" + waiting;
+            return "badge=" + badge + " signal=" + signal + " route=" + route
+                + " goal=" + goal + " camera=" + camera + " waiting=" + waiting;
         }
     }
 

@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.13.0
+
+* Alle 359 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Beim [Routenvergleich](../test/alternatives_test.dart) prüft ein Test die Lage der Fahnenspitze am oberen Ende einer nach Norden führenden Route.
+* Im Android-16-Emulator bestanden die fünf Tests aus [RoadIconsTest](../android/app/src/androidTest/java/de/nabil/priocar/RoadIconsTest.java) und [RoadLightTest](../android/app/src/androidTest/java/de/nabil/priocar/RoadLightTest.java). Die Prüfungen umfassen den Anker der Zielmarke, die Spitze bei 160, 240, 420 und 480 dpi, Kameras und Ampelzustände. Die [Symbolübersicht](design.md#kartenmarkierungen) entstand mit dem Instrumentierungsargument `markerSheet=true`.
+* Die [Handyaufnahmen](design.md) zeigen die Zielvorschau am Hamburger Hauptbahnhof bei Tag und Nacht, die Standardroute im Hoch- und Querformat und feste Kameras an simulierten Positionen in Hamburg und Berlin. Für den [Vergleich nach Eimsbüttel](route-options.md) lieferte OSRM zwei Wege.
+* Die signierte APK (Build `21300`) ließ sich über 2.12.1 installieren. Die Signaturprüfung bestätigte dasselbe Zertifikat und die Signaturverfahren v2 und v3.
+* Der [Projektionstest](../tools/projection_test/) der signierten App bestand mit 800 × 480 und 1.280 × 720 Pixeln. Er prüft auf der [Kartenfläche](android-auto.md) auch die Zielmarke und das hervorgehobene Kamerasymbol der Beispielroute. Ein Test im Fahrzeug und eine aktive Google-Routenführung mit Schlüssel standen nicht zur Verfügung.
+
 ## Version 2.12.1
 
 * Alle 359 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme.

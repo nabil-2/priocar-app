@@ -1,4 +1,4 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.12.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.13.0
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
@@ -26,7 +26,9 @@ Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe 
 
 <img src="screens/projection-800x480.png" width="49%" alt="Helle Karte mit roter Ampel und Countdown auf einer 800 mal 480 Pixel großen Zeichenfläche"> <img src="screens/projection-1280x720.png" width="49%" alt="Nachtkarte mit grüner Ampel und Tempoangabe auf der größeren Zeichenfläche">
 
-Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.12.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Spitze der roten Zielmarke sitzt am Ende der Beispielroute. Der [blaue Pfeil, die Ampel und die Kamera](design.md#kartenmarkierungen) verwenden dieselben Symbole wie auf dem Handy.
+
+Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.13.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
 

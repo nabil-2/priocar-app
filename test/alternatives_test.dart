@@ -168,6 +168,26 @@ void main() {
         theme.colorScheme.primary,
       );
       expect(find.text('Route 2 starten'), findsOneWidget);
+      // This northbound route ends at the top of the sketch. Leave the
+      // flag inside the card and put its pointed tip on the route endpoint.
+      final sketch = find.descendant(
+        of: find.bySemanticsLabel(RegExp('Streckenverlauf von Route 2')),
+        matching: find.byType(CustomPaint),
+      );
+      expect(
+        tester.renderObject(sketch),
+        paints
+          ..circle()
+          ..circle(color: Colors.white)
+          ..circle(color: const Color(0xff146ef2))
+          ..translate(y: 34)
+          ..path(
+            includes: [const Offset(0, -.5)],
+            excludes: [const Offset(1, -.5), const Offset(0, .1)],
+          )
+          ..line(color: Colors.white)
+          ..path(color: Colors.white, includes: [const Offset(0, -18)]),
+      );
     }
     expect(service.previews, 1);
     expect(d.destination, isNull);

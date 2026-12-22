@@ -8,7 +8,7 @@ Zwei Tests prüfen unterschiedliche Teile der Anzeige. Die Karte und die Vorlage
 
 `tools/projection_test/run.sh` prüft die installierte APK auf dem isolierten Android-16-Emulator `PrioSolo` am ADB-Port 15039 mit der Seriennummer `emulator-5592`. Der Test startet den App-Prozess neu, prüft die Dienste und die Fahrzeugbeschreibung und übergibt dem echten SurfaceCallback eine ImageReader-Oberfläche. Ein synthetischer Weg in Hamburg dient als Beispiel. Für die Karte muss OpenFreeMap erreichbar sein.
 
-Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei Tag und Nacht einschließlich der PrioCar-Hinweise. Der Test prüft ebenfalls das Löschen der Daten und die Freigabe der virtuellen Displays. Die Bilddateien zeigen die Kartenfläche ohne die vom Host gesetzten Schaltflächen oder Navigationsansagen.
+Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei Tag und Nacht einschließlich der PrioCar-Hinweise. Der Test sucht im Verlauf der Beispielroute nach der roten Zielmarke und der hervorgehobenen Kamera. Er prüft ebenfalls das Löschen der Daten und die Freigabe der virtuellen Displays. Die Bilddateien zeigen die Kartenfläche ohne die vom Host gesetzten Schaltflächen oder Navigationsansagen.
 
 ## AndroidX-Testhost
 

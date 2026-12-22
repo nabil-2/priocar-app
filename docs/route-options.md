@@ -2,11 +2,11 @@
 
 ## Eine Route auswählen
 
-Wähle im Stand auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Die Skizze zeigt die Wege mit Norden oben. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) liefert manchmal nur einen Weg. Bei [Offline-Routen](offline.md) berechnet BRouter genau einen Vorschlag.
+Wähle im Stand auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Fahne zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) liefert manchmal nur einen Weg. Bei [Offline-Routen](offline.md) berechnet BRouter genau einen Vorschlag.
 
 <img src="screens/compare-routes.png" width="32%" alt="Routen über Fruchtallee oder Ludwig-Erhard-Straße mit zu wenigen Messwerten für einen Vergleich der Stopps">
 
-Das Beispiel aus PrioCar 2.8.0 vom 22. Dezember 2026 zeigt über die Fruchtallee 3 von 14 auswertbare Ampeln, über die Ludwig-Erhard-Straße 1 von 15. Du kannst Zeit, Strecke und Verlauf vergleichen. Die Lücken sind zu groß für eine zuverlässige Rangfolge nach Stopps. Aufnahme aus dem Android-16-Emulator mit simulierter Position in Hamburg und echten Routen von OSRM auf Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Im Beispiel aus PrioCar 2.13.0 vom 22. Dezember 2026 dauern beide Wege nach Eimsbüttel voraussichtlich elf Minuten. Der Weg über die Fruchtallee ist 200 Meter kürzer. Von den 14 beziehungsweise 15 Ampeln auf den beiden Wegen lässt sich hier keine auswerten. Du kannst Zeit, Strecke und Verlauf vergleichen. Die Lücken sind zu groß für eine zuverlässige Rangfolge nach Stopps. Aufnahme aus dem Android-16-Emulator mit simulierter Position in Hamburg und echten Routen von OSRM auf Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ### Was zählt als erwarteter Stopp?
 
