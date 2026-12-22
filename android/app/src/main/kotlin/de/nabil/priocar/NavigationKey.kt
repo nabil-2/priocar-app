@@ -14,24 +14,34 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Call on a worker thread. Only an absent file means no credential was saved. */
+/** The SDK and Routes API have separate keys and independent deletion. */
 object NavigationKey {
-    private const val STORE = "AndroidKeyStore"
-    private const val ALIAS = "de.nabil.priocar.navigation.v1"
-    private const val FILE = "navigation-key.v1"
-    private const val IV_BYTES = 12
-    private const val TAG_BITS = 128
-    private const val KEY_BYTES = 39
-    private val syntax = Regex("^AIza[A-Za-z0-9_-]{35}$")
+    private val key = ProtectedKey("de.nabil.priocar.navigation.v1", "navigation-key.v1")
+    @JvmStatic fun read(context: Context): String? = key.read(context)
+    @JvmStatic fun save(context: Context, key: String) = this.key.save(context, key)
+    @JvmStatic fun clear(context: Context) = key.clear(context)
+}
+
+/** Call on a worker thread. Only an absent file means no credential was saved. */
+internal class ProtectedKey(private val alias: String, private val fileName: String) {
+    companion object {
+        private const val STORE = "AndroidKeyStore"
+        private const val IV_BYTES = 12
+        private const val TAG_BITS = 128
+        private const val KEY_BYTES = 39
+        val syntax = Regex("^AIza[A-Za-z0-9_-]{35}$")
+    }
+
+    fun exists(context: Context) = Files.exists(context.noBackupFilesDir.toPath().resolve(fileName))
 
     private fun store() = KeyStore.getInstance(STORE).apply { load(null) }
 
     private fun secret(create: Boolean): SecretKey {
-        val existing = store().getKey(ALIAS, null)
+        val existing = store().getKey(alias, null)
         if (existing != null) return existing as SecretKey
         check(create) { "Navigation key storage unavailable" }
         val purposes = KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        val spec = KeyGenParameterSpec.Builder(ALIAS, purposes)
+        val spec = KeyGenParameterSpec.Builder(alias, purposes)
             .setKeySize(256)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -42,10 +52,9 @@ object NavigationKey {
         }
     }
 
-    @JvmStatic
     @Synchronized
     fun read(context: Context): String? {
-        val file = context.noBackupFilesDir.toPath().resolve(FILE)
+        val file = context.noBackupFilesDir.toPath().resolve(fileName)
         val stream = try {
             Files.newInputStream(file)
         } catch (_: NoSuchFileException) {
@@ -70,7 +79,6 @@ object NavigationKey {
         }
     }
 
-    @JvmStatic
     @Synchronized
     fun save(context: Context, key: String) {
         require(syntax.matches(key)) { "Invalid navigation key format" }
@@ -86,7 +94,7 @@ object NavigationKey {
         }
         check(iv.size == IV_BYTES && encrypted.size == KEY_BYTES + TAG_BITS / 8)
         val dir = context.noBackupFilesDir.toPath()
-        val pending = dir.resolve("$FILE.new")
+        val pending = dir.resolve("$fileName.new")
         try {
             FileOutputStream(pending.toFile()).use {
                 it.write(iv)
@@ -94,20 +102,19 @@ object NavigationKey {
                 it.fd.sync()
             }
             // Same directory, no non-atomic fallback or delete-before-rename.
-            Files.move(pending, dir.resolve(FILE), StandardCopyOption.ATOMIC_MOVE,
+            Files.move(pending, dir.resolve(fileName), StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING)
         } finally {
             Files.deleteIfExists(pending)
         }
     }
 
-    @JvmStatic
     @Synchronized
     fun clear(context: Context) {
         val dir = context.noBackupFilesDir.toPath()
-        Files.deleteIfExists(dir.resolve("$FILE.new"))
-        Files.deleteIfExists(dir.resolve(FILE))
+        Files.deleteIfExists(dir.resolve("$fileName.new"))
+        Files.deleteIfExists(dir.resolve(fileName))
         val ks = store()
-        if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS)
+        if (ks.containsAlias(alias)) ks.deleteEntry(alias)
     }
 }

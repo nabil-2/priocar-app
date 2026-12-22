@@ -16,8 +16,10 @@ import java.util.concurrent.Executors
 class Device(private val app: Context, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val chime = GreenTone(app)
+    private val routes = RoutesBridge(app, messenger) { phone }
     var phone: Activity? = null
         set(value) {
+            if (field != null && field !== value) routes.cancel()
             field = value
             if (awake) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -166,6 +168,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         else null
 
     fun close() {
+        routes.close()
         chime.close()
         PanelHub.onStop = null
         TripService.disable(app)

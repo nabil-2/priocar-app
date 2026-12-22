@@ -270,6 +270,17 @@ class Drive extends ChangeNotifier {
   }
 
   bool get parked => demo || !located || kmh < 4;
+  bool _speedKnown = false;
+  bool get stoppedForComparison =>
+      !demo &&
+      visible &&
+      located &&
+      _freshFix(now) &&
+      _speedKnown &&
+      kmh >= 0 &&
+      kmh <= 1.5 &&
+      accuracy > 0 &&
+      accuracy <= 12;
   String get street {
     final cam = warning?.camera;
     if (cam == null) return '';
@@ -863,6 +874,13 @@ class Drive extends ChangeNotifier {
               _fix = p.timestamp;
               here = LatLng(p.latitude, p.longitude);
               final speed = p.speed * 3.6;
+              _speedKnown =
+                  p.hasSpeed &&
+                  speed.isFinite &&
+                  speed >= 0 &&
+                  p.speedAccuracy.isFinite &&
+                  p.speedAccuracy >= 0 &&
+                  p.speedAccuracy <= 2;
               kmh = p.hasSpeed && speed.isFinite && speed > 0 ? speed : 0;
               heading =
                   p.hasHeading &&
