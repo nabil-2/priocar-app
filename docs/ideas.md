@@ -80,3 +80,27 @@ Bei jeder nächsten Ampel würde PrioCar prüfen, ob der erwartete Halt länger 
 **An dieser Kreuzung endet Grün morgens oft früher.** PrioCar könnte je Fahrtrichtung und Tageszeit lokal vergleichen, was es erwartet hat und wann die Ampel tatsächlich umgeschaltet hat. Bei wiederholten Abweichungen könnte es den angezeigten Zeitbereich vergrößern oder die Prognose als unsicher kennzeichnen.
 
 Ein Beispiel sind Ampeln mit kurzen und verlängerten Grünphasen. Wenn bei einem frischen Abruf die kurze Variante bereits vorüber ist und weiterhin Grün gemeldet wird, könnten frühere lange Phasen die verbleibende Zeit besser beschreiben. Bei ausbleibenden Meldungen darf die App keine Verlängerung annehmen. Alte Erfahrungswerte sollten nach einem Wechsel des Schaltplans verfallen.
+
+### Lokale Datenbank für wiederkehrende Fahrten
+
+**Ein Beispiel vom Arbeitsweg.** An derselben Ampel sagt PrioCar morgens wiederholt Grün in 20 Sekunden voraus. Die tatsächlichen Wechsel liegen nach 24, 23, 25, 24 und 24 Sekunden. Der typische Fehler beträgt hier vier Sekunden. Wenn sich das Muster bei weiteren Fahrten bestätigt, könnte die App ihre Prognose für diese Zufahrt am Morgen vorsichtig nach hinten verschieben. Für die Gegenrichtung, die Linksabbiegerspur und den Abend gilt daraus noch keine Korrektur.
+
+**Was ein Besuch beitragen könnte**
+
+| Beobachtung | Verwendung |
+|---|---|
+| Kreuzung, Signalgruppe, Zufahrt und Fahrtrichtung | Verschiedene Ampeln und Abbieger getrennt auswerten. |
+| Wochentagsgruppe und Zeitfenster | Berufsverkehr, Abend und Wochenende auseinanderhalten. |
+| Gemeldete Phase, bisherige Dauer und Prognose beim Annähern | Später überprüfen, welche Vorhersage tatsächlich vorlag. |
+| Tatsächlicher Wechsel laut nachfolgender Meldung und Alter der Daten | Fehler je Wechselrichtung in Sekunden bestimmen. Eine fehlende Meldung bleibt unbekannt. |
+| Eigene Wartezeit, Stopps und Zeit zwischen Grün und Anfahren | Verzögerungen beim Anfahren getrennt untersuchen. Sie können etwa durch eine Warteschlange entstehen. |
+
+**Wie das Lernen funktionieren könnte**
+
+1. Bei einer eindeutig erkannten Zufahrt die Ausgangsprognose und die angepasste Prognose festhalten. Pro Besuch und Signalwechsel nur eine vergleichbare Vorhersage je Vorlaufzeit werten. Die laufende Aktualisierung der Anzeige darf aus einem Halt keine hundert Beobachtungen machen.
+2. Erst nach einem bestätigten Wechsel die Prognose mit dem gemeldeten Schaltzeitpunkt vergleichen. Den Empfangszeitpunkt nur zur Prüfung der Datenqualität verwenden. Die Bewegung des Autos allein verrät nicht, wann die Ampel grün wurde. Simulierte Fahrten, unklare Zuordnungen und veraltete Daten ausschließen.
+3. Anfangs die bisherige Live-Prognose weiterverwenden. Bei genügend unabhängigen Besuchen den typischen vorzeichenbehafteten Fehler je Signalgruppe und Zeitfenster mit einem robusten Median bestimmen. Neue Erfahrungen stärker gewichten. Eine kleine Stichprobe darf das Ergebnis nur wenig beeinflussen.
+4. Beide Verfahren bei späteren Besuchen parallel bewerten. Eine Korrektur nur übernehmen, wenn sie bei neuen Fahrten den absoluten Zeitfehler senkt und die Zahl zu früh angekündigter Grünwechsel nicht erhöht. Bei stark streuenden Fehlern lieber die Unsicherheit sichtbar erhöhen. Ein geänderter Schaltplan oder anhaltend schlechtere Ergebnisse setzen die Korrektur zurück.
+5. Die lokalen Werte ergänzen frische Meldungen. Bei einem Ausfall des Datenstroms kann aus früheren Arbeitswegen keine aktuelle Ampelfarbe abgeleitet werden.
+
+**Bedienung und Datenschutz.** Gedacht ist eine freiwillige, zunächst ausgeschaltete Funktion unter **Fahrt & Daten → Lernen auf diesem Gerät**. Eine lokale Datenbank, etwa SQLite, könnte pro Zufahrt die Zahl der verwertbaren Besuche, die typische Abweichung und die Wirkung der Korrektur anzeigen. Zum Beispiel **18 Besuche · mittlerer Fehler von 5 auf 3 s gesunken**. Einzelne Kreuzungen oder alle Lerndaten ließen sich löschen. Die App sollte keine vollständigen GPS-Spuren, Adressen oder genauen Pendelzeiten dauerhaft ablegen. Die Daten bleiben auf dem Gerät, werden von Backups ausgeschlossen und veralten automatisch.
