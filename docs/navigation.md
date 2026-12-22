@@ -1,6 +1,6 @@
-# Karte und Navigation in PrioCar 2.9.0
+# Karte und Navigation in PrioCar 2.10.0
 
-Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
+Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Tippe in der Vorschau auf den Ortsnamen, um die Tasten zu verbergen oder wieder einzublenden. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
 
 **Fahrt & Daten** öffnest du über das Reglersymbol rechts in der Suchleiste. Auf einer laufenden Standardroute wählst du **⋮ → Fahrt & Daten**. Unter **Hilfe & Datenschutz** findest du die Bedienhinweise in **Karte & Navigation** und die Datenquellen in **Standort & Dienste**.
 
@@ -16,7 +16,7 @@ Google beschränkt das [Navigation SDK for Android auf kommerzielle Anwendungen]
 
 <img src="screens/google-settings.png" width="32%" alt="Google Maps in PrioCar in der früheren Einstellungsansicht">
 
-Diese Aufnahme zeigt PrioCar 2.5.0 vom 22. Dezember 2026. In Version 2.9.0 findest du **Google Maps in PrioCar** in der Gruppe **Navigation**.
+Diese Aufnahme zeigt PrioCar 2.5.0 vom 22. Dezember 2026. In Version 2.10.0 findest du **Google Maps in PrioCar** direkt unter **Android Auto**.
 
 1. In einem berechtigten Projekt das **Navigation SDK for Android** [freischalten und einen eigenen Schlüssel anlegen](https://developers.google.com/maps/documentation/navigation/android-sdk/get-api-key). Ein Schlüssel, der ausschließlich das Maps SDK for Android freigibt, reicht für die Navigation nicht aus.
 2. Den Schlüssel auf das Navigation SDK und die Android-App beschränken. Paketname und SHA-1 der hier signierten APK stehen unten und in der App unter **Google Maps in PrioCar → Schlüssel in Google Cloud einrichten**. Bei einer eigenen Signatur den eigenen Fingerabdruck verwenden.

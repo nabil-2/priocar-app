@@ -1,6 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.9.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.10.0
 
-Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle **Android Auto** in der Gruppe **Navigation**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
+Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
@@ -67,7 +67,7 @@ Die Bilder von Medienkarte und Widget zeigen PrioCar 2.2.0 vom 21. Dezember 2026
 [Ansicht auf dem Handy in Version 2.6.2](screens/auto-preview.png)
 
 1. In **Fahrt & Daten** unter **Ampeln** die **Obergrenze der Temposchätzung** prüfen. Dann **Android Auto** öffnen. Solange die Fahrtanzeige aus ist, kannst du unten unter **Vorschau · Beispieldaten** zwischen **Rot** und **Grün** wechseln. Die Vorschau läuft ohne Internet und sendet keine Beispielwerte ans Auto.
-2. Falls das Hamburg-Beispiel aktiv ist, zuerst beenden. Den genauen Standort erlauben und **Fahrtanzeige starten** wählen. Unter **Widget und Medienkarte** kannst du **Anzeige im Auto einrichten** aufklappen. Die Vorschau wechselt auf **Fahrtanzeige · Live**.
+2. Falls das Hamburg-Beispiel aktiv ist, zuerst beenden. Den genauen Standort erlauben und **Fahrtanzeige starten** wählen. Die Vorschau wechselt auf **Medienkarte · Live**. Klappe **Anzeige im Auto einrichten** auf, um die Anleitung zu lesen.
 3. Wenn Android Auto eine Widget-Auswahl anbietet und PrioCar darin erscheint, **PrioCar** auswählen. Das [Widget für Autos](https://developer.android.com/design/ui/cars/guides/flows/widgets) kann auch auf dem Android-Startbildschirm platziert werden. Im Widget gibt es keine Wiedergabetasten.
 4. Alternativ die **Medienkarte** verwenden. Auf dem Handy **Medienkarte starten** antippen oder im Fahrzeug **PrioCar → Fahrt → Live-Anzeige** wählen und Play drücken. Falls Google Maps im Vollbild läuft, über die Schaltfläche für die geteilte Ansicht in der Android-Auto-Leiste zum [Dashboard](https://support.google.com/androidauto/answer/6348063?hl=de) wechseln. Die Medienkarte ist stumm und kann den Platz der Musik-App belegen. Android Auto entscheidet über Aufteilung, Zuschnitt, Steuerelemente und Aktualisierungsrate. Manche Fahrzeuge zeigen die Grafik klein, unscharf als Hintergrund oder gar nicht. Deshalb liefert PrioCar zusätzlich zwei Textzeilen.
 5. Die Medientaste **Pause** löscht die Medienkarte. Das separate Widget und GPS bleiben aktiv. Um die Fahrtanzeige ganz zu stoppen, **Fahrtanzeige beenden** auf dem Handy oder **Beenden** in der Benachrichtigung wählen. Die Benachrichtigung erfordert gegebenenfalls eine Freigabe. Bei geöffneter Handy-App läuft die normale Standortanzeige weiter.

@@ -1,5 +1,14 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.10.0
+
+* Alle 318 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Android Lint meldete 0 Fehler, 34 Warnungen und einen Hinweis. Offen sind unter anderem Warnungen zu Abhängigkeiten, Kontextreferenzen und der Freigabe von Android-Komponenten.
+* Auf dem Android-16-Emulator bestanden alle neun instrumentierten Tests mit aktiviertem Hamburg-Szenario. Für die [Bildschirmaufnahmen](design.md) hat die App eine Route von der Willy-Brandt-Straße zum Hamburger Hauptbahnhof und aktuelle Ampeldaten abgerufen. Der Standort war simuliert.
+* Beim Wechsel des Android-Designs blieb die aktive Standardroute erhalten. Die Karte brauchte auf dem Emulator einige Sekunden zum Neuzeichnen. Hoch- und Querformat, der Wechsel zu GPS, die verkleinerte Vorschau und die [Zielsuche](../test/place_search_test.dart) sind zusätzlich in den Widget-Tests abgedeckt. Der [Kontrasttest](../test/drive_design_test.dart) prüft die Farben der Fahransicht auf hellen und dunklen Flächen. Ein [weiterer Test](../test/phone_bookmarks_test.dart) prüft, dass beim Designwechsel die Karteninstanz bestehen bleibt und die App keine Route neu anfragt.
+* Die signierte APK aktualisierte Version 2.9.0 auf Android 16. Nach einem Neustart öffnete **Arbeit** weiterhin den [zuvor gespeicherten Hamburger Hauptbahnhof](design.md#zielvorschau-im-vergleich). Beide Pakete verwenden das bisherige Zertifikat und den Versionscode `21000`.
+* `bundletool validate` bestätigte das Standard-Bundle. Die daraus erzeugte universelle Test-APK bestand die Signaturprüfung. `jarsigner` bestätigte die AAB-Signatur mit den [in Version 2.9.0 beschriebenen Warnungen](#version-290). Eine zusätzliche Prüfung per `JarFile` bestätigte die Signaturen aller 2.538 Nutzdateien.
+* Kein Test im Straßenverkehr, an einem physischen Fahrzeugdisplay oder mit einem echten Google-Schlüssel. Die Tests belegen keine Prognosegenauigkeit und keine Freigabe zur Verteilung über Google Play.
+
 ## Version 2.9.0
 
 * Alle 310 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme.

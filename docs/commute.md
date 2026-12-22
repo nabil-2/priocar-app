@@ -6,7 +6,7 @@
 
 Die Aufnahmen zeigen PrioCar 2.8.0 vom 22. Dezember 2026 im Android-16-Emulator. Rechts siehst du die per Kurzbefehl gestartete Standardroute. Die Position und der Arbeitsort sind Beispiele in Hamburg. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-1. Öffne im Stand **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Tippe unter **Navigation** auf **Kurzbefehle** und wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
+1. Öffne im Stand **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Tippe auf **Kurzbefehle** und wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
 2. Prüfe den Zielpunkt. Wähle **Standardroute**, [Google-Navigation in PrioCar](navigation.md) oder **Externe Google-Maps-App** und tippe auf **Speichern**.
 3. Tippe auf **Zum Startbildschirm hinzufügen** und bestätige im Android-Launcher. Auf unterstützten Geräten kannst du auch das PrioCar-Symbol gedrückt halten und den Kurzbefehl auf den Startbildschirm ziehen.
 
