@@ -128,7 +128,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                 if (entry.defaultTarget.addressPoint != null) 'Einfahrt',
                 _coordinates(entry.defaultTarget.point),
               ].join(' · '),
-              style: const TextStyle(color: muted),
+              style: TextStyle(color: context.muted),
             ),
             const SizedBox(height: 12),
             RadioGroup<CommuteMode>(
@@ -155,7 +155,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                           'Google erhält Standort und Ziel. Kosten pro Ziel möglich.',
                         CommuteMode.google =>
                           'Zuerst Google Maps in PrioCar einrichten.',
-                        _ => 'Google erhält das Ziel und berechnet die Route.',
+                        _ => 'Google erhält das Ziel.',
                       }),
                     ),
                 ],
@@ -167,7 +167,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                 controlAffinity: ListTileControlAffinity.leading,
                 title: const Text('Fahrtanzeige vor Maps starten'),
                 subtitle: const Text(
-                  'GPS bleibt aktiv. Live-Daten können auf dem Sperrbildschirm erscheinen. Die Musik läuft weiter.',
+                  'GPS bleibt aktiv. Live-Daten können auf dem Sperrbildschirm erscheinen. Musik läuft weiter.',
                 ),
                 value: mode == CommuteMode.mapsWithTrip,
                 onChanged: (v) => setState(
@@ -177,9 +177,9 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                 ),
               ),
             const SizedBox(height: 8),
-            const Text(
-              'Beim nächsten Aufruf startet die Navigation direkt. Ändern unter Fahrt & Daten → Kurzbefehle.',
-              style: TextStyle(color: muted),
+            Text(
+              'Startet künftig direkt. Ändern unter Fahrt & Daten → Kurzbefehle.',
+              style: TextStyle(color: context.muted),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -233,9 +233,9 @@ class _CommuteSettings extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            const Text(
-              'Im Stand einrichten. Bei einer neuen Adresse fragt PrioCar vor dem nächsten Start nach.',
-              style: TextStyle(color: muted),
+            Text(
+              'Im Stand einrichten. Eine neue Adresse musst du erneut bestätigen.',
+              style: TextStyle(color: context.muted),
             ),
             for (final tag in [PlaceTag.home, PlaceTag.work]) ...[
               const SizedBox(height: 16),
@@ -244,7 +244,7 @@ class _CommuteSettings extends StatelessWidget {
                   ListTile(
                     minVerticalPadding: 14,
                     title: Text(_shortcutTitle(tag)),
-                    leading: Icon(_tagIcon(tag), color: accent),
+                    leading: Icon(_tagIcon(tag), color: context.accent),
                     subtitle: Text(
                       [
                         if (drive.places.tagged(tag) case final entry?)
@@ -278,11 +278,11 @@ class _CommuteSettings extends StatelessWidget {
                 ],
               ),
             ],
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 16),
               child: Text(
-                'Adressen änderst du unter „Alle Orte & Verlauf“. Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
-                style: TextStyle(color: muted),
+                'Adressen unter „Alle Orte & Verlauf“ ändern. Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
+                style: TextStyle(color: context.muted),
               ),
             ),
           ],

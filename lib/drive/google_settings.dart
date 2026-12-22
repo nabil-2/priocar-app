@@ -9,7 +9,7 @@ String _googleStatus(Drive d) {
   if (d.googleMap) return 'Google-Navigation aktiv';
   if (d.googleEnabled) return 'Aktiviert · Zurzeit Standardkarte';
   if (d.googleSaved) return 'Aus · Schlüssel gespeichert';
-  return 'Optional · API-Schlüssel einrichten';
+  return 'Optional · Eigener API-Schlüssel';
 }
 
 class GoogleSettingsPage extends StatefulWidget {
@@ -136,7 +136,9 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                 child: Text(
                   _googleStatus(d),
                   style: TextStyle(
-                    color: d.googleIssue == null ? accent : gold,
+                    color: d.googleIssue == null
+                        ? context.accent
+                        : context.gold,
                     fontWeight: FontWeight.w600,
                     fontSize: 17,
                   ),
@@ -144,7 +146,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Google berechnet die Route und zeigt die Navigation direkt in PrioCar. Die Ortssuche bleibt bei Photon.',
+                'Google übernimmt Karte und Navigation. Die Ortssuche bleibt bei Photon.',
               ),
               if (d.googleBusy)
                 const Padding(
@@ -155,7 +157,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                 const SizedBox(height: 8),
                 Semantics(
                   liveRegion: true,
-                  child: Text(issue, style: const TextStyle(color: gold)),
+                  child: Text(issue, style: TextStyle(color: context.gold)),
                 ),
                 if (issue == googleMessage('restart') ||
                     issue == googleMessage('permission'))
@@ -166,15 +168,22 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                   ),
               ],
               if (_inRoute)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16),
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
                   child: Text(
-                    'Bitte zuerst die aktuelle Route beenden, um die Navigation zu ändern.',
-                    style: TextStyle(color: gold),
+                    'Zum Ändern zuerst die aktuelle Route beenden.',
+                    style: TextStyle(color: context.gold),
                   ),
                 )
               else ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+                if (d.googleEnabled && !_replace) ...[
+                  OutlinedButton(
+                    onPressed: _locked ? null : () => _configure('disable'),
+                    child: const Text('Deaktivieren und Schlüssel behalten'),
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 if (_editing)
                   TextField(
                     controller: _key,
@@ -203,26 +212,27 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                         icon: const Icon(Icons.content_paste_rounded),
                       ),
                     ),
-                  )
-                else
-                  const Row(
-                    children: [
-                      Icon(Icons.key_rounded, color: accent),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text('Schlüssel auf diesem Gerät gespeichert'),
-                      ),
-                    ],
                   ),
-                if (d.googleSaved)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: _locked ? null : () => _edit(!_replace),
-                      child: Text(
-                        _replace ? 'Abbrechen' : 'Schlüssel ersetzen',
-                      ),
-                    ),
+                if (d.googleSaved || d.googleIssue == googleMessage('storage'))
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      if (d.googleSaved)
+                        TextButton(
+                          onPressed: _locked ? null : () => _edit(!_replace),
+                          child: Text(
+                            _replace ? 'Abbrechen' : 'Schlüssel ersetzen',
+                          ),
+                        ),
+                      if (!_replace)
+                        TextButton(
+                          onPressed: _locked ? null : _delete,
+                          style: TextButton.styleFrom(
+                            foregroundColor: context.signalRed,
+                          ),
+                          child: const Text('Schlüssel löschen'),
+                        ),
+                    ],
                   ),
                 const SectionLabel('Nutzung und Kosten'),
                 GroupPanel(
@@ -230,7 +240,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                       child: Text(
-                        'Google erlaubt das Navigation SDK für Android nur für kommerzielle Anwendungen. Google erhält den genauen Standort und das Ziel. Pro angefragtem Ziel können Kosten entstehen.',
+                        'Das Google Navigation SDK für Android ist nur für kommerzielle Anwendungen erlaubt. Google erhält den genauen Standort und das Ziel. Pro Ziel können Kosten entstehen.',
                       ),
                     ),
                     CheckboxListTile(
@@ -261,25 +271,13 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                         : 'Prüfen und aktivieren',
                   ),
                 ),
-                if (d.googleEnabled) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _locked ? null : () => _configure('disable'),
-                    child: const Text('Deaktivieren und Schlüssel behalten'),
-                  ),
-                ],
-                if (d.googleSaved || d.googleIssue == googleMessage('storage'))
-                  TextButton(
-                    onPressed: _locked ? null : _delete,
-                    child: const Text('Schlüssel löschen'),
-                  ),
               ],
               const SizedBox(height: 12),
-              const Text(
-                'Standardkarte mit OSRM, Hamburg-Beispiel und die separate Google-Maps-App funktionieren ohne eigenen Schlüssel.',
-                style: TextStyle(color: muted),
+              Text(
+                'Ohne eigenen Schlüssel nutzbar sind Standardkarte mit OSRM, Hamburg-Beispiel und separate Maps-App.',
+                style: TextStyle(color: context.muted),
               ),
-              const SectionLabel('Einrichtung und Hilfe'),
+              const SizedBox(height: 12),
               const GroupPanel(
                 children: [
                   ExpansionTile(
@@ -290,7 +288,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                     title: Text('Schlüssel in Google Cloud einrichten'),
                     children: [
                       Text(
-                        'Abrechnung und Navigation SDK for Android im Projekt aktivieren. Den Schlüssel auf dieses SDK und die Android-App beschränken.',
+                        'Abrechnung und Navigation SDK for Android aktivieren. Den Schlüssel auf dieses SDK und die Android-App beschränken.',
                       ),
                       SectionLabel('Android-Paket'),
                       SelectableText('de.nabil.priocar'),
@@ -307,14 +305,18 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                 ],
               ),
               const SizedBox(height: 8),
-              const _Link('Google-Richtlinien', '$_navigationDocs/policies'),
-              const _Link(
-                'Preise und Abrechnung',
-                '$_navigationDocs/usage-and-billing',
-              ),
-              const _Link(
-                'Datenschutz bei Google',
-                'https://policies.google.com/privacy',
+              const Wrap(
+                children: [
+                  _Link('Google-Richtlinien', '$_navigationDocs/policies'),
+                  _Link(
+                    'Preise und Abrechnung',
+                    '$_navigationDocs/usage-and-billing',
+                  ),
+                  _Link(
+                    'Datenschutz bei Google',
+                    'https://policies.google.com/privacy',
+                  ),
+                ],
               ),
             ],
           ),

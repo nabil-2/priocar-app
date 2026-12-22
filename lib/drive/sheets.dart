@@ -167,47 +167,26 @@ class _SearchState extends State<SearchPage> {
     ],
   );
 
-  Widget _tips() => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Column(
-      children: [
-        ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          leading: const Icon(Icons.share_outlined, size: 20),
-          title: const Text(
-            'Aus Google Maps übernehmen',
-            style: TextStyle(fontSize: 15),
-          ),
-          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
-              child: Text(
-                'Ort in Google Maps öffnen und „Teilen“ → „PrioCar“ wählen.',
-              ),
-            ),
-            if (!field.hasFocus && text.text.trim().isEmpty) _disclosure(),
-          ],
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
-          child: Row(
-            children: [
-              Icon(Icons.touch_app_outlined, size: 20, color: muted),
-              SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  'Auf der Karte einen Punkt gedrückt halten.',
-                  style: TextStyle(color: muted),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+  Widget _tips() => ExpansionTile(
+    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+    shape: const Border(),
+    collapsedShape: const Border(),
+    leading: const Icon(Icons.share_outlined, size: 20),
+    title: const Text(
+      'Aus Google Maps übernehmen',
+      style: TextStyle(fontSize: 15),
     ),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          'Ort öffnen und „Teilen“ → „PrioCar“ wählen. In PrioCar kannst du auch einen Kartenpunkt gedrückt halten.',
+          style: TextStyle(color: context.muted),
+        ),
+      ),
+      if (!field.hasFocus && text.text.trim().isEmpty) _disclosure(),
+    ],
   );
 
   @override
@@ -245,7 +224,13 @@ class _SearchState extends State<SearchPage> {
               TextField(
                 controller: text,
                 focusNode: field,
-                autofocus: widget.query.isNotEmpty,
+                autofocus:
+                    widget.query.isNotEmpty ||
+                    (assigning &&
+                        !widget.drive.located &&
+                        widget.drive.places.loaded &&
+                        widget.drive.places.saved.isEmpty &&
+                        widget.drive.places.recent.isEmpty),
                 textInputAction: TextInputAction.search,
                 autocorrect: false,
                 enableSuggestions: false,
@@ -255,7 +240,9 @@ class _SearchState extends State<SearchPage> {
                 decoration: InputDecoration(
                   labelText: largeText
                       ? 'Ziel'
-                      : 'Adresse oder Google-Maps-Link',
+                      : assigning
+                      ? 'Adresse, Koordinaten oder Maps-Link'
+                      : 'Adresse, Ort oder Maps-Link',
                   suffixIcon: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 4),
                     child: Row(
@@ -290,11 +277,12 @@ class _SearchState extends State<SearchPage> {
                   liveRegion: true,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
-                    child: Text(notice!, style: const TextStyle(color: gold)),
+                    child: Text(notice!, style: TextStyle(color: context.gold)),
                   ),
                 ),
               if (field.hasFocus || query.isNotEmpty) _disclosure(),
               ..._placeSuggestions(
+                context,
                 widget.drive,
                 query: query,
                 results: results,
@@ -303,14 +291,6 @@ class _SearchState extends State<SearchPage> {
                 assigning: assigning,
               ),
               if (!assigning && results.isEmpty && !busy) _tips(),
-              if (assigning && query.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 16, 4, 0),
-                  child: Text(
-                    'Adresse, Koordinaten oder Maps-Link eingeben.',
-                    style: TextStyle(color: muted),
-                  ),
-                ),
             ],
           ),
         ),
@@ -332,45 +312,48 @@ class SettingsPage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Blitzer einblenden?'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Wer in Deutschland fährt, darf Blitzerwarnungen nicht nutzen (§ 23 Abs. 1c StVO). Vor der Fahrt ausschalten.',
+            ),
+            const _Link(
+              '§ 23 StVO',
+              'https://www.gesetze-im-internet.de/stvo_2013/__23.html',
+            ),
+            if (d.supportsDirect) ...[
               const Text(
-                'In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden (§ 23 Abs. 1c StVO). Vor der Fahrt ausschalten.',
-              ),
-              if (d.supportsDirect) ...[
-                const SizedBox(height: 18),
-                const Text(
-                  'Im Direktmodus zeigt PrioCar nur Kameras von Blitzer.de. Der Dienst erhält GPS-Position, Tempo, Fahrtrichtung, App-Version und eine Installationskennung. Nur mit Erlaubnis verwenden.',
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, CameraMode.direct),
-                  child: const Text('Blitzer.de direkt'),
-                ),
-              ],
-              const SizedBox(height: 12),
-              const Text(
-                'Die Offline-Karte enthält feste Standorte. Android kann fehlende Straßennamen anhand der Kameraposition online ermitteln.',
-                style: TextStyle(color: muted),
-              ),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(ctx, CameraMode.offline),
-                child: const Text('Nur Offline-Karte'),
+                'Nur Kameras von Blitzer.de. Der Dienst erhält GPS-Position, Tempo, Fahrtrichtung, App-Version und Installationskennung. Nur mit Erlaubnis nutzen.',
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Dash ergänzt die Offline-Karte um die aktuelle Meldung. Die Freigabe in Dash ist separat erforderlich.',
-                style: TextStyle(color: muted),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, CameraMode.dash),
-                child: const Text('Mit Blitzer.de Dash koppeln'),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, CameraMode.direct),
+                child: const Text('Blitzer.de direkt'),
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+            Text(
+              'Feste Standorte. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.',
+              style: TextStyle(color: ctx.muted),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(ctx, CameraMode.offline),
+              child: const Text('Nur Offline-Karte'),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Dash ergänzt die Offline-Karte um eine aktuelle Meldung. Freigabe in Dash nötig.',
+              style: TextStyle(color: ctx.muted),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, CameraMode.dash),
+              child: const Text('Mit Blitzer.de Dash koppeln'),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -402,7 +385,7 @@ class SettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'PrioCar erkennt keine Tempolimits. Die Ampel vor Ort, Verkehrsregeln und Verkehr haben Vorrang. Nie für Grün beschleunigen.',
+                'PrioCar erkennt keine Tempolimits. Beachte Ampeln, Verkehr und Schilder. Nie für Grün beschleunigen.',
               ),
               const SizedBox(height: 12),
               for (final n in [20, 30, 40, 50, 60, 70])
@@ -427,33 +410,31 @@ class SettingsPage extends StatelessWidget {
       child: ListenableBuilder(
         listenable: Listenable.merge([d, d.reports.learning]),
         builder: (ctx, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            const SectionLabel('Navigation'),
             GroupPanel(
               children: [
                 _SettingsLink(
                   Icons.dashboard_outlined,
                   'Android Auto',
-                  [
+                  (_) => TripPage(d),
+                  detail: [
                     if (d.projecting) 'PrioCar Navi verbunden',
                     if (d.tripActive)
-                      'Fahrtanzeige am Handy aktiv'
+                      'Fahrtanzeige aktiv'
                     else
-                      'Handy-Benachrichtigung und Medienkarte',
+                      'Handy-Benachrichtigung & Medienkarte',
                   ].join(' · '),
-                  (_) => TripPage(d),
                 ),
                 _SettingsLink(
                   Icons.navigation_outlined,
                   'Google Maps in PrioCar',
-                  _googleStatus(d),
                   (_) => GoogleSettingsPage(d),
+                  detail: _googleStatus(d),
                 ),
                 _SettingsLink(
                   Icons.shortcut_rounded,
                   'Kurzbefehle',
-                  'Nach Hause oder zur Arbeit',
                   (_) => _CommuteSettings(d),
                   settings: CommuteLauncher.passiveSetup,
                 ),
@@ -464,7 +445,6 @@ class SettingsPage extends StatelessWidget {
               children: [
                 SwitchListTile(
                   title: const Text('Live-Ampeln'),
-                  subtitle: const Text('Bei eindeutiger Zufahrt bis 250 m'),
                   value: d.live,
                   onChanged: d.setLive,
                 ),
@@ -472,32 +452,37 @@ class SettingsPage extends StatelessWidget {
                   title: const Text('Ton bei Grün'),
                   subtitle: Text(
                     d.live
-                        ? 'Nur im Stand bei neuem Grün. Ampel vor Ort prüfen.'
+                        ? 'Nur im Stand · Ampel prüfen'
                         : 'Erfordert Live-Ampeln',
                   ),
                   value: d.greenChime,
                   onChanged: d.live || d.greenChime ? d.setGreenChime : null,
                 ),
                 ListTile(
-                  title: const Text('Obergrenze der Temposchätzung'),
-                  subtitle: Text(
-                    '${d.cap} km/h · Keine Schilderkennung',
-                    style: const TextStyle(color: accent),
+                  title: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    children: [
+                      const Text('Obergrenze der Temposchätzung'),
+                      Text(
+                        '${d.cap} km/h',
+                        style: TextStyle(color: ctx.accent),
+                      ),
+                    ],
                   ),
                   trailing: const Icon(Icons.expand_more_rounded),
                   onTap: () => _selectCap(ctx),
                 ),
                 if (d.catalog case final catalog?)
                   _SettingsLink(
-                    Icons.map_outlined,
+                    null,
                     'Abdeckung prüfen',
-                    '${catalog.area} und Grenzkreuzungen',
                     (_) => CoveragePage(catalog),
                   ),
               ],
             ),
             const _SettingsNote(
-              'Nie für Grün beschleunigen. Die Ampel vor Ort hat Vorrang.',
+              'Keine Schilderkennung. Nie für Grün beschleunigen.',
             ),
             const SectionLabel('Kameras'),
             GroupPanel(
@@ -514,7 +499,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 if (d.warnings) ...[
                   ListTile(
-                    leading: const Icon(Icons.sync_alt, color: accent),
+                    leading: Icon(Icons.sync_alt, color: ctx.accent),
                     title: const Text('Datenquelle wechseln'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => toggle(ctx, true),
@@ -523,32 +508,27 @@ class SettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(switch (d.cameraMode) {
                       CameraMode.direct =>
-                        'Blitzer.de aktualisiert mobile Meldungen alle 5 Minuten und feste Standorte wöchentlich. Der Abruf läuft bei geöffneter App, in PrioCar Navi oder mit Fahrtanzeige. Ohne aktuelle Meldungen bleiben nur feste Standorte.',
+                        'Mobile Meldungen alle 5 Minuten, feste Standorte wöchentlich. Abruf in der App, in PrioCar Navi oder mit Fahrtanzeige. Ohne aktuelle Meldungen nur feste Standorte.',
                       CameraMode.offline =>
-                        'Feste Standorte aus OpenStreetMap können fehlen oder für die Gegenrichtung gelten.',
+                        'OpenStreetMap kann Lücken oder Punkte der Gegenrichtung enthalten.',
                       CameraMode.dash =>
                         'In Dash ab Build 138 unter Einstellungen → Allgemein „Aktuellen Blitzer mit PrioCar teilen“ aktivieren. Beide Apps müssen gleich signiert sein.',
-                    }, style: const TextStyle(color: muted)),
+                    }, style: TextStyle(color: ctx.muted)),
                   ),
                 ],
               ],
             ),
             if (d.warnings)
-              const _SettingsNote(
+              _SettingsNote(
                 'In Deutschland vor der Fahrt ausschalten.',
-                color: gold,
+                color: ctx.gold,
               ),
-            const _Link(
-              '§ 23 StVO',
-              'https://www.gesetze-im-internet.de/stvo_2013/__23.html',
-            ),
             const SectionLabel('Auswertung'),
             GroupPanel(
               children: [
                 _SettingsLink(
                   Icons.insights_rounded,
                   'Fahrtrückblick',
-                  'Prognosen und Fahrzeiten vergleichen',
                   (_) => ReportsPage(
                     d.reports,
                     parked: () => d.parked,
@@ -558,8 +538,8 @@ class SettingsPage extends StatelessWidget {
                 _SettingsLink(
                   Icons.timeline_rounded,
                   'Lernen auf diesem Gerät',
-                  '${d.reports.learning.enabled ? 'Ein' : 'Aus'} · Häufige Zufahrten auswerten',
                   (_) => LearningPage(d.reports, catalog: d.catalog),
+                  value: d.reports.learning.enabled ? 'Ein' : 'Aus',
                 ),
               ],
             ),
@@ -569,7 +549,7 @@ class SettingsPage extends StatelessWidget {
                 ListTile(
                   leading: Icon(
                     d.demo ? Icons.my_location : Icons.explore_outlined,
-                    color: accent,
+                    color: ctx.accent,
                   ),
                   title: Text(
                     d.demo ? 'Beispiel beenden' : 'Hamburg ausprobieren',
@@ -577,7 +557,7 @@ class SettingsPage extends StatelessWidget {
                   subtitle: Text(
                     d.demo
                         ? 'Zurück zum GPS-Standort'
-                        : 'Simulierte Fahrt mit 30 km/h und echten Ampeldaten. Beendet Route und Fahrtanzeige.',
+                        : '30 km/h simuliert · Beendet Route und Fahrtanzeige',
                   ),
                   onTap: () {
                     if (d.demo) {
@@ -591,14 +571,13 @@ class SettingsPage extends StatelessWidget {
                 _SettingsLink(
                   Icons.info_outline,
                   'Karte & Navigation',
-                  'Bedienung und Ampelhinweise',
                   (_) => const _DrivingGuide(),
                 ),
                 _SettingsLink(
                   Icons.privacy_tip_outlined,
                   'Standort & Dienste',
-                  'Datenschutz, Datenquellen und Lizenzen',
                   (_) => _DataSources(google: d.googleMap),
+                  detail: 'Datenquellen & Lizenzen',
                 ),
               ],
             ),
@@ -613,20 +592,31 @@ class _SettingsLink extends StatelessWidget {
   const _SettingsLink(
     this.icon,
     this.title,
-    this.subtitle,
     this.builder, {
     this.settings,
+    this.detail,
+    this.value,
   });
-  final IconData icon;
-  final String title, subtitle;
+  final IconData? icon;
+  final String title;
+  final String? detail, value;
   final WidgetBuilder builder;
   final RouteSettings? settings;
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, color: accent),
-    title: Text(title),
-    subtitle: Text(subtitle),
+    leading: icon == null ? null : Icon(icon, color: context.accent),
+    title: value == null
+        ? Text(title)
+        : Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            children: [
+              Text(title),
+              Text(value!, style: TextStyle(color: context.accent)),
+            ],
+          ),
+    subtitle: detail == null ? null : Text(detail!),
     trailing: const Icon(Icons.chevron_right),
     onTap: () => Navigator.push(
       context,
@@ -636,13 +626,13 @@ class _SettingsLink extends StatelessWidget {
 }
 
 class _SettingsNote extends StatelessWidget {
-  const _SettingsNote(this.text, {this.color = muted});
+  const _SettingsNote(this.text, {this.color});
   final String text;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-    child: Text(text, style: TextStyle(color: color)),
+    child: Text(text, style: TextStyle(color: color ?? context.muted)),
   );
 }
 
@@ -658,19 +648,19 @@ class _DrivingGuide extends StatelessWidget {
         children: const [
           SectionLabel('Karte bedienen'),
           Text(
-            'Die Karte folgt deiner Fahrtrichtung. Verschiebe sie zum Erkunden und tippe auf das Fadenkreuz, um zurückzukehren. 2D richtet die Karte nach Norden aus, 3D zeigt die Fahransicht.',
+            'Tippe auf den Zielnamen, um die Routentasten ein- oder auszublenden. Das Fadenkreuz zentriert die Karte. 2D zeigt Norden oben, 3D folgt deiner Fahrtrichtung.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
           Text(
-            'Das letzte Signal kann verzögert sein. Gold und ≈ zeigen eine unsichere Schätzung. Grau zeigt ein Vergleichstempo ohne Grünprognose. Ø inkl. Halt rechnet die Wartezeit mit ein.',
+            'Bis 250 m vor einer eindeutigen Zufahrt zeigt PrioCar das letzte Signal. Es kann verzögert sein. Gold steht für unsichere Schätzungen, Grau für ein Vergleichstempo. Ø inkl. Halt zählt die Wartezeit mit.',
           ),
           SizedBox(height: 12),
           Text(
-            'Stau und spontane Umschaltungen können jede Prognose ändern. Beachte die Ampel vor Ort, den Verkehr und die Tempolimits. Nie für Grün beschleunigen.',
+            'Stau und spontane Umschaltungen ändern die Prognose. Ampel, Verkehr und Tempolimits haben Vorrang. Nie für Grün beschleunigen.',
           ),
           SectionLabel('In Google Maps starten'),
           Text(
-            'Die separate Google-Maps-App berechnet die Route selbst. Dafür brauchst du keinen eigenen API-Schlüssel. Für Hinweise im Hintergrund wähle beim Ziel „Fahrtanzeige vor Maps starten“.',
+            'Die Maps-App berechnet die Route ohne eigenen API-Schlüssel. Für Hinweise im Hintergrund öffne den Pfeil neben „In Google Maps starten“ und wähle „Fahrtanzeige vor Maps starten“.',
           ),
         ],
       ),
@@ -787,6 +777,7 @@ class _Link extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
+    widthFactor: 1,
     child: TextButton(onPressed: () => openLink(link), child: Text(label)),
   );
 }

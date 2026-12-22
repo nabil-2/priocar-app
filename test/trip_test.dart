@@ -61,63 +61,67 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  for (final (width, height, scale) in [(320, 570, 1.65), (412, 850, 1.0)]) {
-    testWidgets('trip settings and help fit ${width}dp at text scale $scale', (
-      tester,
-    ) async {
-      tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(
-        MaterialApp(theme: driveTheme(), home: SettingsPage(d)),
-      );
-      Future<void> tap(String label) async {
-        final target = find.text(label);
-        await tester.scrollUntilVisible(
-          target,
-          180,
-          scrollable: find.byType(Scrollable).last,
+  for (final (width, height, scale, brightness) in [
+    (320, 570, 1.65, Brightness.dark),
+    (412, 850, 1.0, Brightness.light),
+  ]) {
+    testWidgets(
+      'trip settings and help in ${brightness.name} mode fit ${width}dp at text scale $scale',
+      (tester) async {
+        tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MaterialApp(theme: driveTheme(brightness), home: SettingsPage(d)),
         );
-        await tester.pumpAndSettle();
-        await Scrollable.ensureVisible(tester.element(target), alignment: .5);
-        await tester.pumpAndSettle();
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-      }
+        Future<void> tap(String label) async {
+          final target = find.text(label);
+          await tester.scrollUntilVisible(
+            target,
+            180,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await tester.pumpAndSettle();
+          await Scrollable.ensureVisible(tester.element(target), alignment: .5);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
 
-      Future<void> back() async {
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-      }
+        Future<void> back() async {
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
 
-      await tap('Android Auto');
-      await tap('PrioCar Navi · Vollbild');
-      expect(find.textContaining('Google-Play-Test'), findsOneWidget);
-      await tap('PrioCar Navi · Vollbild');
-      await tap('Anzeige im Auto einrichten');
-      expect(find.textContaining('PrioCar-Widget'), findsOneWidget);
-      await tap('Grün');
-      await tap('So liest du die Anzeige');
-      expect(find.textContaining('Gelbbeginn'), findsOneWidget);
-      expect(d.tripActive, isFalse);
-      await back();
+        await tap('Android Auto');
+        await tap('PrioCar Navi · Vollbild');
+        expect(find.textContaining('Google-Play-Test'), findsOneWidget);
+        await tap('PrioCar Navi · Vollbild');
+        await tap('Anzeige im Auto einrichten');
+        expect(find.textContaining('PrioCar-Widget'), findsOneWidget);
+        await tap('Grün');
+        await tap('So liest du die Anzeige');
+        expect(find.textContaining('Gelbbeginn'), findsOneWidget);
+        expect(d.tripActive, isFalse);
+        await back();
 
-      await tap('Ton bei Grün');
-      expect(d.greenChime, isTrue);
-      await tap('Obergrenze der Temposchätzung');
-      await tap('40 km/h');
-      expect(d.cap, 40);
-      await tap('Karte & Navigation');
-      expect(find.text('Karte bedienen'), findsOneWidget);
-      await back();
-      await tap('Standort & Dienste');
-      expect(find.textContaining('GPS-Spuren'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Softwarelizenzen'), 250);
-      await back();
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        await tap('Ton bei Grün');
+        expect(d.greenChime, isTrue);
+        await tap('Obergrenze der Temposchätzung');
+        await tap('40 km/h');
+        expect(d.cap, 40);
+        await tap('Karte & Navigation');
+        expect(find.text('Karte bedienen'), findsOneWidget);
+        await back();
+        await tap('Standort & Dienste');
+        expect(find.textContaining('GPS-Spuren'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Softwarelizenzen'), 250);
+        await back();
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets(

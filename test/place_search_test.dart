@@ -52,6 +52,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: driveTheme(),
+        darkTheme: driveTheme(Brightness.dark),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -77,11 +78,12 @@ void main() {
       await open(tester);
       final tips = find.text('Aus Google Maps übernehmen');
       expect(tips, findsOneWidget);
-      expect(find.textContaining('gedrückt halten'), findsOneWidget);
+      expect(find.textContaining('gedrückt halten'), findsNothing);
       expect(find.textContaining('an Photon'), findsNothing);
       expect(find.text(credits), findsNothing);
       await tap(tester, tips);
       expect(find.textContaining('„Teilen“ → „PrioCar“'), findsOneWidget);
+      expect(find.textContaining('gedrückt halten'), findsOneWidget);
       expect(find.textContaining('an Photon'), findsOneWidget);
       expect(find.text(credits), findsOneWidget);
       await tap(tester, tips);
@@ -117,9 +119,6 @@ void main() {
       for (final item in [
         'Zuhause',
         'Arbeit',
-        'Gespeichert',
-        'Häufig',
-        'Zuletzt',
         _flat.name,
         _office.name,
         'Schöner Park',
@@ -138,6 +137,45 @@ void main() {
       await tap(tester, find.text('Zuhause'));
       expect(selected?.point, _flat.point);
       expect(drive.destination, isNull);
+    },
+  );
+
+  testWidgets(
+    'a frequent saved place stays near the top and the editor follows the system theme',
+    (tester) async {
+      initialize();
+      await library.save(_office, label: 'Kontor');
+      for (var n = 0; n < 4; n++) {
+        await library.record(_office);
+      }
+      for (var n = 0; n < 7; n++) {
+        await library.record(Place('Park $n', LatLng(53.5 + n / 1000, 9.95)));
+      }
+      await open(tester);
+      final frequent = find.text('Kontor');
+      expect(frequent, findsOneWidget);
+      expect(
+        tester.getTopLeft(frequent).dy,
+        lessThan(tester.getTopLeft(find.text('Park 6')).dy),
+      );
+      expect(find.textContaining('× als Ziel'), findsNothing);
+      await tap(tester, find.byTooltip('Gespeicherten Ort bearbeiten'));
+      final field = find.byType(TextField).last;
+      final light = tester.widget<TextField>(field).decoration!.fillColor;
+      expect(light, driveTheme().colorScheme.surface);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(field).decoration!.fillColor,
+        driveTheme(Brightness.dark).colorScheme.surface,
+      );
+      await tester.enterText(field, 'Büro');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(library.saved.single.label, 'Büro');
+      expect(library.saved.single.visits, 4);
+      expect(service.requests, isEmpty);
     },
   );
 
@@ -236,7 +274,8 @@ void main() {
       await library.record(_office);
       await open(tester);
       await tap(tester, find.text('Alle Orte & Verlauf'));
-      await tap(tester, find.text('Verlauf'));
+      // With no bookmarks the library opens on the populated history tab.
+      expect(find.text('Zielverlauf').hitTestable(), findsOneWidget);
       await tap(tester, find.text('Zielverlauf'));
       expect(library.historyEnabled, isFalse);
       await tap(tester, find.text('Häufig'));

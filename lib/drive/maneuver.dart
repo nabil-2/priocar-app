@@ -22,11 +22,11 @@ String signalStatus(Drive d) => !d.live
     : 'Keine eindeutige Ampel voraus';
 
 String cameraStatus(Drive d) => d.cameraMode == CameraMode.direct
-    ? d.hasDirectData
-          ? '${d.sourceStatus} · ${d.nearby.length} im Umkreis'
-          : d.sourceStatus
+    ? d.sourceStatus
     : d.camerasFailed
     ? 'Kamerakarte fehlt'
+    : d.cameraMode == CameraMode.dash && !d.dashAvailable
+    ? d.sourceStatus
     : 'Blitzer · ${d.nearby.length} im Umkreis von 1,8 km';
 
 String phaseLabel(Drive d, Phase? phase) =>
@@ -42,12 +42,17 @@ extension PhoneEstimateDisplay on PhoneEstimate {
   String? get displayedSpeed => speedText ?? referenceText;
   bool get _rough => speedText != null && referenceText == null && uncertain;
 
-  Color get speedColor {
-    if (referenceText != null) return muted;
-    return _rough ? gold : signalGreen;
+  Color speedColor(BuildContext context) {
+    if (referenceText != null) return context.muted;
+    // Reserve green for the actual phase and the explicit arrival indication.
+    return _rough ? context.gold : context.primaryText;
   }
 
-  Widget detailText(String status, {required bool inlineConfidence}) {
+  Widget detailText(
+    BuildContext context,
+    String status, {
+    required bool inlineConfidence,
+  }) {
     final repeatedStatus = ' · $status';
     final line = referenceText != null && detail.endsWith(repeatedStatus)
         ? detail.substring(0, detail.length - repeatedStatus.length)
@@ -57,15 +62,21 @@ extension PhoneEstimateDisplay on PhoneEstimate {
       style: TextStyle(
         fontSize: _rough ? 14 : 15,
         fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
-        color: _rough ? gold : null,
+        color: _rough ? context.gold : null,
       ),
     );
     final prediction = arrival;
     if (prediction == null) return description;
     final (symbol, tint) = switch (prediction.status) {
-      ArrivalStatus.fits => (Icons.check_circle_outline_rounded, signalGreen),
-      ArrivalStatus.borderline => (Icons.sync_alt_rounded, gold),
-      ArrivalStatus.stop => (Icons.pause_rounded, const Color(0xffffa46b)),
+      ArrivalStatus.fits => (
+        Icons.check_circle_outline_rounded,
+        context.signalGreen,
+      ),
+      ArrivalStatus.borderline => (Icons.sync_alt_rounded, context.gold),
+      ArrivalStatus.stop => (
+        Icons.pause_rounded,
+        context.night ? const Color(0xffffa46b) : const Color(0xff9f4000),
+      ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,11 +102,11 @@ extension PhoneEstimateDisplay on PhoneEstimate {
     );
   }
 
-  Text get caution => Text(
+  Text caution(BuildContext context) => Text(
     _rough
         ? 'Nur theoretisch. Nie für Grün beschleunigen.'
         : 'Ampel beachten. Nie für Grün beschleunigen.',
-    style: const TextStyle(color: muted, fontSize: 12, height: 1.4),
+    style: TextStyle(color: context.muted, fontSize: 12, height: 1.4),
   );
 }
 
@@ -327,14 +338,15 @@ class NavigationSummary extends StatelessWidget {
     required this.onGps,
     required this.onRetry,
     this.wide = false,
+    this.demoOnMap = false,
     super.key,
   });
 
   final Drive drive;
   final VoidCallback onSearch, onSettings, onMaps, onGps, onRetry;
-  final bool wide;
+  final bool wide, demoOnMap;
 
-  Widget _controls(double width) {
+  Widget _controls(BuildContext context, double width) {
     final d = drive;
     final goal = d.destination;
     // On a narrow landscape panel, the destination itself opens search.
@@ -343,15 +355,15 @@ class NavigationSummary extends StatelessWidget {
     final left = path == null || path.offRoute ? 'Ziel' : meters(path.meters);
     final eta = d.eta;
     return Material(
-      color: ink,
+      color: context.panel,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
         child: Row(
           children: [
             IconButton.filled(
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xff46272e),
-                foregroundColor: const Color(0xffffaba5),
+                backgroundColor: context.signalRed.withValues(alpha: .12),
+                foregroundColor: context.signalRed,
               ),
               onPressed: d.stopRoute,
               tooltip: 'Route beenden',
@@ -393,7 +405,7 @@ class NavigationSummary extends StatelessWidget {
                                 fontSize: splitTime ? 16 : 19,
                                 fontWeight: FontWeight.w700,
                                 fontFeatures: [FontFeature.tabularFigures()],
-                                color: primaryText,
+                                color: context.primaryText,
                               ),
                             ),
                           );
@@ -403,7 +415,7 @@ class NavigationSummary extends StatelessWidget {
                         goal == null ? '' : d.places.displayName(goal),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, color: muted),
+                        style: TextStyle(fontSize: 14, color: context.muted),
                       ),
                     ],
                   ),
@@ -497,10 +509,10 @@ class NavigationSummary extends StatelessWidget {
         mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
         children: [
           if (d.working) const LinearProgressIndicator(),
-          if (d.demo) SimulationBar(onGps: onGps),
+          if (d.demo && !demoOnMap) SimulationBar(onGps: onGps),
           Flexible(fit: wide ? FlexFit.tight : FlexFit.loose, child: alerts),
           const Divider(),
-          LayoutBuilder(builder: (_, box) => _controls(box.maxWidth)),
+          LayoutBuilder(builder: (_, box) => _controls(context, box.maxWidth)),
         ],
       ),
     );
@@ -511,13 +523,13 @@ class _Alert extends StatelessWidget {
   const _Alert({
     required this.icon,
     required this.label,
-    this.color = muted,
+    this.color,
     this.detail,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color? color;
   final String? detail;
 
   @override
@@ -525,7 +537,11 @@ class _Alert extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
-        Icon(icon, color: color, size: detail == null ? 18 : 25),
+        Icon(
+          icon,
+          color: color ?? context.muted,
+          size: detail == null ? 18 : 25,
+        ),
         const SizedBox(width: 9),
         Expanded(
           child: Column(
@@ -536,7 +552,7 @@ class _Alert extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: color,
+                  color: color ?? context.muted,
                   fontSize: detail == null ? 14 : 17,
                   fontWeight: detail == null
                       ? FontWeight.w500
@@ -548,12 +564,67 @@ class _Alert extends StatelessWidget {
                   detail!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 14),
+                  style: TextStyle(color: context.muted, fontSize: 14),
                 ),
             ],
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// Leaves the status and route controls together even during a demonstration.
+class DemoBadge extends StatelessWidget {
+  const DemoBadge({required this.onGps, super.key});
+  final VoidCallback onGps;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Position simuliert',
+    child: Material(
+      color: context.surface,
+      elevation: 3,
+      shadowColor: const Color(0x70051d37),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onGps,
+        child: SizedBox(
+          height: 48,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 14, right: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Demo',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: context.gold,
+                  ),
+                ),
+                const SizedBox(height: 18, child: VerticalDivider(width: 20)),
+                Text(
+                  'Zum GPS',
+                  style: TextStyle(
+                    color: context.accent,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.accent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -564,7 +635,7 @@ class SimulationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xff29251e),
+    color: context.night ? const Color(0xff28251d) : const Color(0xfffff3d9),
     child: Semantics(
       button: true,
       child: InkWell(
@@ -574,30 +645,30 @@ class SimulationBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Position simuliert',
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: TextStyle(
-                    color: gold,
+                    color: context.gold,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Zum GPS',
                 style: TextStyle(
-                  color: primaryText,
+                  color: context.primaryText,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: primaryText,
+                color: context.primaryText,
                 size: 18,
               ),
             ],
@@ -615,11 +686,16 @@ class CameraNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final hit = drive.warning;
     if (hit == null) {
+      if (drive.cameraMode == CameraMode.offline &&
+          !drive.camerasFailed &&
+          drive.nearby.isEmpty) {
+        return const SizedBox.shrink();
+      }
       return _Alert(icon: Icons.radar, label: cameraStatus(drive));
     }
     return _Alert(
       icon: hit.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
-      color: gold,
+      color: context.gold,
       label: '${meters(hit.meters)} · ${hit.camera.label}',
       detail: '${drive.street} · ${drive.cameraSource(hit.camera)}',
     );
@@ -657,14 +733,14 @@ class _SignalSummaryState extends State<SignalSummary> {
     final free = widget.freeDrive;
     final status = phaseLabel(d, phase);
     final caption = '${meters(a.meters)} · $status';
-    final tint = phaseColor(phase);
+    final tint = phaseColor(context, phase);
     final speedText = speed == null
         ? null
         : Text(
             speed,
             maxLines: 1,
             style: TextStyle(
-              color: estimate.speedColor,
+              color: estimate.speedColor(context),
               letterSpacing: -.55,
               fontSize: free ? 25 : 21,
               fontWeight: FontWeight.w700,
@@ -733,7 +809,7 @@ class _SignalSummaryState extends State<SignalSummary> {
                           show
                               ? Icons.expand_less_rounded
                               : Icons.expand_more_rounded,
-                          color: muted,
+                          color: context.muted,
                           size: 22,
                         ),
                       ],
@@ -746,12 +822,12 @@ class _SignalSummaryState extends State<SignalSummary> {
                           children: [
                             speedText,
                             if (inlineConfidence)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(left: 12),
                                 child: Text(
                                   'Unsicher',
                                   style: TextStyle(
-                                    color: gold,
+                                    color: context.gold,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14,
                                   ),
@@ -767,23 +843,25 @@ class _SignalSummaryState extends State<SignalSummary> {
                           a.lane.name,
                           maxLines: show ? null : 1,
                           overflow: show ? null : TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            color: primaryText,
+                            color: context.primaryText,
                           ),
                         ),
                       ),
                     estimate.detailText(
+                      context,
                       status,
                       inlineConfidence: inlineConfidence,
                     ),
                     if (show && history != null)
                       Text(
                         'Letzte Meldung vor ${d.now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap} km/h',
-                        style: const TextStyle(color: muted, fontSize: 13),
+                        style: TextStyle(color: context.muted, fontSize: 13),
                       ),
-                    if (estimate.speedText != null || show) estimate.caution,
+                    if (estimate.speedText != null || show)
+                      estimate.caution(context),
                   ],
                 );
               },

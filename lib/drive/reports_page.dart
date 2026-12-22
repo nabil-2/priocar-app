@@ -150,10 +150,10 @@ class _ReportsPageState extends State<ReportsPage> {
                     _Block([
                       Text(
                         current.departure == null
-                            ? 'Die Zeitmessung beginnt beim Losfahren.'
+                            ? 'Messung ab dem Losfahren.'
                             : current.route != null
-                            ? 'Auf der Standardroute endet die Messung beim Halt am Ziel.'
-                            : 'Beende die Messung im Stand, sobald du am Ziel bist.',
+                            ? 'Die Messung endet beim Halt am Ziel.'
+                            : 'Am Ziel im Stand abschließen.',
                       ),
                       FilledButton.tonal(
                         onPressed: parked() ? () => _finish(context) : null,
@@ -195,9 +195,7 @@ class _ReportsPageState extends State<ReportsPage> {
                             seconds,
                             last.elapsed,
                             manual: last.manual,
-                          )
-                        else
-                          const _Note('Keine Google-Schätzung bei Abfahrt.'),
+                          ),
                         if (last.comparison case final c?) ...[
                           _Comparison(
                             'Median ohne Hinweise · ${c.count} Fahrten',
@@ -207,8 +205,7 @@ class _ReportsPageState extends State<ReportsPage> {
                           _Note(
                             'Mittlere Hälfte der Fahrzeiten zwischen ${_duration(c.low)} und ${_duration(c.high)}.',
                           ),
-                        ] else if (reports.comparisons)
-                          const _Note('Noch keine vergleichbaren Fahrten.'),
+                        ],
                         if (last.google != null ||
                             last.baseline != null ||
                             last.comparison != null)
@@ -217,7 +214,6 @@ class _ReportsPageState extends State<ReportsPage> {
                           ),
                       ],
                     ]),
-                    const Divider(),
                     ..._results(last),
                     const Divider(),
                     TextButton(
@@ -226,51 +222,53 @@ class _ReportsPageState extends State<ReportsPage> {
                     ),
                   ],
                 ),
-              ] else if (current == null) ...[
-                const SectionLabel('Noch keine Fahrt'),
-                const GroupPanel(
-                  children: [
-                    _Block([
-                      Text(
-                        'Fahre mit gutem GPS-Empfang los. PrioCar misst auch ohne Ziel. Das Hamburg-Beispiel zählt nicht.',
+              ] else if (current == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.timer_outlined, color: context.accent),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'Der erste Rückblick erscheint nach einer echten GPS-Fahrt, auch ohne Ziel.',
+                        ),
                       ),
-                    ]),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: _Note(
-                  'Nur der letzte Rückblick bleibt im Arbeitsspeicher, bis die App beendet wird.',
+                  'Nur der letzte Rückblick bleibt bis zum App-Ende im Arbeitsspeicher.',
                 ),
               ),
               const SectionLabel('Vor der Abfahrt'),
               GroupPanel(
                 children: [
-                  _Block([
-                    if (current?.google == null || current!.manual) ...[
-                      const _Note(
-                        'Bei externer Navigation kannst du die Google-Schätzung einmalig selbst eintragen.',
+                  if (current?.google == null || current!.manual)
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: Text(
+                        manual == null
+                            ? 'Google-Fahrzeit eintragen'
+                            : 'Google · ${_duration(manual)} ändern',
                       ),
-                      OutlinedButton(
-                        onPressed: ready ? () => _manual(context) : null,
-                        child: Text(
-                          manual == null
-                              ? 'Google-Fahrzeit eintragen'
-                              : 'Google · ${_duration(manual)} ändern',
-                          textAlign: TextAlign.center,
-                        ),
+                      subtitle: Text(
+                        ready
+                            ? 'Einmalig für den Zeitvergleich'
+                            : 'Nur im Stand vor dem Losfahren',
                       ),
-                      if (!ready)
-                        const _Note(
-                          'Nur im Stand vor dem Losfahren einstellbar.',
-                        ),
-                    ] else
-                      const Text(
-                        'Google-Schätzung übernommen. Der Weg kann abweichen.',
-                      ),
-                    ?widget.routesComparison,
-                  ]),
+                      enabled: ready,
+                      onTap: ready ? () => _manual(context) : null,
+                    )
+                  else
+                    const ListTile(
+                      leading: Icon(Icons.check_rounded),
+                      title: Text('Google-Schätzung übernommen'),
+                      subtitle: Text('Der Weg kann abweichen.'),
+                    ),
+                  ?widget.routesComparison,
                 ],
               ),
               const SectionLabel('Eigene Vergleichsfahrten'),
@@ -283,7 +281,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   _Block([
                     const _Note(
-                      'Bis zu 240 Fahrten auf Standardrouten für höchstens 180 Tage. PrioCar merkt sich Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, OSRM-Schätzung und ob Ampelhinweise aktiv waren.',
+                      'Bis zu 240 Standardfahrten für höchstens 180 Tage. Gespeichert werden Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, OSRM-Schätzung und Status der Ampelhinweise.',
                     ),
                     if (reports.comparisons) ...[
                       const Text('Verkehr bei Abfahrt', style: _heading),
@@ -312,8 +310,9 @@ class _ReportsPageState extends State<ReportsPage> {
                   ], top: 0),
                   const _Details('Wann erscheint ein Vergleich?', [
                     _Note(
-                      'Fahre dieselbe Strecke mindestens dreimal ohne Ampelhinweise. Aktiviere sie für die Vergleichsfahrt. Tageszeit und Verkehrslage müssen ähnlich sein.',
+                      'Fahre dieselbe Strecke dreimal ohne Ampelhinweise, danach mit Hinweisen. Tageszeit und Verkehrslage müssen ähnlich sein.',
                     ),
+                    _Note('Das Hamburg-Beispiel zählt nicht.'),
                   ]),
                   if (reports.comparisonCount > 0 || reports.failed)
                     TextButton(
@@ -334,11 +333,13 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Iterable<Widget> _results(TripReport trip) sync* {
     final checks = trip.checks;
+    final known = trip.greenHits + trip.outsideGreen;
+    if (checks.isEmpty && known + trip.unknownArrival == 0) return;
+    yield const Divider();
     final paired = checks.where((c) => c.error != null).toList()
       ..sort((a, b) => b.error!.abs().compareTo(a.error!.abs()));
     final missing = checks.where((c) => c.actual == null).length;
     final noForecast = checks.length - paired.length - missing;
-    final known = trip.greenHits + trip.outsideGreen;
     final details = <Widget>[];
     if (paired.isNotEmpty) {
       final hits = paired.where((c) => c.error!.abs() <= 4).length;
@@ -358,8 +359,8 @@ class _ReportsPageState extends State<ReportsPage> {
           value: hits / paired.length,
           minHeight: 6,
           borderRadius: BorderRadius.circular(4),
-          backgroundColor: raisedSurface,
-          color: accent,
+          backgroundColor: context.raisedSurface,
+          color: context.accent,
           semanticsLabel: 'Anteil der auf 4 s genauen Prognosen',
         ),
       ]);
@@ -427,8 +428,8 @@ class _Comparison extends StatelessWidget {
         Text(
           source,
           maxLines: 1,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.primaryText,
             fontSize: 14,
             fontWeight: FontWeight.normal,
           ),
@@ -461,10 +462,10 @@ class _Metric extends StatelessWidget {
     children: [
       Text(
         value,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 23,
           letterSpacing: -.4,
-          color: accent,
+          color: context.accent,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -482,7 +483,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     style: TextStyle(
-      color: error ? signalRed : muted,
+      color: error ? context.signalRed : context.muted,
       fontSize: 14,
       height: 1.4,
     ),
@@ -516,8 +517,8 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) => ExpansionTile(
     key: PageStorageKey(title),
     title: Text(title),
-    shape: const Border(top: BorderSide(color: hairline)),
-    collapsedShape: const Border(top: BorderSide(color: hairline)),
+    shape: Border(top: BorderSide(color: context.hairline)),
+    collapsedShape: Border(top: BorderSide(color: context.hairline)),
     children: [_Block(children, top: 0)],
   );
 }

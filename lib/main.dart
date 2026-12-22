@@ -58,6 +58,8 @@ class PrioCar extends StatelessWidget {
     title: 'PrioCar',
     debugShowCheckedModeBanner: false,
     theme: driveTheme(),
+    darkTheme: driveTheme(Brightness.dark),
+    themeAnimationDuration: Duration.zero,
     home: Dashboard(drive),
   );
 }
@@ -420,7 +422,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget summary(bool wide) {
+  Widget summary(bool wide, bool demoOnMap) {
     final selection = _selected;
     final canDrive = d.located;
     final approach = d.approach;
@@ -432,7 +434,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (d.demo) SimulationBar(onGps: gps),
+          if (d.demo && !demoOnMap) SimulationBar(onGps: gps),
           Padding(
             padding: EdgeInsets.fromLTRB(
               16,
@@ -465,9 +467,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.navigation_rounded,
-                          color: accent,
+                          color: context.accent,
                           size: 25,
                         ),
                         const SizedBox(width: 14),
@@ -485,8 +487,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                               ),
                               Text(
                                 signalStatus(d),
-                                style: const TextStyle(
-                                  color: muted,
+                                style: TextStyle(
+                                  color: context.muted,
                                   fontSize: 14,
                                 ),
                               ),
@@ -525,6 +527,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       if (!popped && _selected != null) choose(null);
     },
     child: Scaffold(
+      backgroundColor: context.panel,
       resizeToAvoidBottomInset: false,
       body: ListenableBuilder(
         listenable: d,
@@ -536,6 +539,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               BoxConstraints.tight(safe.deflateSize(bounds.biggest)),
             );
             final floating = goal == null && !wide;
+            // Keep simulated positioning clear without dedicating a permanent
+            // strip to it on phones with enough space around the map marker.
+            final demoOnMap =
+                d.demo &&
+                !wide &&
+                bounds.maxWidth >= 350 &&
+                bounds.maxHeight >= 690 &&
+                MediaQuery.textScalerOf(context).scale(14) < 20;
             final bar = MapSearch(
               hasSelection: pending != null,
               floating: floating,
@@ -550,6 +561,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 choose,
                 pending: pending,
                 toolbar: floating ? bar : null,
+                badge: demoOnMap ? DemoBadge(onGps: gps) : null,
                 key: ValueKey(d.googleMap ? 'google' : 'road'),
               ),
               header: goal != null
@@ -565,10 +577,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       child: SizedBox(height: 52, child: bar),
                     ),
               panel: (wide) => goal == null
-                  ? summary(wide)
+                  ? summary(wide, demoOnMap)
                   : NavigationSummary(
                       d,
                       wide: wide,
+                      demoOnMap: demoOnMap,
                       onSearch: search,
                       onSettings: settings,
                       onMaps: () => openGoogleMaps(context, goal),
@@ -577,11 +590,17 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     ),
             );
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: floating
-                  ? SystemUiOverlayStyle.dark.copyWith(
-                      statusBarColor: Colors.transparent,
-                    )
-                  : SystemUiOverlayStyle.light,
+              value:
+                  (context.night || (goal != null && !wide)
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(
+                        statusBarColor: Colors.transparent,
+                        systemNavigationBarColor: context.panel,
+                        systemNavigationBarIconBrightness: context.night
+                            ? Brightness.light
+                            : Brightness.dark,
+                      ),
               child: SafeArea(top: wide, child: layout),
             );
           },

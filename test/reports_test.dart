@@ -355,6 +355,32 @@ void main() {
   );
 
   testWidgets(
+    'reports omit empty forecast sections and retain the privacy notice in both themes',
+    (tester) async {
+      final r = TripReports.memory(clock: () => at(20));
+      await r.ready;
+      r.observe(day, accuracy: 3, kmh: 12);
+      r.observe(at(20), accuracy: 3);
+      r.finish(at(20), arrived: true);
+      final page = ReportsPage(r, parked: () => true);
+      for (final mode in [Brightness.light, Brightness.dark]) {
+        final theme = driveTheme(mode);
+        await tester.pumpWidget(MaterialApp(theme: theme, home: page));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text('20 s')).style?.color,
+          theme.colorScheme.primary,
+        );
+        expect(find.text('Ampelprognosen'), findsNothing);
+        expect(find.text('Rückblick verwerfen'), findsOneWidget);
+        expect(find.textContaining('Arbeitsspeicher'), findsOneWidget);
+        expect(find.textContaining('180 Tage'), findsOneWidget);
+        expect(r.comparisons, isFalse);
+      }
+    },
+  );
+
+  testWidgets(
     'large text keeps summary, detail and retention controls accessible',
     (tester) async {
       final r = TripReports.memory(clock: () => at(20));

@@ -437,12 +437,23 @@ void main() {
     tester.view.physicalSize = const Size(300, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final theme = driveTheme(Brightness.dark);
     await tester.pumpWidget(
-      MaterialApp(home: LearningPage(r, catalog: catalog)),
+      MaterialApp(
+        theme: theme,
+        home: LearningPage(r, catalog: catalog),
+      ),
     );
+    final retention = find.textContaining('90 Tage');
+    expect(
+      tester.widget<Text>(retention).style?.color,
+      theme.colorScheme.onSurfaceVariant,
+    );
+    expect(find.textContaining('ersten Messwerte'), findsNothing);
     await tester.tap(find.text('Lernen auf diesem Gerät'));
     await tester.pumpAndSettle();
     expect(r.learning.enabled, isTrue);
+    expect(find.textContaining('ersten Messwerte'), findsOneWidget);
     observe(r, 1, 4);
     await tester.pumpAndSettle();
     final remove = find.text('Kreuzung vergessen');

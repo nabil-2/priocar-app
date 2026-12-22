@@ -121,84 +121,70 @@ class _AlternativesState extends State<AlternativesPage> {
     final duration = seconds == null
         ? null
         : '${math.max(1, (seconds / 60).round())} min';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: active ? raisedSurface : surface,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(
-            width: 1.5,
-            color: active ? accent : Colors.transparent,
-          ),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          selected: active,
-          button: true,
-          child: InkWell(
-            onTap: () => setState(() => _selected = i),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(
-                    active
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: active ? accent : muted,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              duration ?? distance,
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w600,
-                                color: active ? accent : primaryText,
-                              ),
-                            ),
-                            if (duration != null)
-                              Text(
-                                distance,
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Route ${i + 1}${via.isEmpty ? '' : ' · über $via'}',
-                          style: const TextStyle(color: muted),
-                        ),
-                        if (stats != null && d.live) ...[
-                          const SizedBox(height: 6),
-                          if (comparable)
-                            Text(
-                              'Etwa ${stats.expected.round()} ${stats.expected.round() == 1 ? 'Ampelstopp' : 'Ampelstopps'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: accent,
-                              ),
-                            ),
+    return Semantics(
+      selected: active,
+      button: true,
+      child: Ink(
+        color: active ? context.raisedSurface : context.surface,
+        child: InkWell(
+          onTap: () => setState(() => _selected = i),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  active ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: active ? context.accent : context.muted,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           Text(
-                            stats.known == 0
-                                ? 'Keine Ampeldaten für diese Strecke'
-                                : '${stats.seen} von ${stats.known} bekannten Ampeln auswertbar',
-                            style: const TextStyle(fontSize: 13, color: muted),
+                            duration ?? distance,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? context.accent
+                                  : context.primaryText,
+                            ),
                           ),
+                          if (duration != null)
+                            Text(
+                              distance,
+                              style: const TextStyle(fontSize: 16),
+                            ),
                         ],
+                      ),
+                      Text(
+                        'Route ${i + 1}${via.isEmpty ? '' : ' · über $via'}',
+                        style: TextStyle(color: context.muted),
+                      ),
+                      if (stats != null && d.live && stats.known > 0) ...[
+                        const SizedBox(height: 4),
+                        if (comparable)
+                          Text(
+                            'Etwa ${stats.expected.round()} ${stats.expected.round() == 1 ? 'Ampelstopp' : 'Ampelstopps'}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: context.accent,
+                            ),
+                          ),
+                        Text(
+                          '${stats.seen} von ${stats.known} Ampeln auswertbar',
+                          style: TextStyle(fontSize: 13, color: context.muted),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -240,84 +226,105 @@ class _AlternativesState extends State<AlternativesPage> {
               : null;
           final comparable =
               estimates != null && StopEstimate.comparable(estimates);
+          final size = MediaQuery.sizeOf(context);
+          final wide = size.width >= 680 && size.width > size.height;
+          final sketch = <Widget>[
+            Text(
+              widget.goal.name,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            Semantics(
+              image: true,
+              label: 'Streckenverlauf von Route ${_selected + 1} hervorgehoben',
+              child: SizedBox(
+                height: (size.height * (wide ? .34 : .19)).clamp(112.0, 200.0),
+                child: CustomPaint(
+                  painter: _RouteSketch(routes, _selected, (
+                    background: context.surface,
+                    active: context.accent,
+                    other: context.muted,
+                    outline: context.ink,
+                    start: context.primaryText,
+                    end: context.gold,
+                  )),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Norden oben · OSRM · © OpenStreetMap contributors',
+              style: TextStyle(color: context.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+          ];
+          final choices = <Widget>[
+            GroupPanel(
+              children: [
+                for (int i = 0; i < routes.length; i++) ...[
+                  if (i > 0) const Divider(),
+                  _choice(routes[i], i, comparable, estimates?[i]),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (routes.length == 1)
+              Text(
+                'OSRM hat nur eine Strecke gefunden.',
+                style: TextStyle(color: context.muted),
+              )
+            else if (_checking) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              const Text('Ampeldaten werden geprüft …'),
+            ] else if (d.live && _valid)
+              if (comparable)
+                ExpansionTile(
+                  title: const Text('Geschätzte Ampelstopps'),
+                  subtitle: const Text(
+                    'Bei sofortiger Abfahrt an den erfassten Ampeln',
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    Text(
+                      'PrioCar nutzt aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.',
+                      style: TextStyle(color: context.muted),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  'Für den Vergleich der Stopps fehlen passende Ampeldaten.',
+                  style: TextStyle(color: context.muted),
+                ),
+          ];
+          const padding = EdgeInsets.fromLTRB(16, 8, 16, 16);
           return Column(
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  children: [
-                    Text(
-                      widget.goal.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 19,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      routes.length == 1
-                          ? 'OSRM hat nur eine Strecke gefunden.'
-                          : '${routes.length} Routen · Standardkarte · OSRM',
-                      style: const TextStyle(color: muted),
-                    ),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      image: true,
-                      label:
-                          'Streckenverlauf von Route ${_selected + 1} hervorgehoben',
-                      child: SizedBox(
-                        height: (MediaQuery.sizeOf(context).height * .2).clamp(
-                          112.0,
-                          184.0,
-                        ),
-                        child: CustomPaint(
-                          painter: _RouteSketch(routes, _selected),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Norden oben · © OpenStreetMap contributors',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                    const SizedBox(height: 12),
-                    for (int i = 0; i < routes.length; i++)
-                      _choice(routes[i], i, comparable, estimates?[i]),
-                    if (_checking) ...[
-                      const LinearProgressIndicator(),
-                      const SizedBox(height: 8),
-                      const Text('Ampeldaten werden geprüft …'),
-                    ] else if (d.live && routes.length > 1)
-                      if (comparable)
-                        const GroupPanel(
-                          children: [
-                            ExpansionTile(
-                              title: Text('Geschätzte Ampelstopps'),
-                              subtitle: Text(
-                                'Bei sofortiger Abfahrt an den erfassten Ampeln',
-                              ),
-                              childrenPadding: EdgeInsets.fromLTRB(
-                                16,
-                                0,
-                                16,
-                                16,
-                              ),
-                              children: [
-                                Text(
-                                  'PrioCar nutzt aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.',
-                                  style: TextStyle(color: muted),
-                                ),
-                              ],
+                child: wide
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: ListView(
+                              primary: false,
+                              padding: padding,
+                              children: sketch,
                             ),
-                          ],
-                        )
-                      else
-                        const Text(
-                          'Zu wenige vergleichbare Ampeldaten für eine Schätzung der Stopps.',
-                          style: TextStyle(color: muted),
-                        ),
-                  ],
-                ),
+                          ),
+                          Expanded(
+                            child: ListView(
+                              primary: false,
+                              padding: padding,
+                              children: choices,
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView(
+                        padding: padding,
+                        children: [...sketch, ...choices],
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -349,11 +356,19 @@ class _AlternativesState extends State<AlternativesPage> {
 }
 
 /// Relative path shapes share the same scale for comparing alternatives.
-/// Precompute points once, independent of GPS and incoming light updates.
 class _RouteSketch extends CustomPainter {
-  _RouteSketch(this.routes, this.selected);
+  _RouteSketch(this.routes, this.selected, this.colors);
   final List<DriveRoute> routes;
   final int selected;
+  final ({
+    Color background,
+    Color active,
+    Color other,
+    Color outline,
+    Color start,
+    Color end,
+  })
+  colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -377,7 +392,7 @@ class _RouteSketch extends CustomPainter {
         (local(p) - bounds.center) * k + size.center(Offset.zero);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
-      Paint()..color = surface,
+      Paint()..color = colors.background,
     );
     for (final i in [
       ...List.generate(routes.length, (i) => i).where((i) => i != selected),
@@ -392,20 +407,22 @@ class _RouteSketch extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..strokeWidth = i == selected ? 5 : 3
-          ..color = i == selected ? accent : muted,
+          ..color = i == selected ? colors.active : colors.other,
       );
     }
     for (final p in [first, routes[selected].points.last]) {
-      canvas.drawCircle(project(p), 8, Paint()..color = ink);
+      canvas.drawCircle(project(p), 8, Paint()..color = colors.outline);
       canvas.drawCircle(
         project(p),
         5,
-        Paint()..color = p == first ? Colors.white : gold,
+        Paint()..color = p == first ? colors.start : colors.end,
       );
     }
   }
 
   @override
   bool shouldRepaint(_RouteSketch oldDelegate) =>
-      oldDelegate.routes != routes || oldDelegate.selected != selected;
+      oldDelegate.routes != routes ||
+      oldDelegate.selected != selected ||
+      oldDelegate.colors != colors;
 }

@@ -154,6 +154,89 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets(
+    'destination can fold away without changing the route, saved place or Maps choice',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await show(tester);
+      await share(tester);
+      final options = find.byTooltip('Optionen für Google Maps');
+      await tester.tap(options);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Fahrtanzeige vor Maps starten');
+      final title = find.byTooltip('Mehr Karte anzeigen');
+      await tester.ensureVisible(title);
+      await tester.pumpAndSettle();
+      final height = tester.getSize(find.byType(AndroidView)).height;
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(AndroidView)).height,
+        greaterThan(height + 80),
+      );
+      expect(find.text('Route starten'), findsNothing);
+      expect(find.text('Hauptbahnhof'), findsOneWidget);
+      expect(find.byTooltip('Ort speichern'), findsOneWidget);
+      expect(find.byTooltip('Verwerfen'), findsOneWidget);
+      await tester.tap(find.byTooltip('Zielvorschau öffnen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Route starten'), findsOneWidget);
+      expect(find.text('Mit Fahrtanzeige'), findsOneWidget);
+      expect(drive.tripActive, isFalse);
+      expect(launches, 0);
+      expect(routes.requests, 0);
+      await close(tester);
+    },
+  );
+
+  testWidgets('day and night changes keep the same map, pin and provider', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    await show(tester);
+    await share(tester);
+    final original = tester.state(find.byType(AndroidView));
+    final modeChanges = <bool>[];
+    messenger.setMockMethodCallHandler(road, (call) async {
+      if (call.method == 'appearance') modeChanges.add(call.arguments as bool);
+      return null;
+    });
+    for (final mode in [Brightness.dark, Brightness.light]) {
+      platform.platformBrightnessTestValue = mode;
+      await tester.pumpAndSettle();
+      final title = find.text('Hauptbahnhof');
+      expect(Theme.of(tester.element(title)).brightness, mode);
+      expect(tester.state(find.byType(AndroidView)), same(original));
+      expect(find.text('Route starten'), findsOneWidget);
+    }
+    expect(modeChanges, [true, false]);
+    expect(routes.requests, 0);
+    expect(launches, 0);
+    await close(tester);
+  });
+
+  testWidgets(
+    'slow map feedback disappears when tiles arrive and does not time out afterwards',
+    (tester) async {
+      await show(tester);
+      final loading = find.text('Karte wird geladen …');
+      expect(loading, findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      expect(loading, findsOneWidget);
+      await post(road, 'loaded');
+      await tester.pumpAndSettle();
+      expect(loading, findsNothing);
+      await tester.pump(const Duration(seconds: 20));
+      expect(find.text('Karte neu laden'), findsNothing);
+      expect(find.byTooltip('Zentrieren'), findsOneWidget);
+      await close(tester);
+    },
+  );
+
   testWidgets('Maps options and consent stay in view on a short panel', (
     tester,
   ) async {

@@ -123,17 +123,17 @@ class _RoutesComparisonState extends State<RoutesComparison> {
                         'Google erhält deinen genauen Standort und die Zielkoordinaten, um die Fahrzeit mit Verkehr zu schätzen.',
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Diese Anfrage kann Kosten verursachen. Die Routes API benötigt eine aktive Abrechnung.',
                         style: TextStyle(
-                          color: gold,
+                          color: context.gold,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Google Maps kann einen anderen Weg wählen. Die Schätzung bleibt nur für diesen Rückblick im Arbeitsspeicher. Es folgen keine automatischen Anfragen.',
-                        style: TextStyle(color: muted),
+                        style: TextStyle(color: context.muted),
                       ),
                       TextButton(
                         onPressed: () async {
@@ -282,33 +282,31 @@ class _RoutesComparisonState extends State<RoutesComparison> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ready || _busy) ...[
-          const Divider(height: 24),
-          Text(
-            _saved
-                ? 'Einmaliger, eventuell kostenpflichtiger Abruf über Google Maps.'
-                : 'Für eine Fahrzeit mit Verkehr brauchst du einen eigenen Google Routes-API-Schlüssel.',
-            style: const TextStyle(color: muted),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _select,
-            icon: const Icon(Icons.traffic_outlined),
-            label: Text(
+          const Divider(indent: 16),
+          ListTile(
+            enabled: !_busy,
+            onTap: _busy ? null : _select,
+            leading: const Icon(Icons.traffic_outlined),
+            title: Text(
               _busy
                   ? 'Bitte warten …'
                   : _saved
                   ? 'Google-Fahrzeit mit Verkehr'
                   : 'Routes API einrichten',
-              textAlign: TextAlign.center,
+            ),
+            subtitle: Text(
+              _saved
+                  ? 'Einzelabruf, eventuell kostenpflichtig'
+                  : 'Für Fahrzeiten mit Verkehr über Google Maps',
             ),
           ),
         ],
         if (_notice case final text?)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Semantics(
               liveRegion: true,
-              child: Text(text, style: const TextStyle(color: muted)),
+              child: Text(text, style: TextStyle(color: context.muted)),
             ),
           ),
         if (_saved)

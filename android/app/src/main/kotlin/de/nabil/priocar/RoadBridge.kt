@@ -79,25 +79,29 @@ class RoadFactory(private val owner: LifecycleOwner, private val messenger: Bina
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
-            access.enabled && (args as? Map<*, *>)?.get("google") == true)
+            access.enabled && (args as? Map<*, *>)?.get("google") == true,
+            (args as? Map<*, *>)?.get("night") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
-    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean
+    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean, night: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
     private var resumed = false
     private var disposed = false
     private var listening = false
     private var state: String? = null
-    private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this)
+    private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this, night)
     private val frames = RoadFrames()
 
     init {
         owner.lifecycle.addObserver(this)
         channel.setMethodCallHandler { call, result ->
-            if (call.method != "render" || disposed) {
+            if (call.method == "appearance" && map is NativeRoad && !disposed) {
+                map.appearance(call.arguments == true)
+                result.success(null)
+            } else if (call.method != "render" || disposed) {
                 result.notImplemented()
             } else {
                 if (!listening) {

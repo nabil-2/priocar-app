@@ -182,29 +182,29 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         key: const PageStorageKey('auto-setup'),
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: const Icon(Icons.navigation_outlined, color: accent),
+        leading: Icon(Icons.navigation_outlined, color: context.accent),
         title: const Text('PrioCar Navi · Vollbild'),
-        subtitle: Text(
-          d.projecting ? 'Mit Android Auto verbunden' : 'Einrichtung im Auto',
-        ),
+        subtitle: d.projecting
+            ? const Text('Mit Android Auto verbunden')
+            : null,
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            '1. Im Stand den genauen Standort erlauben und das Handy mit Android Auto verbinden. Das Hamburg-Beispiel und die Google-Navigation in PrioCar vorher beenden.',
+            '1. Hamburg-Beispiel und Google-Navigation in PrioCar beenden. Im Stand genauen Standort erlauben und Android Auto verbinden.',
           ),
           const SizedBox(height: 12),
           const Text(
-            '2. Im App-Menü des Autos „PrioCar Navi“ öffnen. Die Karte folgt dir auch ohne Ziel. „Ziel suchen“ nutzt Photon für die Suche und OSRM für die Route.',
+            '2. Im Auto „PrioCar Navi“ öffnen. Die Karte folgt dir auch ohne Ziel. „Ziel suchen“ nutzt Photon für die Suche und OSRM für die Route.',
           ),
           const SizedBox(height: 12),
           const Text(
-            '3. „Route beenden“ führt zur freien Fahrt zurück. „Schließen“ beendet die Ansicht. Fahrtanzeige und Medienkarte sind dafür nicht erforderlich.',
+            '3. „Route beenden“ führt zur freien Fahrt. „Schließen“ beendet das Vollbild. Beides funktioniert unabhängig von der Medienkarte.',
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Fehlt die App im Auto? Für das Vollbild verlangt Android Auto eine vertrauenswürdige Installation, etwa über einen Google-Play-Test. „Unbekannte Quellen“ reicht dafür nicht aus.',
-            style: TextStyle(color: muted),
+          Text(
+            'App fehlt? Android Auto verlangt eine vertrauenswürdige Installation, etwa über einen Google-Play-Test. „Unbekannte Quellen“ reicht nicht aus.',
+            style: TextStyle(color: context.muted),
           ),
         ],
       ),
@@ -218,19 +218,10 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Erlaube Benachrichtigungen für Live-Werte auch ohne Auto. Musik und Ansagen laufen weiter. „Beenden“ stoppt die Anzeige.',
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'GPS und Datenquellen bleiben aktiv. Live-Werte und aktivierte Blitzerhinweise können auf dem Sperrbildschirm und in der Mediensteuerung erscheinen.',
-              style: TextStyle(color: muted),
-            ),
-            const SizedBox(height: 16),
             if (d.demo) ...[
-              const Text(
+              Text(
                 'Die Fahrtanzeige braucht GPS. Im Hamburg-Beispiel bleiben Online-Abfragen möglich.',
-                style: TextStyle(color: gold),
+                style: TextStyle(color: context.gold),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -238,7 +229,18 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
                 icon: const Icon(Icons.my_location),
                 label: const Text('Beispiel beenden und GPS starten'),
               ),
-            ] else
+            ] else ...[
+              Text(
+                active
+                    ? '„Beenden“ in der Benachrichtigung stoppt die Anzeige.'
+                    : 'Benachrichtigungen für Live-Werte auch ohne Auto erlauben. Musik und Ansagen laufen weiter.',
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'GPS und Datenquellen bleiben aktiv. Live-Werte und Blitzerhinweise können auf dem Sperrbildschirm und im Player erscheinen.',
+                style: TextStyle(color: context.muted),
+              ),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: changing ? null : toggle,
                 icon: Icon(
@@ -248,6 +250,7 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
                   active ? 'Fahrtanzeige beenden' : 'Fahrtanzeige starten',
                 ),
               ),
+            ],
             if (error != null)
               Semantics(
                 liveRegion: true,
@@ -280,11 +283,14 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         Semantics(
           liveRegion: true,
           child: ListTile(
-            leading: const Icon(Icons.notifications_off_outlined, color: gold),
+            leading: Icon(
+              Icons.notifications_off_outlined,
+              color: context.gold,
+            ),
             title: const Text('Benachrichtigungen gesperrt'),
-            subtitle: const Text(
+            subtitle: Text(
               'In Android freigeben',
-              style: TextStyle(color: accent),
+              style: TextStyle(color: context.accent),
             ),
             trailing: const Icon(Icons.open_in_new),
             onTap: _openNotifications,
@@ -295,15 +301,13 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
 
   Widget _media(bool active) => GroupPanel(
     children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Text(
-          active
-              ? 'Die Medienkarte erscheint im Player auf dem Handy und im Auto. Sie kann Musik und Ansagen unterbrechen. „Pause“ schließt nur die Karte.'
-              : 'Starte zuerst die Fahrtanzeige. Die Medienkarte im Player kann Musik und Ansagen unterbrechen. „Pause“ lässt die Benachrichtigung aktiv.',
+      if (active) ...[
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            'Die Medienkarte kann Musik und Ansagen unterbrechen. „Pause“ lässt Widget und Benachrichtigung aktiv.',
+          ),
         ),
-      ),
-      if (active)
         Wrap(
           alignment: WrapAlignment.center,
           children: [
@@ -319,15 +323,25 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-      const ExpansionTile(
-        key: PageStorageKey('auto-media'),
-        shape: Border(),
-        collapsedShape: Border(),
-        title: Text('Anzeige im Auto einrichten'),
-        childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ],
+      ExpansionTile(
+        key: const PageStorageKey('auto-media'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(Icons.dashboard_outlined, color: context.accent),
+        title: const Text('Anzeige im Auto einrichten'),
+        subtitle: active ? null : const Text('Widget und Medienkarte'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Wähle das PrioCar-Widget, sofern es verfügbar ist. Für die Medienkarte in Android Auto „PrioCar → Fahrt → Live-Anzeige“ öffnen und Play drücken. „Pause“ lässt Widget und Benachrichtigung aktiv.',
+          if (!active) ...[
+            const Text(
+              'Starte zuerst die Fahrtanzeige. Die Medienkarte kann Musik und Ansagen unterbrechen. „Pause“ lässt Widget und Benachrichtigung aktiv.',
+            ),
+            const SizedBox(height: 10),
+          ],
+          const Text(
+            'Im Auto das PrioCar-Widget wählen, falls verfügbar. Für die Medienkarte „PrioCar → Fahrt → Live-Anzeige“ öffnen und Play drücken. Die Karte erscheint auch im Player auf dem Handy.',
           ),
         ],
       ),
@@ -351,10 +365,10 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
             _fullScreen(),
             const SectionLabel('Fahrtanzeige auf dem Handy'),
             _phone(active),
-            const SectionLabel('Widget und Medienkarte'),
+            const SizedBox(height: 12),
             _media(active),
             SectionLabel(
-              active ? 'Fahrtanzeige · Live' : 'Vorschau · Beispieldaten',
+              active ? 'Medienkarte · Live' : 'Vorschau · Beispieldaten',
             ),
             Center(
               child: ConstrainedBox(
@@ -371,8 +385,11 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
                               ? 'Beispiel bei Grün. Noch 14 Sekunden, mindestens 23 km/h.'
                               : 'Beispiel bei Rot. Noch 18 Sekunden, höchstens 32 km/h.',
                         )
-                      : const Center(
-                          child: Icon(Icons.image_outlined, color: muted),
+                      : Center(
+                          child: Icon(
+                            Icons.image_outlined,
+                            color: context.muted,
+                          ),
                         ),
                 ),
               ),
@@ -394,9 +411,9 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
               ),
             ],
             const SizedBox(height: 16),
-            const Text(
-              'Zeiten sind geschätzt. Nie für Grün beschleunigen. Blitzerhinweise in Deutschland vor der Fahrt ausschalten.',
-              style: TextStyle(color: muted),
+            Text(
+              'Zeiten sind Schätzungen. Nie für Grün beschleunigen. Blitzerhinweise in Deutschland vor der Fahrt ausschalten.',
+              style: TextStyle(color: context.muted),
             ),
             const ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -404,11 +421,11 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
               title: Text('So liest du die Anzeige'),
               children: [
                 Text(
-                  'Der Punkt zeigt die zuletzt gemeldete Farbe. Bei Grün läuft der Countdown bis Rot. Das Mindesttempo gilt bis Gelbbeginn. Bei Rot gilt das Höchsttempo bis zum geschätzten Grünbeginn.',
+                  'Der Punkt zeigt die letzte Meldung. Bei Grün zählt die Zeit bis Rot, das Mindesttempo gilt bis Gelbbeginn. Bei Rot gilt das Höchsttempo bis zum geschätzten Grünbeginn.',
                 ),
                 SizedBox(height: 12),
                 Text(
-                  'Gold und ≈ markieren unsichere Schätzungen. Ein Strich erscheint etwa bei fehlenden Daten oder oberhalb deiner gewählten Obergrenze.',
+                  'Gold und ≈ markieren Unsicherheit. Ein Strich erscheint etwa bei fehlenden Daten oder über der gewählten Obergrenze.',
                 ),
                 SizedBox(height: 12),
                 Text(

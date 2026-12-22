@@ -142,6 +142,38 @@ void main() {
       );
     },
   );
+  testWidgets('wide route picker retains its selection through day and night', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = TestService(), d = TestDrive(service);
+    addTearDown(d.dispose);
+    final page = AlternativesPage(d, start, target);
+    await tester.pumpWidget(MaterialApp(theme: driveTheme(), home: page));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('Route 1')).dx,
+      greaterThan(tester.getCenter(find.text(target.name)).dx),
+    );
+    await tester.tap(find.text('Route 2'));
+    await tester.pumpAndSettle();
+    for (final mode in [Brightness.light, Brightness.dark]) {
+      final theme = driveTheme(mode);
+      await tester.pumpWidget(MaterialApp(theme: theme, home: page));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('3 min')).style?.color,
+        theme.colorScheme.primary,
+      );
+      expect(find.text('Route 2 starten'), findsOneWidget);
+    }
+    expect(service.previews, 1);
+    expect(d.destination, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'large text preserves selection and preview without starting navigation',
     (tester) async {

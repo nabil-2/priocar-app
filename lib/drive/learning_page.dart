@@ -66,19 +66,22 @@ class LearningPage extends StatelessWidget {
                           ),
                           _Block([
                             const Text(
-                              'PrioCar prüft Korrekturen für deine Ampelprognosen und schätzt, wie oft du dort hältst.',
+                              'PrioCar prüft Ampelprognosen und schätzt, wie oft du an einer Zufahrt hältst.',
                             ),
                             const _Note(
-                              'PrioCar speichert Signalgruppe, Zufahrt, Kalendertag, Zeitfenster, Prognosefehler und Haltezeiten bis zu 90 Tage lokal. Keine Adressen oder GPS-Spuren.',
+                              'Signalgruppe, Zufahrt, Tag, Zeitfenster, Prognosefehler und Haltezeiten bleiben bis zu 90 Tage lokal. Keine Adressen oder GPS-Spuren.',
                             ),
                             if (!learning.enabled && items.isNotEmpty)
-                              const Text(
-                                'Lernen ist aus. Vorhandene Daten bleiben gespeichert und werden nicht verwendet.',
-                                style: TextStyle(color: gold),
+                              Text(
+                                'Lernen ist aus. Vorhandene Daten bleiben gespeichert und ungenutzt.',
+                                style: TextStyle(color: context.gold),
                               ),
                           ], top: 0),
                           const _Details('Wie lernt PrioCar?', [
                             Text(
+                              'Nur echte Fahrten mit Live-Ampeln und eindeutiger Zufahrt zählen. Das Hamburg-Beispiel bleibt außen vor.',
+                            ),
+                            _Note(
                               'Je Zufahrt und Zeitfenster zählt jeder Tag einmal. Eine Korrektur muss sich an späteren Tagen bewähren.',
                             ),
                             _Note(
@@ -103,17 +106,16 @@ class LearningPage extends StatelessWidget {
                           onPressed: () => _remove(context),
                           child: const Text('Alle Lerndaten löschen'),
                         ),
-                      if (items.isEmpty &&
+                      if (learning.enabled &&
+                          items.isEmpty &&
                           !learning.failed &&
-                          learning.loaded) ...[
-                        const SectionLabel('Noch keine Messwerte'),
+                          learning.loaded)
                         const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          padding: EdgeInsets.fromLTRB(4, 16, 4, 0),
                           child: _Note(
-                            'Messwerte entstehen nur bei echten Fahrten mit Live-Ampeln und eindeutig erkannter Zufahrt. Das Hamburg-Beispiel zählt nicht.',
+                            'Hier erscheinen die ersten Messwerte nach einer Fahrt mit Live-Ampeln.',
                           ),
                         ),
-                      ],
                       if (items.isNotEmpty)
                         SectionLabel('Kreuzungen (${items.length})'),
                     ],
@@ -132,14 +134,10 @@ class LearningPage extends StatelessWidget {
                         _Note(
                           '${item.visits} Tagesstichproben · ${item.measured} Prognosen · ${item.unavailable} ohne Zeitangabe',
                         ),
-                        if (item.tested == 0)
-                          const Text(
-                            'Noch keine Vergleichswerte zur Korrektur.',
-                          )
-                        else ...[
+                        if (item.tested > 0) ...[
                           const Divider(),
                           Text(
-                            'Mittlere Abweichung bei ${item.tested} späteren Prognosen',
+                            'Ø Abweichung · ${item.tested} ${item.tested == 1 ? 'Prognose' : 'Prognosen'}',
                           ),
                           Wrap(
                             spacing: 24,

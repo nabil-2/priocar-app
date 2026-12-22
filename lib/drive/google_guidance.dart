@@ -170,7 +170,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.route_outlined, size: 44, color: gold),
+          Icon(Icons.route_outlined, size: 44, color: context.gold),
           const SizedBox(height: 12),
           const Text(
             'Google-Navigation',
@@ -188,9 +188,9 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
             icon: const Icon(Icons.directions),
             label: const Text('Standardroute berechnen'),
           ),
-          const Text(
+          Text(
             'Start und Ziel gehen an OSRM / FOSSGIS.',
-            style: TextStyle(color: muted, fontSize: 12),
+            style: TextStyle(color: context.muted, fontSize: 12),
           ),
           TextButton(
             onPressed: () => widget.selection.openMaps(context),
@@ -210,11 +210,11 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
     final warning = d.warnings && d.warning != null;
     final signal = d.approach != null;
     return Material(
-      color: ink,
+      color: context.panel,
       child: Row(
         children: [
           IconButton(
-            color: signalRed,
+            color: context.signalRed,
             tooltip: 'Navigation beenden',
             onPressed: () => Navigator.pop(context, GuidanceResult.done),
             icon: const Icon(Icons.close_rounded),

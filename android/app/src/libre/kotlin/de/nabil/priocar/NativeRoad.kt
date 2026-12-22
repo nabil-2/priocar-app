@@ -58,7 +58,7 @@ internal class RoadLight(context: Context, private val icons: RoadIcons) {
 class NativeRoad(
     context: Context,
     private val events: RoadEvents,
-    private val night: Boolean = false,
+    private var night: Boolean = false,
     initialCamera: RoadCamera? = null
 ) : RoadSurface {
     private val host = RoadTouch(context) { x, y ->
@@ -81,8 +81,12 @@ class NativeRoad(
     private var driver: RoadPin? = null
     private var pins = emptyList<RoadPin>()
     private val images = mutableSetOf<String>()
-    private val start = RouteLine("approach")
-    private val rest = RouteLine("rest")
+    private var start = RouteLine("approach")
+    private var rest = RouteLine("rest")
+    private var styleRevision = 0
+    private val daylight by lazy {
+        host.context.assets.open("road-style.json").bufferedReader().use { it.readText() }
+    }
     private var ready = false
 
     init {
@@ -129,18 +133,37 @@ class NativeRoad(
             road.addOnCameraMoveListener { placeOverlays() }
             road.addOnCameraIdleListener { placeOverlays() }
             camera?.let { position(it) }
-            val json = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
-            road.setStyle(Style.Builder().fromJson(if (night) nightStyle(json) else json)) { loaded ->
-                if (!destroyed) {
-                    style = loaded
-                    loaded.addSource(GeoJsonSource("pins", emptyFeatures()))
-                    loaded.addLayer(SymbolLayer("pins","pins").withProperties(
-                        iconImage(get("symbol")), iconAllowOverlap(true),
-                        iconIgnorePlacement(true), symbolSortKey(get("priority")),
-                        iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
-                    latest?.let { paint(loaded, it) }
-                }
-            }
+            loadStyle(road)
+        }
+    }
+
+    // Only the phone receives these changes. Android Auto keeps the host's mode.
+    fun appearance(dark: Boolean) {
+        if (night == dark || destroyed) return
+        night = dark
+        map?.let { loadStyle(it) }
+    }
+
+    private fun loadStyle(road: MapLibreMap) {
+        val revision = ++styleRevision
+        style = null
+        val json = if (night) nightStyle(daylight) else daylight
+        road.setStyle(Style.Builder().fromJson(json)) { loaded ->
+            if (destroyed || revision != styleRevision) return@setStyle
+            // Sources and images are local to a style. Restore the last route and
+            // pins without changing the camera or requesting a new route.
+            start = RouteLine("approach")
+            rest = RouteLine("rest")
+            pins = emptyList()
+            images.clear()
+            loaded.addSource(GeoJsonSource("pins", emptyFeatures()))
+            loaded.addLayer(SymbolLayer("pins","pins").withProperties(
+                iconImage(get("symbol")), iconAllowOverlap(true),
+                iconIgnorePlacement(true), symbolSortKey(get("priority")),
+                iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
+            style = loaded
+            latest?.let { paint(loaded, it) }
+            placeOverlays()
         }
     }
 
@@ -165,6 +188,7 @@ class NativeRoad(
             camera = it
             position(it)
         }
+        updateOverlays(frame)
         style?.let { paint(it,frame) }
     }
 
@@ -211,7 +235,6 @@ class NativeRoad(
         val path = frame.route
         start.update(style, path.take(2))
         rest.update(style, if (path.size > 2) path.subList(1,path.size) else emptyList())
-        light.update(frame.pins.firstOrNull { it.id == "light" })
         val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
         if (markers != pins) {
             pins = markers
@@ -224,6 +247,10 @@ class NativeRoad(
             }
             style.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(FeatureCollection.fromFeatures(data))
         }
+    }
+
+    private fun updateOverlays(frame: RoadFrame) {
+        light.update(frame.pins.firstOrNull { it.id == "light" })
         val vehicle = frame.pins.firstOrNull { it.id == "car" }
         if (vehicle != null && driver?.icon != vehicle.icon) {
             car.setImageBitmap(icons.get(vehicle.icon))

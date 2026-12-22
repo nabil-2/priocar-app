@@ -79,7 +79,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        theme: driveTheme(),
+        theme: driveTheme(report ? Brightness.dark : Brightness.light),
         home: report
             ? ReportsPage(
                 d.reports,

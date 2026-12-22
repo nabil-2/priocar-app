@@ -35,7 +35,7 @@ class DestinationBookmark extends StatelessWidget {
         icon: Icon(
           saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
         ),
-        color: saved ? Theme.of(context).colorScheme.primary : null,
+        color: saved ? context.accent : null,
       );
     },
   );
@@ -183,7 +183,7 @@ class _PlaceEditorState extends State<_PlaceEditor> {
               ),
               Text(original.originalName ?? original.name),
               if (coordinates != (original.originalName ?? original.name))
-                Text(coordinates, style: const TextStyle(color: muted)),
+                Text(coordinates, style: TextStyle(color: context.muted)),
               const SizedBox(height: 16),
               TextField(
                 controller: name,
@@ -192,11 +192,19 @@ class _PlaceEditorState extends State<_PlaceEditor> {
                 enableIMEPersonalizedLearning: false,
                 autocorrect: false,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
+                textInputAction: TextInputAction.done,
+                // Only a simple name edit can be saved from the keyboard.
+                // A reassignment can remove an entrance or reset a shortcut.
+                onSubmitted:
+                    tag == (widget.entry?.tag ?? PlaceTag.normal) &&
+                        entrance == widget.entry?.entrance
+                    ? (_) => write()
+                    : null,
+                decoration: InputDecoration(
                   labelText: 'Eigener Name',
                   hintText: 'Optional',
                   counterText: '',
-                  fillColor: ink,
+                  fillColor: context.ink,
                 ),
               ),
               const SizedBox(height: 10),
@@ -231,8 +239,8 @@ class _PlaceEditorState extends State<_PlaceEditor> {
                       ].join(' '),
                       style: TextStyle(
                         color: other.entrance != null || other.commute != null
-                            ? gold
-                            : muted,
+                            ? context.gold
+                            : context.muted,
                       ),
                     ),
                   ),
@@ -257,7 +265,9 @@ class _PlaceEditorState extends State<_PlaceEditor> {
               ),
               if (saved)
                 TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: signalRed),
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.signalRed,
+                  ),
                   onPressed: busy ? null : () => write(remove: true),
                   icon: const Icon(Icons.bookmark_remove_outlined),
                   label: const Text('Entfernen'),
@@ -274,11 +284,11 @@ class _SearchPrivacy extends StatelessWidget {
   const _SearchPrivacy();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
     child: Text(
-      'Beim Tippen bleibt alles lokal. Erst „Suchen“ sendet die Adresse und ggf. den ungefähren Standort an Photon. Google löst Maps-Kurzlinks auf.',
-      style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+      'Tippen bleibt lokal. „Suchen“ sendet Adresse und ggf. den ungefähren Standort an Photon. Maps-Kurzlinks gehen an Google.',
+      style: TextStyle(color: context.muted, fontSize: 13, height: 1.3),
     ),
   );
 }
@@ -292,6 +302,7 @@ class _PlaceRow extends StatelessWidget {
     this.icon = Icons.place_outlined,
     this.forget,
     this.assigning = false,
+    this.showVisits = false,
   });
   final Drive drive;
   final Place place;
@@ -299,7 +310,7 @@ class _PlaceRow extends StatelessWidget {
   final PlaceEntry? entry;
   final IconData icon;
   final VoidCallback? forget;
-  final bool assigning;
+  final bool assigning, showVisits;
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +318,7 @@ class _PlaceRow extends StatelessWidget {
     final visits = entry?.visits ?? 0;
     final detail = [
       if (original != null && original != place.name) original,
-      if (visits > 0) '$visits× als Ziel',
+      if (showVisits && visits > 0) '$visits× als Ziel',
     ].join(' · ');
     final tag = entry?.tag ?? PlaceTag.normal;
     final actions = Row(
@@ -340,7 +351,7 @@ class _PlaceRow extends StatelessWidget {
               minVerticalPadding: 10,
               leading: Icon(
                 tag == PlaceTag.normal ? icon : _tagIcon(tag),
-                color: tag == PlaceTag.normal ? muted : accent,
+                color: tag == PlaceTag.normal ? context.muted : context.accent,
               ),
               title: Text(
                 place.name,
@@ -397,10 +408,8 @@ class _Shortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entry = drive.places.tagged(tag);
-    return Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
+    return Semantics(
+      button: true,
       child: InkWell(
         onTap: () {
           if (entry == null) {
@@ -417,15 +426,10 @@ class _Shortcut extends StatelessWidget {
             ? null
             : () => _editPlace(context, drive, entry.place),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                foregroundColor: accent,
-                child: Icon(_tagIcon(tag), size: 20),
-              ),
+              Icon(_tagIcon(tag), size: 22, color: context.accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -441,7 +445,7 @@ class _Shortcut extends StatelessWidget {
                     Text(
                       entry?.label ?? entry?.original.name ?? 'Festlegen',
                       style: TextStyle(
-                        color: entry == null ? accent : muted,
+                        color: entry == null ? context.accent : context.muted,
                         fontSize: 13,
                       ),
                       maxLines: 1,
@@ -466,43 +470,52 @@ class _PlaceActions extends StatelessWidget {
   final VoidCallback manage;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: drive,
-    builder: (context, _) => Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      children: [
-        if (!assigning)
-          Tooltip(
-            message: 'Orte verwalten',
-            child: TextButton.icon(
-              onPressed: manage,
-              icon: const Icon(Icons.bookmarks_outlined, size: 20),
-              label: const Text('Alle Orte & Verlauf'),
+  Widget build(BuildContext context) {
+    final compact = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+    );
+    return ListenableBuilder(
+      listenable: drive,
+      builder: (context, _) => Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          if (!assigning)
+            Tooltip(
+              message: 'Orte verwalten',
+              child: TextButton.icon(
+                onPressed: manage,
+                style: compact,
+                icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                label: const Text('Alle Orte & Verlauf'),
+              ),
             ),
-          ),
-        if (drive.located && !drive.demo)
-          TextButton.icon(
-            onPressed: () {
-              final here = drive.here;
-              if (here == null || !drive.located || drive.demo) return;
-              final current = Place(_coordinates(here), here);
-              if (assigning) {
-                choose(current);
-              } else {
-                _editPlace(context, drive, current);
-              }
-            },
-            icon: const Icon(Icons.my_location, size: 20),
-            label: Text(
-              assigning ? 'Standort übernehmen' : 'Standort speichern',
+          if (drive.located && !drive.demo)
+            TextButton.icon(
+              onPressed: () {
+                final here = drive.here;
+                if (here == null || !drive.located || drive.demo) return;
+                final current = Place(_coordinates(here), here);
+                if (assigning) {
+                  choose(current);
+                } else {
+                  _editPlace(context, drive, current);
+                }
+              },
+              style: compact,
+              icon: const Icon(Icons.my_location, size: 18),
+              label: Text(
+                assigning ? 'Standort übernehmen' : 'Standort speichern',
+              ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 List<Widget> _placeSuggestions(
+  BuildContext context,
   Drive drive, {
   required String query,
   required List<Place> results,
@@ -512,82 +525,81 @@ List<Widget> _placeSuggestions(
 }) {
   final library = drive.places;
   final shown = <LatLng>{};
-  Iterable<Widget> group(
-    String heading,
-    Iterable<PlaceEntry> entries,
-    IconData icon, {
-    int? limit,
-  }) sync* {
-    final rows = <_PlaceRow>[];
-    for (final entry in entries) {
-      if (!assigning && rows.length == limit) break;
-      if (!shown.add(entry.original.point)) continue;
-      rows.add(
-        _PlaceRow(
-          drive,
-          entry.place,
-          choose,
-          entry: entry,
-          icon: icon,
-          assigning: assigning,
-        ),
+  final online = [
+    for (final item in results)
+      if (shown.add(library.find(item)?.original.point ?? item.point))
+        _PlaceRow(drive, item, choose, assigning: assigning),
+  ];
+  // One ranked list, as in the car. Reserve shortcuts for the two pinned
+  // destinations. Never limit the list when assigning or filtering.
+  final overview = query.isEmpty && !assigning;
+  final matches = library
+      .suggestions(query)
+      .where(
+        (entry) =>
+            (!overview || entry.tag == PlaceTag.normal) &&
+            !shown.contains(entry.original.point),
       );
-    }
-    if (rows.isEmpty) return;
-    yield SectionLabel(heading);
-    yield _PlaceRows(rows);
-  }
-
-  if (query.isNotEmpty) {
-    return [
-      if (results.isNotEmpty) ...[
-        const SectionLabel('Suchergebnisse'),
-        _PlaceRows([
-          for (final item in results)
-            if (shown.add(library.find(item)?.original.point ?? item.point))
-              _PlaceRow(drive, item, choose, assigning: assigning),
-        ]),
-      ],
-      ...group('Auf diesem Gerät', library.suggestions(query), Icons.history),
-    ];
-  }
-  if (!assigning) {
-    for (final tag in [PlaceTag.home, PlaceTag.work]) {
-      if (library.tagged(tag) case final entry?) {
-        shown.add(entry.original.point);
-      }
-    }
-  }
+  final local = [
+    for (final entry in overview ? matches.take(6) : matches)
+      _PlaceRow(
+        drive,
+        entry.place,
+        choose,
+        entry: entry,
+        icon: entry.frequent
+            ? Icons.trending_up
+            : entry.visits > 0
+            ? Icons.history
+            : Icons.place_outlined,
+        assigning: assigning,
+      ),
+  ];
   return [
-    if (!assigning) ...[
-      const SizedBox(height: 14),
+    if (overview) ...[
+      const SizedBox(height: 12),
       LayoutBuilder(
         builder: (context, c) {
           final home = _Shortcut(drive, PlaceTag.home, choose);
           final work = _Shortcut(drive, PlaceTag.work, choose);
-          // Keep the label usable without allocating fixed heights.
-          final width = 70 + MediaQuery.textScalerOf(context).scale(16) * 4.75;
-          return c.maxWidth < 2 * width + 10
-              ? Column(children: [home, const SizedBox(height: 8), work])
-              : Row(
-                  children: [
-                    Expanded(child: home),
-                    const SizedBox(width: 10),
-                    Expanded(child: work),
+          final width = 60 + MediaQuery.textScalerOf(context).scale(16) * 4.75;
+          return GroupPanel(
+            children: c.maxWidth < 2 * width + 1
+                ? [home, const Divider(indent: 46), work]
+                : [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: home),
+                          const VerticalDivider(
+                            width: 1,
+                            indent: 12,
+                            endIndent: 12,
+                          ),
+                          Expanded(child: work),
+                        ],
+                      ),
+                    ),
                   ],
-                );
+          );
         },
       ),
     ],
-    _PlaceActions(drive, assigning, choose, manage),
+    if (query.isEmpty) _PlaceActions(drive, assigning, choose, manage),
     if (library.failed)
       Text(
         library.loaded ? _writeError : _readError,
-        style: const TextStyle(color: gold),
+        style: TextStyle(color: context.gold),
       ),
-    ...group('Häufig', library.frequent, Icons.trending_up, limit: 3),
-    ...group('Zuletzt', library.recent, Icons.history, limit: 5),
-    ...group('Gespeichert', library.saved, Icons.place_outlined, limit: 3),
+    if (online.isNotEmpty) ...[
+      const SectionLabel('Suchergebnisse'),
+      _PlaceRows(online),
+    ],
+    if (local.isNotEmpty) ...[
+      if (!overview) const SectionLabel('Auf diesem Gerät'),
+      _PlaceRows(local),
+    ],
   ];
 }
 
@@ -601,7 +613,7 @@ class _EmptyPlaces extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
     child: Column(
       children: [
-        Icon(icon, size: 36, color: accent),
+        Icon(icon, size: 30, color: context.accent),
         const SizedBox(height: 16),
         Text(
           title,
@@ -611,7 +623,7 @@ class _EmptyPlaces extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           detail,
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: context.muted),
           textAlign: TextAlign.center,
         ),
       ],
@@ -665,6 +677,7 @@ class _PlacesPageState extends State<_PlacesPage> {
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
+    initialIndex: library.saved.isEmpty && library.recent.isNotEmpty ? 1 : 0,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Meine Orte'),
@@ -726,7 +739,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                           title: const Text('Zielverlauf'),
                           subtitle: Text(
                             library.historyEnabled
-                                ? 'Gestartete Ziele auf diesem Gerät merken.'
+                                ? 'Ziele auf diesem Gerät merken.'
                                 : 'Pausiert. Bisherige Ziele bleiben erhalten.',
                           ),
                           value: library.historyEnabled,
@@ -743,7 +756,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                         Icons.history,
                         'Noch keine Ziele im Verlauf.',
                         library.historyEnabled
-                            ? 'Deine Ziele erscheinen hier, sobald du eine Route startest.'
+                            ? 'Nach dem ersten Routenstart erscheint hier dein Ziel.'
                             : 'Aktiviere den Verlauf, um neue Ziele zu merken.',
                       )
                     else ...[
@@ -767,7 +780,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                         const _EmptyPlaces(
                           Icons.trending_up,
                           'Noch kein Ziel wurde mehrfach gewählt.',
-                          'Ab der zweiten Fahrt erscheint ein Ziel hier.',
+                          'Ab der zweiten Fahrt zählt ein Ziel als häufig.',
                         )
                       else
                         _PlaceRows([
@@ -780,12 +793,15 @@ class _PlacesPageState extends State<_PlacesPage> {
                               icon: frequent
                                   ? Icons.trending_up
                                   : Icons.history,
+                              showVisits: true,
                               forget: busy ? null : () => remove(entry),
                             ),
                         ]),
                       const SizedBox(height: 12),
                       TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: signalRed),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.signalRed,
+                        ),
                         onPressed: busy ? null : () => remove(),
                         icon: const Icon(Icons.delete_sweep_outlined),
                         label: const Text('Verlauf löschen'),

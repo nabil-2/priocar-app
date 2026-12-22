@@ -46,7 +46,7 @@ class _EntranceEditor extends StatelessWidget {
       final enabled = !busy && drive.parked;
       return ExpansionTile(
         tilePadding: EdgeInsets.zero,
-        leading: const Icon(Icons.local_parking_rounded, color: accent),
+        leading: Icon(Icons.local_parking_rounded, color: context.accent),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         shape: const Border(),
         collapsedShape: const Border(),
@@ -83,9 +83,7 @@ class _EntranceEditor extends StatelessWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Als Standard verwenden'),
-              subtitle: const Text(
-                'Für Kurzbefehle und PrioCar Navi in Android Auto',
-              ),
+              subtitle: const Text('Für Kurzbefehle und Android Auto'),
               value: current.preferred,
               onChanged: !enabled
                   ? null
@@ -95,7 +93,7 @@ class _EntranceEditor extends StatelessWidget {
                     )),
             ),
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: signalRed),
+              style: TextButton.styleFrom(foregroundColor: context.signalRed),
               onPressed: enabled ? () => onChanged(null) : null,
               icon: const Icon(Icons.delete_outline),
               label: const Text('Einfahrt entfernen'),
@@ -152,7 +150,7 @@ class _EntranceMapState extends State<_EntranceMap> {
                         !widget.drive.parked
                             ? 'Bitte im Stand markieren.'
                             : pin == null
-                            ? 'Die Markierung zeigt die Adresse. Halte die gewünschte Einfahrt gedrückt.'
+                            ? 'Markiert ist die Adresse. Einfahrt gedrückt halten.'
                             : 'Einfahrt · ${_coordinates(pin!.point)}',
                       ),
                       const SizedBox(height: 8),

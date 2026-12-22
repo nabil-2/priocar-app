@@ -19,11 +19,11 @@ String meters(double m) => m >= 1000
     ? '${(m / 1000).toStringAsFixed(1).replaceFirst('.', ',')} km'
     : '${m.round()} m';
 
-Color phaseColor(Phase? p) => switch (p) {
-  Phase.red => signalRed,
-  Phase.green => signalGreen,
-  Phase.amber || Phase.prepare || Phase.flashing => gold,
-  _ => muted,
+Color phaseColor(BuildContext context, Phase? p) => switch (p) {
+  Phase.red => context.signalRed,
+  Phase.green => context.signalGreen,
+  Phase.amber || Phase.prepare || Phase.flashing => context.gold,
+  _ => context.muted,
 };
 
 IconData turnIcon(RouteProgress? path) {
@@ -282,12 +282,13 @@ class RoadMap extends StatefulWidget {
   final Place? pending;
   final Drive drive;
   final ValueChanged<Place> choose;
-  final Widget? toolbar;
+  final Widget? toolbar, badge;
   const RoadMap(
     this.drive,
     this.choose, {
     this.pending,
     this.toolbar,
+    this.badge,
     super.key,
   });
   @override
@@ -298,9 +299,31 @@ class _RoadMapState extends State<RoadMap> {
   Drive get d => widget.drive;
   final scene = RoadScene();
   MethodChannel? _map;
-  Timer? _timeout;
+  Timer? _timeout, _slowLoad;
+  bool _waitingForTiles = false;
   bool _failed = false;
   int _revision = 0;
+  bool? _night;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final night = context.night;
+    if (_night == night) return;
+    _night = night;
+    final map = _map;
+    if (map != null && !d.googleMap) unawaited(_appearance(map, night));
+  }
+
+  Future<void> _appearance(MethodChannel map, bool night) async {
+    try {
+      await map.invokeMethod<void>('appearance', night);
+    } on PlatformException {
+      _failure(map);
+    } on MissingPluginException {
+      _failure(map);
+    }
+  }
 
   @override
   void initState() {
@@ -321,6 +344,8 @@ class _RoadMapState extends State<RoadMap> {
 
   void _detach() {
     _timeout?.cancel();
+    _slowLoad?.cancel();
+    _waitingForTiles = false;
     _map?.setMethodCallHandler(null);
     _map = null;
   }
@@ -339,6 +364,11 @@ class _RoadMapState extends State<RoadMap> {
     final map = MethodChannel('priocar/road/$id');
     _map = map;
     _timeout = Timer(const Duration(seconds: 18), () => _failure(map));
+    _slowLoad = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted && _map == map && !_failed) {
+        setState(() => _waitingForTiles = true);
+      }
+    });
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
@@ -351,7 +381,13 @@ class _RoadMapState extends State<RoadMap> {
           _failure(map);
         case 'loaded':
           _timeout?.cancel();
-          if (_failed) setState(() => _failed = false);
+          _slowLoad?.cancel();
+          if (_failed || _waitingForTiles) {
+            setState(() {
+              _waitingForTiles = false;
+              _failed = false;
+            });
+          }
       }
     });
     _send();
@@ -390,6 +426,8 @@ class _RoadMapState extends State<RoadMap> {
       : AndroidView(
           key: ValueKey(_revision),
           viewType: 'priocar/road',
+          creationParamsCodec: const StandardMessageCodec(),
+          creationParams: {'night': context.night},
           gestureRecognizers: {
             Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
           },
@@ -403,10 +441,10 @@ class _RoadMapState extends State<RoadMap> {
         onPressed: () => _center(toggle: true),
         icon: Text(
           scene.northUp ? '3D' : '2D',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: ink,
+            color: context.primaryText,
           ),
           textScaler: MediaQuery.textScalerOf(
             context,
@@ -414,26 +452,23 @@ class _RoadMapState extends State<RoadMap> {
         ),
       ),
       if (horizontal)
-        const SizedBox(
+        SizedBox(
           height: 28,
-          child: VerticalDivider(width: 1, color: Color(0xffdbe1e9)),
+          child: VerticalDivider(width: 1, color: context.hairline),
         )
       else
-        const SizedBox(
-          width: 28,
-          child: Divider(height: 1, color: Color(0xffdbe1e9)),
-        ),
+        SizedBox(width: 28, child: Divider(height: 1, color: context.hairline)),
       IconButton(
         tooltip: 'Zentrieren',
         onPressed: _center,
         icon: Icon(
           scene.follow ? Icons.navigation_rounded : Icons.my_location,
-          color: scene.follow ? const Color(0xff1261df) : ink,
+          color: scene.follow ? context.accent : context.primaryText,
         ),
       ),
     ];
     return Material(
-      color: Colors.white,
+      color: context.surface,
       shadowColor: const Color(0x70051d37),
       elevation: 4,
       borderRadius: BorderRadius.circular(26),
@@ -496,13 +531,16 @@ class _RoadMapState extends State<RoadMap> {
               left: 0,
               right: 0,
               height: status + 42,
-              child: const IgnorePointer(
+              child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xe5f5f8fc), Color(0x00f5f8fc)],
+                      colors: [
+                        context.ink.withValues(alpha: .95),
+                        context.ink.withValues(alpha: 0),
+                      ],
                     ),
                   ),
                 ),
@@ -516,9 +554,40 @@ class _RoadMapState extends State<RoadMap> {
               child: widget.toolbar!,
             ),
           ],
-          if (_failed)
+          if (_waitingForTiles && !_failed && space >= 110)
             Positioned(
               top: top,
+              bottom: bottom,
+              left: 18,
+              right: 68,
+              child: IgnorePointer(
+                child: Center(
+                  child: Material(
+                    color: context.surface,
+                    shape: const StadiumBorder(),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Text(
+                        'Karte wird geladen …',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (widget.badge != null)
+            Positioned(
+              top: top + (floating ? 1 : 10),
+              left: 14,
+              child: widget.badge!,
+            ),
+          if (_failed)
+            Positioned(
+              top: top + (widget.badge == null ? 0 : 56),
               bottom: bottom,
               left: 12,
               right: 12,
@@ -544,7 +613,7 @@ class _Attribution extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white.withValues(alpha: .91),
+    color: context.panel.withValues(alpha: .94),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -567,7 +636,10 @@ class _Attribution extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       name,
-                      style: const TextStyle(fontSize: 11, color: ink),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.primaryText,
+                      ),
                     ),
                   ),
                 ),
@@ -588,7 +660,7 @@ class _Speed extends StatelessWidget {
     label: 'Aktuelles Tempo $kmh km/h',
     excludeSemantics: true,
     child: Material(
-      color: Colors.white,
+      color: context.surface,
       elevation: 4,
       shadowColor: const Color(0x70051d37),
       shape: const CircleBorder(),
@@ -604,8 +676,8 @@ class _Speed extends StatelessWidget {
                 children: [
                   Text(
                     '$kmh',
-                    style: const TextStyle(
-                      color: ink,
+                    style: TextStyle(
+                      color: context.primaryText,
                       fontWeight: FontWeight.w700,
                       fontSize: 26,
                       height: 1.05,
@@ -613,10 +685,10 @@ class _Speed extends StatelessWidget {
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const Text(
+                  Text(
                     'km/h',
                     style: TextStyle(
-                      color: Color(0xff47566a),
+                      color: context.muted,
                       fontSize: 11,
                       height: 1.2,
                       fontWeight: FontWeight.w500,
