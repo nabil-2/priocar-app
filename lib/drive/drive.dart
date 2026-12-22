@@ -1142,10 +1142,49 @@ class Drive extends ChangeNotifier {
     working = false;
   }
 
+  bool get canCompare =>
+      _active &&
+      !_disposed &&
+      _canMatch &&
+      parked &&
+      !_googleGuidance &&
+      !_googleMapActive &&
+      !working;
+  bool get _googleMapActive => googleMap && !demo;
+
+  Future<History> comparisonSignal(int stream) {
+    if (!live || !canCompare) throw const RouteException('Abfrage beendet.');
+    final sample = current;
+    if (sample != null && approach?.lane.stream == stream) {
+      return Future.value(sample);
+    }
+    return hamburgHistory(_client, stream);
+  }
+
+  /// Use exactly the geometry the user inspected. Never replace their
+  /// selection with the router's first result by requesting it a second time.
+  Future<String?> takeAlternative(
+    Place goal,
+    DriveRoute choice,
+    LatLng origin, {
+    required bool countStart,
+  }) async {
+    if (!canCompare || CameraIndex.distance(origin, here!) > 35) {
+      return 'Standort oder Navigation geändert. Routen erneut vergleichen.';
+    }
+    return _navigate(
+      goal,
+      fromCar: false,
+      countStart: countStart,
+      chosen: choice,
+    );
+  }
+
   Future<String?> _navigate(
     Place goal, {
     required bool fromCar,
     bool countStart = true,
+    DriveRoute? chosen,
   }) async {
     if (_disposed || !_active || !_canMatch) {
       return 'Zuerst Standort aktivieren';
@@ -1156,7 +1195,7 @@ class Drive extends ChangeNotifier {
     working = true;
     _emit();
     try {
-      final result = await services.directions(here!, goal.point);
+      final result = chosen ?? await services.directions(here!, goal.point);
       if (token != _routes || _disposed) return null;
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.

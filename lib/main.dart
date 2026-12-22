@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import 'drive/alternatives_page.dart';
 import 'drive/drive.dart';
 import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
@@ -173,6 +174,40 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       return;
     }
     await start(goal, forceStandard: mode == CommuteMode.standard);
+  }
+
+  Future<void> compare(PhoneDestination selected) async {
+    if (!d.canCompare || _selected != selected || selected.opening) return;
+    final origin = d.here!;
+    final token = ++_selection;
+    final initialRoute = d.route;
+    final demo = d.demo;
+    final choice = await Navigator.push<DriveRoute>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AlternativesPage(d, origin, selected.goal),
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        token != _selection ||
+        _selected != selected ||
+        demo != d.demo ||
+        !identical(initialRoute, d.route)) {
+      return;
+    }
+    final error = await d.takeAlternative(
+      selected.goal,
+      choice,
+      origin,
+      countStart: !selected.used,
+    );
+    if (!mounted || token != _selection) return;
+    if (error != null) {
+      message(error);
+    } else if (d.route == choice) {
+      setState(() => _selected = null);
+    }
   }
 
   Future<void> _openMaps(PhoneDestination selected) async {
@@ -581,6 +616,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     : 'Route starten',
               ),
             ),
+            if (!d.googleMap)
+              TextButton.icon(
+                onPressed: d.canCompare ? () => compare(selected) : null,
+                icon: const Icon(Icons.alt_route_rounded, size: 19),
+                label: const Text('Routen vergleichen'),
+              ),
             TripBeforeMaps(selected),
             OutlinedButton.icon(
               onPressed: d.working ? null : () => _openMaps(selected),

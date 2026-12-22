@@ -26,8 +26,9 @@ Wave? commonBand({
       first.high > kmh ||
       first.high > cap ||
       !accuracy.isFinite ||
-      accuracy <= 0)
+      accuracy <= 0) {
     return null;
+  }
   num low = first.low, high = first.high;
   int count = 1;
   for (final light in following.take(2)) {
@@ -36,8 +37,9 @@ Wave? commonBand({
     if (lane == null ||
         sample == null ||
         !sample.fresh(now) ||
-        exclude?.call(lane, sample) == true)
+        exclude?.call(lane, sample) == true) {
       break;
+    }
     final window = sample.estimate(now);
     final band = window?.band(
       now,
@@ -108,8 +110,9 @@ class WaveMonitor {
       final other = candidate.lane;
       if (other == null ||
           !seen.add((other.junction, other.group)) ||
-          candidate.meters - (next.lastOrNull?.meters ?? first.meters) < 25)
+          candidate.meters - (next.lastOrNull?.meters ?? first.meters) < 25) {
         break;
+      }
       next.add(candidate);
     }
     _following = next;
@@ -122,8 +125,9 @@ class WaveMonitor {
           (check != null &&
               !now.isBefore(check) &&
               now.difference(check).inSeconds <
-                  (_samples.containsKey(stream) ? 4 : 12)))
+                  (_samples.containsKey(stream) ? 4 : 12))) {
         continue;
+      }
       _checked[stream] = now;
       _busy.add(stream);
       unawaited(_poll(stream, _revision));

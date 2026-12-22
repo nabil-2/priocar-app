@@ -123,8 +123,9 @@ class LaneCatalog {
         !_valid(route.first) ||
         !limit.isFinite ||
         limit <= 0 ||
-        limit > 60000)
+        limit > 60000) {
       return const [];
+    }
     final origin = route.first;
     const north = 111195.0;
     final east = north * math.cos(origin.latitude * math.pi / 180);
@@ -166,8 +167,9 @@ class LaneCatalog {
         if (hit.offset < .5 ||
             hit.offset < start ||
             hit.offset >= until ||
-            hit.miss > 11)
+            hit.miss > 11) {
           continue;
+        }
         final before = path.at(hit.offset) - path.at(hit.offset - 15);
         if (!_aligned(before, stop - local(lane.approach), .84)) continue;
         hits.add((
@@ -201,8 +203,9 @@ class LaneCatalog {
           !ambiguous &&
           previous != null &&
           previous.lane?._sameSignal(best) == true &&
-          offset - previous.meters < 65)
+          offset - previous.meters < 65) {
         continue;
+      }
       result.add((meters: offset, lane: ambiguous ? null : best));
     }
     return result;
@@ -342,7 +345,8 @@ class _Path {
 
   _XY at(double offset) {
     if (offset <= 0) return points.first;
-    for (int i = _segment(offset); i < points.length; i++) {
+    final i = _segment(offset);
+    if (i < points.length) {
       final fraction =
           (offset - offsets[i - 1]) / (offsets[i] - offsets[i - 1]);
       return points[i - 1] + (points[i] - points[i - 1]) * fraction;

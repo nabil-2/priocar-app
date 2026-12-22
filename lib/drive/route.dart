@@ -173,7 +173,36 @@ class RouteService {
     return List.unmodifiable(results.values);
   }
 
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
+      DriveRoute.fromOsrm(await _directions(here, destination));
+
+  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+    final results = await _directions(here, destination, alternatives: true);
+    if (results case {'code': 'Ok', 'routes': List rows}) {
+      final choices = <DriveRoute>[];
+      for (final row in rows.take(3)) {
+        try {
+          final route = DriveRoute.fromOsrm({
+            'code': 'Ok',
+            'routes': [row],
+          });
+          if (!choices.any((prior) => prior.samePath(route))) {
+            choices.add(route);
+          }
+        } on RouteException {
+          // A malformed secondary route does not invalidate the other choices.
+        }
+      }
+      if (choices.isNotEmpty) return choices;
+    }
+    throw const RouteException('Keine Autoroute gefunden.');
+  }
+
+  Future<Map<String, dynamic>> _directions(
+    LatLng here,
+    LatLng destination, {
+    bool alternatives = false,
+  }) async {
     if (_closed) throw StateError('RouteService disposed');
     if (!_valid(here) || !_valid(destination)) {
       throw const RouteException('Ungültiger Start- oder Zielpunkt.');
@@ -183,9 +212,14 @@ class RouteService {
     final uri = Uri.https(
       'routing.openstreetmap.de',
       '/routed-car/route/v1/driving/${coord(here)};${coord(destination)}',
-      {'steps': 'true', 'geometries': 'geojson', 'overview': 'full'},
+      {
+        'steps': 'true',
+        'geometries': 'geojson',
+        'overview': 'full',
+        if (alternatives) 'alternatives': 'true',
+      },
     );
-    return DriveRoute.fromOsrm(await _get(uri, _routing));
+    return _get(uri, _routing);
   }
 
   void dispose() {
@@ -323,6 +357,14 @@ class DriveRoute {
   double _travelled = 0;
 
   double get totalMeters => _offsets.last;
+
+  bool samePath(DriveRoute other) {
+    if (points.length != other.points.length) return false;
+    for (int i = 0; i < points.length; i++) {
+      if (points[i] != other.points[i]) return false;
+    }
+    return true;
+  }
 
   /// Offsets refer to the untrimmed OSRM path, including name changes. The
   /// car's review mode can advance independently without moving this cursor.

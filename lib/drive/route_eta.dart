@@ -22,8 +22,9 @@ class RouteEta {
         raw == null ||
         !raw.isFinite ||
         raw < 0 ||
-        raw > 31 * 86400)
+        raw > 31 * 86400) {
       return null;
+    }
     // The sample is useful only on this route and at similar departure
     // times. Taper the spread as the destination approaches.
     final reliable =
