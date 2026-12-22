@@ -47,13 +47,13 @@ extension PhoneEstimateDisplay on PhoneEstimate {
     return _rough ? gold : signalGreen;
   }
 
-  Widget detailText(String status) {
+  Widget detailText(String status, {required bool inlineConfidence}) {
     final repeatedStatus = ' · $status';
     final line = referenceText != null && detail.endsWith(repeatedStatus)
         ? detail.substring(0, detail.length - repeatedStatus.length)
         : detail;
     final description = Text(
-      _rough ? 'Unsicher · $line' : line,
+      _rough && !inlineConfidence ? 'Unsicher · $line' : line,
       style: TextStyle(
         fontSize: _rough ? 14 : 15,
         fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
@@ -152,9 +152,16 @@ class DriveLayout extends StatelessWidget {
           Expanded(child: map),
           ConstrainedBox(
             constraints: BoxConstraints(
+              // Short screens need room for two lines of signal data above
+              // the fixed route controls, especially with larger text.
               maxHeight:
                   box.maxHeight *
-                  (navigating && box.maxHeight >= 340 ? .34 : .54),
+                  switch (box.maxHeight) {
+                    _ when !navigating => .54,
+                    < 340 => .54,
+                    < 700 => .43,
+                    _ => .34,
+                  },
             ),
             child: panel(false),
           ),
@@ -674,95 +681,112 @@ class _SignalSummaryState extends State<SignalSummary> {
           onTap: () => setState(() => _expanded = !show),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final scale =
-                        MediaQuery.textScalerOf(context).scale(16) / 16;
-                    final stacked =
-                        speed != null &&
-                        box.maxWidth <
-                            ((free ? 330 : 298) +
-                                    (speed.length > 14 ? 30 : 0)) *
-                                scale;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+                final stacked =
+                    speed != null &&
+                    box.maxWidth <
+                        ((free ? 330 : 298) + (speed.length > 14 ? 30 : 0)) *
+                            scale;
+                final inlineConfidence = stacked && estimate._rough;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tint,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox.square(dimension: 11),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          flex: 5,
+                          child: Text(
+                            caption,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: tint,
+                              fontSize: free ? 18 : 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (!stacked && speedText != null) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 6,
+                            child: FittedBox(
+                              alignment: Alignment.centerRight,
+                              fit: BoxFit.scaleDown,
+                              child: speedText,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          show
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          color: muted,
+                          size: 22,
+                        ),
+                      ],
+                    ),
+                    if (stacked && speedText != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: tint,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const SizedBox.square(dimension: 11),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              flex: 5,
-                              child: Text(
-                                caption,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: tint,
-                                  fontSize: free ? 18 : 17,
-                                  fontWeight: FontWeight.w600,
+                            speedText,
+                            if (inlineConfidence)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 12),
+                                child: Text(
+                                  'Unsicher',
+                                  style: TextStyle(
+                                    color: gold,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (!stacked && speedText != null) ...[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 6,
-                                child: FittedBox(
-                                  alignment: Alignment.centerRight,
-                                  fit: BoxFit.scaleDown,
-                                  child: speedText,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(width: 4),
-                            Icon(
-                              show
-                                  ? Icons.expand_less_rounded
-                                  : Icons.expand_more_rounded,
-                              color: muted,
-                              size: 22,
-                            ),
                           ],
                         ),
-                        if (stacked && speedText != null)
-                          FittedBox(fit: BoxFit.scaleDown, child: speedText),
-                      ],
-                    );
-                  },
-                ),
-                if (free || show)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 4),
-                    child: Text(
-                      a.lane.name,
-                      maxLines: show ? null : 1,
-                      overflow: show ? null : TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: primaryText,
                       ),
+                    if (free || show)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 4),
+                        child: Text(
+                          a.lane.name,
+                          maxLines: show ? null : 1,
+                          overflow: show ? null : TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: primaryText,
+                          ),
+                        ),
+                      ),
+                    estimate.detailText(
+                      status,
+                      inlineConfidence: inlineConfidence,
                     ),
-                  ),
-                estimate.detailText(status),
-                if (show && history != null)
-                  Text(
-                    'Letzte Meldung vor ${d.now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap} km/h',
-                    style: const TextStyle(color: muted, fontSize: 13),
-                  ),
-                if (estimate.speedText != null || show) estimate.caution,
-              ],
+                    if (show && history != null)
+                      Text(
+                        'Letzte Meldung vor ${d.now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap} km/h',
+                        style: const TextStyle(color: muted, fontSize: 13),
+                      ),
+                    if (estimate.speedText != null || show) estimate.caution,
+                  ],
+                );
+              },
             ),
           ),
         ),

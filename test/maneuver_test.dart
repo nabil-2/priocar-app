@@ -204,6 +204,29 @@ void main() {
     expect(find.text('≈ 24–28 km/h'), findsNothing);
   });
 
+  testWidgets(
+    'narrow panels show uncertainty on the speed line without scrolling',
+    (tester) async {
+      _alerts(d);
+      d.demo = true;
+      d.warning = null;
+      d.history = History(d.history!.events.skip(4).toList(), d.now);
+      for (final size in const [Size(320, 544), Size(560, 295)]) {
+        await render(tester, size, scale: 1.3);
+        final speed = find.textContaining('≈');
+        final label = find.text('Unsicher');
+        expect(label.hitTestable(), findsOneWidget);
+        expect(speed.hitTestable(), findsOneWidget);
+        expect(
+          tester.getCenter(label).dy,
+          closeTo(tester.getCenter(speed).dy, 1),
+        );
+        expect(find.textContaining('Unsicher ·'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('stale phases remove estimates without hiding the camera', (
     tester,
   ) async {
