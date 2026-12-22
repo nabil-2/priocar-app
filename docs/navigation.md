@@ -1,4 +1,4 @@
-# Karte und Navigation in PrioCar 2.10.0
+# Karte und Navigation in PrioCar 2.11.0
 
 Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Tippe in der Vorschau auf den Ortsnamen, um die Tasten zu verbergen oder wieder einzublenden. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
 
@@ -6,7 +6,7 @@
 
 | Auswahl | Karte und Routenführung | Eigener Schlüssel |
 |---|---|---|
-| **Route starten** | Standardkarte von OpenFreeMap und Abbiegehinweise von PrioCar mit OSRM | Keiner |
+| **Route starten** | OpenFreeMap mit OSRM online oder [BRouter offline](offline.md) | Keiner |
 | **Google-Navigation starten** | Google-Karte und Google-Routenführung direkt in PrioCar | Für das Navigation SDK for Android freigeschalteter Schlüssel |
 | **In Google Maps starten** | Ziel in der separaten Google-Maps-App oder im Browser öffnen | Keiner |
 
@@ -39,7 +39,7 @@ Die [native Google-Navigationsansicht](https://developers.google.com/maps/docume
 
 Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM. Eine anfänglich verfügbare Google-Fahrzeit kann im [Fahrtrückblick](reports.md) mit der gemessenen Dauer verglichen werden. Google-Zeiten und der Streckenverlauf bleiben im Arbeitsspeicher. [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) ist separat zuschaltbar. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation. Ein Ort, den du währenddessen aus Google Maps teilst, bleibt bis zum Ende der laufenden Navigation vorgemerkt. Bei mehreren geteilten Zielen merkt sich PrioCar nur das zuletzt aufgelöste Ziel. Der Wechsel löst keine automatische Routenanfrage aus.
 
-Bei abgelehnter Freischaltung bleibt die Standardkarte verfügbar. Wenn eine Google-Route fehlschlägt, bietet PrioCar **Standardroute berechnen** oder **In Google Maps starten** an. Erst die Wahl der Standardroute übermittelt Start und Ziel an OSRM. Bei einer nicht geladenen Google-Karte lässt sich über **Standardkarte verwenden** zum bisherigen Anbieter wechseln.
+Bei abgelehnter Freischaltung bleibt die Standardkarte verfügbar. Wenn eine Google-Route fehlschlägt, bietet PrioCar **Standardroute berechnen** oder **In Google Maps starten** an. Die Online-Berechnung der Standardroute übermittelt Start und Ziel an OSRM. Bei einer nicht geladenen Google-Karte lässt sich über **Standardkarte verwenden** zum bisherigen Anbieter wechseln.
 
 ## Standardkarte ohne API-Schlüssel
 
@@ -69,7 +69,7 @@ Die Google-Maps-App zeigt ihre eigene Bedienoberfläche. Ampelhinweise von PrioC
 
 ## Kartendaten und Android-Build
 
-Ohne Schlüssel verwendet PrioCar [MapLibre Native](https://maplibre.org/) und Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/) auf Grundlage von OpenStreetMap. Das Hamburg-Beispiel läuft immer in diesem Modus. Die Standardroute verwendet OSRM. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
+Ohne Schlüssel verwendet PrioCar [MapLibre Native](https://maplibre.org/) und Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/) auf Grundlage von OpenStreetMap. Das Hamburg-Beispiel läuft immer in diesem Modus. Online verwendet die Standardroute OSRM. Ohne Internet nutzt sie [heruntergeladene Karten](offline.md) und BRouter. Im Offline-Modus wechselt PrioCar bei vorhandenen Downloads zur Standardkarte. Eine laufende Google-Navigation bleibt bestehen. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
 
 Eine APK enthält beide Varianten. Das Navigation SDK liefert auch die Google-Karte für die freie Fahrt. Das zusätzliche Einbinden von `play-services-maps` ist damit unvereinbar. Die Build-Optionen `android/secrets.properties` und `PRIOCAR_MAPS_KEY` aus früheren Versionen sind entfallen. Der Google-Schlüssel wird erst auf dem Gerät eingerichtet.
 

@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Fahransicht in 2.10.0](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2100)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2110)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,7 +8,13 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.10.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.10.0
+## Offline navigieren ab 2.11.0
+
+Öffne **Fahrt & Daten → Offlinekarten → Bereich auswählen**. Suche einen Ort oder verschiebe und zoome die Karte. Eine Bestätigung lädt den gesamten gewählten Ausschnitt, die Ortssuche und das Straßennetz für Autorouten. Bei der Installation ist die Liste leer. Du kannst jeden Bereich pausieren, umbenennen, aktualisieren oder löschen.
+
+Die [Anleitung für Offlinekarten](docs/offline.md) erklärt Größenangaben, Datenstand, Downloadgrenzen und die Nutzung in Android Auto. Hamburger Live-Ampeln und aktuelle Verkehrsmeldungen brauchen weiterhin eine Verbindung.
+
+## Fahransicht seit 2.10.0
 
 Die Standardkarte und die Bedienelemente übernehmen das helle oder dunkle Design von Android. Tippe in der Zielvorschau auf den **Ortsnamen**, um mehr von der Karte zu sehen. Ein zweiter Tipp holt die Routentasten zurück. Unter **Ziel suchen** erscheinen gespeicherte, häufige und letzte Ziele in einer gemeinsamen Liste.
 
@@ -110,7 +116,7 @@ PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Ger�
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)
 * **Android Auto** kann bei laufender Verbindung die Karte, die gewählte Route, den Standort und aktivierte Hinweise anzeigen. Sprachanweisungen verwenden eine auf dem Handy installierte deutsche Offline-Stimme. [Einrichtung und Datenschutz](docs/android-auto.md)
-* **Karte und Routing** verwenden standardmäßig Daten von [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) unter ODbL. Die App lädt die Vektorkarte über [OpenFreeMap](https://openfreemap.org/) und [© OpenMapTiles](https://openmaptiles.org/). Bei aktivierter Google-Karte lädt das Navigation SDK den Kartenausschnitt. Bei einer Google-Route erhält Google Standort und Ziel. [Photon von komoot](https://photon.komoot.io/) erhält bei manueller Suche den Suchtext und ggf. die Umgebung. [OSRM von FOSSGIS](https://routing.openstreetmap.de/about.html) erhält bei der Berechnung einer Standardroute Start und Ziel. [Kartenfehler melden](https://www.openstreetmap.org/fixthemap). Google-Kurzlinks werden über Google aufgelöst. Bei „In Google Maps starten“ werden die Zielkoordinaten an Google übergeben.
+* **Karte und Routing** verwenden standardmäßig Daten von [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) unter ODbL. Die App lädt die Vektorkarte über [OpenFreeMap](https://openfreemap.org/) und [© OpenMapTiles](https://openmaptiles.org/). Bei aktivierter Google-Karte lädt das Navigation SDK den Kartenausschnitt. Bei einer Google-Route erhält Google Standort und Ziel. [Photon von komoot](https://photon.komoot.io/) erhält bei manueller Online-Suche den Suchtext und ggf. die Umgebung. [OSRM von FOSSGIS](https://routing.openstreetmap.de/about.html) erhält bei der Online-Berechnung einer Standardroute Start und Ziel. Bei [Offlinekarten](docs/offline.md) gehen die Kachelanfragen an OpenFreeMap und die Namen der Straßendateien an BRouter. Die lokale Suche und Routenberechnung laufen auf dem Gerät. [Kartenfehler melden](https://www.openstreetmap.org/fixthemap). Google-Kurzlinks werden über Google aufgelöst. Bei „In Google Maps starten“ werden die Zielkoordinaten an Google übergeben.
 * **Offline-Kameradaten** stammen aus [hvdwolf / SpeedAlert Databases](https://github.com/hvdwolf/SpeedAlert_Databases) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) auf Basis von OpenStreetMap. Koordinaten wurden gerundet, zusammengeführt und von Duplikaten bereinigt. [Datenstände und Regionen](assets/drive/camera_sources.json). Straßennamen aus dem [Geofabrik-Auszug Hamburg](https://download.geofabrik.de/europe/germany/hamburg.html) sind separat unter ODbL verfügbar. Fehlende Straßennamen kann Android mit der Kameraposition online ermitteln.
 * **Blitzer.de direkt** speichert seine Datenbanken auf dem Gerät. Erst nach Auswahl dieser Quelle gehen Position, Tempo, Fahrtrichtung, App-Version und eine Installationskennung an den Originaldienst. Im Beispielmodus sind Position und Bewegung simuliert. Die Freigabe lässt sich über den Schalter für die Kameraanzeige widerrufen.
 
@@ -131,5 +137,7 @@ flutter run
 ```
 
 Für eine signierte APK die eigene lokale `android/key.properties` nach dem Beispiel anlegen und `flutter build apk --release` ausführen. Schlüssel und Zugangsdaten gehören nicht ins Repository. Der optionale Dash-Zugriff setzt dieselbe Signatur voraus. Der öffentliche Build enthält die Offline-Karte und die optionale Dash-Schnittstelle. Das private Datenmodul und seine Datenbanken sind hier nicht enthalten. Die Integration lässt sich mit `flutter test --dart-define=PRIOCAR_ORIGINAL=true` anhand simulierter Antworten prüfen.
+
+Beim ersten Android-Build lädt [Gradle](android/brouter.gradle) die festgelegten BRouter-Quellen, prüft die SHA-256-Prüfsumme und bindet das Fahrprofil mit der MIT-Lizenz ein. [Entwicklerhinweise zu Offlinekarten](docs/offline.md#entwicklung)
 
 Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 tools/hamburg_catalog.py`, `python3 tools/cameras.py` mit curl und 7z sowie [tools/camera_streets.py](tools/camera_streets.py) mit einem passenden Hamburg-Auszug. Anschließend die Datenänderungen und Referenztests prüfen. Der [Prüfbericht](docs/checks.md) beschreibt die Grenzen der Tests. Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Die gesonderten Datenlizenzen bleiben bestehen.
