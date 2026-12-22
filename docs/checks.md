@@ -1,4 +1,11 @@
-# Prüfstand vom 21. Dezember 2026
+# Prüfstand vom 22. Dezember 2026
+
+## Version 2.4.0
+
+* Alle 143 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die statische Analyse lief ohne Befund. Zum [Vergleich der Prognosen](forecast.md) wurden die Messungen von 29 Hamburger Signalgruppen nachgespielt.
+* Die signierte APK lief auf dem Android-16-Emulator. Im Hamburg-Beispiel zeigte sie bei echten Grünmeldungen einen goldenen Geschwindigkeitsbereich und bei Rot den Durchschnitt einschließlich Halt. Beim Trennen der Netzwerkverbindung verschwand die Ampelfarbe. Die Anzeige wechselte auf ein graues Vergleichstempo. Nach Wiederherstellung der Verbindung erschienen wieder aktuelle Daten. Auch auf der Beispielroute zum Hauptbahnhof blieb die Anzeige sichtbar.
+* Der [Android-Test](../tools/auto_test/) prüfte die Medienkarte einschließlich goldener Näherungszeichen und der Angabe „ca.“ im Titel. Die Prüfung auf Ablauf der Werte und Sperrung alter Bilder bestand.
+* Beim Start des Emulators reagierten die Systemoberfläche und Google-Dienste zeitweise nicht. In einer Aufnahme beim Farbwechsel aktualisierte sich das Kartensymbol etwas später als die Textzeile. Die Testfahrt nutzte eine simulierte Position. Fahrzeugsystem und Straßenverkehr wurden nicht getestet.
 
 ## Version 2.3.0
 
@@ -33,7 +40,7 @@ Getestet mit Flutter 3.35.7, JDK 17 und einem Android-16-Emulator. Die Aufnahmen
 
 Der Live-Test verwendete den [Datenstrom 2421](https://tld.iot.hamburg.de/v1.1/Datastreams%282421%29/Observations) an der Willy-Brandt-Straße. Am 21.12.2026 um 12:22:52 UTC ergab die Schätzung 12:23:31 bis 12:24:12 UTC. Der folgende gemessene Wechsel auf Grün erfolgte um 12:23:27, der Wechsel auf Gelb um 12:24:17 UTC. Dies ist ein Einzelbeispiel. Die tatsächliche Genauigkeit bei adaptiver Steuerung und unter realen Verkehrsbedingungen ist unbekannt.
 
-Mit `dart run tools/live_probe.dart 2421` lässt sich der Abruf ohne Positionsdaten wiederholen. Je nach Schaltfolge und Tageszeit gibt es keine zuverlässige Schätzung.
+Mit `dart run tools/live_probe.dart 2421` lässt sich der Abruf ohne Positionsdaten wiederholen. Je nach Schaltfolge und Tageszeit ist nur ein Vergleichstempo möglich.
 
 * Bei simulierter Fahrt Richtung Norden wurde die Ampel Caffamacherreihe / Valentinskamp etwa 95 m vor der Haltelinie zugeordnet.
 * Die Suche nach Hamburg Rathaus lieferte einen Treffer bei Photon. Eine berechnete OSRM-Route wurde mit gespeicherten Stützpunkten bis zum Ziel durchlaufen.

@@ -35,6 +35,8 @@ class _Drive extends Drive {
 }
 
 void _alerts(Drive d) {
+  d.accuracy = 3;
+  d.kmh = 30;
   final lanes = LaneCatalog.fromJson({
     'names': {'42': 'Neuer Wall / Stadthausbrücke'},
     'lanes': [
@@ -189,13 +191,29 @@ void main() {
     expect(calls, ['gps']);
   });
 
+  testWidgets('uncertain navigation estimates show their qualification', (
+    tester,
+  ) async {
+    _alerts(d);
+    d.demo = true;
+    d.history = History(d.history!.events.skip(4).toList(), d.now);
+    await render(tester, const Size(390, 790));
+    expect(find.textContaining('Unsicher ·'), findsOneWidget);
+    expect(find.textContaining('≈'), findsOneWidget);
+    expect(find.textContaining('Nur theoretisch.'), findsOneWidget);
+    expect(find.text('≈ 24–28 km/h'), findsNothing);
+  });
+
   testWidgets('stale phases remove estimates without hiding the camera', (
     tester,
   ) async {
     _alerts(d);
+    d.demo = true;
     d.now = d.now.add(const Duration(seconds: 10));
     await render(tester, const Size(750, 320));
     expect(find.text('95 m · Daten zu alt'), findsOneWidget);
+    expect(find.text('30 km/h'), findsOneWidget);
+    expect(find.textContaining('Vergleich ·'), findsOneWidget);
     expect(find.text('≈ 24–28 km/h'), findsNothing);
     expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
     expect(find.text('Neuer Wall / Stadthausbrücke'), findsNothing);

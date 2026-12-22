@@ -281,7 +281,7 @@ class SettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Das letzte gemessene Signal kann verzögert sein. Die Schätzung setzt wiederholte, gleichmäßige Schaltfolgen voraus. Sie berücksichtigt weder Stau noch spontane Umschaltungen.',
+              'Das letzte gemessene Signal kann verzögert sein. Gold markiert unsichere Schätzungen. Ø inkl. Halt zählt auch Wartezeit mit. Grau zeigt ein Vergleichstempo ohne Grünprognose. Stau und spontane Umschaltungen bleiben unvorhersehbar.',
               style: TextStyle(color: muted),
             ),
             const Divider(height: 28),

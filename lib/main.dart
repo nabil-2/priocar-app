@@ -241,8 +241,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final signal = d.current;
     final a = d.approach;
     final phase = signal?.last.phase;
-    final window = signal?.estimate(d.now);
-    final speed = d.speed;
+    final estimate = d.phoneEstimate;
+    final speed = estimate.displayedSpeed;
     final camera = d.warning;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
@@ -337,20 +337,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 children: [
                   if (speed != null)
                     Text(
-                      '≈ ${speed.label} km/h',
-                      style: const TextStyle(
+                      speed,
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 29,
-                        color: mint,
+                        color: estimate.speedColor,
                       ),
                     ),
-                  Text(
-                    greenEstimate(window, phase, d.now),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  estimate.detailText,
                   if (signal != null)
                     Text(
                       'Letzte Meldung vor ${d.now.difference(signal.last.when).inSeconds} s · Obergrenze ${d.cap}',
@@ -359,12 +353,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                'Ampel vor Ort beachten. Nicht beschleunigen.',
-                style: TextStyle(color: muted, fontSize: 13),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: estimate.caution,
             ),
           ],
           if (d.warnings && d.located)

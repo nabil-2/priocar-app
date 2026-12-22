@@ -25,7 +25,7 @@ for name, data in images.items():
 
 if "PRIOCAR_PANEL_PASSED" not in log.read_text(encoding="utf-8"):
     sys.exit("PrioCar media test failed")
-for frame in ("red", "green", "long"):
+for frame in ("red", "uncertain", "green", "long"):
     for kind in ("cover", "wide"):
         if f"{frame}-{kind}" not in images:
             sys.exit(f"Missing {frame} {kind}")

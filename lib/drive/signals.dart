@@ -33,9 +33,10 @@ class SignalEvent {
 
 class SpeedBand {
   const SpeedBand(this.low, this.high);
-  final int low;
-  final int high;
-  String get label => low == high ? '$low' : '$low–$high';
+  final num low;
+  final num high;
+  String get label =>
+      (low == high ? '$low' : '$low–$high').replaceAll('.', ',');
 }
 
 class GreenWindow {
@@ -84,7 +85,14 @@ class History {
   final DateTime checked;
   SignalEvent get last => events.last;
 
-  factory History.parse(Map<String, dynamic> payload, DateTime now) {
+  factory History.fromPoll(Map<String, dynamic> payload, DateTime now) =>
+      History.parse(payload, now, trimLateTail: true);
+
+  factory History.parse(
+    Map<String, dynamic> payload,
+    DateTime now, {
+    bool trimLateTail = false,
+  }) {
     final ordered = <SignalEvent>[];
     final rows = payload['value'];
     if (rows is! List) {
@@ -104,8 +112,14 @@ class History {
           !received.isUtc ||
           time.isAfter(now) ||
           received.isAfter(now.add(const Duration(seconds: 2))) ||
-          received.difference(time).inMilliseconds.abs() > 8000 ||
           ordered.isNotEmpty && !time.isBefore(ordered.last.when)) {
+        throw const FormatException('Inconsistent signal times');
+      }
+      final lag = received.difference(time).inMilliseconds;
+      // Preserve a contiguous recent sequence if only older polling data
+      // arrived late. Never skip a gap to join observations across it.
+      if (lag > 8000 && trimLateTail && ordered.length >= 2) break;
+      if (lag.abs() > 8000) {
         throw const FormatException('Inconsistent signal times');
       }
       previous = received;
@@ -116,6 +130,7 @@ class History {
   }
 
   bool fresh(DateTime now) =>
+      events.isNotEmpty &&
       !now.isBefore(checked) &&
       now.difference(checked).inSeconds < 9 &&
       !last.when.isAfter(now) &&
@@ -193,7 +208,7 @@ Future<History> hamburgHistory(http.Client client, int stream) async {
     },
   );
   final response = await client
-      .get(uri, headers: {'User-Agent': 'PrioCar/2.1 (de.nabil.priocar)'})
+      .get(uri, headers: {'User-Agent': 'PrioCar/2.4 (de.nabil.priocar)'})
       .timeout(const Duration(seconds: 5));
   if (response.statusCode != 200) {
     throw const FormatException('Signal feed unavailable');
@@ -202,5 +217,5 @@ Future<History> hamburgHistory(http.Client client, int stream) async {
   if (data is! Map<String, dynamic>) {
     throw const FormatException('Invalid signal response');
   }
-  return History.parse(data, DateTime.now().toUtc());
+  return History.fromPoll(data, DateTime.now().toUtc());
 }

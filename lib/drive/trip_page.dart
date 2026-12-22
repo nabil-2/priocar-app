@@ -188,7 +188,7 @@ class _TripPageState extends State<TripPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Der Punkt zeigt die zuletzt gemeldete Farbe. Die Zeiten sind geschätzt. Bei Grün zählt die Zeit bis Rot, das Mindesttempo gilt bis zum Beginn von Gelb. Bei Rot gilt das Höchsttempo bis zum geschätzten Grünbeginn. Nicht beschleunigen, um eine Ampel zu erreichen. Bei unsicheren Werten oder über der gewählten Obergrenze erscheint ein Strich.',
+              'Der Punkt zeigt die zuletzt gemeldete Farbe. Die Zeiten sind geschätzt. Bei Grün zählt die Zeit bis Rot, das Mindesttempo gilt bis zum Beginn von Gelb. Bei Rot gilt das Höchsttempo bis zum geschätzten Grünbeginn. Nicht beschleunigen, um eine Ampel zu erreichen. Gold und ≈ markieren unsichere Schätzungen. Fehlen verwertbare Daten oder liegt das Tempo über der gewählten Obergrenze, erscheint ein Strich.',
             ),
             const SizedBox(height: 12),
             const Text(

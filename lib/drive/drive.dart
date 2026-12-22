@@ -12,6 +12,7 @@ import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
+import 'phone_estimate.dart';
 import 'route.dart';
 import 'signals.dart';
 
@@ -92,6 +93,7 @@ class Drive extends ChangeNotifier {
   DateTime? _fix, _checked, _queried;
   int _epoch = 0, _routes = 0, _signals = 0, _warnings = 0;
   bool _active = true, _disposed = false, _requesting = false;
+  int _pollFailures = 0;
   bool _polling = false, _reading = false, _gettingStreet = false;
 
   bool demo = false, working = false, live = true;
@@ -130,11 +132,33 @@ class Drive extends ChangeNotifier {
 
   History? get current =>
       located && history?.fresh(now) == true ? history : null;
+
+  bool _freshFix(DateTime at) =>
+      demo ||
+      (_fix != null && at.difference(_fix!).inMilliseconds.abs() <= 2200);
+
+  PhoneEstimate get phoneEstimate {
+    final at = now;
+    return estimateForPhone(
+      history: current,
+      now: at,
+      meters: approach?.meters ?? 0,
+      accuracy: accuracy,
+      kmh: kmh,
+      cap: cap,
+      freshFix: located && _freshFix(at),
+      band: speed,
+      unavailable: signalError
+          ? 'Keine Live-Daten'
+          : history == null
+          ? 'Abruf läuft'
+          : 'Daten zu alt',
+    );
+  }
+
   SpeedBand? get speed {
     final window = current?.estimate(now);
-    if (window == null ||
-        approach == null ||
-        (!demo && now.difference(_fix!).inMilliseconds.abs() > 2200)) {
+    if (window == null || approach == null || !_freshFix(now)) {
       return null;
     }
     return window.band(
@@ -261,6 +285,7 @@ class Drive extends ChangeNotifier {
 
   void _resetHistory() {
     _signals++;
+    _pollFailures = 0;
     _checked = null;
     _polling = false;
     history = null;
@@ -566,7 +591,8 @@ class Drive extends ChangeNotifier {
     if (approach != null &&
         !_polling &&
         (_checked == null ||
-            now.difference(_checked!).inSeconds >= (signalError ? 12 : 4))) {
+            now.difference(_checked!).inSeconds >=
+                (4 * _pollFailures.clamp(1, 3)))) {
       unawaited(_poll(approach!.lane.stream));
     }
     if (_useOriginal) {
@@ -597,10 +623,12 @@ class Drive extends ChangeNotifier {
     try {
       final sample = await hamburgHistory(_client, stream);
       if (token != _signals || _disposed) return;
+      _pollFailures = 0;
       history = sample;
       signalError = false;
     } catch (_) {
       if (token != _signals) return;
+      _pollFailures++;
       history = null;
       signalError = true;
     } finally {

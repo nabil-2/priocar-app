@@ -4,6 +4,8 @@ library;
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:priobike/drive/forecast.dart';
+import 'package:priobike/drive/phone_estimate.dart';
 import 'package:priobike/drive/signals.dart';
 
 Future<void> main(List<String> args) async {
@@ -31,10 +33,37 @@ Future<void> main(List<String> args) async {
     );
     stdout.writeln(
       window == null
-          ? 'No reliable green window from this sample.'
+          ? 'No strict three-cycle window.'
           : 'Estimated green window from past observations: '
                 '${window.begin.toIso8601String()} to ${window.end.toIso8601String()}',
     );
+    final fit = forecast(history, checked);
+    final transition = fit?.transition;
+    if (transition != null) {
+      stdout.writeln(
+        'Estimated ${last.phase == Phase.red ? "green" : "amber"} '
+        'at ${transition.toIso8601String()} '
+        '(${fit!.uncertain ? "uncertain" : "stable"})',
+      );
+    }
+    if (id == 2421) {
+      final phone = estimateForPhone(
+        history: history,
+        now: checked,
+        meters: 70,
+        accuracy: 3,
+        kmh: 30,
+        cap: 30,
+        freshFix: true,
+        band: window?.band(checked, meters: 70, accuracy: 6, kmh: 30, cap: 30),
+        unavailable: 'Daten zu alt',
+      );
+      stdout.writeln(
+        'Simulated 70 m at 30 km/h | '
+        '${phone.uncertain ? "Unsicher · " : ""}'
+        '${phone.speedText ?? phone.referenceText} | ${phone.detail}',
+      );
+    }
   } on TypeError {
     stderr.writeln(
       'Hamburg stream $id returned unexpected observation fields.',

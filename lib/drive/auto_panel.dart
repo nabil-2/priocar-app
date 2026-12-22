@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'forecast.dart';
 import 'signals.dart';
 
 /// Snapshot for Android Auto. A missing field must clear its previous value.
@@ -46,9 +47,11 @@ Map<String, Object> autoPanel(
   // above still uses now. The phone's five-second arrival buffer shouldn't
   // end a countdown while the signal is still expected to be green.
   final onset = current.last.when;
-  if (History(current.events, onset).estimate(onset) == null) return panel;
+  final strict = History(current.events, onset).estimate(onset) != null;
   final red = phase == Phase.red;
-  final timing = _timing(current.events, red);
+  final timing = strict
+      ? _timing(current.events, red)
+      : recoveredTiming(current);
   if (timing == null) return panel;
   // A delayed observation must not carry a phase past its earliest expected
   // end. Only a new observation can provide the next signal colour.
@@ -63,6 +66,7 @@ Map<String, Object> autoPanel(
       : remaining ~/ second;
   if (seconds < 1) return panel;
   panel['seconds'] = seconds;
+  if (!strict) panel['uncertain'] = true;
 
   final error = accuracy + 3; // Same stop-line allowance as Drive.speed.
   if (meters <= error || error > 20 || cap < 1 || cap > 70 || kmh > cap) {
@@ -88,10 +92,7 @@ Map<String, Object> autoPanel(
 
 /// History.estimate has verified three complete green/amber/red/prepare
 /// cycles preceding the most recent green. Keep actual subsecond timings.
-({DateTime change, DateTime greenEnd, DateTime cutoff})? _timing(
-  List<SignalEvent> events,
-  bool red,
-) {
+PhaseTiming? _timing(List<SignalEvent> events, bool red) {
   final anchor = events.length - (red ? 3 : 1);
   int offset(int from, int to) =>
       events[to].when.difference(events[from].when).inMicroseconds;

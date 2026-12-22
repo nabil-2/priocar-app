@@ -14,7 +14,8 @@ data class PanelFrame(
     val speed: Int? = null,
     val metres: Int? = null,
     val street: String? = null,
-    val direction: Double? = null
+    val direction: Double? = null,
+    val uncertain: Boolean = false
 ) {
     companion object {
         fun read(data: Map<*, *>): PanelFrame {
@@ -33,7 +34,8 @@ data class PanelFrame(
             val direction = (data["direction"] as? Number)?.toDouble()?.takeIf {
                 metres != null && it.isFinite() && it >= 0 && it < 360
             }
-            return PanelFrame(signal, seconds, bound, speed, metres, street, direction)
+            val uncertain = seconds != null && data["uncertain"] == true
+            return PanelFrame(signal, seconds, bound, speed, metres, street, direction, uncertain)
         }
     }
 
@@ -45,8 +47,9 @@ data class PanelFrame(
     val compass get() = direction?.let {
         listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")[(it / 45).roundToInt() % 8]
     }
-    val timer get() = if (seconds == null) "–" else "$seconds s"
-    val velocity get() = if (speed == null) "–" else "$speed km/h"
+    private val qualifier get() = if (uncertain) "ca. " else ""
+    val timer get() = if (seconds == null) "–" else "$qualifier$seconds s"
+    val velocity get() = if (speed == null) "–" else "$qualifier$speed km/h"
     val title get() = (if (target == null) "–" else "$target in $timer") + "  ·  " +
         (if (speed == null) "–" else "$bound. $velocity")
     val detail get() = metres?.let {
@@ -134,22 +137,25 @@ object PanelArt {
             else -> "KM/H"
         }
         text(speedLabel, right, labelY, small, muted, available)
+        val prefix = if (frame.uncertain) "≈" else ""
+        val numberColor = if (frame.uncertain) amber else Color.WHITE
         if (frame.seconds == null) {
             text("–", left, numberY, mainSize, Color.WHITE, available)
         } else {
             // Reserve the smaller seconds suffix before sizing the number.
             // Neither two nor three-digit countdowns may be ellipsized.
-            val digits = frame.seconds.toString()
+            val digits = "$prefix${frame.seconds}"
             paint.typeface = bold
             paint.textSize = mainSize
             val fitted = mainSize * min(1f, (available * .94f) / (paint.measureText(digits) + mainSize * .36f))
             val suffix = fitted * .36f
-            text(digits, left - suffix/2, numberY, fitted, Color.WHITE, available - suffix)
+            text(digits, left - suffix/2, numberY, fitted, numberColor, available - suffix)
             val end = left + (paint.measureText(digits) - suffix) / 2
             text("s", end + fitted * .055f, numberY + fitted * .145f,
-                fitted * .48f, muted, suffix, Paint.Align.LEFT)
+                fitted * .48f, if (frame.uncertain) amber else muted, suffix, Paint.Align.LEFT)
         }
-        text(frame.speed?.toString() ?: "–", right, numberY, mainSize, Color.WHITE, available)
+        val speed = frame.speed?.let { "$prefix$it" }
+        text(speed ?: "–", right, numberY, mainSize, if (speed == null) Color.WHITE else numberColor, available)
         if (!hasCamera) return image
 
         divider(margin, top, w - margin, top)

@@ -29,6 +29,12 @@ Bei selbst installierten APKs kann Android Auto die Medien-App ausblenden. Googl
 | Min. km/h | Rechnerisch nötiges Durchschnittstempo, um die Haltelinie noch vor Beginn von Gelb zu erreichen. |
 | Kamera | Nur bei aktivierter Kameraquelle und passender Meldung. Entfernung in Metern, verfügbarer Straßenname und gegebenenfalls die überwachte Fahrtrichtung. „NO“ steht für Nordost. |
 
+Ein goldenes **≈** kennzeichnet unsichere Zeiten und Geschwindigkeiten. Beispiel bei Rot mit unterschiedlich langen Grünphasen und ähnlichen Wartezeiten bis zum nächsten Grün.
+
+<img src="screens/widget-uncertain.png" width="57%" alt="PrioCar schätzt 20 Sekunden bis Grün und höchstens 11 km/h">
+
+Das Bild stammt aus dem Android-Test mit vorgegebenen Werten. Die Anzeige im Fahrzeug braucht eine berechenbare Ober- oder Untergrenze. Das [Vergleichstempo und der Durchschnitt einschließlich Halt](forecast.md) bleiben auf dem Handy.
+
 **Die echte Ampel und die Verkehrsregeln haben Vorrang.** Die Zeiten sind Schätzungen aus den letzten Schaltungen. Nie beschleunigen, um eine Ampel noch zu erreichen. Bei Grün entfällt das Tempo unter anderem, wenn eine Beschleunigung nötig wäre oder weniger als sechs Sekunden bis zum geschätzten Gelbbeginn bleiben. Zu alte, widersprüchliche oder ungenaue Daten ergeben einen Strich. Auch die eingestellte Obergrenze kann eine Anzeige verhindern. Die App erkennt keine Tempolimits.
 
 PrioCar prüft die Anzeige alle 500 ms und sendet sichtbare Veränderungen weiter. GPS wird mit einem gewünschten Intervall von 500 ms angefordert. Ganze Sekunden können über zwei Takte gleich bleiben. Der städtische Datenstrom wird bei einer passenden Zufahrt regulär alle vier Sekunden abgefragt. PrioCar zählt dazwischen lokal weiter. Mobile Kameradaten haben ihren eigenen Aktualisierungsrhythmus.

@@ -2,7 +2,7 @@
 
 [Ideen für künftige Versionen](docs/ideas.md) · [Testprotokoll](docs/checks.md)
 
-PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Wenn sich die letzten Schaltungen regelmäßig wiederholt haben, schätzt die App ein Grünfenster und den passenden Bereich für die Durchschnittsgeschwindigkeit. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
+PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
 <img src="docs/screens/nav-drive.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/nav-free.png" width="31%" alt="Freie Fahrt in Hamburg"> <img src="docs/screens/nav-goal.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
 
@@ -18,7 +18,7 @@ Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue P
 
 ## Ausprobieren
 
-1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Eine Schätzung erscheint nur bei ausreichenden Daten.
+1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Gold markiert eine unsichere Schätzung, Grau ein Vergleichstempo ohne Grünprognose.
 2. **Standort verwenden** mit genauer Position erlaubt die freie Fahrt. Die App braucht Bewegung für die Fahrtrichtung. Ohne Fahrtanzeige ist GPS nur bei geöffneter App aktiv. Während der Fahrtanzeige läuft GPS auch bei gesperrtem Handy weiter.
 3. Über den Regler oben rechts unter **Fahrt & Daten** die eigene Obergrenze für die Schätzung wählen. Voreingestellt sind 30 km/h. Die App erkennt keine Tempolimits.
 4. Für eine Route ein Ziel suchen oder auf die Karte lange drücken. In [Google Maps einen Ort teilen](https://support.google.com/maps/answer/7101463?hl=de&co=GENIE.Platform%3DAndroid) und **PrioCar** auswählen, um ein vorhandenes Ziel zu übernehmen. Den markierten Ort prüfen und **Route starten** antippen. Bei einem Ortsnamen die Suche mit dem übernommenen Text bestätigen. Ein undurchsichtiger Ortscode allein reicht nicht aus.
@@ -42,7 +42,13 @@ Der Hamburger Datenstrom umfasst in PrioCar **6.370 Kfz-Fahrbeziehungen an 522 K
 
 Bei einer passenden Zufahrt in bis zu 250 m Entfernung fragt PrioCar die letzten 24 Signalwechsel direkt bei Hamburg ab. Die App berücksichtigt Fahrtrichtung, Haltelinie und bei aktiver Route die Ausfahrt. Bei konkurrierenden Signalgruppen wird keine Richtung geraten. Der angezeigte Zustand ist die letzte Meldung der Stadt.
 
-Für eine Schätzung müssen mindestens drei vollständige Schaltzyklen vorliegen. Umlauf und Grünzeit dürfen jeweils höchstens vier Sekunden schwanken. Die App nutzt die Überschneidung der beobachteten Zeitfenster und zieht zusätzlich vier Sekunden am Anfang und fünf am Ende ab. Die Anzeige einer Geschwindigkeit erfordert ausreichend genaue und frische GPS-Daten. Der vorgeschlagene Bereich ist nach oben durch die aktuelle Geschwindigkeit und die gewählte Obergrenze begrenzt. Das Grünfenster ist eine lokale Schätzung ohne amtliche Prognose oder Garantie.
+| Anzeige auf dem Handy | Bedeutung |
+|---|---|
+| Türkis | Die letzten drei vollständigen Umläufe ergeben ein ausreichend großes gemeinsames Grünfenster. |
+| Gold · Unsicher | Die App schätzt z. B. aus der bisherigen Wartezeit bei Rot. **Ø inkl. Halt** zählt auch die Wartezeit mit. Ein niedriger Wert ist kein Tempo zum Kriechen. **Nur bei 70 m** bedeutet, dass schon die Ortungsungenauigkeit das Ergebnis ändern kann. |
+| Grau | Vergleichstempo und rechnerische Fahrzeit zur Haltelinie ohne Grünprognose. Bei veraltetem GPS bleibt nur das letzte Tempo. |
+
+Die App erkennt keine Tempolimits. Die echte Ampel hat Vorrang. Nie für Grün beschleunigen. [Beispiel, Rechenweg und Vergleich mit Hamburger Messwerten](docs/forecast.md)
 
 ## Kameras
 

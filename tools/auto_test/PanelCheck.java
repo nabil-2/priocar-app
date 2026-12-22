@@ -161,16 +161,25 @@ public final class PanelCheck extends Instrumentation {
         Object frame = read.invoke(companion, data);
         Bitmap expected = (Bitmap) draw.invoke(null, frame, cover.getWidth(), cover.getHeight());
         // Compare opaque pixels, avoiding PNG alpha rounding at the rounded corners.
-        int samples = 0, differences = 0;
+        int samples = 0, differences = 0, goldTimer = 0, goldSpeed = 0;
         for (int y = 0; y < cover.getHeight(); y += 3) {
             for (int x = 0; x < cover.getWidth(); x += 3) {
                 int pixel = expected.getPixel(x, y);
                 if ((pixel >>> 24) != 255) continue;
                 samples++;
-                if (pixel != cover.getPixel(x, y)) differences++;
+                int actual = cover.getPixel(x, y);
+                if (pixel != actual) differences++;
+                // In the camera-free uncertainty case only the two numbers are gold.
+                if (actual == 0xffffc363 && y >= cover.getHeight() / 2) {
+                    if (x < cover.getWidth() / 2) goldTimer++;
+                    else goldSpeed++;
+                }
             }
         }
         check(samples > 1000 && differences == 0, "wrong or stale cover " + name);
+        if ("uncertain".equals(name)) {
+            check(goldTimer > 30 && goldSpeed > 30, "expected gold countdown and speed");
+        }
         png(name + "-cover", cover);
         png(name + "-wide", (Bitmap) draw.invoke(null, frame, 640, 240));
         return uri;
@@ -213,10 +222,18 @@ public final class PanelCheck extends Instrumentation {
         controls.playFromMediaId(item, null);
         Uri first = capture("red", red, "Grün in 18 s  ·  max. 32 km/h", "240 m · Amsinckstraße · Richtung NO");
 
+        Map<String,Object> uncertain = signal(true);
+        uncertain.put("seconds", 20);
+        uncertain.put("kmh", 11);
+        uncertain.put("uncertain", true);
+        inject(uncertain);
+        Uri estimate = capture("uncertain", uncertain, "Grün in ca. 20 s  ·  max. ca. 11 km/h", "");
+        revoked(first);
+
         Map<String,Object> green = signal(false);
         inject(green);
         Uri second = capture("green", green, GREEN, "");
-        revoked(first);
+        revoked(estimate);
         controls.pause();
         cleared();
         revoked(second);

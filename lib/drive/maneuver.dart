@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'camera_feed.dart';
 import 'drive.dart';
 import 'map.dart';
+import 'phone_estimate.dart';
 import 'route.dart';
 import 'sheets.dart';
 import 'signals.dart';
@@ -35,13 +36,31 @@ String phaseLabel(Drive d, Phase? phase) =>
         ? 'Abruf …'
         : 'Daten zu alt');
 
-String greenEstimate(GreenWindow? window, Phase? phase, DateTime now) {
-  if (window == null) return 'Keine verlässliche Temposchätzung';
-  int seconds(DateTime time) => time.difference(now).inSeconds.clamp(0, 160);
-  final end = seconds(window.end);
-  return phase == Phase.red
-      ? 'Grün geschätzt in ${seconds(window.begin)}–$end s'
-      : 'Geschätztes Grünfenster noch $end s';
+/// Keep timing estimates distinct from reference speeds in both phone views.
+extension PhoneEstimateDisplay on PhoneEstimate {
+  String? get displayedSpeed => speedText ?? referenceText;
+  bool get _rough => speedText != null && referenceText == null && uncertain;
+
+  Color get speedColor {
+    if (referenceText != null) return muted;
+    return _rough ? gold : mint;
+  }
+
+  Text get detailText => Text(
+    _rough ? 'Unsicher · $detail' : detail,
+    style: TextStyle(
+      fontSize: _rough ? 14 : 15,
+      fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
+      color: _rough ? gold : null,
+    ),
+  );
+
+  Text get caution => Text(
+    _rough
+        ? 'Nur theoretisch. Ampel vor Ort beachten. Nicht beschleunigen.'
+        : 'Ampel vor Ort beachten. Nicht beschleunigen.',
+    style: const TextStyle(color: muted, fontSize: 13),
+  );
 }
 
 /// Give map, maneuvers and controls disjoint bounds, including attribution.
@@ -507,8 +526,8 @@ class _SignalState extends State<_Signal> {
     final now = d.now;
     final history = d.current;
     final phase = history?.last.phase;
-    final estimate = history?.estimate(now);
-    final speed = estimate == null ? null : d.speed;
+    final estimate = d.phoneEstimate;
+    final speed = estimate.displayedSpeed;
     final show = expanded ?? widget.expanded;
     return Material(
       color: Colors.transparent,
@@ -538,9 +557,9 @@ class _SignalState extends State<_Signal> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '≈ ${speed.label} km/h',
-                        style: const TextStyle(
-                          color: mint,
+                        speed,
+                        style: TextStyle(
+                          color: estimate.speedColor,
                           fontSize: 19,
                           fontWeight: FontWeight.bold,
                         ),
@@ -553,15 +572,8 @@ class _SignalState extends State<_Signal> {
                 ),
               ],
             ),
-            Text(
-              greenEstimate(estimate, phase, now),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            if (show || speed != null)
-              const Text(
-                'Ampel vor Ort beachten. Nicht beschleunigen.',
-                style: TextStyle(color: muted, fontSize: 13),
-              ),
+            estimate.detailText,
+            if (show || speed != null) estimate.caution,
             if (show) ...[
               Text(a.lane.name),
               if (history != null)

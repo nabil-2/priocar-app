@@ -1,0 +1,183 @@
+import 'dart:math' as math;
+
+import 'forecast.dart';
+import 'signals.dart';
+
+/// Separate a speed based on signal timing from the approach reference.
+/// A missing forecast must never leave the old speed or colour on screen.
+class PhoneEstimate {
+  const PhoneEstimate(
+    this.detail, {
+    this.kmh,
+    this.nextCycle = false,
+    this.average = false,
+    this.distanceSensitive = false,
+    this.uncertain = false,
+    this.referenceText,
+  });
+
+  final SpeedBand? kmh;
+  final bool nextCycle;
+  final bool average;
+  final bool distanceSensitive;
+  String? get speedText =>
+      kmh == null ? null : "${average ? 'Ø ' : ''}≈ ${kmh!.label} km/h";
+  final String? referenceText;
+  final bool uncertain;
+  final String detail;
+}
+
+PhoneEstimate estimateForPhone({
+  required History? history,
+  required DateTime now,
+  required double meters,
+  required double accuracy,
+  required double kmh,
+  required int cap,
+  required bool freshFix,
+  required SpeedBand? band,
+  required String unavailable,
+}) {
+  if (!meters.isFinite ||
+      meters <= 0 ||
+      meters > 250 ||
+      !kmh.isFinite ||
+      kmh < 0 ||
+      cap < 1 ||
+      cap > 70) {
+    return const PhoneEstimate('Genauer, aktueller Standort fehlt');
+  }
+  if (!freshFix || !accuracy.isFinite || accuracy <= 0 || accuracy > 18) {
+    return PhoneEstimate(
+      'Letztes Tempo · GPS zu alt oder ungenau',
+      referenceText: '${kmh.round()} km/h',
+    );
+  }
+  final ceiling = math.min(cap, kmh.floor());
+  PhoneEstimate reference(String reason) {
+    // When the signal can't be timed the only defensible calculation is
+    // distance / speed. Do not pass off that comparison as a green target.
+    final v = ceiling > 0 ? ceiling : 0;
+    final seconds = v == 0 ? 0 : (meters * 3.6 / v).ceil();
+    return PhoneEstimate(
+      v == 0
+          ? 'Stillstand · $reason'
+          : 'Vergleich · ca. $seconds s bis zur Linie · $reason',
+      referenceText: '$v km/h',
+    );
+  }
+
+  if (history == null || history.events.isEmpty || !history.fresh(now)) {
+    return reference(unavailable);
+  }
+
+  final phase = history.last.phase;
+  final red = phase == Phase.red;
+  if (!red && phase != Phase.green) {
+    return reference(switch (phase) {
+      Phase.amber || Phase.prepare => 'Signal wechselt',
+      _ => 'Kein reguläres Signal',
+    });
+  }
+  final strict = history.estimate(now);
+  if (strict != null && band != null) {
+    final end = strict.end.difference(now).inSeconds;
+    return PhoneEstimate(
+      red
+          ? 'Grün geschätzt in ${strict.begin.difference(now).inSeconds}–$end s'
+          : 'Geschätztes Grünfenster noch $end s',
+      kmh: band,
+    );
+  }
+  final fit = forecast(history, now);
+  if (fit == null) return reference('Kein klares Schaltmuster');
+  if (ceiling <= 0) return reference('Keine Fahrt');
+  if (kmh > cap + 1) return reference('Obergrenze $cap km/h');
+  if (meters <= accuracy + 3) return reference('An der Haltelinie');
+  final window = fit.window;
+  final rough = window?.band(
+    now,
+    meters: meters,
+    accuracy: accuracy + 3,
+    kmh: kmh,
+    cap: cap,
+  );
+  final change = fit.transition?.difference(now);
+  final seconds = change == null ? null : math.max(1, change.inSeconds);
+  final timing = seconds == null
+      ? 'Schaltzeiten schwanken'
+      : red
+      ? 'Grün in ca. $seconds s'
+      : 'Noch ca. $seconds s Grün';
+  if (rough != null) {
+    return PhoneEstimate(timing, kmh: rough, uncertain: true);
+  }
+
+  final error = accuracy + 3;
+  final travel = (meters + error) * 3.6 / ceiling;
+  final length = fit.greenLength;
+  if (!red && length != null) {
+    final remaining = history.last.when.add(length).difference(now);
+    if (remaining.inSeconds >= 6 &&
+        travel + 2 < remaining.inMilliseconds / 1000) {
+      return PhoneEstimate(
+        '$timing · bei gleichem Tempo',
+        kmh: SpeedBand(ceiling, ceiling),
+        uncertain: true,
+      );
+    }
+  }
+
+  // With a short approach and a long wait there may be no cruising band.
+  // Show the trip average including a possible stop. At very low averages
+  // a difference of 1 km/h can change arrival by an entire green phase.
+  // Check both distance endpoints. Prefer whole km/h unless the trip
+  // average is low enough that rounding eats into the time margin.
+  final start = fit.arrivalStart;
+  final end = fit.arrivalEnd;
+  if (start == null || end == null) return reference('Kein klares Grünfenster');
+  final from = start.difference(now).inMicroseconds / 1e6;
+  final until = end.difference(now).inMicroseconds / 1e6;
+  num? average;
+  double bestMargin = double.negativeInfinity;
+  void consider(num v) {
+    final arrival = meters * 3.6 / v;
+    if (arrival < from + 2 || arrival >= until - 2) return;
+    final margin = math.min(
+      (meters - error) * 3.6 / v - from,
+      until - (meters + error) * 3.6 / v,
+    );
+    if (margin > bestMargin) {
+      bestMargin = margin;
+      average = v;
+    }
+  }
+
+  for (int v = 1; v <= ceiling; v++) {
+    consider(v);
+  }
+  if (bestMargin < 2) {
+    for (int tenths = 1; tenths < math.min(ceiling, 15) * 10; tenths++) {
+      if (tenths % 10 != 0) consider(tenths / 10);
+    }
+  }
+  final selected = average;
+  if (selected == null) return reference('Kein passender Durchschnitt');
+  // If GPS uncertainty can consume the margin, display only a worked
+  // example for this exact distance. Never forward a trip average to Auto.
+  final sensitive = bestMargin < 2;
+  final distance = sensitive ? 'Nur bei ${meters.round()} m · ' : '';
+  final wait = fit.nextGreen?.difference(now).inMilliseconds;
+  final label = red ? 'Grün' : 'Nächstes Grün';
+  final when = wait == null
+      ? 'schwankt'
+      : 'in ca. ${math.max(1, (wait / 1000).round())} s';
+  return PhoneEstimate(
+    '$distance$label $when · Ø inkl. Halt',
+    average: true,
+    distanceSensitive: sensitive,
+    kmh: SpeedBand(selected, selected),
+    nextCycle: !red,
+    uncertain: true,
+  );
+}

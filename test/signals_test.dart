@@ -42,6 +42,43 @@ History _cycles({
 }
 
 void main() {
+  test('a late tail is trimmed without splicing across the gap', () {
+    final payload = {
+      'value': [
+        _observation(-2, 1),
+        _observation(-5, 2),
+        _observation(-35, 3, lag: 10),
+        _observation(-36, 4),
+      ],
+    };
+    expect(() => History.parse(payload, _now), throwsFormatException);
+    final h = History.fromPoll(payload, _now);
+    expect(h.events.map((e) => e.phase), [Phase.amber, Phase.red]);
+    expect(h.estimate(_now), isNull);
+  });
+
+  test(
+    'late current or previous observations and reversed times are rejected',
+    () {
+      for (final rows in [
+        [_observation(-15, 1, lag: 10)],
+        [_observation(-1, 1), _observation(-21, 2, lag: 10)],
+        [_observation(-1, 1), _observation(-4, 2), _observation(-4, 3)],
+        [
+          _observation(-1, 1),
+          _observation(-4, 2),
+          _observation(-21, 3, lag: -9),
+        ],
+      ]) {
+        expect(
+          () => History.fromPoll({'value': rows}, _now),
+          throwsFormatException,
+        );
+      }
+      expect(History([], _now).fresh(_now), isFalse);
+    },
+  );
+
   group('Hamburg observation parsing', () {
     test(
       'maps the SensorThings primary_signal states, including nonstandard codes',
