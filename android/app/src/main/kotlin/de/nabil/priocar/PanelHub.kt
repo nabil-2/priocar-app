@@ -25,10 +25,12 @@ object PanelHub {
         main.removeCallbacks(expiry)
         main.postDelayed(expiry, 2200)
         val frame = PanelFrame.read(data)
-        if (frame == latest) return
-        latest = frame
-        PanelWidget.refresh(context)
-        media?.changed(frame)
+        if (frame != latest) {
+            latest = frame
+            PanelWidget.refresh(context)
+            media?.changed(frame)
+        }
+        TripService.refreshNotice()
     }
 
     fun clear(ctx: Context) {
@@ -36,6 +38,7 @@ object PanelHub {
         latest = null
         media?.clearCard()
         PanelWidget.refresh(ctx)
+        TripService.refreshNotice()
         context = null
     }
 }
@@ -92,31 +95,28 @@ class TripService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { finishTrip() }
     private var running = false
-    private var pendingNotice: Notification? = null
+    private val notice by lazy { TripNotice(this) }
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != START || !requested) {
-            finishTrip()
+        // A notification action is only valid for a trip already in progress.
+        // Tapping a stale action after stopping cannot start location access.
+        if (!requested) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
-        val channel = "priocar.location"
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(channel, "Fahrtanzeige", NotificationManager.IMPORTANCE_LOW))
-        val stop = PendingIntent.getService(this, 11, Intent(this, TripService::class.java)
-            .setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 12, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE)
-        val notice = Notification.Builder(this, channel)
-            .setSmallIcon(R.drawable.panel_symbol).setOngoing(true).setOnlyAlertOnce(true)
-            .setContentTitle("PrioCar · Fahrtanzeige")
-            .setContentText("Standort für die Fahrtanzeige aktiv")
-            .setContentIntent(open).setShowWhen(false)
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_media_pause, "Beenden", stop).build())
-            .build()
+        when (intent?.action) {
+            PLAY -> if (running) PanelHub.media?.play()
+            PAUSE -> if (running) PanelHub.media?.clearCard()
+            STOP -> finishTrip()
+            START -> startTrip()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startTrip() {
         try {
-            pendingNotice = notice.takeUnless { nm.areNotificationsEnabled() }
-            startForeground(9510, notice)
+            notice.start()
             running = true
             current = this
             heartbeat()
@@ -124,19 +124,9 @@ class TripService : Service() {
         } catch (_: RuntimeException) {
             finishTrip()
         }
-        return START_NOT_STICKY
     }
 
     private fun heartbeat() {
-        // The user can grant notifications after the first startForeground.
-        // Android does not automatically repost an initially hidden notice.
-        pendingNotice?.let { notice ->
-            val nm = getSystemService(NotificationManager::class.java)
-            if (nm.areNotificationsEnabled()) {
-                nm.notify(9510, notice)
-                pendingNotice = null
-            }
-        }
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, 15000L)
     }
@@ -149,7 +139,6 @@ class TripService : Service() {
         stopService(Intent(this, CarMedia::class.java))
         if (running) stopForeground(STOP_FOREGROUND_REMOVE)
         running = false
-        pendingNotice = null
         PanelHub.onStop?.invoke()
         stopSelf()
     }
@@ -162,10 +151,16 @@ class TripService : Service() {
 
     companion object {
         private const val START = "priocar.startTrip"
-        private const val STOP = "priocar.endTrip"
+        internal const val STOP = "priocar.endTrip"
+        internal const val PLAY = "priocar.playCard"
+        internal const val PAUSE = "priocar.pauseCard"
         private var current: TripService? = null
         var requested = false
             private set
+        internal fun refreshNotice() {
+            if (requested) current?.notice?.refresh()
+        }
+
         fun enable(activity: Activity): Boolean {
             if (activity.isFinishing || activity.isDestroyed ||
                 activity.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=

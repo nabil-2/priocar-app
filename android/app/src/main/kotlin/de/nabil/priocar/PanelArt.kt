@@ -50,8 +50,15 @@ data class PanelFrame(
     private val qualifier get() = if (uncertain) "ca. " else ""
     val timer get() = if (seconds == null) "–" else "$qualifier$seconds s"
     val velocity get() = if (speed == null) "–" else "$qualifier$speed km/h"
-    val title get() = (if (target == null) "–" else "$target in $timer") + "  ·  " +
-        (if (speed == null) "–" else "$bound. $velocity")
+    val title get() = when {
+        seconds != null && target != null -> "$target in $timer  ·  " +
+            (if (speed == null) "–" else "$bound. $velocity")
+        signal == "red" -> "Ampel rot"
+        signal == "green" -> "Ampel grün"
+        signal == "amber" || signal == "prepare" -> "Signal wechselt"
+        metres != null -> "Kamera voraus"
+        else -> "Fahrtanzeige aktiv"
+    }
     val detail get() = metres?.let {
         listOfNotNull("$it m", street, compass?.let { c -> "Richtung $c" }).joinToString(" · ")
     }.orEmpty()

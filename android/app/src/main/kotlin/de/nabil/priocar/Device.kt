@@ -41,6 +41,11 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     val bytes = stream.toByteArray()
                     main.post { result.success(bytes) }
                 }
+                "tripNotificationsEnabled" -> result.success(TripNotice.enabled(app))
+                "openTripNotifications" -> {
+                    val activity = phone
+                    result.success(activity != null && TripNotice.openSettings(activity))
+                }
                 "startTrip" -> {
                     val activity = phone
                     val enabled = activity != null && TripService.enable(activity)

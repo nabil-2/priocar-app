@@ -1,10 +1,24 @@
-# Android Auto mit PrioCar 2.6.1
+# Android Auto und Handy-Anzeige mit PrioCar 2.6.2
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
 | **PrioCar Navi** | Im App-Menü von Android Auto | Karte in der verfügbaren Fläche, Ampel und auf Wunsch eine Route mit Abbiegehinweisen. Musik kann weiterlaufen. |
-| **Medienkarte** | Auf dem Handy oder im Medienmenü des Autos | Zeit, Tempo und optionale Kamerazeile neben einer anderen Navigation. Belegt den Medienplatz. |
+| **Handy-Benachrichtigung** | In PrioCar unter **Fahrt & Daten → Android Auto** | Aktuelle Werte im Benachrichtigungsbereich, auch ohne Verbindung zum Auto. Musik kann weiterlaufen. |
+| **Medienkarte** | In der Handy-Benachrichtigung, in PrioCar oder im Medienmenü des Autos | Zeit, Tempo und optionale Kamerazeile im Medienplayer des Handys und in Android Auto. Belegt den Medienplatz. |
 | **Widget** | In der Widget-Auswahl des jeweiligen Hosts, falls angeboten | Kompakte Anzeige ohne Wiedergabetasten. |
+
+## Auf dem Handy ohne Android Auto
+
+<img src="screens/auto-preview.png" width="31%" alt="PrioCar mit der Taste Fahrtanzeige starten"> <img src="screens/phone-notification.png" width="31%" alt="Aufgeklappte Benachrichtigung mit Ampel, Tempo und Kamerahinweis sowie den Tasten Medienkarte und Beenden"> <img src="screens/phone-player.png" width="31%" alt="Dieselben Fahrdaten im Android-Medienplayer mit Pausentaste">
+
+Die Aufnahmen zeigen die Einrichtung, die aufgeklappte Benachrichtigung und den Medienplayer auf Android 16. Die Werte stammen aus einem Test ohne verbundenes Fahrzeug. Unter Android 13 zeigen zwei weitere Aufnahmen den [Medienplayer](screens/phone-player-13.png) und die [Benachrichtigung nach der Pause](screens/phone-paused-13.png).
+
+1. Im Stand **Fahrt & Daten → Android Auto → Fahrtanzeige starten** wählen. Das Hamburg-Beispiel gegebenenfalls vorher verlassen. Den genauen Standort und Benachrichtigungen erlauben.
+2. Vom oberen Bildschirmrand nach unten wischen. Die Benachrichtigung **PrioCar** zeigt verfügbare Ampel- und Kamerahinweise. Bei fehlenden Werten erscheint eine Statusmeldung. Zum Anzeigen der Tasten die Benachrichtigung aufklappen.
+3. Für die Anzeige im Medienplayer **Medienkarte** antippen oder in der App **Medienkarte starten** wählen. Android zeigt den Player je nach Gerät bei den [Schnelleinstellungen](https://developer.android.com/media/implement/surfaces/mobile). Falls mehrere Player aktiv sind, zwischen den Karten wischen. Die normale Benachrichtigung lässt den Medienplatz für Musik frei.
+4. **Pause** wechselt zurück zur normalen Benachrichtigung. **Beenden** in der Benachrichtigung oder **Fahrtanzeige beenden** in der App beendet die Sitzung. Der Standortdienst für die geöffnete App oder eine laufende Vollbildnavigation ist unabhängig davon.
+
+Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe sowohl die Freigabe für PrioCar als auch die Kategorie **Fahrtanzeige**. Während der Fahrtanzeige laufen GPS und die gewählten Datenquellen im Hintergrund weiter. Je nach Geräteeinstellungen kann der Medienplayer auch bei gesperrtem Handy Standortinformationen wie einen Straßennamen zeigen.
 
 ## Vollbild mit PrioCar Navi
 

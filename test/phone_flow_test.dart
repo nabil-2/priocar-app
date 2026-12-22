@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/route.dart';
@@ -18,6 +19,28 @@ class _Routes extends RouteService {
     requests++;
     return response.future;
   }
+}
+
+class _TripGps extends GeolocatorPlatform {
+  final positions = StreamController<Position>();
+  int appSettings = 0;
+  @override
+  Future<bool> openAppSettings() async {
+    appSettings++;
+    return true;
+  }
+
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async =>
+      LocationAccuracyStatus.precise;
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      positions.stream;
 }
 
 void main() {
@@ -98,6 +121,91 @@ void main() {
   }
 
   testWidgets(
+    'phone notification works independently of media and recovers after permission changes',
+    (tester) async {
+      final old = GeolocatorPlatform.instance;
+      final gps = _TripGps();
+      GeolocatorPlatform.instance = gps;
+      addTearDown(() {
+        GeolocatorPlatform.instance = old;
+        gps.positions.close();
+      });
+      bool allowed = false;
+      int checks = 0, opened = 0;
+      final play = <bool>[];
+      messenger.setMockMethodCallHandler(device, (call) async {
+        switch (call.method) {
+          case 'startTrip':
+            return true;
+          case 'tripNotificationsEnabled':
+            checks++;
+            return allowed;
+          case 'openTripNotifications':
+            opened++;
+            return opened == 1;
+          case 'playPanel':
+            play.add(call.arguments as bool);
+            return true;
+          default:
+            return null;
+        }
+      });
+      await tester.pumpWidget(MaterialApp(home: TripPage(drive)));
+      await tester.pumpAndSettle();
+      final link = find.text('In Android freigeben');
+      expect(link, findsNothing);
+      expect(checks, 0);
+      expect(find.textContaining('ohne Auto'), findsOneWidget);
+      expect(find.textContaining('Sperrbildschirm'), findsOneWidget);
+      await tester.tap(find.text('Fahrtanzeige starten'));
+      await tester.pumpAndSettle();
+      expect(drive.tripActive, isTrue);
+      expect(play, isEmpty);
+      expect(link, findsOneWidget);
+      expect(opened, 0);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+      expect(gps.appSettings, 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      allowed = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(link, findsNothing);
+      // Permission prompts do not always leave and resume the activity.
+      allowed = false;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(link, findsOneWidget);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(gps.appSettings, 1);
+      allowed = true;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(link, findsNothing);
+      for (final button in ['Medienkarte starten', 'Pause']) {
+        final action = find.text(button);
+        await tester.ensureVisible(action);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+      }
+      expect(play, [true, false]);
+      expect(drive.tripActive, isTrue);
+      final stop = find.text('Fahrtanzeige beenden');
+      await tester.scrollUntilVisible(stop, -120);
+      await tester.pumpAndSettle();
+      await tester.tap(stop);
+      await tester.pumpAndSettle();
+      expect(drive.tripActive, isFalse);
+      final count = checks;
+      await tester.pump(const Duration(seconds: 5));
+      expect(checks, count);
+      await close(tester);
+    },
+  );
+
+  testWidgets(
     'a replacement share or discard cancels the submitted route on the phone',
     (tester) async {
       drive.example();
@@ -172,6 +280,7 @@ void main() {
     await tester.tap(find.byTooltip('Fahrt & Daten'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Android Auto'));
+    expect(find.textContaining('Handy-Benachrichtigung'), findsOneWidget);
     await tester.tap(find.text('Android Auto'));
     await tester.pumpAndSettle();
     expect(find.byType(TripPage), findsOneWidget);

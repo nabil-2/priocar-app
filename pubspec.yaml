@@ -1,7 +1,7 @@
 name: priobike
 description: PrioCar driving map and observed traffic lights
 publish_to: none
-version: 2.6.1+20601
+version: 2.6.2+20602
 
 environment:
   sdk: ^3.9.0

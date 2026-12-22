@@ -24,6 +24,8 @@ private fun trusted(uid: Int, pkg: String?) =
 class CarMedia : MediaBrowserService() {
     private lateinit var session: MediaSession
     private var playing = false
+    internal val activeToken: MediaSession.Token?
+        get() = if (playing && session.isActive) session.sessionToken else null
     private val root = "priocar"
     private val tab = "fahrt"
     private val live = "live"
@@ -31,6 +33,7 @@ class CarMedia : MediaBrowserService() {
     override fun onCreate() {
         super.onCreate()
         session = MediaSession(this, "PrioCar")
+        session.setSessionActivity(TripNotice.openApp(this))
         session.setCallback(object : MediaSession.Callback() {
             override fun onPlay() = play()
             override fun onPlayFromMediaId(id: String?, options: Bundle?) { if (id == live) play() }
@@ -83,6 +86,7 @@ class CarMedia : MediaBrowserService() {
         changed(frame)
         session.isActive = true
         state()
+        TripService.refreshNotice()
     }
     fun changed(frame: PanelFrame) {
         if (!playing) return
@@ -104,6 +108,7 @@ class CarMedia : MediaBrowserService() {
         session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "–").build())
         state()
         session.isActive = false
+        TripService.refreshNotice()
     }
     override fun onDestroy() {
         clearCard()
@@ -119,13 +124,20 @@ class PanelPictures : ContentProvider() {
     override fun getType(uri: Uri) = "image/png"
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val uid = Binder.getCallingUid()
-        if (mode != "r" || !trusted(uid,callingPackage)) throw FileNotFoundException()
+        val caller = callingPackage
+        if (mode != "r" || !trusted(uid, caller)) throw FileNotFoundException()
+        val phone = caller == "com.android.systemui" || uid == android.os.Process.SYSTEM_UID
         val entry = live
         if(entry == null || uri != entry.first) throw FileNotFoundException()
         return openPipeHelper(uri, "image/png", null, entry.second) { fd, _, _, _, frame ->
             try {
                 ParcelFileDescriptor.AutoCloseOutputStream(fd).use { out ->
-                    if (frame != null && live?.first == uri) PanelArt.draw(frame,480,480).compress(Bitmap.CompressFormat.PNG,100,out)
+                    if (frame != null && live?.first == uri) {
+                        // Android crops the album cover behind its own labels.
+                        // Keep the square dashboard graphic for the car only.
+                        if (phone) out.write(PhoneArtwork.png)
+                        else PanelArt.draw(frame, 480, 480).compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
                 }
             } catch (_: IOException) {
                 // Android Auto may cancel an outstanding thumbnail on the next frame.

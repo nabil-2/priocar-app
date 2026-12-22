@@ -269,11 +269,13 @@ class SettingsPage extends StatelessWidget {
               title: const Text('Android Auto'),
               leading: const Icon(Icons.dashboard_rounded, color: mint),
               subtitle: Text(
-                d.projecting
-                    ? 'PrioCar Navi verbunden'
-                    : d.tripActive
-                    ? 'Fahrtanzeige aktiv'
-                    : 'Vollbild, Widget und Medienkarte',
+                [
+                  if (d.projecting) 'PrioCar Navi verbunden',
+                  if (d.tripActive)
+                    'Fahrtanzeige am Handy aktiv'
+                  else
+                    'Handy-Benachrichtigung, Vollbild, Widget und Medienkarte',
+                ].join(' · '),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(

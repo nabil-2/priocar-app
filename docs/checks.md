@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.6.2
+
+* Die [Handy-Anzeige](android-auto.md#auf-dem-handy-ohne-android-auto) wurde ohne verbundenes Fahrzeug geprüft. Auf Android 16 ließ sich bei verweigerten Benachrichtigungen direkt die passende Android-Einstellung aufrufen. Nach der Freigabe erschien die laufende Fahrt. Bei simulierten Positionen entlang der Willy-Brandt-Straße in Hamburg aktualisierte sich der Player im Hintergrund mit live abgerufenen Ampeldaten. Die Werte verschwanden nach dem Ausbleiben aktueller Positionen.
+* Der [Test der Benachrichtigung](../tools/auto_test/) lief mit der signierten APK auf Android 13 und Android 16. Simulierte Daten prüften den Wechsel von Rot zu Grün, das Entfernen eines Kamerahinweises, den Wechsel in den Medienplayer und zurück sowie den Ablauf der Daten. **Beenden** entfernte die Benachrichtigung. Der Test prüfte zusätzlich die sichtbaren Texte der Android-Oberfläche bei im Hintergrund laufender App. In einem ersten Build verschwand nach **Pause** die Benachrichtigung auf Android 13, obwohl der Systemdienst sie noch führte. Getrennte IDs für Fahrtanzeige und Player behoben das Problem.
+* Die APK aktualisierte Version 2.6.1 auf Android 16. Signatur, Ausrichtung, [Keystore](../tools/key_test/) mit Testschlüsseln und [Medienbrowser](../tools/auto_test/) einschließlich des Zugriffs auf veraltete Vorschaubilder wurden geprüft. Das separate Standardpaket bestand die Validierung mit bundletool.
+* Alle 194 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. `flutter analyze --no-pub` lief ohne Befund. Android Lint meldete 0 Fehler und 35 Warnungen. Neu ist die Empfehlung, bei der Erzeugung des Player-Hintergrunds die Kotlin-Erweiterung für Bitmaps zu verwenden.
+* Die Tests liefen auf Emulatoren. Die Anordnung der Steuerelemente auf anderen Geräten, die Anzeige im Fahrzeug und die reale Audioausgabe sind ungeprüft.
+
 ## Version 2.6.1
 
 * Alle 193 Flutter-Tests bestanden im Standardbuild und mit `PRIOCAR_ORIGINAL=true`. `flutter analyze --no-pub` lief ohne Befund. Android Lint meldete für den Release-Build 0 Fehler und 34 Warnungen. Dazu gehören Hinweise auf neuere Build-Werkzeuge, Kotlin-Erweiterungen und die Lebensdauer von Diensten.

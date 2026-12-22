@@ -12,3 +12,21 @@ tools/auto_test/run.sh
 Der erste Aufruf erstellt und prüft die Test-APK ohne Gerätezugriff. Der zweite installiert die Test-APK ausschließlich auf dem Testemulator `PrioSolo` mit der Seriennummer `emulator-5592` am lokalen ADB-Port 15039. Die Instrumentierung startet den Prozess von PrioCar neu.
 
 Jeder Lauf hat ein eigenes Verzeichnis unter `build/auto_test/`. Die Dateien `*-cover.png` stammen aus der aktiven Mediensitzung. Für `*-wide.png` zeichnet der Widget-Renderer dieselben Daten mit 640 × 240 Pixeln. Wie Android Auto die Medienkarte im Auto zuschneidet und anordnet, lässt sich mit diesem Test nicht beurteilen.
+
+## Fahrtanzeige auf dem Telefon
+
+Für den separaten Test ab Android 13 (API 33) muss der Testemulator wach und entsperrt sein. Der Test erteilt PrioCar auf diesem Emulator die Berechtigungen für den genauen Standort und für Benachrichtigungen. Sie bleiben nach dem Lauf gesetzt. Der Kanal „Fahrtanzeige“ muss aktiviert sein.
+
+```bash
+tools/auto_test/run.sh --trip
+tools/auto_test/run.sh --trip --shade
+```
+
+`TripCheck` öffnet die sichtbare PrioCar-Aktivität und startet darüber den echten Standortdienst. Dieser muss den Mediendienst selbst starten. Die Instrumentierung übergibt synthetische Fahrdaten über `TripService.publish` an `PanelHub`. Sie benötigt weder einen zweiten Medienplayer noch Android Auto.
+
+- Die Benachrichtigung 9510 zeigt Ampel, Geschwindigkeit und Kameradaten. Ihre öffentliche Version enthält keine dieser Angaben.
+- Die Aktion „Medienkarte“ ersetzt die normale Anzeige durch die Benachrichtigung 9512 mit `MediaStyle`. Der Test vergleicht die Daten mit der zugehörigen aktiven Android-Mediensitzung. Ein Wechsel zu Grün ohne Kamera muss die alte Straße und Entfernung entfernen.
+- Pause über den Android-Mediencontroller stellt die normale Fahrtanzeige 9510 wieder her. Beim Wechsel der IDs darf Android kurz beide Benachrichtigungen führen. Spätestens nach zwei Sekunden muss genau die erwartete Anzeige übrig sein.
+- Nach erneutem Start lässt der Test die Daten veralten. Die Anzeige muss nach rund 2,2 Sekunden ohne Aktualisierung geleert werden. Der Test betätigt „Beenden“ einmal aus der normalen Fahrtanzeige und einmal direkt aus der Medienkarte. Danach müssen beide IDs verschwunden sein.
+
+Mit `--shade` öffnet ADB zusätzlich die Android-Benachrichtigungsleiste und speichert vier Bildschirmfotos im Laufverzeichnis als `shade-basic.png`, `shade-media.png`, `shade-paused.png` und `shade-expired.png`. Die Fotos enthalten den gesamten Emulatorbildschirm, gegebenenfalls auch fremde Benachrichtigungen. Der Test schiebt PrioCar in den Hintergrund und prüft bei jedem Schritt über die Bedienungshilfen, ob Android den erwarteten Titel in der Systemoberfläche tatsächlich anzeigt. Die Bildschirmfotos dienen zusätzlich der Sichtprüfung. Das Protokoll `status.log` enthält bei Erfolg `PRIOCAR_TRIP_PASSED`.

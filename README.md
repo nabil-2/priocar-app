@@ -36,6 +36,8 @@ Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue P
 
 Die Aufnahme zeigt die Kartenfläche mit simulierten Werten. Die Bedienelemente kommen vom Fahrzeug. [Android Auto verlangt eine vertrauenswürdige Installation](https://developer.android.com/training/cars/testing#unknown-sources) für die Navigations-App. Bei einer direkt installierten APK kann nur der Medieneintrag sichtbar sein.
 
+**Auf dem Handy ohne Auto** unter **Fahrt & Daten → Android Auto → Fahrtanzeige starten** den genauen Standort und Benachrichtigungen erlauben. Die Werte erscheinen in der Benachrichtigung. Dort auf **Medienkarte** tippen, um sie auch im [Medienplayer des Handys](docs/android-auto.md#auf-dem-handy-ohne-android-auto) zu sehen. **Pause** kehrt zur normalen Anzeige zurück. **Beenden** stoppt die Sitzung.
+
 **Widget und Medienkarte** bleiben separat verfügbar. Über **Fahrt & Daten → Android Auto** die Vorschau ansehen und die Fahrtanzeige starten. Der linke Bereich zählt bis zum nächsten geschätzten Farbwechsel auf Grün oder Rot. Rechts steht bei Rot die rechnerische Höchstgeschwindigkeit, bei Grün die Mindestgeschwindigkeit bis zum Beginn von Gelb. Der untere Bereich erscheint nur bei aktivierter Kameraquelle mit einer passenden Meldung.
 
 <img src="docs/screens/widget-red.png" width="49%" alt="Rote Ampel mit Zeit bis Grün, Höchsttempo und Kamerahinweis"> <img src="docs/screens/widget-green.png" width="49%" alt="Grüne Ampel mit Zeit bis Rot und Mindesttempo">

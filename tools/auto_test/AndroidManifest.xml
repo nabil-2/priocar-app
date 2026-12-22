@@ -4,4 +4,5 @@
     <application android:label="PrioCar media test" android:allowBackup="false"
         android:testOnly="true" />
     <instrumentation android:name=".PanelCheck" android:targetPackage="de.nabil.priocar" />
+    <instrumentation android:name=".TripCheck" android:targetPackage="de.nabil.priocar" />
 </manifest>
