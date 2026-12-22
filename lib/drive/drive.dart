@@ -14,15 +14,20 @@ import 'camera_feed.dart';
 import 'lanes.dart';
 import 'google_messages.dart';
 import 'phone_estimate.dart';
+import 'road_scene.dart';
 import 'route.dart';
 import 'signals.dart';
+
+part 'projection.dart';
 
 const hamburg = LatLng(53.5475256, 9.9873799);
 const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
 class Drive extends ChangeNotifier {
-  Drive({CameraFeed? feed}) : _feed = feed ?? CameraFeed();
+  Drive({CameraFeed? feed, RouteService? services})
+    : _feed = feed ?? CameraFeed(),
+      services = services ?? RouteService();
   final CameraFeed _feed;
   CameraMode? _source;
   bool get warnings => _source != null;
@@ -62,13 +67,15 @@ class Drive extends ChangeNotifier {
       parked && !demo && route == null ? 'Umkreis · OSM' : 'OSM',
   };
 
-  final services = RouteService();
+  final RouteService services;
+  late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
   StreamSubscription<Position>? _gps;
   StreamSubscription<ServiceStatus>? _status;
   Timer? _timer, _panelTimer;
   bool _visible = true, _startingTrip = false, _publishing = false;
+  bool get projecting => _projection.attached;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
   static const _google = MethodChannel('priocar/google');
@@ -145,6 +152,17 @@ class Drive extends ChangeNotifier {
   Place? destination;
   DriveRoute? route;
   DriveRoute? _guidance;
+  bool _googleGuidance = false;
+
+  // A missing Google polyline can also mean that the SDK is rerouting.
+  // Keep the car map isolated for the entire native guidance session.
+  void setGoogleGuidance(bool active) {
+    if (_disposed || _googleGuidance == active) return;
+    _googleGuidance = active;
+    if (!active && _guidance != null) guidancePath(null);
+    _projection.refresh();
+  }
+
   void guidancePath(Float64List? coords) {
     if (_disposed) return;
     _guidance = googleMap ? DriveRoute.fromGuidance(coords) : null;
@@ -217,6 +235,8 @@ class Drive extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (_disposed || _timer != null) return;
+    _projection.start();
     _device.setMethodCallHandler((call) async {
       if (call.method == 'tripStopped' && !_disposed) stopTrip(native: true);
     });
@@ -351,7 +371,17 @@ class Drive extends ChangeNotifier {
     _epoch++;
     _gps?.cancel();
     _gps = null;
-    _device.invokeMethod<void>('awake', false);
+    unawaited(_awake(false));
+  }
+
+  Future<void> _awake(bool value) async {
+    try {
+      await _device.invokeMethod<void>('awake', value);
+    } on MissingPluginException {
+      // Car-only startup may have no phone window.
+    } on PlatformException {
+      // A detached phone window does not invalidate a location fix.
+    }
   }
 
   Map<String, Object> get panel {
@@ -462,8 +492,31 @@ class Drive extends ChangeNotifier {
 
   void active(bool active) {
     _visible = active;
-    if (tripActive && !active) return;
-    if (_active == active) return;
+    _syncActivity(retry: active);
+  }
+
+  /// Unlike a pause, removing the Activity stops Geolocator's native location
+  /// client and destroys Google's view. The cached engine can outlive both.
+  void phoneDetached() {
+    if (_disposed) return;
+    _googleGuidance = false;
+    _guidance = null;
+    active(false);
+    if (!_active || demo || _gps == null) return;
+    _loseFix('Standort wird ermittelt');
+    _projection.refresh();
+    unawaited(startGps());
+  }
+
+  void _syncActivity({bool retry = false}) {
+    if (_disposed) return;
+    final active = _visible || tripActive || _projection.attached;
+    if (_active == active) {
+      if (retry && active && !demo && _gps == null && _status != null) {
+        unawaited(startGps());
+      }
+      return;
+    }
     _active = active;
     if (!active) {
       _stopGps();
@@ -482,6 +535,7 @@ class Drive extends ChangeNotifier {
     _loseFix('Beispiel in Hamburg');
     stopRoute();
     demo = true;
+    _projection.refresh();
     here = hamburg;
     heading = 104.28;
     accuracy = 3;
@@ -526,7 +580,7 @@ class Drive extends ChangeNotifier {
       }
       final epoch = ++_epoch;
       _loseFix('GPS-Signal wird gesucht');
-      _device.invokeMethod<void>('awake', true);
+      unawaited(_awake(true));
       _gps =
           Geolocator.getPositionStream(
             locationSettings: AndroidSettings(
@@ -570,7 +624,7 @@ class Drive extends ChangeNotifier {
                 _lastHeadingAt = _fix;
                 _lastMovingRoute = route;
                 _lastHeading = heading;
-              } else if (tripActive &&
+              } else if ((tripActive || _projection.attached) &&
                   approach != null &&
                   kmh < 6 &&
                   accuracy <= 12 &&
@@ -806,6 +860,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _projection.dispose();
     _device.setMethodCallHandler(null);
     stopTrip();
     _timer?.cancel();

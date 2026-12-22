@@ -8,7 +8,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES"/>
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE"/>
     <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
         <provider android:authorities="de.blitzer.dashboard.priocar"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
@@ -22,6 +27,17 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data android:name="androidx.car.app.TintableAttributionIcon"
             android:resource="@drawable/panel_symbol" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2"/>
+        <service android:name=".PrioCarService" android:label="PrioCar Navi"
+            android:icon="@drawable/launcher" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService"/>
+                <category android:name="androidx.car.app.category.NAVIGATION"/>
+                <category android:name="androidx.car.app.category.FEATURE_CLUSTER"/>
+            </intent-filter>
+        </service>
+        <service android:name=".ProjectionLocation" android:foregroundServiceType="location"
+            android:exported="false"/>
         <service android:name=".TripService" android:foregroundServiceType="location"
             android:exported="false" android:stopWithTask="false" />
         <service android:name=".CarMedia" android:label="PrioCar"
@@ -46,6 +62,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.car.app.action.NAVIGATE"/>
+                <action android:name="android.intent.action.NAVIGATE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="geo"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

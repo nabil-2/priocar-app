@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
@@ -12,10 +13,43 @@ import 'drive/route.dart';
 import 'drive/sheets.dart';
 import 'maps_share/maps_share.dart';
 
-void main() => runApp(const PrioCar());
+// Both Android Auto and the handset can be the first client. Only attach
+// Flutter views when an Activity has installed the phone platform views.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('priocar/phone');
+  final drive = Drive();
+  bool? showing;
+  void show(bool present) {
+    if (showing == present) return;
+    showing = present;
+    if (present) {
+      if (!drive.googleBusy) unawaited(drive.configureGoogle('status'));
+      drive.active(true);
+      runApp(PrioCar(drive, key: UniqueKey()));
+    } else {
+      drive.phoneDetached();
+      if (WidgetsBinding.instance.rootElement != null) {
+        runApp(const SizedBox.shrink());
+      }
+    }
+  }
+
+  channel.setMethodCallHandler((call) async {
+    if (call.method == 'visible') show(call.arguments == true);
+  });
+  unawaited(drive.start());
+  try {
+    final attached = await channel.invokeMethod<bool>('ready');
+    if (showing == null) show(attached == true);
+  } on MissingPluginException {
+    show(true);
+  }
+}
 
 class PrioCar extends StatelessWidget {
-  const PrioCar({super.key});
+  const PrioCar(this.drive, {super.key});
+  final Drive drive;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'PrioCar',
@@ -35,18 +69,19 @@ class PrioCar extends StatelessWidget {
             surfaceContainerHighest: surface,
           ),
     ),
-    home: const Dashboard(),
+    home: Dashboard(drive),
   );
 }
 
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key});
+  const Dashboard(this.drive, {super.key});
+  final Drive drive;
   @override
   State<Dashboard> createState() => _DashboardState();
 }
 
 class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
-  final d = Drive();
+  Drive get d => widget.drive;
   late final StreamSubscription<MapsDestination?> incoming;
   Place? pending;
   bool _guidanceOpen = false;
@@ -54,7 +89,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    d.start();
     incoming = MapsShare.destinations.listen(
       (dest) {
         if (!mounted) return;
@@ -91,7 +125,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     incoming.cancel();
-    d.dispose();
     super.dispose();
   }
 
@@ -113,6 +146,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (d.googleBusy || d.working || _guidanceOpen) return;
     if (d.useGoogleRoute) {
       _guidanceOpen = true;
+      d.setGoogleGuidance(true);
       GuidanceResult? result;
       try {
         result = await Navigator.push<GuidanceResult>(
@@ -120,6 +154,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           MaterialPageRoute(builder: (_) => GoogleGuidance(d, goal)),
         );
       } finally {
+        d.setGoogleGuidance(false);
         _guidanceOpen = false;
       }
       if (!mounted) return;

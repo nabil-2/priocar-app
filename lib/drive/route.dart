@@ -194,6 +194,10 @@ class RouteProgress {
     required this.instruction,
     required this.turnMeters,
     required this.street,
+    this.type = '',
+    this.modifier = '',
+    this.remainingSeconds,
+    this.turnSeconds,
   });
 
   final List<LatLng> remaining;
@@ -202,9 +206,17 @@ class RouteProgress {
   final String instruction;
   final double turnMeters;
   final String street;
+  final String type, modifier;
+  final double? remainingSeconds, turnSeconds;
 }
 
-typedef _Step = ({double at, String street, String instruction});
+typedef _Step = ({
+  double at,
+  String street,
+  String instruction,
+  String type,
+  String modifier,
+});
 
 String _instruction(Map maneuver, String road) {
   final modifier = _text(maneuver['modifier']);
@@ -247,13 +259,23 @@ double _wrap(double degrees) => degrees > 180
 /// One active journey. Feed fixes in chronological order. A new route gets a
 /// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
 class DriveRoute {
-  DriveRoute._(this.points, this._offsets, this._steps);
+  DriveRoute._(this.points, this._offsets, this._steps, [this._duration]);
 
   final List<LatLng> points;
   final List<double> _offsets;
   final List<_Step> _steps;
+  final double? _duration;
   int _segment = 0;
   double _travelled = 0;
+
+  double get totalMeters => _offsets.last;
+
+  /// Offsets refer to the untrimmed OSRM path, including name changes. The
+  /// car's review mode can advance independently without moving this cursor.
+  List<List<Object>> get projectionSteps => [
+    for (final step in _steps)
+      [step.at, step.instruction, step.street, step.type, step.modifier],
+  ];
 
   /// In-memory only. Native navigation provides the map, maneuvers and voice.
   /// This cursor lets PrioCar match the same route to local traffic lights.
@@ -336,10 +358,20 @@ class DriveRoute {
           at: offsets[i],
           street: street,
           instruction: _instruction(maneuver, street),
+          type: _text(maneuver['type']),
+          modifier: _text(maneuver['modifier']),
         ));
       }
     }
-    return DriveRoute._(List.unmodifiable(points), offsets, steps);
+    final duration = route['duration'];
+    return DriveRoute._(
+      List.unmodifiable(points),
+      offsets,
+      steps,
+      duration is num && duration.isFinite && duration > 0
+          ? duration.toDouble()
+          : null,
+    );
   }
 
   RouteProgress progress(LatLng here) {
@@ -387,17 +419,27 @@ class DriveRoute {
     final meters = math.max(0.0, _offsets.last - along);
     var street = '';
     var instruction = meters <= 12 ? 'Ziel erreicht' : 'Ziel voraus';
+    var type = 'arrive', modifier = '';
     var turnMeters = meters;
     for (final step in _steps) {
       if (step.at <= along + 0.5) {
         street = step.street;
       } else if (step.instruction.isNotEmpty) {
         instruction = step.instruction;
+        type = step.type;
+        modifier = step.modifier;
         turnMeters = step.at - along;
         break;
       }
     }
     if (projected == points[segment + 1]) segment++;
+    // Scale OSRM's own estimate by the remaining share of the route. A point
+    // off the route provides no reliable estimate until an explicit reroute.
+    double? seconds(double distance) {
+      if (offRoute || _duration == null || _offsets.last <= 0) return null;
+      return _duration * (distance / _offsets.last).clamp(0, 1);
+    }
+
     return RouteProgress(
       remaining: [projected, ...points.skip(segment + 1)],
       offRoute: offRoute,
@@ -405,6 +447,10 @@ class DriveRoute {
       instruction: offRoute ? 'Route verlassen' : instruction,
       turnMeters: turnMeters,
       street: street,
+      type: offRoute ? '' : type,
+      modifier: offRoute ? '' : modifier,
+      remainingSeconds: seconds(meters),
+      turnSeconds: seconds(turnMeters),
     );
   }
 }

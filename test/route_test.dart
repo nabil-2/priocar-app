@@ -61,6 +61,29 @@ http.Response _json(Object body) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
 
 void main() {
+  test('travel times use only valid OSRM durations and on-route progress', () {
+    for (final duration in [null, 0, -1, double.nan, double.infinity, '60']) {
+      final response = _route();
+      if (duration != null) response['routes'][0]['duration'] = duration;
+      final progress = DriveRoute.fromOsrm(response).progress(start);
+      expect(progress.remainingSeconds, isNull);
+      expect(progress.turnSeconds, isNull);
+    }
+    final response = _route();
+    response['routes'][0]['duration'] = 60;
+    final route = DriveRoute.fromOsrm(response);
+    final before = route.progress(start);
+    final after = route.progress(intersection);
+    expect(before.remainingSeconds, 60);
+    expect(after.remainingSeconds, closeTo(60 - before.turnSeconds!, .001));
+    expect(after.type, 'arrive');
+    final lost = route.progress(const LatLng(53.6, 10));
+    expect(lost.offRoute, isTrue);
+    expect(lost.remainingSeconds, isNull);
+    expect(lost.turnSeconds, isNull);
+    expect(lost.type, isEmpty);
+  });
+
   test(
     'Photon search is explicit, coarse, UTF-8, deduplicated and cached',
     () async {

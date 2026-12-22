@@ -113,6 +113,39 @@ class _TripPageState extends State<TripPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
           children: [
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 16),
+              leading: Icon(
+                Icons.navigation_rounded,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('PrioCar Navi · Vollbild'),
+              subtitle: Text(
+                d.projecting
+                    ? 'Mit Android Auto verbunden'
+                    : 'Im Auto öffnen · Einrichtung anzeigen',
+              ),
+              children: [
+                const Text(
+                  '1. Im Stand den genauen Standort erlauben und das Handy mit Android Auto verbinden. Das Hamburg-Beispiel und eine laufende Google-Navigation in PrioCar vorher beenden.\n\n'
+                  '2. Im App-Menü des Autos PrioCar Navi öffnen. Die Karte folgt dir auch ohne Ziel. Für Abbiegehinweise „Ziel suchen“ wählen. Die Suche läuft über Photon, die Route über OSRM. Musik kann weiterlaufen.\n\n'
+                  '3. Mit „Route beenden“ zur freien Fahrt zurückkehren. „Schließen“ beendet die Ansicht im Auto. Die Medienkarte ist unabhängig davon.\n\n'
+                  'Fehlt PrioCar Navi? Android Auto verlangt für diese Ansicht eine vertrauenswürdige Installation, etwa über einen Google-Play-Test. „Unbekannte Quellen“ reicht für die Navigations-App nicht aus.',
+                ),
+                if (d.demo)
+                  OutlinedButton.icon(
+                    onPressed: () => d.startGps(ask: true),
+                    icon: const Icon(Icons.my_location),
+                    label: const Text('Beispiel beenden und GPS starten'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Widget und Medienkarte',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             Text(
               active ? 'Fahrtanzeige · Live' : 'Vorschau · Beispieldaten',
               style: Theme.of(context).textTheme.titleMedium,

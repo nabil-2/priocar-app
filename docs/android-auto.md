@@ -1,4 +1,40 @@
-# PrioCar auf dem zweiten Bildschirm
+# Android Auto mit PrioCar 2.6.0
+
+| Ansicht | Wo starten? | Was ist zu sehen? |
+|---|---|---|
+| **PrioCar Navi** | Im App-Menü von Android Auto | Karte in der verfügbaren Fläche, Ampel und auf Wunsch eine Route mit Abbiegehinweisen. Musik kann weiterlaufen. |
+| **Medienkarte** | Auf dem Handy oder im Medienmenü des Autos | Zeit, Tempo und optionale Kamerazeile neben einer anderen Navigation. Belegt den Medienplatz. |
+| **Widget** | In der Widget-Auswahl des jeweiligen Hosts, falls angeboten | Kompakte Anzeige ohne Wiedergabetasten. |
+
+## Vollbild mit PrioCar Navi
+
+<img src="screens/projection-800x480.png" width="49%" alt="Helle Karte mit roter Ampel und Countdown auf einer 800 mal 480 Pixel großen Zeichenfläche"> <img src="screens/projection-1280x720.png" width="49%" alt="Nachtkarte mit grüner Ampel und Tempoangabe auf der größeren Zeichenfläche">
+
+Diese Aufnahmen zeigen die von PrioCar gezeichnete Kartenfläche im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+### Was muss das Radio unterstützen?
+
+Die App läuft auf dem Smartphone. Das Radio muss [Android Auto empfangen können](https://support.google.com/androidauto/answer/6348019?hl=de). Wenn Google Maps bereits über Android Auto vom Telefon auf das Display kommt, ist das die richtige Verbindungsart. Eine lokal auf dem Radio laufende Maps-App allein bestätigt das nicht. Die APK benötigt mindestens Android 8.0. Ein eigenständiges Android-4.4-Radio kann sie nicht installieren. Für Android Auto gelten zusätzlich Googles aktuelle Anforderungen an das Telefon.
+
+### Installation und Freigabe
+
+Android Auto verlangt für Apps mit der Car App Library im echten Fahrzeug [eine vertrauenswürdige Installationsquelle](https://developer.android.com/training/cars/testing#unknown-sources). Eine direkt installierte APK kann die Medienkarte anbieten, während der Navigationseintrag fehlt. Die Entwickleroption „Unbekannte Quellen“ gilt nicht für **PrioCar Navi**. Prüfe auch die Einstellung **Launcher anpassen** in Android Auto.
+
+Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/android-developer/answer/9844679?hl=de) und einen internen Testtrack für berechtigte Play-Console-Projekte. Nur Dateien hochladen, für die die erforderlichen Rechte vorliegen. Das aus diesem Repository mit `flutter build appbundle --release` gebaute Standardpaket enthält kein privates Kameramodul. Die interne App-Freigabe signiert Apps neu. Ein anderer Signaturschlüssel kann das Update über eine lokale Installation verhindern. Für die optionale Google-Navigation auf dem Handy muss die API-Beschränkung zur **installierten** Signatur passen.
+
+### Im Stand einrichten und losfahren
+
+1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Bei **Beispiel** zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy](screens/car-setup.png)
+2. Das Smartphone mit Android Auto verbinden. Im App-Menü **PrioCar Navi** wählen. Über die Apps-Schaltfläche oder das App-Symbol zur großen Ansicht wechseln. Die verfügbare Fläche bestimmt das Auto. **Fahrtanzeige starten** ist hierzu nicht erforderlich.
+3. Ohne Ziel folgt die Karte der Fahrt. Für eine Route **Ziel suchen** antippen, die Eingabe bestätigen und einen Treffer mit **Route starten · OSRM** auswählen. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
+4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
+5. **Route beenden** führt zur freien Fahrt zurück. **Schließen** beendet die Ansicht. Eine separat gestartete Medienkarte oder Fahrtanzeige lässt sich unabhängig davon beenden.
+
+PrioCar Navi nutzt die Standardkarte, Photon für bestätigte Suchanfragen und OSRM für die Route. Die geschätzte Restzeit basiert auf der Routendauer von OSRM und der verbleibenden Strecke. Ampelwartezeiten und aktuelle Staus fließen nicht gesondert ein. Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
+
+Während einer Sitzung können Standort und die gewählten Datenquellen bei gesperrtem Telefon aktiv bleiben. Bei fehlender Standortfreigabe oder gesperrtem Dienst PrioCar im Stand am Handy öffnen und **Erneut prüfen** im Auto antippen. Veraltete Werte verschwinden. Unterstützte Kombiinstrumente erhalten eine eigene Karte ohne Warnkarte. Ein Test in einem realen Fahrzeug steht aus.
+
+## Medienkarte und Widget
 
 <img src="screens/panel-red.png" width="38%" alt="Rote Ampel, 18 Sekunden bis Grün und höchstens 32 km/h, Kamera in 240 Metern Richtung Nordost"> <img src="screens/panel-green.png" width="38%" alt="Grüne Ampel, 14 Sekunden bis Rot und mindestens 23 km/h">
 
@@ -6,7 +42,7 @@ So liefert PrioCar das Bild an die Mediensitzung. Die Werte stammen aus einem Te
 
 <img src="screens/widget-red.png" width="49%" alt="Breites Widget mit Zeit, Tempo und Kamerahinweis"> <img src="screens/widget-green.png" width="49%" alt="Breites Widget ohne Kamerahinweis">
 
-## Im Stand einrichten
+### Kompakte Anzeige starten
 
 [Ansicht auf dem Handy](screens/auto-preview.png)
 

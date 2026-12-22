@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.6.0
+
+* Alle 163 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die statische Analyse lief ohne Befund. Die Tests prüfen unter anderem das Trennen der Projektion, die unabhängige Medienkarte und den Ablauf von GPS- und Ampelinformationen.
+* Im [AndroidX-Testhost](../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java) auf Android 16 bestanden zwei Tests. Der erste prüfte den Start ohne geöffnete Telefonansicht, die Zielübergabe über einen Navigations-Intent, Abbiegehinweise, das Verlassen der Route, den Stopp durch den Host und den erneuten Verbindungsaufbau. Der zweite nutzte simulierte GPS-Positionen in Hamburg. Der Host erhielt eine echte OSRM-Route zum Hauptbahnhof mit Abbiegehinweis und geschätzter Restzeit. Die Route blieb beim Öffnen und Schließen der Handy-App verfügbar.
+* Die signierte APK aktualisierte Version 2.5.0. Der [Oberflächentest](../tools/projection_test/) prüfte die beiden Dienste, die Berechtigungen und die Fahrzeugbeschreibung. Er erzeugte die [Kartenaufnahmen](android-auto.md) in 800 × 480 und 1280 × 720, prüfte das Leeren der Darstellung und die Freigabe der virtuellen Displays. Der Test der Medienkarte und der Keystore-Test mit künstlichen Schlüsseln bestanden ebenfalls.
+* Das separate Standard-App-Bundle bestand die Validierung mit bundletool. Die daraus für den Emulator erzeugten und lokal signierten Teilpakete ließen sich installieren und starten. Android fand den Navigationsdienst und den Medienbrowser. Beide Auflösungen bestanden auch mit diesen Teilpaketen den Oberflächentest.
+* Die Emulatoren enthalten lediglich einen Platzhalter für die Android-Auto-App. Der tatsächliche Launcher, die Host-Oberfläche, die Projektion ins Fahrzeug, das Kombiinstrument und die Audioausgabe sind ungeprüft. Es gab keine Veröffentlichung über Google Play.
+
 ## Version 2.5.0
 
 * Die statische Analyse lief ohne Befund. Alle 156 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die Tests der [Google-Navigation](navigation.md) verwendeten simulierte SDK-Antworten. Sie prüften unter anderem, dass eine Aktualisierung der Anzeige keine neue Route anfordert, eine Neuberechnung den alten Verlauf verwirft und bei Fehlern eine Auswahl angeboten wird.

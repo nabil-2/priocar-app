@@ -4,3 +4,10 @@
 -keep class de.nabil.priocar.PanelFrame { *; }
 -keep class de.nabil.priocar.PanelFrame$Companion { *; }
 -keep class de.nabil.priocar.NavigationKey { *; }
+# The projection smoke test drives the same surface callback as the car host.
+-keep class de.nabil.priocar.ProjectionMap { *; }
+-keep class de.nabil.priocar.RoadFrame { *; }
+-keep class de.nabil.priocar.RoadPin { *; }
+-keep class de.nabil.priocar.RoadCamera { *; }
+-keep class de.nabil.priocar.RoadPoint { *; }
+-keep class androidx.car.app.SurfaceContainer { *; }

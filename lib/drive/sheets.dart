@@ -250,9 +250,11 @@ class SettingsPage extends StatelessWidget {
               title: const Text('Android Auto'),
               leading: const Icon(Icons.dashboard_rounded, color: mint),
               subtitle: Text(
-                d.tripActive
+                d.projecting
+                    ? 'PrioCar Navi verbunden'
+                    : d.tripActive
                     ? 'Fahrtanzeige aktiv'
-                    : 'Fahrtanzeige und Vorschau',
+                    : 'Vollbild, Widget und Medienkarte',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
@@ -317,7 +319,7 @@ class SettingsPage extends StatelessWidget {
             if (d.warnings) ...[
               Text(switch (d.cameraMode) {
                 CameraMode.direct =>
-                  'Blitzer.de direkt · Der Abruf läuft bei geöffneter App oder aktiver Fahrtanzeige. Mobile Meldungen werden alle 5 Minuten, feste Standorte wöchentlich aktualisiert. Ohne frische mobile Meldungen werden nur die gespeicherten festen Standorte von Blitzer.de angezeigt.',
+                  'Blitzer.de direkt · Der Abruf läuft bei geöffneter App, in PrioCar Navi oder mit aktiver Fahrtanzeige. Mobile Meldungen werden alle 5 Minuten, feste Standorte wöchentlich aktualisiert. Ohne frische mobile Meldungen werden nur die gespeicherten festen Standorte von Blitzer.de angezeigt.',
                 CameraMode.offline =>
                   'Feste Standorte aus OpenStreetMap. Einträge können fehlen oder für die Gegenrichtung gelten.',
                 CameraMode.dash =>
@@ -366,7 +368,7 @@ class SettingsPage extends StatelessWidget {
             ),
             const _Heading('Standort & Dienste'),
             const Text(
-              'Bei aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar zeichnet keine Fahrt auf. Die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon.',
+              'Mit PrioCar Navi oder aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar zeichnet keine Fahrt auf. Die Ampelabfrage sendet eine Signal-ID nach Hamburg. Ziele aus Google Maps werden per Teilen übernommen. Suchanfragen mit Umgebung gehen an Photon.',
             ),
             const SizedBox(height: 8),
             const Text(

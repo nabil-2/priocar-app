@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.BadParcelableException
@@ -10,11 +11,23 @@ import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     internal var guidance: GuidanceView? = null
-    private var device: Device? = null
+    private lateinit var runtime: DriveRuntime
     private var access: NavigationAccess? = null
     private var channel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingShare: String? = null
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine {
+        runtime = DriveRuntime.get(context)
+        return runtime.engine
+    }
+
+    override fun shouldDestroyEngineWithHost() = false
+
+    override fun onResume() {
+        super.onResume()
+        if (runtime.connected) ProjectionLocation.enable(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +58,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         access?.permissionsResult(code)
+        if (runtime.connected) ProjectionLocation.enable(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -53,8 +67,13 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     private fun acceptShare(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        CarDestination.from(intent)?.let { target ->
+            val query = if (target.lat == null) target.name else "${target.lat},${target.lon}"
+            deliver("geo:0,0?q=" + android.net.Uri.encode(query))
+            return
+        }
+        if (intent.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         // Text only. Do not dereference stream extras, file paths or ClipData URIs.
         val text = try {
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
@@ -76,12 +95,9 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         val google = NavigationAccess(this, messenger)
         access = google
-        val registry = flutterEngine.platformViewsController.registry
-        registry.registerViewFactory("priocar/road", RoadFactory(this, messenger, google))
-        registry.registerViewFactory("priocar/guidance", GuidanceFactory(this, google, messenger))
-        device = Device(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
         channel?.setStreamHandler(this)
+        runtime.bindPhone(this, google)
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -97,8 +113,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         access?.close()
         access = null
-        device?.close()
-        device = null
+        runtime.unbindPhone(this)
         channel?.setStreamHandler(null)
         channel = null
         sink = null

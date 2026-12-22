@@ -1,0 +1,149 @@
+package de.nabil.priocar
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
+
+/** One engine owns the GPS stream, downloads and route whether the phone or the car connects first.
+ * Only an authorized car session may subscribe. No activity is launched on car connection. */
+internal class DriveRuntime private constructor(private val app: Context) {
+    companion object {
+        private var current: DriveRuntime? = null
+        fun get(context: Context): DriveRuntime =
+            current ?: DriveRuntime(context.applicationContext).also { current = it }
+    }
+
+    val engine = FlutterEngine(app)
+    private val messenger = engine.dartExecutor.binaryMessenger
+    private val device = Device(app, messenger)
+    private val main = Handler(Looper.getMainLooper())
+    private val phone = MethodChannel(messenger, "priocar/phone")
+    private val car = MethodChannel(messenger, "priocar/projection")
+    private var phoneReady = false
+    private var carReady = false
+    private var listener: CarDrive? = null
+    private var cluster: ClusterSession? = null
+    val connected get() = listener != null || cluster != null
+
+    // A cached engine's registry outlives any one activity. Keep a single factory per
+    // view type, and bind its delegate only for the lifetime of the current activity.
+    private class Factory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+        var delegate: PlatformViewFactory? = null
+        override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+            checkNotNull(delegate).create(context, viewId, args)
+    }
+
+    private val road = Factory()
+    private val guidance = Factory()
+    init {
+        val registry = engine.platformViewsController.registry
+        registry.registerViewFactory("priocar/road", road)
+        registry.registerViewFactory("priocar/guidance", guidance)
+        phone.setMethodCallHandler { call, result ->
+            if (call.method == "ready") {
+                phoneReady = true
+                result.success(device.phone != null)
+            } else result.notImplemented()
+        }
+        car.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ready" -> {
+                    carReady = true
+                    result.success(connected)
+                }
+                "frame" -> {
+                    val data = call.arguments as? Map<*, *>
+                    if (data != null) {
+                        listener?.sample(data)
+                        cluster?.sample(data)
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    fun bindPhone(activity: MainActivity, access: NavigationAccess) {
+        device.phone = activity
+        road.delegate = RoadFactory(activity, messenger, access)
+        guidance.delegate = GuidanceFactory(activity, access, messenger)
+        if (phoneReady) phone.invokeMethod("visible", true)
+    }
+
+    fun unbindPhone(activity: MainActivity) {
+        if (device.phone !== activity) return
+        if (phoneReady) phone.invokeMethod("visible", false)
+        device.phone = null
+        road.delegate = null
+        guidance.delegate = null
+        releaseIfIdle()
+    }
+
+    fun attach(owner: CarDrive) {
+        listener = owner
+        connect()
+    }
+
+    fun attach(owner: ClusterSession) {
+        cluster = owner
+        connect()
+    }
+
+    private fun connect() {
+        ProjectionLocation.enable(app)
+        if (!engine.dartExecutor.isExecutingDart) {
+            engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        } else if (carReady) car.invokeMethod("attach", null)
+    }
+
+    fun detach(owner: CarDrive) {
+        if (listener !== owner) return
+        listener = null
+        disconnectIfIdle()
+    }
+
+    fun detach(owner: ClusterSession) {
+        if (cluster !== owner) return
+        cluster = null
+        disconnectIfIdle()
+    }
+
+    private fun disconnectIfIdle() {
+        if (connected) return
+        if (carReady) car.invokeMethod("detach", null)
+        ProjectionLocation.disable(app)
+        releaseIfIdle()
+    }
+
+    fun request(owner: CarDrive, method: String, data: Any? = null, reply: (Any?) -> Unit = {}) {
+        if (owner !== listener || !carReady) {
+            reply("PrioCar startet …")
+            return
+        }
+        car.invokeMethod(method, data, object : MethodChannel.Result {
+            override fun success(result: Any?) { if (owner === listener) reply(result) }
+            override fun error(code: String, message: String?, details: Any?) = success("Anfrage fehlgeschlagen")
+            override fun notImplemented() = success("Nicht verfügbar")
+        })
+    }
+
+    private fun releaseIfIdle() {
+        // FlutterActivity still needs to detach plugins before engine teardown.
+        main.post {
+            if (!connected && device.phone == null && current === this) {
+                current = null
+                device.close()
+                car.setMethodCallHandler(null)
+                phone.setMethodCallHandler(null)
+                engine.destroy()
+            }
+        }
+    }
+}

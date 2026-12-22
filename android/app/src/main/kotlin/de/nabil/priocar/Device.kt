@@ -1,6 +1,9 @@
 package de.nabil.priocar
 
 import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.net.Uri
@@ -10,7 +13,14 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-class Device(private val activity: Activity, messenger: BinaryMessenger) {
+class Device(private val app: Context, messenger: BinaryMessenger) {
+    private val main = Handler(Looper.getMainLooper())
+    var phone: Activity? = null
+        set(value) {
+            field = value
+            if (awake) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    private var awake = false
     // A slow Android geocoder must never delay current warning queries.
     private val preview = Executors.newSingleThreadExecutor()
     private val reader = Executors.newSingleThreadExecutor()
@@ -27,23 +37,24 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                     val stream = java.io.ByteArrayOutputStream()
                     PanelArt.draw(frame, 640, 384).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
                     val bytes = stream.toByteArray()
-                    activity.runOnUiThread { result.success(bytes) }
+                    main.post { result.success(bytes) }
                 }
                 "startTrip" -> {
-                    val enabled = TripService.enable(activity)
+                    val activity = phone
+                    val enabled = activity != null && TripService.enable(activity)
                     result.success(enabled)
                     if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
-                        activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
                             PackageManager.PERMISSION_GRANTED) {
                         activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 520)
                     }
                 }
                 "stopTrip" -> {
-                    TripService.disable(activity)
+                    TripService.disable(app)
                     result.success(null)
                 }
                 "panel" -> {
-                    TripService.publish(activity, call.arguments as? Map<*, *> ?: emptyMap<String,Any>())
+                    TripService.publish(app, call.arguments as? Map<*, *> ?: emptyMap<String,Any>())
                     result.success(null)
                 }
                 "playPanel" -> {
@@ -53,8 +64,9 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "awake" -> {
                     val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    if (call.arguments == true) activity.window.addFlags(flag)
-                    else activity.window.clearFlags(flag)
+                    awake = call.arguments == true
+                    if (awake) phone?.window?.addFlags(flag)
+                    else phone?.window?.clearFlags(flag)
                     result.success(null)
                 }
                 "nearby", "stopCameras" -> reader.execute {
@@ -68,14 +80,14 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                         }
                         localCameras(if (call.method=="nearby") "nearby" else "stop", args)
                     } catch (_: Exception) { null }
-                    activity.runOnUiThread { result.success(response) }
+                    main.post { result.success(response) }
                 }
                 "camera", "street" -> (if (call.method == "camera") reader else geocoder).execute {
                     val value = try {
                         if (call.method == "camera") camera()
                         else street(call.argument<Double>("lat")!!, call.argument<Double>("lon")!!)
                     } catch (_: Exception) { null }
-                    activity.runOnUiThread { result.success(value) }
+                    main.post { result.success(value) }
                 }
                 else -> result.notImplemented()
             }
@@ -86,19 +98,19 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
     // Always check ownership before passing any location to this provider.
     @Suppress("DEPRECATION")
     private fun localCameras(method: String, data: Bundle): String? {
-        val name = activity.packageName + ".cameras"
-        val owner = activity.packageManager.resolveContentProvider(name, 0) ?: return null
-        if (owner.exported || owner.packageName != activity.packageName ||
+        val name = app.packageName + ".cameras"
+        val owner = app.packageManager.resolveContentProvider(name, 0) ?: return null
+        if (owner.exported || owner.packageName != app.packageName ||
             owner.applicationInfo.uid != android.os.Process.myUid()) return null
-        return activity.contentResolver.call(Uri.parse("content://$name"), method, null, data)?.getString("json")
+        return app.contentResolver.call(Uri.parse("content://$name"), method, null, data)?.getString("json")
     }
 
     @Suppress("DEPRECATION")
     private fun camera(): Map<String, Any>? {
-        val pm = activity.packageManager
+        val pm = app.packageManager
         val owner = pm.resolveContentProvider(authority, 0) ?: return null
-        if (pm.checkSignatures(activity.packageName, owner.packageName) != PackageManager.SIGNATURE_MATCH) return null
-        return activity.contentResolver.query(Uri.parse("content://$authority/current"), null, null, null, null)?.use {
+        if (pm.checkSignatures(app.packageName, owner.packageName) != PackageManager.SIGNATURE_MATCH) return null
+        return app.contentResolver.query(Uri.parse("content://$authority/current"), null, null, null, null)?.use {
             if (!it.moveToFirst()) return@use emptyMap()
             mapOf(
                 "lat" to it.getDouble(it.getColumnIndexOrThrow("lat")),
@@ -113,12 +125,12 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
 
     @Suppress("DEPRECATION")
     private fun street(lat: Double, lon: Double): String? =
-        if (Geocoder.isPresent()) Geocoder(activity).getFromLocation(lat, lon, 1)?.firstOrNull()?.thoroughfare
+        if (Geocoder.isPresent()) Geocoder(app).getFromLocation(lat, lon, 1)?.firstOrNull()?.thoroughfare
         else null
 
     fun close() {
         PanelHub.onStop = null
-        TripService.disable(activity)
+        TripService.disable(app)
         channel.setMethodCallHandler(null)
         preview.shutdownNow()
         reader.shutdownNow()

@@ -92,9 +92,7 @@ private class RoadBridge(
     private var listening = false
     private var state: String? = null
     private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this)
-    private var pins = emptyList<RoadPin>()
-    private var geometry = emptyList<RoadPoint>()
-    private var remaining = emptyList<RoadPoint>()
+    private val frames = RoadFrames()
 
     init {
         owner.lifecycle.addObserver(this)
@@ -106,42 +104,10 @@ private class RoadBridge(
                     listening = true
                     state?.let { send(it) }
                 }
-                val data = call.arguments as Map<*, *>
-                val camera = (data["camera"] as? List<*>)?.let {
-                    RoadCamera(it.point(0), it[2] as Double, it[3] as Double, it[4] as Double,
-                        it[5] as Boolean, it[6] as Boolean)
-                }
-                (data["pins"] as? List<*>)?.let { list ->
-                    pins = list.map {
-                        val pin = it as List<*>
-                        RoadPin(pin[0] as String, pin.point(1), pin[3] as String, pin[4] as Int, pin[5] as Double)
-                    }
-                }
-                (data["path"] as? DoubleArray)?.let { coords ->
-                    geometry = List(coords.size / 2) { RoadPoint(coords[2*it], coords[2*it + 1]) }
-                    remaining = geometry
-                }
-                (data["tail"] as? List<*>)?.let { tail ->
-                    val count = tail[0] as Int
-                    remaining = when {
-                        count < 0 -> geometry
-                        count < 2 -> emptyList()
-                        else -> RouteTail(geometry, tail.point(1), count)
-                    }
-                }
-                map.render(RoadFrame(camera, pins, remaining))
+                map.render(frames.decode(call.arguments as Map<*, *>))
                 result.success(null)
             }
         }
-    }
-
-    private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)
-
-    // The projected position is followed by unchanged vertices from the route.
-    private class RouteTail(
-        private val path: List<RoadPoint>, private val head: RoadPoint, override val size: Int
-    ) : AbstractList<RoadPoint>() {
-        override fun get(index: Int) = if (index == 0) head else path[path.size - size + index]
     }
 
     private fun send(name: String, argument: Any? = null) {
@@ -176,4 +142,49 @@ private class RoadBridge(
         onStop(owner)
         map.destroy()
     }
+}
+
+/** Consume the delta format from RoadScene for either independent display. */
+internal class RoadFrames {
+    private var lastCamera: RoadCamera? = null
+    private var pins = emptyList<RoadPin>()
+    private var geometry = emptyList<RoadPoint>()
+    private var remaining = emptyList<RoadPoint>()
+
+    fun decode(data: Map<*, *>, retainCamera: Boolean = false): RoadFrame {
+        val camera = (data["camera"] as? List<*>)?.let {
+            RoadCamera(it.point(0), it[2] as Double, it[3] as Double, it[4] as Double,
+                it[5] as Boolean, it[6] as Boolean)
+        }
+        (data["pins"] as? List<*>)?.let { list ->
+            pins = list.map {
+                val pin = it as List<*>
+                RoadPin(pin[0] as String, pin.point(1), pin[3] as String, pin[4] as Int, pin[5] as Double)
+            }
+        }
+        (data["path"] as? DoubleArray)?.let { coords ->
+            geometry = List(coords.size / 2) { RoadPoint(coords[2*it], coords[2*it + 1]) }
+            remaining = geometry
+        }
+        (data["tail"] as? List<*>)?.let { tail ->
+            val count = tail[0] as Int
+            remaining = when {
+                count < 0 -> geometry
+                count < 2 -> emptyList()
+                else -> RouteTail(geometry, tail.point(1), count)
+            }
+        }
+        if (camera != null) lastCamera = camera
+        return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining)
+    }
+
+    private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)
+
+    // The projected position is followed by unchanged vertices from the route.
+    private class RouteTail(
+        private val path: List<RoadPoint>, private val head: RoadPoint, override val size: Int
+    ) : AbstractList<RoadPoint>() {
+        override fun get(index: Int) = if (index == 0) head else path[path.size - size + index]
+    }
+
 }

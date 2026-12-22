@@ -1,6 +1,7 @@
 package de.nabil.priocar
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -23,7 +24,12 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /** The key-free renderer uses perspective vector geometry and upright labels. */
-class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface {
+class NativeRoad(
+    context: Context,
+    private val events: RoadEvents,
+    private val night: Boolean = false,
+    initialCamera: RoadCamera? = null
+) : RoadSurface {
     private val host = RoadTouch(context) { x, y ->
         map?.projection?.fromScreenLocation(android.graphics.PointF(x, y))?.let {
             events.choose(it.latitude, it.longitude)
@@ -37,7 +43,8 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var style: Style? = null
     private var destroyed = false
     private var placed = false
-    private var camera: RoadCamera? = null
+    private var camera: RoadCamera? = initialCamera
+    private val viewport = Rect()
     private var latest: RoadFrame? = null
     private var driver: RoadPin? = null
     private var pins = emptyList<RoadPin>()
@@ -50,8 +57,10 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
         MapLibre.getInstance(context.applicationContext)
         surface = MapView(context, MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true).compassEnabled(false).logoEnabled(false)
-            .attributionEnabled(false).foregroundLoadColor(0xffe6edf2.toInt())
-            .camera(CameraPosition.Builder().target(LatLng(53.54753,9.98738)).zoom(13.0).build()))
+            .attributionEnabled(false).foregroundLoadColor(if (night) 0xff172332.toInt() else 0xffe6edf2.toInt())
+            .camera(CameraPosition.Builder().target(initialCamera?.target?.let {
+                LatLng(it.lat, it.lon)
+            } ?: LatLng(53.54753,9.98738)).zoom(13.0).build()))
         host.addView(surface)
         car.visibility = View.INVISIBLE
         host.addView(car, FrameLayout.LayoutParams(-2,-2))
@@ -66,8 +75,8 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
                 }
             }
         }
-        surface.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (!destroyed && bottom-top != oldBottom-oldTop) {
+        surface.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (!destroyed && (bottom-top != oldBottom-oldTop || right-left != oldRight-oldLeft)) {
                 camera?.let { position(it.copy(animate = false)) }
                 placeCar()
             }
@@ -88,7 +97,7 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
             road.addOnCameraIdleListener { placeCar() }
             camera?.let { position(it) }
             val json = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
-            road.setStyle(Style.Builder().fromJson(json)) { loaded ->
+            road.setStyle(Style.Builder().fromJson(if (night) nightStyle(json) else json)) { loaded ->
                 if (!destroyed) {
                     style = loaded
                     loaded.addSource(GeoJsonSource("pins", emptyFeatures()))
@@ -126,14 +135,34 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
         style?.let { paint(it,frame) }
     }
 
+    /** Host template insets are in physical pixels on the projected display. */
+    internal fun viewport(area: Rect) {
+        if (viewport == area) return
+        viewport.set(area)
+        camera?.let { position(it.copy(animate = false)) }
+    }
+
+    internal fun panTarget(dx: Float, dy: Float): RoadPoint? {
+        val road = map ?: return null
+        val centre = road.cameraPosition.target ?: return null
+        val focus = road.projection.toScreenLocation(centre)
+        focus.offset(dx, dy)
+        val p = road.projection.fromScreenLocation(focus)
+        return RoadPoint(p.latitude, p.longitude)
+    }
+
     private fun position(command: RoadCamera) {
         val road = map ?: return
         if (surface.height == 0 || surface.width == 0) return
         // MapLibre uses a 512 px world at z0. Google uses 256 px.
+        val bounds = Rect(0, 0, surface.width, surface.height)
+        if (!viewport.isEmpty) bounds.intersect(viewport)
+        val lead = if (command.ahead) bounds.height() * .38 else 0.0
         val next = CameraPosition.Builder()
             .target(LatLng(command.target.lat, command.target.lon))
             .zoom(command.zoom - 1).bearing(command.bearing).tilt(command.tilt)
-            .padding(0.0, if (command.ahead) surface.height * .38 else 0.0, 0.0, 0.0)
+            .padding(bounds.left.toDouble(), bounds.top + lead,
+                (surface.width - bounds.right).toDouble(), (surface.height - bounds.bottom).toDouble())
             .build()
         val update = CameraUpdateFactory.newCameraPosition(next)
         if (placed && command.animate) road.easeCamera(update,410,false)
@@ -191,4 +220,21 @@ class NativeRoad(context: Context, private val events: RoadEvents) : RoadSurface
         surface.onDestroy()
         host.removeAllViews()
     }
+}
+
+// Keep road and label geometry identical in both modes. Recolour the actual
+// vector style instead of dimming the vehicle pointer or the signal markers.
+private fun nightStyle(json: String): String {
+    val palette = mapOf(
+        "#edf0f2" to "#172332", "#f6fbff" to "#9db4ce",
+        "#c4e9ce" to "#183d36", "#e2eee7" to "#203635", "#c0e8ce" to "#1b4035",
+        "#f6e8cb" to "#403933", "#f9dfe4" to "#422f40", "#f6eed6" to "#393336",
+        "#9dd6f4" to "#0a344e", "#d6dfe5" to "#28374a", "#c6cfd5" to "#334657",
+        "#cdd5db" to "#293747", "#aebfca" to "#2e4155", "#ffffff" to "#4d6176",
+        "#ffde91" to "#9b7851", "#113f95" to "#0b3169", "#267bff" to "#439aff",
+        "#33475b" to "#ecf4ff", "#405970" to "#bfd4ed"
+    )
+    return Regex("#[0-9a-f]{6}").replace(
+        json.replace("\"text-halo-color\":\"#ffffff\"", "\"text-halo-color\":\"#132032\"")
+    ) { palette[it.value] ?: it.value }
 }

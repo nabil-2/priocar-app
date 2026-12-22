@@ -22,6 +22,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     defaultConfig {
         applicationId "de.nabil.priocar"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         minSdk 26
         targetSdk 36
         versionCode flutter.versionCode
@@ -50,6 +51,14 @@ flutter { source '../..' }
 
 
 dependencies {
+    implementation 'androidx.car.app:app:1.8.0'
+    // The device test uses the real Looper, without Robolectric's JVM thread checker.
+    androidTestImplementation('androidx.car.app:app-testing:1.8.0') {
+        exclude group: 'org.robolectric'
+    }
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    implementation 'androidx.car.app:app-projected:1.8.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     implementation 'org.maplibre.gl:android-sdk:13.8.0'
     // This SDK supplies com.google.android.gms.maps itself.

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.priocar.projectiontest">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <application android:label="PrioCar projection test" android:allowBackup="false"
+        android:testOnly="true" />
+    <instrumentation android:name=".ProjectionCheck" android:targetPackage="de.nabil.priocar" />
+</manifest>
