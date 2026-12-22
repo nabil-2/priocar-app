@@ -124,7 +124,9 @@ class DriveView {
     return DrivePose(
       point: point,
       bearing: _bearing ?? 0,
-      tilt: _bearing == null ? 0 : 50,
+      // Perspective does not require a measured course. Until one is
+      // available, look north and leave the vehicle centred.
+      tilt: 50,
       zoom: zoom.clamp(16.0, 18.0),
       oriented: _bearing != null,
     );

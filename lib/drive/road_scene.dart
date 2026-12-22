@@ -282,7 +282,7 @@ class RoadScene {
         : (
             point: pose?.point ?? d.here ?? hamburg,
             zoom: _manualZoom ?? pose?.zoom ?? 14.0,
-            tilt: ahead ? pose.tilt : 0.0,
+            tilt: northUp ? 0.0 : (pose?.tilt ?? 0.0),
             bearing: ahead ? pose.bearing : 0.0,
             ahead: ahead,
           );

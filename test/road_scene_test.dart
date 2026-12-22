@@ -99,11 +99,44 @@ void main() {
       d.fix(_shared.point, bearing: null, speed: 0);
       final first = scene.frame(d, null)!;
       expect(_camera(first).take(2), _coords(_shared.point));
-      expect(_camera(first).skip(3), [0.0, 0.0, false, false]);
+      expect(_camera(first).skip(3), [0.0, 50.0, false, false]);
       expect(_pin(first, 'car')[3], 'dot');
       expect(scene.frame(d, null), isNull);
     },
   );
+
+  for (final phone in [true, false]) {
+    test(
+      'stationary 3D view works before a course is known (phone=$phone)',
+      () {
+        d.fix(_start, bearing: null, speed: 0);
+        final initial = scene.frame(d, null, phone: phone)!;
+        expect(_camera(initial).skip(3).take(3), [0.0, 50.0, false]);
+        expect(_pin(initial, 'car')[3], 'dot');
+        scene.recenter(toggle: true);
+        expect(_camera(scene.frame(d, null, phone: phone)!).skip(3).take(3), [
+          0.0,
+          0.0,
+          false,
+        ]);
+        scene.recenter(toggle: true);
+        expect(_camera(scene.frame(d, null, phone: phone)!).skip(3).take(3), [
+          0.0,
+          50.0,
+          false,
+        ]);
+        // A reported course while stopped can be noise.
+        d.fix(_start, bearing: 215, speed: 0);
+        expect(scene.frame(d, null, phone: phone), isNull);
+        d.fix(_mid, bearing: 90);
+        expect(_camera(scene.frame(d, null, phone: phone)!).skip(3).take(3), [
+          90.0,
+          50.0,
+          true,
+        ]);
+      },
+    );
+  }
 
   test(
     'follows a moving fix and sends no geometry or markers on an unchanged frame',

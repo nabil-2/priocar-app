@@ -1,5 +1,17 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.21.1
+
+* Bei 0 km/h, gültiger Position und unbekannter Fahrtrichtung blieb die Karte in 2.21.0 nach einem Tipp auf **3D** flach. Der Widget-Test erfasste eine Neigung von 0 statt 50 Grad. Mit der Korrektur lässt sich [am gleichen Standort](navigation.md#karte-im-stand) ohne Route zwischen beiden Ansichten wechseln. Der manuelle Zoom bleibt erhalten. Die Kameratests prüfen auf Handy und Projektion auch die erste Fahrt nach dem Stillstand.
+* Auf dem Android-16-Emulator wurden fünf Hamburger Kreuzungen bei Tag und Nacht mit identischer Kameraposition und Zoomstufe 20,25 verglichen. Der Kartentest prüft die Enden der Straßenränder und die zentrierte Beschriftung. Die 2D- und 3D-Ansichten wurden zusätzlich im Hochformat bei Tag und im Querformat bei Nacht geprüft.
+* Beide Flutter-Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`) bestanden je 509 Tests. `flutter analyze --no-pub` meldete keine Probleme. 79 Android-Tests bestanden auf dem Emulator. Zusätzlich bestanden alle fünf Tests mit dem AndroidX-Testhost, einschließlich der Fahrt zum Hamburger Hauptbahnhof mit simuliertem GPS und Öffnen der Handy-App während der laufenden Projektion.
+* Die signierte APK (Build `22101`) wurde als Update über 2.21.0 installiert. Die Signaturen beider Versionen verwenden dasselbe Zertifikat. Der Kartenstil in der APK stimmt mit der getesteten Datei überein. Das Umschalten zwischen 2D und 3D bei 0 km/h wurde mit der Standardmarkierung in der signierten App erneut geprüft.
+* Beide [Projektionstests](../tools/projection_test/) bestanden mit Navigationspfeil und Golf bei 800 × 480 und 1280 × 720 Pixeln. Die Prüfungen liefen mit simulierten Fahrdaten. Eine Testfahrt mit einem echten Android-Auto-Radio steht aus.
+
+<img src="screens/junction-2210.jpg" width="48%" alt="PrioCar 2.21.0 mit Kreisen an den Enden der Straßenabschnitte"> <img src="screens/junction-2211.jpg" width="48%" alt="PrioCar 2.21.1 ohne die Kreise am selben Knotenpunkt">
+
+Rödingsmarkt in Hamburg mit simuliertem Fahrzeug. Links die Straßenränder in 2.21.0, rechts in 2.21.1. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
 ## Version 2.21.0
 
 * Alle 506 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` fand keine Probleme.

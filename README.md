@@ -1,12 +1,16 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2210)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2211)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
 <img src="docs/screens/phone-navigation.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/phone-night.png" width="31%" alt="Dieselbe Route im dunklen Android-Design"> <img src="docs/screens/phone-preview.png" width="31%" alt="Rote Zielnadel am Hamburger Hauptbahnhof mit Tasten zum Starten der Route">
 
 Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## Neu in 2.21.1
+
+Mit **[3D](docs/navigation.md#karte-im-stand)** kannst du die Karte schon vor dem Losfahren neigen. Dafür reicht dein Standort. Auf der Standardkarte folgen Straßennamen der Straßenmitte und die künstlichen Kreise an Kreuzungen sind entfernt.
 
 ## Neu in 2.21.0
 
@@ -78,7 +82,7 @@ Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest
 
 Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** ein eigener Schlüssel einfügen. Die [integrierte Google-Navigation](docs/navigation.md) braucht einen für das **Navigation SDK for Android** freigeschalteten Schlüssel. Google erlaubt das SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies) und [kann pro Ziel abrechnen](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing). Ohne Schlüssel bleiben die Standardkarte mit OSRM oder Valhalla und die Übergabe an die separate Google-Maps-App verfügbar.
 
-Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebst du die Karte in der Fahransicht, pausiert das Folgen. Das Fadenkreuz zentriert wieder.
+Die 3D-Karte zeigt zunächst nach Norden. Sobald die Fahrtrichtung bekannt ist, dreht sich die Karte mit und die Positionsmarkierung rückt in den unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebst du die Karte in der Fahransicht, pausiert das Folgen. Das Fadenkreuz zentriert wieder.
 
 Während der Navigation öffnet das Routensymbol die **Routenübersicht**. Wähle **Gesamte Route** ab dem Start oder **Restliche Route** ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
 

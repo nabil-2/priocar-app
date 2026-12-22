@@ -52,6 +52,9 @@ import kotlin.math.abs
  *
  * Preview files 000..004.jpg show zoom 17.85, 19, 20, 20.5, 21. Default
  * golf6r-day-portrait. Optional -e car g63 -e film night -e landscape true.
+ * Use -e junctionPreview true for five north-up junctions at zoom 20.25
+ * in cache/junction-preview/golf6r-day-portrait/. Add -e film night to
+ * compare the same endpoints using the night style.
  * Substitute -e touchPreview true for the one-finger orbit preview in
  * cache/touch-preview/. Frames 002..005 are the automatic angle, two
  * separate drags and a hands-off hold. Frames 006..011 show tap to return.
@@ -75,12 +78,33 @@ class AvatarFilmTest {
     private val here = RoadPoint(53.547365, 9.988268)
     private val stopLine = RoadPoint(53.5473703, 9.9884062)
     private val zoomLevels = doubleArrayOf(17.85, 19.0, 20.0, 20.5, 21.0)
+    private var junctionPreview = false
     private var zoomPreview = false
     private var touchPreview = false
     private val preview get() = zoomPreview || touchPreview
     private val touchTimes = longArrayOf(0, 200, 2300, 2580, 2860, 3760, 4000, 4200, 4400, 4600, 4800, 5500)
     private val touchPoses = mutableListOf<CameraPosition>()
     private var dismissals = 0
+
+    // Centre each view on the joint. The car stays about eight metres
+    // back along the approach so the entire road edge remains visible.
+    private val junctions = listOf(
+        // End and start of the existing Willy-Brandt-Straße zoom segment.
+        Triple(RoadPoint(53.547333, 9.988389), RoadPoint(53.547351, 9.988274), 104.65),
+        Triple(RoadPoint(53.547478, 9.987456), RoadPoint(53.547497, 9.987337), 104.65),
+        // Rödingsmarkt, Kleiner Burstah and its T junction at Großer Burstah.
+        Triple(RoadPoint(53.5476005, 9.9865723), RoadPoint(53.547535, 9.9865055), 31.0),
+        Triple(RoadPoint(53.5473838, 9.9887985), RoadPoint(53.547456, 9.988789), 175.4),
+        Triple(RoadPoint(53.5483846, 9.9886000), RoadPoint(53.5483125, 9.988615), 353.0)
+    )
+
+    private fun zoomShot(id: String, index: Int): RoadFrame {
+        if (!junctionPreview) return follow(id, zoomLevels[index])
+        val (centre, approach, bearing) = junctions[index]
+        val camera = RoadCamera(centre, 20.25, 0.0, 0.0, ahead = false, animate = false)
+        val car = RoadPin("car", approach, "car", 5, bearing)
+        return RoadFrame(camera, listOf(car), emptyList(), avatar = id)
+    }
 
     private fun follow(id: String, zoom: Double): RoadFrame {
         // Midpoint of the recorded eastbound Willy-Brandt-Straße segment
@@ -283,7 +307,12 @@ class AvatarFilmTest {
         val pick = if (preview) null else InstrumentationRegistry.getArguments().getString("pick")?.split(',')
             ?.map { it.trim().toInt().also { n -> require(n in 315..812) } }?.toSet()
         var lastRoad: Int? = null
-        val count = if (zoomPreview) zoomLevels.size else if (touchPreview) touchTimes.size else 960
+        val count = when {
+            junctionPreview -> junctions.size
+            zoomPreview -> zoomLevels.size
+            touchPreview -> touchTimes.size
+            else -> 960
+        }
         for (index in 0 until count) {
             // When resuming a capture, initialise the orbit at its original
             // timestamp before seeking to the saved portion of the timeline.
@@ -309,7 +338,7 @@ class AvatarFilmTest {
                 previousCar = carFrame.get()
                 if (touchPreview) touchFrame(road, id, index) else {
                     road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
-                    road.render(if (zoomPreview) follow(id, zoomLevels[index]) else scene(id, ms))
+                    road.render(if (zoomPreview) zoomShot(id, index) else scene(id, ms))
                 }
                 map.triggerRepaint()
             }
@@ -372,14 +401,20 @@ class AvatarFilmTest {
                 continue
             }
             if (zoomPreview) {
+                val expected = checkNotNull(zoomShot(id, index).camera)
                 instrumentation.runOnMainSync {
                     // The Dart zoom uses a 256 px world, MapLibre uses 512.
                     val camera = map.cameraPosition
-                    check(!road.avatar.active && kotlin.math.abs(camera.zoom + 1 - zoomLevels[index]) < .02 &&
-                        kotlin.math.abs(camera.tilt - 50) < .1) { "Unexpected follow pose at $index: $camera" }
+                    check(!road.avatar.active && abs(camera.zoom + 1 - expected.zoom) < .02 &&
+                        abs(camera.tilt - expected.tilt) < .1) { "Unexpected follow pose at $index: $camera" }
+                    if (junctionPreview) {
+                        val target = checkNotNull(camera.target)
+                        check(abs(target.latitude - expected.target.lat) < .00001 &&
+                            abs(target.longitude - expected.target.lon) < .00001) { "Wrong junction at $index" }
+                    }
                 }
                 frames.write(dir, index)
-                Log.i("AvatarFilm", "$dir frame $index follow zoom ${zoomLevels[index]}")
+                Log.i("AvatarFilm", "$dir frame $index follow zoom ${expected.zoom}")
                 continue
             }
             lastRoad = if (index in 314..812) frames.roadSignature() else null
@@ -392,7 +427,8 @@ class AvatarFilmTest {
     @Test fun capture() {
         val args = InstrumentationRegistry.getArguments()
         val mode = args.getString("film")
-        zoomPreview = args.getString("zoomPreview") == "true"
+        junctionPreview = args.getString("junctionPreview") == "true"
+        zoomPreview = junctionPreview || args.getString("zoomPreview") == "true"
         touchPreview = args.getString("touchPreview") == "true"
         require(!(zoomPreview && touchPreview)) { "Select one preview per run" }
         assumeTrue(preview || mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
@@ -419,7 +455,11 @@ class AvatarFilmTest {
         val dir = if (preview) {
             val theme = if (night) "night" else "day"
             val aspect = if (wide) "landscape" else "portrait"
-            val kind = if (touchPreview) "touch-preview" else "zoom-preview"
+            val kind = when {
+                junctionPreview -> "junction-preview"
+                touchPreview -> "touch-preview"
+                else -> "zoom-preview"
+            }
             File(app.cacheDir, "$kind/$id-$theme-$aspect")
         } else File(app.cacheDir, "film")
         check(dir.isDirectory || dir.mkdirs())
@@ -453,7 +493,7 @@ class AvatarFilmTest {
                     presentation.show()
                     road.start()
                     road.resume()
-                    road.render(if (preview) follow(id, zoomLevels.first()) else scene(id, 0L, first = true))
+                    road.render(if (preview) zoomShot(id, 0) else scene(id, 0L, first = true))
                 }
                 val from = args.getString("from")?.toIntOrNull()?.coerceIn(0, 815) ?: 0
                 val step = args.getString("step")?.toIntOrNull()?.coerceIn(1, 60) ?: 1

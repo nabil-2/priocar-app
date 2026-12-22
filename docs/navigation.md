@@ -1,4 +1,4 @@
-# Karte und Navigation in PrioCar 2.21.0
+# Karte und Navigation in PrioCar 2.21.1
 
 Du kannst die Position auf der Standardkarte und der Google-Kartenvorschau mit einem [3D-Fahrzeug](vehicles.md) markieren. Bei aktiver Google-Routenführung verwendet Google sein eigenes Positionssymbol.
 
@@ -57,15 +57,25 @@ Die Bilder der Standardkarte zeigen PrioCar 2.3.0 vom 21. Dezember 2026 im Andro
 
 ## In PrioCar bleiben
 
-1. **Standort verwenden** antippen und die genaue Position erlauben. Die freie Fahrt braucht kein Ziel. Ohne Fahrtrichtung zeigt PrioCar zunächst die Umgebung von oben. Zum Ausprobieren im Stand gibt es unter **Fahrt & Daten** in der Gruppe **Hilfe & Datenschutz** die Option **Hamburg ausprobieren**. Das Beispiel beendet eine laufende Route und die Fahrtanzeige.
-2. Sobald eine Fahrtrichtung vorliegt, neigt sich die Kamera um 50 Grad und dreht die Straße nach vorn. Die Position bleibt im unteren Teil der Karte. Beim Anhalten bleibt die zuletzt bekannte Blickrichtung erhalten. Bei einer Route kann sich die Karte schon vor dem Losfahren nach dem ersten Streckenabschnitt ausrichten.
-3. **2D** richtet die Karte nach Norden aus. Mit **3D** kehrst du zur Fahransicht zurück. Mit zwei Fingern kannst du [den Maßstab ändern](#zoom-und-routenübersicht).
+1. **Standort verwenden** antippen und die genaue Position erlauben. Die freie Fahrt braucht kein Ziel. Solange die Fahrtrichtung unbekannt ist, bleibt dein Standort in der Mitte. Zum Ausprobieren im Stand gibt es unter **Fahrt & Daten** in der Gruppe **Hilfe & Datenschutz** die Option **Hamburg ausprobieren**. Das Beispiel beendet eine laufende Route und die Fahrtanzeige.
+2. Sobald eine Fahrtrichtung vorliegt, dreht die 3D-Karte die Straße nach vorn. Die Position bleibt im unteren Teil der Karte. Beim Anhalten bleibt die zuletzt bekannte Blickrichtung erhalten. Bei einer Route kann sich die Karte schon vor dem Losfahren nach dem ersten Streckenabschnitt ausrichten.
+3. **2D** zeigt die Karte von oben mit Norden am oberen Rand. **3D** neigt die Karte um 50 Grad, auch [im Stand ohne Route](#karte-im-stand). Mit zwei Fingern kannst du [den Maßstab ändern](#zoom-und-routenübersicht).
 4. Zum Navigieren einen Ort suchen, in Google Maps **Teilen → PrioCar** wählen oder einen Punkt auf der Karte länger gedrückt halten. **Route starten** zeigt in PrioCar die verbleibende Strecke in Blau und oben die nächste Abbiegung. Im Hamburg-Beispiel heißt die Taste **Beispielroute starten**. Bei einer Abweichung kannst du **Neu berechnen** wählen.
 5. Zum Ändern des Ziels tippe auf die Reststrecke oder die Lupe. Über das Lesezeichen speicherst du das Ziel. Mit **×** beendest du die Route.
 
 <img src="screens/nav-wide.png" width="88%" alt="Geteilte Fahransicht im Querformat">
 
 Die Querformat-Aufnahme zeigt die frühere Bedienleiste aus Version 2.3.0.
+
+## Karte im Stand
+
+<img src="screens/map-flat.png" width="36%" alt="2D-Ansicht mit zentriertem Golf auf der Willy-Brandt-Straße, rechts die Taste 3D"> <img src="screens/map-tilt.png" width="36%" alt="Gleicher Standort in der geneigten 3D-Ansicht mit Blick bis zum Neuen Wall, rechts die Taste 2D">
+
+Die Taste am rechten Rand zeigt die Ansicht, zu der du wechseln kannst. Ein Tipp auf **3D** neigt die Karte. Ohne bekannte Fahrtrichtung blickst du nach Norden. Über die Taste mit dem Rundpfeil öffnest du die [Nahansicht eines gewählten Fahrzeugs](vehicles.md#nahansicht-auf-handy-und-android-radio).
+
+Die Standardkarte setzt Straßennamen direkt auf die in den Kartendaten hinterlegte Linie. Bei getrennten Fahrbahnen kann diese Linie zwischen den Fahrspuren liegen.
+
+Beide Aufnahmen zeigen PrioCar 2.21.1 mit simuliertem Standort in Hamburg bei 0 km/h und ohne Route. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zoom und Routenübersicht
 

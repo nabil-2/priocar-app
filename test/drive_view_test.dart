@@ -30,10 +30,10 @@ void main() {
     turnMeters: turnMeters,
   );
 
-  test('begins flat and north-up, preserving the raw point for every fix', () {
+  test('tilts north before a course is known and preserves each fix', () {
     final initial = fix(0);
     expect(initial.oriented, isFalse);
-    expect(initial.tilt, 0);
+    expect(initial.tilt, 50);
     expect(initial.bearing, 0);
     expect(initial.point, same(_origin));
     final next = _east(2);

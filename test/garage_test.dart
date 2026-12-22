@@ -1390,6 +1390,81 @@ void main() {
   }
 
   testWidgets(
+    '3D restores tilt and keeps pinch zoom at a stop without a route or course',
+    (t) async {
+      await start(t);
+      d.garage.select(Vehicle.golf6r);
+      late MethodChannel road;
+      final cameras = <List<Object?>>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method != 'create') return null;
+        road = MethodChannel("priocar/road/${call.arguments['id']}");
+        messenger.setMockMethodCallHandler(road, (call) async {
+          if (call.method == 'render' && call.arguments['camera'] is List) {
+            cameras.add(call.arguments['camera'] as List<Object?>);
+          }
+          return null;
+        });
+        return 1;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          SystemChannels.platform_views,
+          null,
+        ),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: d,
+              builder: (_, _) => RoadMap(d, (_) {}),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      addTearDown(() => messenger.setMockMethodCallHandler(road, null));
+      Future<void> send(String event, [double? delta]) async {
+        await messenger.handlePlatformMessage(
+          road.name,
+          road.codec.encodeMethodCall(MethodCall(event, delta)),
+          (_) {},
+        );
+        await t.pump();
+      }
+
+      await send('loaded');
+      await fix(t, 0);
+      expect(d.demo, isFalse);
+      expect(d.route, isNull);
+      expect(d.tripActive, isFalse);
+      expect(d.heading, isNull);
+      expect(cameras.last.take(2), [53.5, 10.0]);
+      expect(cameras.last[4], 50.0);
+      final zoom = (cameras.last[2] as double) + 1.25;
+      await send('zoom', 1.25);
+      expect(cameras.last[2], zoom);
+
+      await t.tap(find.text('2D'));
+      await t.pump();
+      expect(cameras.last.take(5), [53.5, 10.0, zoom, 0.0, 0.0]);
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(cameras.last.take(5), [53.5, 10.0, zoom, 0.0, 50.0]);
+      await fix(t, 1, lat: 53.50001);
+      expect(cameras.last.take(5), [53.50001, 10.0, zoom, 0.0, 50.0]);
+      expect(d.garage.focused, isFalse);
+      expect(d.heading, isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+      d.dispose();
+    },
+  );
+
+  testWidgets(
     'demo orbit exits on tap and timer and can be reopened on a short map',
     (t) async {
       await t.binding.setSurfaceSize(const Size(320, 120));
