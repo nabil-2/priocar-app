@@ -24,6 +24,7 @@ import 'offline_page.dart';
 export 'design.dart';
 
 part 'google_settings.dart';
+part 'route_options_page.dart';
 part 'places_ui.dart';
 part 'places_commute.dart';
 part 'places_entrance.dart';
@@ -465,6 +466,12 @@ class SettingsPage extends StatelessWidget {
                   detail: _googleStatus(d),
                 ),
                 _SettingsLink(
+                  Icons.alt_route_rounded,
+                  'Routenoptionen',
+                  (_) => RouteOptionsPage(d),
+                  detail: d.routePreferences.summary,
+                ),
+                _SettingsLink(
                   Icons.shortcut_rounded,
                   'Kurzbefehle',
                   (_) => _CommuteSettings(d),
@@ -742,7 +749,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Online erhält OSRM bei FOSSGIS Start und Ziel. Photon erhält die Suche und ggf. die Umgebung. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
+            'Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start und Ziel. Photon erhält die Suche und ggf. die Umgebung. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
           ),
           const SizedBox(height: 12),
           const Text(
@@ -773,7 +780,7 @@ class _DataSources extends StatelessWidget {
           const _Link(credits, copyrightUrl),
           const _Link('Fehler in der Karte melden', fixUrl),
           const _Link(
-            'Routing mit OSRM · FOSSGIS',
+            'Routing mit OSRM und Valhalla · FOSSGIS',
             'https://routing.openstreetmap.de/about.html',
           ),
           const _Link(

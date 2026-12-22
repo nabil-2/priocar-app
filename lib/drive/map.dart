@@ -47,11 +47,15 @@ IconData turnIcon(RouteProgress? path) {
 
 /// Omit the origin so Maps can use live GPS and start turn-by-turn guidance.
 /// The user explicitly sends only the selected destination, never a camera.
-Uri navigationLink(LatLng p) => Uri.https('www.google.com', '/maps/dir/', {
+Uri navigationLink(
+  LatLng p, [
+  RoutePreferences preferences = const RoutePreferences(),
+]) => Uri.https('www.google.com', '/maps/dir/', {
   'api': '1',
   'destination': '${p.latitude},${p.longitude}',
   'travelmode': 'driving',
   'dir_action': 'navigate',
+  if (preferences.avoid.isNotEmpty) 'avoid': preferences.avoid.join(','),
 });
 
 /// A selection survives SDK retries and switching to another route provider.
@@ -146,7 +150,7 @@ class PhoneDestination {
         }
       }
       if (!context.mounted || !current()) return;
-      handedOff = await openGoogleMaps(context, goal);
+      handedOff = await openGoogleMaps(context, goal, drive.routePreferences);
       if (handedOff && !demo) {
         started();
         if (drive.tripActive) drive.externalTripStarted();
@@ -213,10 +217,14 @@ class _TripBeforeMapsState extends State<TripBeforeMaps> {
   }
 }
 
-Future<bool> openGoogleMaps(BuildContext context, Place goal) async {
+Future<bool> openGoogleMaps(
+  BuildContext context,
+  Place goal, [
+  RoutePreferences preferences = const RoutePreferences(),
+]) async {
   try {
     if (await launchUrl(
-      navigationLink(goal.point),
+      navigationLink(goal.point, preferences),
       mode: LaunchMode.externalApplication,
     )) {
       return true;
@@ -717,7 +725,10 @@ class _RoadMapState extends State<RoadMap> {
               bottom: bottom,
               child: _mapControls(short, vehicle),
             ),
-            if (speedFits && d.located && d.estimatedPosition==null && !d.reversing)
+            if (speedFits &&
+                d.located &&
+                d.estimatedPosition == null &&
+                !d.reversing)
               Positioned(
                 left: 14,
                 bottom: bottom,

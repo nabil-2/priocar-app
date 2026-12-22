@@ -7,6 +7,9 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+part 'turn_lanes.dart';
+part 'route_preferences.dart';
+
 class Place {
   const Place(
     this.name,
@@ -92,6 +95,7 @@ abstract interface class LocalDirections {
 
 class RouteService {
   final LocalDirections? offline;
+  RoutePreferences preferences = const RoutePreferences();
   RouteService({http.Client? client, this.offline})
     : _client = client ?? http.Client();
 
@@ -165,7 +169,12 @@ class RouteService {
     final http.Response response;
     try {
       response = await _client
-          .get(uri, headers: _headers)
+          .get(
+            uri,
+            headers: uri.host == 'valhalla1.openstreetmap.de'
+                ? {..._headers, 'X-Client-Id': 'de.nabil.priocar'}
+                : _headers,
+          )
           .timeout(const Duration(seconds: 15));
     } on TimeoutException {
       throw const RouteException('Zeitüberschreitung. Bitte erneut versuchen.');
@@ -443,6 +452,9 @@ class RouteService {
   }
 
   Uri _roadUri(List<LatLng> points, {bool alternatives = false}) {
+    if (preferences.bits != 0) {
+      return preferences.directions(points, alternatives);
+    }
     String coord(LatLng p) =>
         '${p.longitude.toStringAsFixed(6)},${p.latitude.toStringAsFixed(6)}';
     return Uri.https(
@@ -466,16 +478,42 @@ class RouteService {
     if (!_valid(here) || !_valid(destination)) {
       throw const RouteException('Ungültiger Start- oder Zielpunkt.');
     }
+    final options = preferences;
     final uri = _roadUri([here, destination], alternatives: alternatives);
     List<DriveRoute> decode(Map<String, dynamic> data, {required bool local}) {
       final result = {...data, 'offline': local};
-      return alternatives ? _choices(result) : [DriveRoute.fromOsrm(result)];
+      if (!alternatives && !options.shortest) {
+        return [DriveRoute.fromOsrm(result)];
+      }
+      final choices = _choices(result).toList();
+      if (options.shortest) {
+        choices.sort((a, b) => a.totalMeters.compareTo(b.totalMeters));
+      } else if (options.bits != 0) {
+        choices.sort(
+          (a, b) => (a.seconds ?? double.infinity).compareTo(
+            b.seconds ?? double.infinity,
+          ),
+        );
+      }
+      return alternatives ? List.unmodifiable(choices) : [choices.first];
     }
 
     return _resolve<List<DriveRoute>>(
       (budget) async => decode(await _get(uri, _routing, budget), local: false),
-      (store) async =>
-          decode(await store.route(here, destination), local: true),
+      (store) async {
+        if (options.bits == 0) {
+          return decode(await store.route(here, destination), local: true);
+        }
+        if (store is! ConfigurableDirections) {
+          throw const RouteException(
+            'Diese Routenoptionen sind offline nicht verfügbar.',
+          );
+        }
+        return decode(
+          await store.configured(here, destination, options),
+          local: true,
+        );
+      },
     );
   }
 
@@ -498,6 +536,7 @@ class RouteProgress {
     this.modifier = '',
     this.remainingSeconds,
     this.turnSeconds,
+    this.guidance,
   });
 
   final List<LatLng> remaining;
@@ -508,6 +547,7 @@ class RouteProgress {
   final String street;
   final String type, modifier;
   final double? remainingSeconds, turnSeconds;
+  final LaneGuidance? guidance;
 }
 
 typedef _Step = ({
@@ -566,12 +606,14 @@ class DriveRoute {
     this.seconds,
     this._profile = const [],
     this.offline = false,
+    this._lanePoints = const [],
   ]);
 
   final List<LatLng> points;
   final List<double> _offsets;
   final bool offline;
   final List<_Step> _steps;
+  final List<_LanePoint> _lanePoints;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
   Place? _station;
@@ -617,6 +659,7 @@ class DriveRoute {
   }
 
   int _segment = 0;
+  int _laneCursor = 0;
   double _travelled = 0;
 
   double get totalMeters => _offsets.last;
@@ -634,6 +677,14 @@ class DriveRoute {
   List<List<Object>> get projectionSteps => [
     for (final step in _steps)
       [step.at, step.instruction, step.street, step.type, step.modifier],
+  ];
+
+  List<List<Object>> get projectionLanes => [
+    for (final point in _lanePoints)
+      [
+        point.at,
+        [for (final lane in point.lanes) lane.wire],
+      ],
   ];
 
   /// In-memory only. Native navigation provides the map, maneuvers and voice.
@@ -703,6 +754,8 @@ class DriveRoute {
     }
 
     final steps = <_Step>[];
+    final lanePoints = <_LanePoint>[];
+    void Function(int)? pendingLanes;
     var index = 0;
     final times = <({double at, double seconds})>[];
     double elapsed = 0;
@@ -713,6 +766,7 @@ class DriveRoute {
       for (final step in objects(leg['steps'])) {
         final maneuver = step['maneuver'];
         if (maneuver is! Map) {
+          pendingLanes = null;
           complete = false;
           continue;
         }
@@ -722,10 +776,24 @@ class DriveRoute {
         final p = _point(maneuver['location']);
         final i = p == null ? -1 : points.indexOf(p, index);
         if (i < 0) {
+          pendingLanes = null;
           complete = false;
           continue;
         }
         index = i + 1;
+        // The next maneuver bounds this step, including on repeated roads.
+        pendingLanes?.call(i);
+        pendingLanes = step['intersections'] is List
+            ? (end) => _collectLanes(
+                lanePoints,
+                step,
+                maneuver,
+                points,
+                offsets,
+                i,
+                end,
+              )
+            : null;
         final duration = step['duration'];
         if (duration is num && duration.isFinite && duration > 0) {
           times.add((at: offsets[i], seconds: elapsed));
@@ -744,6 +812,7 @@ class DriveRoute {
         ));
       }
     }
+    pendingLanes?.call(points.length - 1);
     final duration = route['duration'];
     final totalTime =
         duration is num &&
@@ -778,6 +847,7 @@ class DriveRoute {
       totalTime,
       times,
       response['offline'] == true,
+      lanePoints,
     );
   }
 
@@ -852,6 +922,25 @@ class DriveRoute {
         ? null
         : math.max(0, secondsAt(along + distance)! - elapsed);
 
+    LaneGuidance? guidance;
+    if (!offRoute && meters >= 20) {
+      while (_laneCursor < _lanePoints.length &&
+          _lanePoints[_laneCursor].at <= along + .5) {
+        _laneCursor++;
+      }
+      if (_laneCursor < _lanePoints.length) {
+        final point = _lanePoints[_laneCursor];
+        final distance = point.at - along;
+        // Never show lanes from the road after the upcoming turn.
+        if (distance <= turnMeters && distance <= 400) {
+          guidance = LaneGuidance(
+            distance,
+            point.lanes,
+            seconds: remainingTime(distance),
+          );
+        }
+      }
+    }
     return RouteProgress(
       // The route geometry is immutable. Share its tail across fixes without
       // copying thousands of vertices on every location update.
@@ -867,6 +956,7 @@ class DriveRoute {
       modifier: offRoute ? '' : modifier,
       remainingSeconds: remainingTime(meters),
       turnSeconds: remainingTime(turnMeters),
+      guidance: guidance,
     );
   }
 }

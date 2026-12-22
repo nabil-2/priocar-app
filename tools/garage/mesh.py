@@ -100,6 +100,13 @@ alloy = paint("b9c3cf", 205, 62)
 chrome = paint("e1e9f4", 225, 43)
 steel = paint("676d78", 165, 89)
 glass = paint("23354b", 136, 34)
+
+
+def glazing(mat):
+    """Outward-facing window panes. Draw the far side before the near side."""
+    return mat[:7] + bytes([16])
+
+
 tint = paint("1b2939", 166, 33)
 seal = paint("111419", 20, 97)
 red = paint("e50b20", 28, 44, 74)
@@ -121,7 +128,7 @@ _wheel_origin = None
 def rolling_wheel(origin=()):
     """Tag a road wheel, its optional cosmetic detail, or a fixed part (None).
 
-    The last byte of finish is 0 for fixed trim, 32 for paint, 255 for rolling
+    The last byte of finish is 0 for trim, 16 for glass, 32 for paint, 255 for rolling
     geometry and 128 for rolling vertices on the axle. Those hub vertices
     give the renderer the exact pivot after all model centering operations.
     """
@@ -314,6 +321,13 @@ def file(name):
             lo[d] = min(lo[d], c)
             hi[d] = max(hi[d], c)
     assert len(hubs) == 4 and len(set(hubs.values())) == 2, "expected two complete axles"
+    # A convex cabin intersects a ray at most twice. Group the panes at the
+    # end so culling can order them without sorting triangles on the device.
+    if any(16 <= tag < 32 for tag in data[31::32]):
+        opaque, panes = bytearray(), bytearray()
+        for i in range(0, len(data), 96):
+            (panes if 16 <= data[i + 31] < 32 else opaque).extend(data[i : i + 96])
+        data[:] = opaque + panes
     stream = gzip.compress(data, compresslevel=7, mtime=0)
     print(
         f"{name:8} {len(data)//96:6} tris {len(stream)//1024:4} KiB",

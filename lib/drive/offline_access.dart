@@ -6,7 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'route.dart';
 
 /// The phone and both automotive surfaces share the same engine and map store.
-class OfflineAccess implements LocalDirections {
+class OfflineAccess implements ConfigurableDirections {
   static const _channel = MethodChannel('priocar/offline');
   int _revision = 0;
   bool _closed = false;
@@ -72,13 +72,22 @@ class OfflineAccess implements LocalDirections {
   }
 
   @override
-  Future<Map<String, dynamic>> route(LatLng here, LatLng destination) async {
+  Future<Map<String, dynamic>> route(LatLng here, LatLng destination) =>
+      configured(here, destination, const RoutePreferences());
+
+  @override
+  Future<Map<String, dynamic>> configured(
+    LatLng here,
+    LatLng destination,
+    RoutePreferences preferences,
+  ) async {
     try {
       final data = await _channel.invokeMapMethod<String, dynamic>('route', {
         'startLat': here.latitude,
         'startLon': here.longitude,
         'endLat': destination.latitude,
         'endLon': destination.longitude,
+        if (preferences.bits != 0) ...preferences.payload,
       });
       if (data == null) {
         throw const RouteException('Keine Offline-Autoroute gefunden.');

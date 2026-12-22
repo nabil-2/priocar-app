@@ -410,6 +410,8 @@ class _Projection {
       }
       if (road.containsKey('path') && drive.route != null) {
         road['steps'] = drive.route!.projectionSteps;
+        final lanes = drive.route!.projectionLanes;
+        if (lanes.isNotEmpty) road['laneSteps'] = lanes;
         road['distance'] = drive.route!.totalMeters;
       }
     } else {
@@ -422,6 +424,7 @@ class _Projection {
       road['approachingStop'] = false;
       road['speedMps'] = 0.0;
       road['vehicleLights'] = 0;
+      road['vehicleDoors'] = 0;
     }
     return {
       'road': road,
@@ -448,6 +451,11 @@ class _Projection {
           'street': progress.street,
           'type': progress.type,
           'modifier': progress.modifier,
+          if (progress.guidance case final guide?) ...{
+            'laneMeters': guide.meters,
+            'laneSeconds': ?guide.seconds,
+            'lanes': [for (final lane in guide.lanes) lane.wire],
+          },
         },
     };
   }

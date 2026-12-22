@@ -5,6 +5,8 @@ Each window aperture has its own spline, independent of the roof and the hood.
 """
 
 from chassis import *
+from audi import audi_fascias, audi_mirror
+from cabin import interior, tub, deck
 
 
 class TouringBody(Body):
@@ -28,13 +30,13 @@ class TouringBody(Body):
         a = sin(pi * t)
         sculpt = 0.025 * a + 0.012 * sin(2 * pi * (t - 0.33)) * a
         if not self.amg:
-            sculpt += 0.023 * arch * a - 0.028 * (1 - arch) * a * a
+            sculpt += 0.017 * arch * a - 0.022 * (1 - arch) * a * a
         sculpt -= (0.062 if self.amg else 0.05) * (1 - 0.7 * arch) * (1 - t) ** 3
         sculpt -= 0.022 * smooth(t, 0.84, 1)
         # Integrate the long shoulder crease in the door skin itself so
         # seams, handle recesses and reflections follow the same contour.
         d = self.h(z) - y
-        peak = 0.007 if self.amg else 0.015
+        peak = 0.007 if self.amg else 0.011
         sculpt += (
             (peak + 0.003 * arch)
             * smooth(d, 0.17, 0.056)
@@ -95,7 +97,14 @@ class TouringBody(Body):
             zs.extend(cut)
             axles.append((a, r, width, rim, cut[0], cut[-1]))
         zs = sorted(set(zs))
-        surface(self.top, us, zs, self.coat, Y)
+        start, end = {
+            "golf6r": (1.51, 3.196),
+            "rs3": (1.56, 3.38),
+            "rs6": (1.74, 3.68),
+            "rs7": (1.74, 3.65),
+            "s63": (1.97, 3.99),
+        }[self.id]
+        tub(self, us, zs, start, end, self.sill + 0.068, 0.924)
         for s in sides:
             for a, r, width, rim, l, h in axles:
                 ctr = self.w(a) - width / 2 + 0.009
@@ -269,6 +278,17 @@ class TouringBody(Body):
         low, high = profiles(aperture)
         start, end = roof[0][0], roof[-1][0]
         a, b = aperture[0][0], aperture[-1][0]
+        front_row, rear_row, belt, ceiling, dash, shelf = {
+            "rs3": (2.45, 3.26, 0.94, 1.405, 1.56, 3.38),
+            "rs6": (2.65, 3.57, 0.96, 1.42, 1.74, 3.68),
+            "rs7": (2.65, 3.54, 0.96, 1.379, 1.74, 3.65),
+            "s63": (2.815, 3.845, 0.988, 1.455, 1.97, 3.99),
+        }[self.id]
+        interior(
+            start, wind, front_row, belt, ceiling, rear_row, style="luxury" if self.amg else "sport"
+        )
+        deck(self, start, dash)
+        deck(self, shelf, end - 0.022)
 
         def rail(z, u):
             bow = 0.142 * (
@@ -304,7 +324,7 @@ class TouringBody(Body):
                     return self.coat
                 if outer == (5 if i == 1 else 3) or zs[j] == front or zs[j + 1] == rear:
                     return black
-                return paint("19222c", 120, 43) if i == 1 else glass if i == 0 else tint
+                return glazing(tint if i else glass)
 
             surface(lambda u, z: rail(z, u), us, zs, material, Y)
         for z, d in [(start, -1), (end, 1)]:
@@ -328,13 +348,8 @@ class TouringBody(Body):
                     0.006,
                     chrome if self.amg else shadow(self.coat, 0.54),
                 )
-            surface(
-                painted,
-                series(start, end, 68),
-                [0, 0.13, 0.31, 0.52, 0.73, 0.91, 1],
-                self.coat,
-                (s, 0, 0),
-            )
+            for first, last in [(start, a), (b, end)]:
+                surface(painted, series(first, last, 26), series(0, 1, 7), self.coat, (s, 0, 0))
 
             # The pillar boundaries are ruled oblique curves, not vertical
             # painted strips. The third pane pinches to a different shape on
@@ -342,7 +357,24 @@ class TouringBody(Body):
             def window(z, t, lift=0.009):
                 return flank(s, z, lerp(low(z), high(z), t), lift)
 
-            positions = series(a, b, 78)
+            positions = sorted(set(series(a, b, 78) + [pt[0] for pt in aperture]))
+            for t in (0, 1):
+                surface(
+                    lambda z, f: blend(painted(z, t), window(z, t), f),
+                    positions,
+                    [0, 1],
+                    self.coat,
+                    (s, 0, 0),
+                )
+            for z in [a, b]:
+                grid(
+                    [
+                        [painted(z, f) for f in series(0, 1, 7)],
+                        [window(z, f) for f in series(0, 1, 7)],
+                    ],
+                    seal,
+                    (s, 0, 0),
+                )
             gasket = [window(z, 0, 0.014) for z in positions] + [
                 window(z, 1, 0.014) for z in reversed(positions)
             ]
@@ -364,7 +396,7 @@ class TouringBody(Body):
                     z = lerp(lerp(*left, t), lerp(*right, t), u)
                     return window(z, t, 0.014 if i % 2 else 0.01)
 
-                mat = seal if i % 2 else paint("29425c", 124, 36) if i == 0 else tint
+                mat = seal if i % 2 else glazing(paint("29425c", 124, 36) if i == 0 else tint)
                 surface(pane, series(0, 1, 4 if i % 2 else 31), series(0, 1, 9), mat, (s, 0, 0))
                 if i % 2:
                     for side in [0, 1]:
@@ -397,7 +429,7 @@ class TouringBody(Body):
                 seal,
             )
         z = back - 0.156
-        y = h(z)
+        y = h(z) - (0 if self.amg else 0.02)
         fin = [
             (-0.024, y + v, z + u)
             for u, v in [
@@ -413,40 +445,94 @@ class TouringBody(Body):
             self.spoiler(rail, back, end)
 
     def spoiler(self, rail, back, end):
-        # Lip, raised central blade and inverse ramp under the rear edge.
+        # The Avant has a long body-coloured roof extension, the shorter
+        # Sportback has a second carbon airfoil straddling a painted base.
         hatch = self.id == "rs3"
+        us = series(-1, 1, 36)
+        profile = [
+            (0, 0.0, 0.0),
+            (0.1, 0.003, 0.026),
+            (0.26, 0.003, 0.065),
+            (0.49, -0.003, 0.081),
+            (0.76, -0.015, 0.066),
+            (0.94, -0.028, 0.046),
+            (1, -0.037, 0.03),
+        ]
+        height, thickness = profiles(profile)
 
-        def edge(u, t):
-            x, y, z = rail(back, u)
+        def lid(u, t):
+            x, y, z = rail(back - 0.091, u)
+            wrap = smooth(abs(u), 0.72, 1)
             return (
-                x * 1.018,
-                y + 0.022 + 0.025 * t * t,
-                z - 0.087 + (0.365 if hatch else 0.414) * t - 0.024 * u * u,
+                x * (1 + 0.024 * t),
+                y + height(t) + (0.007 if hatch else 0) * t - wrap * 0.024 * t,
+                z + (0.288 if hatch else 0.419) * t - (0.058 if hatch else 0.083) * t * u * u,
             )
 
-        lower = lambda u, t: add(edge(u, t), (0, -0.028 - 0.055 * (1 - t), 0))
-        us = series(-1, 1, 22)
-        surface(edge, us, series(0, 1, 5), black if hatch else self.coat, Y)
-        surface(lower, us, series(0, 1, 5), carbon, (0, -1, 0))
-        for t in [0, 1]:
-            grid([[fn(u, t) for u in us] for fn in (edge, lower)], carbon, (0, 0, 2 * t - 1))
-        for s in sides:
-            grid([[fn(s, t) for t in series(0, 1, 6)] for fn in (edge, lower)], black, (s, 0, 0))
-            tube(
-                [add(rail(z, 0.917 * s), (s * 0.01, 0, 0)) for z in series(back, end, 12)],
-                0.022,
-                black,
-                7,
+        def lower(u, t):
+            return add(
+                lid(u, t),
+                (0, -thickness(t) - 0.043 * smooth(abs(u), 0.69, 1) * sin(pi * t), -0.007),
             )
-        tube([add(edge(u, 1), (0, -0.025, 0.004)) for u in series(-0.46, 0.46, 15)], 0.011, red)
-        tube(
-            [
-                add(rail(end - 0.067 + 0.002 * k, u), (0, 0.022, 0.026))
-                for k, u in enumerate(series(-0.71, 0.25, 15))
-            ],
-            0.012,
-            black,
-        )
+
+        ts = series(0, 1, 13)
+        surface(lid, us, ts, self.coat, Y)
+        surface(lower, us, ts, carbon, (0, -1, 0))
+        grid([[f(u, 1) for u in us] for f in (lid, lower)], black if hatch else self.coat, Z)
+        for s in sides:
+            grid([[f(s, t) for t in ts] for f in (lid, lower)], self.coat, (s, 0, 0))
+
+            # Flush black aero fences are wider at the top corner.
+            def fence(t, v):
+                z = lerp(back + 0.022, end - 0.041, t)
+                w = (0.094 if hatch else 0.113) * (1 - 0.9 * t)
+                return add(
+                    rail(z, s * (0.891 + w * v)),
+                    (s * (0.004 + 0.008 * v), 0.009 + 0.018 * v, 0.012),
+                )
+
+            surface(fence, series(0, 1, 15), [0, 0.13, 0.86, 1], black, (s, 0, 0.7))
+            tube([fence(t, 1) for t in series(0, 1, 14)], 0.008, carbon, 6)
+            tube([fence(t, 0) for t in series(0, 1, 14)], 0.007, seal, 5)
+        if hatch:
+            # Centre notch and returns into the painted outer cheeks.
+            def blade(u, t):
+                x, y, z = lid(u, 0.55 + 0.45 * t)
+                seat = smooth(abs(u), 0.75, 0.98)
+                notch = smooth(abs(u), 0.11, 0.22)
+                return (
+                    x * 0.988,
+                    y + (0.002 + 0.018 * notch + 0.037 * t) * (1 - seat),
+                    z + 0.04 * t - 0.035 * (1 - notch),
+                )
+
+            def under(u, t):
+                return add(blade(u, t), (0, -0.015 - 0.011 * t, -0.004))
+
+            ts = series(0, 1, 6)
+            surface(blade, us, ts, carbon, Y)
+            surface(under, us, ts, black, (0, -1, 0))
+            for t in [0, 1]:
+                grid([[f(u, t) for u in us] for f in (blade, under)], black, (0, 0, 2 * t - 1))
+            for s in sides:
+                grid([[f(s, t) for t in ts] for f in (blade, under)], carbon, (s, 0, 0))
+                grid(
+                    [
+                        [lower(s * u, 1) for u in (0.7, 0.81, 0.9, 1)],
+                        [under(s * u, 1) for u in (0.7, 0.81, 0.9, 1)],
+                    ],
+                    black,
+                    Z,
+                )
+        tube([add(lid(u, 1), (0, -0.017, 0.004)) for u in series(-0.36, 0.36, 20)], 0.009, red, 6)
+
+        # Motor spindle and articulated wiper follow the curved rear glass.
+        def wiper(u, offset):
+            return add(rail(end - 0.079 + 0.011 * u, u), (0, 0.012 + offset, 0.011 + offset))
+
+        rod(wiper(0.012, -0.015), wiper(0.012, 0.017), 0.029, carbon, 10)
+        tube([wiper(u, 0.014) for u in [0.012, 0.094, 0.27, 0.39]], 0.013, black, 7)
+        tube([wiper(u, 0) for u in series(-0.045, 0.705, 16)], 0.009, seal, 6)
 
     def details(self, cuts, handle, mirror):
         a, b, c = cuts
@@ -495,6 +581,18 @@ class TouringBody(Body):
                 lambda j, i: shadow(self.coat, 0.73) if j < 2 else self.coat,
                 (s, 0, 0),
             )
+            if not self.amg:
+                # Carry the front/rear door joint across the projecting rocker
+                # instead of terminating it in the middle of the painted door.
+                tube(
+                    [
+                        add(rocker(span(b - 0.023 * v, z0, z1), v), (s * 0.002, 0, 0))
+                        for v in series(0, 1, 16)
+                    ],
+                    0.0038,
+                    seal,
+                    5,
+                )
             # Straight black insert with a polished chamfer along the sill.
             z0 = self.front[0] + self.front[1] + 0.037
             z1 = self.rear[0] - self.rear[1] - 0.036
@@ -542,28 +640,35 @@ class TouringBody(Body):
             # Compact triangular mirror root, split painted cover, turn signal
             # strip and recessed reflective face.
             p = self.side(s, mirror, self.h(mirror) + 0.036, -0.072)
-            q = add(p, (s * 0.144, 0.066, -0.052))
-            rod(p, q, 0.021, carbon, 8)
-            oval(q, (0.119, 0.061, 0.071), black, 18, 8)
-            oval(
-                add(q, (0, 0.022, -0.011)),
-                (0.119, 0.053, 0.069),
-                self.coat if self.amg else carbon,
-                18,
-                8,
-            )
-            oval(add(q, (0, 0.004, 0.046)), (0.099, 0.048, 0.03), clear, 16)
-            tube(
-                [
-                    add(q, (s * 0.122 * cos(k), -0.003, 0.08 * sin(k)))
-                    for k in series(-2.01, 0.26, 10)
-                ],
-                0.005,
-                led,
-            )
+            if self.amg:
+                q = add(p, (s * 0.144, 0.066, -0.052))
+                rod(p, q, 0.021, carbon, 8)
+                oval(q, (0.119, 0.061, 0.071), black, 18, 8)
+                oval(
+                    add(q, (0, 0.022, -0.011)),
+                    (0.119, 0.053, 0.069),
+                    self.coat,
+                    18,
+                    8,
+                )
+                oval(add(q, (0, 0.004, 0.046)), (0.099, 0.048, 0.03), clear, 16)
+                tube(
+                    [
+                        add(q, (s * 0.122 * cos(k), -0.003, 0.08 * sin(k)))
+                        for k in series(-2.01, 0.26, 10)
+                    ],
+                    0.005,
+                    led,
+                )
+            else:
+                audi_mirror(self, s, p)
             # Fuel filler and subtle shut line in the rear fender.
             if s == 1:
-                z = self.rear[0] + 0.136 if self.amg else self.rear[0] - 0.028
+                z = (
+                    self.rear[0] + 0.136
+                    if self.amg
+                    else self.rear[0] + (0.061 if self.id == "rs3" else 0.03)
+                )
                 tube(
                     [
                         self.side(s, k, y, 0.005)
@@ -726,58 +831,61 @@ def rs3():
     c = TouringBody(
         "rs3",
         [
-            (0, 0.777, 0.733, 0.674),
-            (0.116, 0.831, 0.769, 0.698),
-            (0.316, 0.882, 0.828, 0.759),
-            (0.62, 0.91, 0.872, 0.805),
-            (0.96, 0.917, 0.898, 0.84),
+            (0, 0.777, 0.751, 0.719),
+            (0.116, 0.831, 0.804, 0.743),
+            (0.316, 0.882, 0.846, 0.778),
+            (0.62, 0.896, 0.877, 0.805),
+            (0.96, 0.906, 0.898, 0.84),
             (1.36, 0.891, 0.922, 0.866),
             (1.702, 0.875, 0.91, 0.878),
             (2.24, 0.878, 0.921, 0.897),
             (2.87, 0.887, 0.944, 0.924),
-            (3.53, 0.909, 0.963, 0.945),
-            (3.92, 0.887, 0.968, 0.939),
-            (4.20, 0.868, 0.966, 0.926),
-            (4.381, 0.811, 0.935, 0.894),
+            (3.53, 0.893, 0.985, 0.948),
+            (3.92, 0.881, 0.995, 0.957),
+            (4.20, 0.861, 0.996, 0.956),
+            (4.381, 0.815, 0.977, 0.942),
         ],
         (0.942, 0.332, 0.265, 0.247),
         (3.573, 0.331, 0.245, 0.247),
-        0.173,
+        0.166,
         body_paint("80d62c", 96, 60),
     )
     c.shell()
     c.greenhouse(
         [
-            (1.215, 0.898, 0.817),
-            (1.43, 1.052, 0.782),
-            (1.72, 1.232, 0.736),
-            (2.03, 1.367, 0.693),
-            (2.31, 1.428, 0.677),
-            (2.68, 1.449, 0.682),
-            (3.057, 1.443, 0.686),
-            (3.592, 1.412, 0.685),
-            (3.815, 1.378, 0.683),
-            (3.93, 1.328, 0.696),
-            (4.332, 0.968, 0.793),
+            (1.28, 0.9, 0.808),
+            (1.49, 1.04, 0.778),
+            (1.76, 1.201, 0.735),
+            (2.09, 1.356, 0.698),
+            (2.345, 1.414, 0.689),
+            (2.69, 1.43, 0.689),
+            (3.069, 1.425, 0.692),
+            (3.477, 1.402, 0.688),
+            (3.683, 1.378, 0.683),
+            (3.795, 1.345, 0.683),
+            (3.93, 1.238, 0.712),
+            (4.13, 1.064, 0.761),
+            (4.194, 1.004, 0.773),
         ],
-        2.084,
-        3.825,
+        2.14,
+        3.737,
         [
-            (1.464, 0.934, 0.94),
-            (1.576, 0.937, 1.065),
-            (1.853, 0.949, 1.222),
-            (2.132, 0.955, 1.31),
-            (2.482, 0.961, 1.341),
-            (2.936, 0.973, 1.328),
-            (3.313, 0.989, 1.298),
-            (3.511, 0.997, 1.256),
-            (3.695, 1.001, 1.08),
-            (3.747, 1.002, 1.007),
+            (1.482, 0.927, 0.932),
+            (1.559, 0.932, 1.005),
+            (1.882, 0.945, 1.217),
+            (2.185, 0.952, 1.298),
+            (2.506, 0.962, 1.32),
+            (2.98, 0.972, 1.306),
+            (3.298, 0.986, 1.27),
+            (3.411, 0.993, 1.233),
+            (3.574, 1.002, 1.077),
+            (3.609, 1.009, 1.022),
+            (3.614, 1.014, 1.018),
         ],
-        [(2.511, 2.597, 0.076), (3.33, 3.19, 0.052)],
+        [(2.548, 2.638, 0.079), (3.374, 3.216, 0.036)],
     )
-    c.details((1.472, 2.515, 3.469), 0.113, 1.734)
-    return touring(c)
+    c.details((1.49, 2.557, 3.365), 0.116, 1.811)
+    return audi_fascias(c)
 
 
 def rs6():
@@ -787,16 +895,16 @@ def rs6():
             (0, 0.804, 0.649, 0.635),
             (0.128, 0.886, 0.721, 0.683),
             (0.379, 0.942, 0.79, 0.762),
-            (0.804, 0.957, 0.869, 0.812),
-            (0.99, 0.961, 0.887, 0.834),
+            (0.804, 0.942, 0.869, 0.812),
+            (0.99, 0.948, 0.887, 0.834),
             (1.392, 0.937, 0.922, 0.876),
             (1.842, 0.914, 0.916, 0.887),
             (2.43, 0.912, 0.923, 0.906),
             (3.19, 0.929, 0.949, 0.937),
-            (3.898, 0.958, 0.972, 0.952),
-            (4.414, 0.94, 0.989, 0.946),
-            (4.779, 0.91, 0.98, 0.939),
-            (4.995, 0.852, 0.942, 0.884),
+            (3.898, 0.944, 0.987, 0.961),
+            (4.414, 0.935, 1.03, 0.983),
+            (4.779, 0.91, 1.005, 0.965),
+            (4.995, 0.856, 0.979, 0.935),
         ],
         (0.974, 0.372, 0.295, 0.286),
         (3.903, 0.372, 0.295, 0.286),
@@ -807,37 +915,39 @@ def rs6():
     c.shell()
     c.greenhouse(
         [
-            (1.336, 0.904, 0.84),
-            (1.665, 1.13, 0.77),
-            (2.044, 1.336, 0.718),
-            (2.379, 1.423, 0.69),
-            (2.773, 1.458, 0.695),
-            (3.195, 1.454, 0.696),
-            (3.733, 1.429, 0.693),
-            (4.064, 1.394, 0.688),
-            (4.248, 1.359, 0.682),
-            (4.398, 1.296, 0.687),
-            (4.946, 0.967, 0.796),
+            (1.404, 0.912, 0.827),
+            (1.717, 1.112, 0.77),
+            (2.038, 1.285, 0.724),
+            (2.379, 1.392, 0.698),
+            (2.773, 1.43, 0.696),
+            (3.228, 1.432, 0.695),
+            (3.704, 1.414, 0.694),
+            (4.037, 1.383, 0.688),
+            (4.19, 1.352, 0.685),
+            (4.35, 1.284, 0.7),
+            (4.593, 1.12, 0.744),
+            (4.794, 0.994, 0.794),
         ],
-        2.194,
-        4.274,
+        2.245,
+        4.173,
         [
-            (1.561, 0.933, 0.936),
-            (1.706, 0.939, 1.043),
-            (2.041, 0.957, 1.229),
-            (2.268, 0.969, 1.306),
-            (2.602, 0.98, 1.348),
-            (3.035, 0.989, 1.348),
-            (3.633, 1.001, 1.321),
-            (3.95, 1.008, 1.28),
-            (4.138, 1.01, 1.213),
-            (4.411, 1.015, 1.056),
-            (4.452, 1.016, 1.025),
+            (1.61, 0.934, 0.943),
+            (1.756, 0.94, 1.039),
+            (2.017, 0.951, 1.183),
+            (2.31, 0.963, 1.286),
+            (2.6, 0.978, 1.316),
+            (3.033, 0.99, 1.326),
+            (3.577, 1.005, 1.308),
+            (3.926, 1.033, 1.269),
+            (4.069, 1.042, 1.235),
+            (4.306, 1.055, 1.117),
+            (4.393, 1.062, 1.08),
+            (4.402, 1.067, 1.071),
         ],
-        [(2.873, 2.949, 0.088), (3.792, 3.61, 0.059)],
+        [(2.724, 2.815, 0.079), (3.664, 3.495, 0.044)],
     )
-    c.details((1.559, 2.873, 3.795), 0.121, 1.86)
-    return touring(c)
+    c.details((1.604, 2.726, 3.68), 0.113, 1.887)
+    return audi_fascias(c)
 
 
 def rs7():
@@ -847,15 +957,15 @@ def rs7():
             (0, 0.817, 0.662, 0.611),
             (0.135, 0.883, 0.701, 0.662),
             (0.417, 0.947, 0.792, 0.753),
-            (0.905, 0.961, 0.865, 0.837),
+            (0.905, 0.945, 0.865, 0.837),
             (1.341, 0.933, 0.89, 0.868),
             (1.74, 0.911, 0.906, 0.884),
             (2.26, 0.905, 0.92, 0.903),
             (3.14, 0.919, 0.936, 0.927),
-            (3.916, 0.96, 0.976, 0.957),
-            (4.333, 0.945, 0.979, 0.958),
-            (4.728, 0.913, 0.969, 0.937),
-            (5.009, 0.832, 0.936, 0.876),
+            (3.916, 0.946, 0.981, 0.959),
+            (4.333, 0.93, 0.992, 0.963),
+            (4.728, 0.898, 0.986, 0.948),
+            (5.009, 0.819, 0.969, 0.923),
         ],
         (0.986, 0.366, 0.291, 0.286),
         (3.915, 0.368, 0.296, 0.286),
@@ -866,37 +976,38 @@ def rs7():
     c.shell()
     c.greenhouse(
         [
-            (1.364, 0.89, 0.84),
-            (1.594, 1.072, 0.781),
-            (1.927, 1.243, 0.736),
-            (2.226, 1.358, 0.698),
-            (2.548, 1.414, 0.683),
-            (2.808, 1.427, 0.68),
-            (3.098, 1.418, 0.677),
-            (3.47, 1.377, 0.669),
-            (3.862, 1.304, 0.666),
-            (4.281, 1.181, 0.675),
-            (4.739, 0.998, 0.707),
-            (4.836, 0.946, 0.696),
+            (1.348, 0.889, 0.823),
+            (1.599, 1.05, 0.778),
+            (1.928, 1.224, 0.725),
+            (2.226, 1.341, 0.698),
+            (2.543, 1.399, 0.687),
+            (2.817, 1.413, 0.682),
+            (3.093, 1.404, 0.68),
+            (3.535, 1.365, 0.663),
+            (3.921, 1.293, 0.657),
+            (4.3, 1.181, 0.675),
+            (4.67, 1.045, 0.713),
+            (4.751, 0.993, 0.716),
         ],
-        2.224,
-        3.378,
+        2.244,
+        3.408,
         [
-            (1.538, 0.925, 0.931),
-            (1.723, 0.933, 1.054),
-            (2.102, 0.948, 1.235),
-            (2.407, 0.952, 1.305),
-            (2.777, 0.961, 1.328),
-            (3.203, 0.979, 1.303),
-            (3.56, 0.998, 1.256),
-            (3.881, 1.028, 1.186),
-            (4.111, 1.071, 1.116),
-            (4.157, 1.088, 1.091),
+            (1.538, 0.931, 0.938),
+            (1.701, 0.938, 1.04),
+            (2.102, 0.955, 1.242),
+            (2.407, 0.963, 1.298),
+            (2.777, 0.971, 1.312),
+            (3.175, 0.989, 1.297),
+            (3.562, 1.009, 1.249),
+            (3.905, 1.026, 1.185),
+            (4.101, 1.063, 1.125),
+            (4.134, 1.078, 1.098),
+            (4.14, 1.085, 1.095),
         ],
-        [(2.779, 2.868, 0.081), (3.682, 3.526, 0.038)],
+        [(2.723, 2.795, 0.071), (3.673, 3.452, 0.026)],
     )
-    c.details((1.54, 2.779, 3.686), 0.115, 1.827)
-    return touring(c)
+    c.details((1.554, 2.729, 3.684), 0.114, 1.905)
+    return audi_fascias(c)
 
 
 def s63():
@@ -954,102 +1065,47 @@ def s63():
         [(2.98, 2.937, 0.077), (3.978, 3.904, 0.026)],
     )
     c.details((1.813, 2.98, 4.311), 0.133, 2.102)
-    return touring(c)
+    return _s63_trim(c)
 
 
-def rings(c, d, y):
-    for x in [-0.101, -0.0337, 0.0337, 0.101]:
-        p = c.end(d, x, y, 0.071 if d < 0 else 0.024)
-        lathe(
-            p,
-            (0, 0, d),
-            [(-0.009, 0.046), (0.002, 0.047), (0.005, 0.046), (0.005, 0.038), (0.002, 0.037)],
-            [carbon, chrome, chrome, steel],
-            16,
-        )
-
-
-def touring(c):
-    amg = c.id == "s63"
-    hatch = c.id == "rs3"
-    estate = c.id == "rs6"
+def _s63_trim(c):
     w = c.w(0)
-    L = c.length
-    y = 0.721 if amg else 0.661 if hatch else 0.614
+    y = 0.721
     c.relief(-1, rounded(0, 0.333, w * 1.98, 0.319, 0.051), black, 0.026)
-    if amg:
-        mouth = [
-            (-0.504, 0.665),
-            (-0.443, 0.736),
-            (0, 0.763),
-            (0.443, 0.736),
-            (0.504, 0.665),
-            (0.424, 0.395),
-            (0.378, 0.36),
-            (-0.378, 0.36),
-            (-0.424, 0.395),
-        ]
-        c.relief(-1, mouth, intake, 0.039, chrome, 0.016)
-        for x in series(-0.427, 0.427, 17):
-            c.strip(
-                -1,
-                [
-                    (x * 0.92, 0.368 + 0.065 * (abs(x) / 0.43) ** 9),
-                    (x, 0.603),
-                    (x, 0.743 - 0.022 * (x / 0.43) ** 4),
-                ],
-                alloy,
-                0.01,
-                0.054,
-            )
-        c.crest(-1, 0, 0.556, 0.111)
-        c.relief(1, rounded(0, 0.841, 0.118, 0.121, 0.056), c.coat, 0.069)
-        c.crest(1, 0, 0.843, 0.052)
-        c.strip(-1, [(-0.476, 0.26), (0.476, 0.26)], alloy, 0.014, 0.042)
-        c.strip(1, [(-0.645, 0.762), (0, 0.767), (0.645, 0.762)], chrome, 0.011, 0.043)
-        c.plate(1, 0.603)
-    else:
-        r = 0.458 if hatch else 0.512
-        mouth = [
-            (-r - 0.015, 0.478),
-            (-r + 0.091, y + 0.004),
-            (r - 0.091, y + 0.004),
-            (r + 0.015, 0.478),
-            (r - 0.031, 0.246),
-            (r - 0.093, 0.202),
-            (-r + 0.093, 0.202),
-            (-r + 0.031, 0.246),
-        ]
-        c.relief(-1, mouth, intake, 0.044, carbon, 0.023)
-        # Interleaved raised octagonal grille ribs.
-        for j in range(7):
-            cy = 0.246 + j * 0.049
-            for i in range(-7, 8):
-                x = 0.061 * i + 0.03 * (j % 2)
-                if abs(x) > 0.424 - abs(cy - 0.407) * 0.27:
-                    continue
-                pts = [
-                    c.end(-1, x + 0.032 * cos(a), cy + 0.032 * sin(a), 0.052)
-                    for a in series(-pi / 2, pi / 2, 3)
-                ]
-                for p, q in zip(pts, pts[1:]):
-                    quad(
-                        p,
-                        q,
-                        add(q, (0.006, 0, 0.002)),
-                        add(p, (0.006, 0, 0.002)),
-                        carbon,
-                        (0, 0, -1),
-                    )
-        rings(c, -1, 0.536)
-        rings(c, 1, 0.839 if not hatch else 0.865)
-        box((-0.277, 0.497, -0.037), (0.067, 0.029, 0.009), red)
-        box((-0.216, 0.497, -0.037), (0.056, 0.026, 0.008), alloy)
-        c.plate(1, 0.627 if not hatch else 0.717)
+    mouth = [
+        (-0.504, 0.665),
+        (-0.443, 0.736),
+        (0, 0.763),
+        (0.443, 0.736),
+        (0.504, 0.665),
+        (0.424, 0.395),
+        (0.378, 0.36),
+        (-0.378, 0.36),
+        (-0.424, 0.395),
+    ]
+    c.relief(-1, mouth, intake, 0.039, chrome, 0.016)
+    for x in series(-0.427, 0.427, 17):
+        c.strip(
+            -1,
+            [
+                (x * 0.92, 0.368 + 0.065 * (abs(x) / 0.43) ** 9),
+                (x, 0.603),
+                (x, 0.743 - 0.022 * (x / 0.43) ** 4),
+            ],
+            alloy,
+            0.01,
+            0.054,
+        )
+    c.crest(-1, 0, 0.556, 0.111)
+    c.relief(1, rounded(0, 0.841, 0.118, 0.121, 0.056), c.coat, 0.069)
+    c.crest(1, 0, 0.843, 0.052)
+    c.strip(-1, [(-0.476, 0.26), (0.476, 0.26)], alloy, 0.014, 0.042)
+    c.strip(1, [(-0.645, 0.762), (0, 0.767), (0.645, 0.762)], chrome, 0.011, 0.043)
+    c.plate(1, 0.603)
     for s in sides:
         # Projector and segmented running lights sit inside shaped bezels.
         outer = w * 0.978
-        x = 0.476 if amg else 0.416 if hatch else 0.435
+        x = 0.476
         xy = [
             (x, y + 0.013),
             (x + 0.065, y - 0.109),
@@ -1059,21 +1115,6 @@ def touring(c):
             (x + 0.182, y + 0.049),
         ]
         c.relief(-1, [(s * a, b) for a, b in xy], tint, 0.033, carbon, 0.011)
-        if hatch:
-            c.relief(
-                -1,
-                [(s * 0.344, 0.619), (s * 0.469, 0.694), (s * 0.509, 0.561), (s * 0.371, 0.51)],
-                black,
-                0.027,
-            )
-            for k in range(3):
-                c.strip(
-                    -1,
-                    [(s * (0.28 + 0.058 * k), 0.699), (s * (0.319 + 0.058 * k), 0.699)],
-                    intake,
-                    0.015,
-                    0.025,
-                )
         c.strip(
             -1,
             [(s * (x + 0.04), y + 0.008), (s * (outer - 0.08), y + 0.036), (s * outer, y + 0.042)],
@@ -1081,63 +1122,38 @@ def touring(c):
             0.012,
             0.049,
         )
-        count = 3 if amg else 6 if estate else 5
-        for i, k in enumerate(series(x + 0.094, outer - 0.046, count - 1)):
-            if amg:
-                p = c.end(-1, s * k, y - 0.043, 0.055)
-                rod(add(p, (0, 0, 0.02)), p, 0.034, clear)
-                c.strip(
-                    -1,
-                    [(s * (k - 0.03), y - 0.062), (s * (k + 0.024), y - 0.062)],
-                    led,
-                    0.008,
-                    0.062,
-                )
-            else:
-                h = 0.015 if estate else 0.05 * (1 - i / count)
-                c.strip(-1, [(s * k, y - 0.06), (s * (k + 0.014), y - 0.04 + h)], led, 0.008, 0.057)
-        # Side intake outline and a body-coloured outer bumper fold.
-        shape = (
-            [
-                (0.509, 0.206),
-                (0.563, 0.433),
-                (0.66, 0.461),
-                (w - 0.038, 0.412),
-                (w - 0.008, 0.302),
-                (w - 0.058, 0.205),
-            ]
-            if amg
-            else (
-                [
-                    (0.493, 0.211),
-                    (0.565, 0.451),
-                    (0.729, 0.46),
-                    (w - 0.009, 0.42),
-                    (w - 0.024, 0.201),
-                ]
-                if hatch
-                else [
-                    (0.462, 0.21),
-                    (0.647, 0.464),
-                    (w - 0.021, 0.455),
-                    (w - 0.007, 0.392),
-                    (w - 0.035, 0.213),
-                ]
+        for k in series(x + 0.094, outer - 0.046, 2):
+            p = c.end(-1, s * k, y - 0.043, 0.055)
+            rod(add(p, (0, 0, 0.02)), p, 0.034, clear)
+            c.strip(
+                -1,
+                [(s * (k - 0.03), y - 0.062), (s * (k + 0.024), y - 0.062)],
+                led,
+                0.008,
+                0.062,
             )
-        )
+        # Side intake outline and a body-coloured outer bumper fold.
+        shape = [
+            (0.509, 0.206),
+            (0.563, 0.433),
+            (0.66, 0.461),
+            (w - 0.038, 0.412),
+            (w - 0.008, 0.302),
+            (w - 0.058, 0.205),
+        ]
         c.relief(-1, [(s * a, b) for a, b in shape], intake, 0.036, carbon, 0.015)
-        for k in range(3 if amg else 0):
+        for k in range(3):
             c.strip(
                 -1,
                 [(s * 0.556, 0.278 + 0.061 * k), (s * (w - 0.036), 0.29 + 0.065 * k)],
-                steel if amg else carbon,
+                steel,
                 0.011,
                 0.051,
             )
         c.strip(
             -1,
             [(s * 0.475, 0.189), (s * (w - 0.008), 0.168), (s * (w - 0.018), 0.374)],
-            chrome if amg else c.coat,
+            chrome,
             0.019,
             0.058,
         )
@@ -1153,16 +1169,14 @@ def touring(c):
             0.012,
         )
 
-        corners(c, s, y)
-    stern(c)
+        _s63_corners(c, s, y)
+    _s63_stern(c)
     return c.finish()
 
 
-def corners(c, s, y):
+def _s63_corners(c, s, y):
     # Return the lens and lower intake around the full radius of each bumper.
     # A tapered reflector continues the LED brow onto the front fender.
-    amg = c.amg
-    hatch = c.id == "rs3"
     w = c.w(0)
 
     def frame(shape, mat, dx=0.009):
@@ -1181,7 +1195,7 @@ def corners(c, s, y):
             tube([add(p[index], (s * 0.002, 0, 0)) for p in rows], 0.007, black)
         tube([add(p[0], (s * 0.009, -0.017, 0)) for p in rows[:-1]], 0.009, trim)
 
-    reach = 0.423 if amg else 0.378 if hatch else 0.335
+    reach = 0.423
     lamp(
         -1,
         w * 0.976,
@@ -1201,7 +1215,7 @@ def corners(c, s, y):
         clear,
     )
     # Large triangular duct behind the outer bumper blade.
-    limit = 0.259 if amg else 0.217 if hatch else 0.165
+    limit = 0.259
     shape = [
         (0.008, 0.431),
         (0.076, 0.444),
@@ -1212,246 +1226,69 @@ def corners(c, s, y):
         (0.001, 0.236),
     ]
     frame(shape, intake, 0.024)
-    tube([c.side(s, z, h, 0.028) for z, h in shape], 0.014, alloy if amg else carbon, 6, True)
-    if amg:
-        for i in [0, 1]:
-            tube(
-                [c.side(s, z, 0.271 + 0.068 * i, 0.031) for z in series(0, 0.177, 5)], 0.009, steel
-            )
+    tube([c.side(s, z, h, 0.028) for z, h in shape], 0.014, alloy, 6, True)
+    for i in [0, 1]:
+        tube([c.side(s, z, 0.271 + 0.068 * i, 0.031) for z in series(0, 0.177, 5)], 0.009, steel)
     c.deck(s, [(0.879, 0.33), (0.903, 0.611), (0.955, 1.08), (0.929, 1.33)], seal, 0.003)
-    # The rear lights have very different side silhouettes. The Sportback
-    # lens angles back toward the tailgate while the S-Class wraps forward.
-    aft = {
-        "rs3": [
-            (0.001, 0.822, 0.679),
-            (0.068, 0.84, 0.686),
-            (0.15, 0.834, 0.733),
-            (0.225, 0.812, 0.798),
-        ],
-        "rs6": [
-            (0.001, 0.812, 0.671),
-            (0.093, 0.833, 0.671),
-            (0.232, 0.845, 0.770),
-            (0.31, 0.851, 0.839),
-        ],
-        "rs7": [
-            (0.001, 0.829, 0.704),
-            (0.072, 0.813, 0.701),
-            (0.146, 0.775, 0.717),
-            (0.203, 0.738, 0.73),
-        ],
-        "s63": [(0.001, 0.804, 0.718), (0.116, 0.831, 0.769), (0.256, 0.862, 0.851)],
-    }[c.id]
+    aft = [(0.001, 0.804, 0.718), (0.116, 0.831, 0.769), (0.256, 0.862, 0.851)]
     lamp(1, c.w(c.length) * 0.976, aft, paint("590914", 84, 78), stop)
-    if not amg:
-        frame(
-            [
-                (c.length - 0.002, 0.439),
-                (c.length - 0.076, 0.415),
-                (c.length - 0.201, 0.234),
-                (c.length - 0.081, 0.205),
-                (c.length, 0.216),
-            ],
-            carbon,
-            0.021,
-        )
-        tube(
-            [c.side(s, c.length - z, 0.443 - 1.11 * z, 0.027) for z in [0.036, 0.073, 0.118]],
-            0.009,
-            red,
-        )
 
 
-def stern(c):
-    amg = c.amg
-    hatch = c.id == "rs3"
-    estate = c.id == "rs6"
-    fast = c.id == "rs7"
+def _s63_stern(c):
     length = c.length
     w = c.w(length) * 0.981
-    # Recessed plate plinth, top shut line and connecting light bars.
-    py = 0.603 if amg else 0.717 if hatch else 0.627
-    c.relief(1, rounded(0, py, 0.519, 0.145, 0.024), shadow(c.coat, 0.64), 0.043)
-    if fast:
-        c.relief(
-            1,
-            [
-                (-w, 0.841),
-                (0, 0.788),
-                (w, 0.841),
-                (w, 0.705),
-                (0.41, 0.718),
-                (0, 0.732),
-                (-0.41, 0.718),
-                (-w, 0.705),
-            ],
-            black,
-            0.027,
-        )
-        c.strip(
-            1,
-            [
-                (-w, 0.805),
-                (-0.618, 0.801),
-                (-0.38, 0.766),
-                (0, 0.765),
-                (0.38, 0.766),
-                (0.618, 0.801),
-                (w, 0.805),
-            ],
-            stop,
-            0.013,
-            0.057,
-        )
-    elif estate:
-        c.strip(
-            1,
-            [(-w, 0.803), (-0.51, 0.786), (0, 0.78), (0.51, 0.786), (w, 0.803)],
-            black,
-            0.023,
-            0.032,
-        )
-        c.strip(1, [(-w, 0.82), (0, 0.797), (w, 0.82)], steel, 0.006, 0.048)
-    elif hatch:
-        c.strip(1, [(-w, 0.82), (0, 0.789), (w, 0.82)], black, 0.011, 0.036)
-    if not c.box:
-        # Continuous trailing edge rising out of the hatch/deck. The RS7 has
-        # an integrated lip, the S-Class a shallower rollover and inset lid.
-        width = 0.914 if fast else 0.794
-        z0 = length - (0.162 if fast else 0.22)
+    c.relief(1, rounded(0, 0.603, 0.519, 0.145, 0.024), shadow(c.coat, 0.64), 0.043)
+    width = 0.794
+    z0 = length - (0.22)
 
-        def lip(u, t):
-            z = lerp(z0, length, t)
-            rise = (0.054 if fast else 0.024) * (1 - 0.68 * u * u) * t * t
-            return c.top(u * width, z, rise + 0.003)
+    def lip(u, t):
+        z = lerp(z0, length, t)
+        rise = (0.024) * (1 - 0.68 * u * u) * t * t
+        return c.top(u * width, z, rise + 0.003)
 
-        us = series(-1, 1, 29)
-        surface(lip, us, series(0, 1, 7), c.coat, Y)
-        grid([[lip(u, 1) for u in us], [c.top(u * width, length, -0.01) for u in us]], c.coat, Z)
-        tube([lip(u, 1) for u in us], 0.009, shadow(c.coat, 0.53))
+    us = series(-1, 1, 29)
+    surface(lip, us, series(0, 1, 7), c.coat, Y)
+    grid([[lip(u, 1) for u in us], [c.top(u * width, length, -0.01) for u in us]], c.coat, Z)
+    tube([lip(u, 1) for u in us], 0.009, shadow(c.coat, 0.53))
     for s in sides:
 
         def xy(points):
             return [(s * x, y) for x, y in points]
 
-        if amg:
-            outline = [
-                (0.241, 0.745),
-                (0.614, 0.819),
-                (w, 0.804),
-                (w, 0.71),
-                (0.634, 0.654),
-                (0.494, 0.668),
-            ]
-            c.relief(1, xy(outline), paint("890c20", 73, 48), 0.04, black, 0.008)
-            c.strip(1, xy([(0.257, 0.748), (0.60, 0.798), (w, 0.785)]), stop, 0.014, 0.058)
+        outline = [
+            (0.241, 0.745),
+            (0.614, 0.819),
+            (w, 0.804),
+            (w, 0.71),
+            (0.634, 0.654),
+            (0.494, 0.668),
+        ]
+        c.relief(1, xy(outline), paint("890c20", 73, 48), 0.04, black, 0.008)
+        c.strip(1, xy([(0.257, 0.748), (0.60, 0.798), (w, 0.785)]), stop, 0.014, 0.058)
+        c.strip(
+            1,
+            xy([(0.326, 0.742), (0.549, 0.678), (0.685, 0.693), (w, 0.769)]),
+            red,
+            0.009,
+            0.054,
+        )
+        for i in range(7):
+            x = 0.426 + 0.047 * i
             c.strip(
                 1,
-                xy([(0.326, 0.742), (0.549, 0.678), (0.685, 0.693), (w, 0.769)]),
-                red,
-                0.009,
+                xy([(x, 0.742 + 0.009 * i), (x + 0.023, 0.708 + 0.001 * i)]),
+                stop,
+                0.01,
                 0.054,
             )
-            for i in range(7):
-                x = 0.426 + 0.047 * i
-                c.strip(
-                    1,
-                    xy([(x, 0.742 + 0.009 * i), (x + 0.023, 0.708 + 0.001 * i)]),
-                    stop,
-                    0.01,
-                    0.054,
-                )
-            c.strip(
-                1,
-                xy([(0.383, 0.692), (0.31, 0.544), (0.273, 0.519), (0, 0.511)]),
-                seal,
-                0.006,
-                0.012,
-            )
-            c.strip(1, xy([(0.612, 0.485), (w, 0.469)]), red, 0.011, 0.028)
-        elif hatch:
-            # Facelift arrowhead pixels and blacked-out upper shoulder.
-            c.relief(
-                1,
-                xy(
-                    [
-                        (0.266, 0.804),
-                        (0.596, 0.829),
-                        (w, 0.849),
-                        (w, 0.681),
-                        (0.621, 0.699),
-                        (0.413, 0.738),
-                    ]
-                ),
-                paint("410a16", 48, 37),
-                0.042,
-                black,
-                0.009,
-            )
-            for i in range(7):
-                x = 0.338 + i * 0.065
-                y = 0.772 + i * 0.002
-                k = 0.016 + 0.002 * i
-                c.strip(1, xy([(x + k, y + k), (x, y), (x + k, y - k)]), stop, 0.012, 0.058)
-            c.strip(
-                1,
-                xy([(0.601, 0.736), (0.546, 0.562), (0.478, 0.524), (0, 0.509)]),
-                seal,
-                0.005,
-                0.014,
-            )
-            c.relief(
-                1,
-                xy([(0.65, 0.461), (0.743, 0.532), (w, 0.501), (w, 0.269), (0.773, 0.279)]),
-                black,
-                0.03,
-            )
-            c.strip(1, xy([(0.744, 0.49), (0.777, 0.295)]), stop, 0.013, 0.043)
-        else:
-            c.relief(
-                1,
-                xy(
-                    [
-                        (0.233, 0.773),
-                        (0.549, 0.811),
-                        (w, 0.836),
-                        (w, 0.697),
-                        (0.703, 0.66),
-                        (0.551, 0.679),
-                        (0.402, 0.724),
-                    ]
-                ),
-                paint("650d20", 57, 47),
-                0.043,
-                black,
-                0.012,
-            )
-            c.strip(1, xy([(0.251, 0.766), (0.53, 0.79), (w, 0.808)]), stop, 0.012, 0.062)
-            for k in range(10):
-                u = 0.377 + 0.043 * k
-                base = 0.742 - 0.045 * sin(pi * k / 12)
-                if estate:
-                    path = [(u, 0.773 + 0.002 * k), (u + 0.009, base)]
-                else:
-                    path = [(u + 0.028, 0.767 + 0.002 * k), (u, base)]
-                c.strip(1, xy(path), stop, 0.009, 0.061)
-            c.strip(
-                1,
-                xy([(0.256, 0.761), (0.538, 0.728), (0.656, 0.718), (w, 0.743)]),
-                red,
-                0.008,
-                0.063,
-            )
-            c.strip(
-                1,
-                xy([(0.557, 0.713), (0.487, 0.55), (0.41, 0.521), (0, 0.508)]),
-                seal,
-                0.005,
-                0.014,
-            )
-            c.strip(1, xy([(0.808, 0.42), (0.746, 0.42), (0.681, 0.323)]), red, 0.012, 0.025)
-    # Rear diffusers have a continuous rolled edge. Outer vertical reflectors
-    # on the Audi bumpers flank recessed oval housings with two inner bores.
+        c.strip(
+            1,
+            xy([(0.383, 0.692), (0.31, 0.544), (0.273, 0.519), (0, 0.511)]),
+            seal,
+            0.006,
+            0.012,
+        )
+        c.strip(1, xy([(0.612, 0.485), (w, 0.469)]), red, 0.011, 0.028)
     outline = [
         (-w, 0.198),
         (-w, 0.288),
@@ -1465,40 +1302,16 @@ def stern(c):
         (-0.474, 0.145),
     ]
     c.relief(1, outline, carbon, 0.032, black, 0.012)
-    c.strip(1, outline[1:7], alloy if amg else steel, 0.011, 0.054)
+    c.strip(1, outline[1:7], alloy, 0.011, 0.054)
     for x in series(-0.429, 0.429, 6):
         ys = [(0.188, 0.007), (0.151, 0.055), (0.172, 0.092), (0.253, 0.073), (0.324, 0.048)]
         blade = [c.end(1, x, y, lift) for y, lift in ys]
         slab(blade, (0.014, 0, 0), black)
-    if hatch:
-        c.strip(1, [(0, 0.287), (0, 0.414)], red, 0.012, 0.047)
     for s in sides:
-        if amg:
-            for x in [0.536, 0.694]:
-                c.relief(
-                    1, rounded(s * x, 0.288, 0.149, 0.106, 0.022), intake, 0.071, chrome, 0.012
-                )
-                c.relief(1, rounded(s * x, 0.287, 0.119, 0.078, 0.013), black, 0.074, steel, 0.006)
-        else:
-            cx = 0.606
-            cy = 0.302
-
-            def ellipse(a, b):
-                return [(s * cx + a * cos(t), cy + b * sin(t)) for t in series(0, tau, 28)[:-1]]
-
-            c.relief(1, ellipse(0.164, 0.093), intake, 0.056, black, 0.02)
-            c.relief(1, ellipse(0.154, 0.082), black, 0.062, alloy, 0.01)
-            for i in sides:
-                u = s * cx + i * 0.065
-                c.relief(
-                    1,
-                    [(u + 0.058 * cos(t), cy + 0.056 * sin(t)) for t in series(0, tau, 14)[:-1]],
-                    intake,
-                    0.069,
-                    steel,
-                    0.006,
-                )
+        for x in [0.536, 0.694]:
+            c.relief(1, rounded(s * x, 0.288, 0.149, 0.106, 0.022), intake, 0.071, chrome, 0.012)
+            c.relief(1, rounded(s * x, 0.287, 0.119, 0.078, 0.013), black, 0.074, steel, 0.006)
     bx = -0.445
-    by = 0.655 if hatch else 0.624
+    by = 0.624
     c.relief(1, rounded(bx, by, 0.073, 0.032, 0.003), red, 0.028)
     c.relief(1, rounded(bx + 0.068, by, 0.069, 0.024, 0.002), alloy, 0.029)

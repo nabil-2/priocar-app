@@ -11,13 +11,13 @@ internal object VehicleCamera {
     // Same bounds as the vertex shader. Verified against each packaged mesh.
     val sizes = mapOf(
         "bodo" to Dimensions(5.178, 0.604),
-        "g63" to Dimensions(5.111, 0.902),
-        "golf6r" to Dimensions(4.212, 0.665),
+        "g63" to Dimensions(5.111, 0.899),
+        "golf6r" to Dimensions(4.212, 0.679),
         "gt3rs" to Dimensions(4.658, 0.629),
         "lc70" to Dimensions(5.088, 0.914),
-        "rs3" to Dimensions(4.482, 0.667),
-        "rs6" to Dimensions(5.096, 0.676),
-        "rs7" to Dimensions(5.110, 0.670),
+        "rs3" to Dimensions(4.381, 0.656),
+        "rs6" to Dimensions(4.995, 0.664),
+        "rs7" to Dimensions(5.009, 0.654),
         "s63" to Dimensions(5.459, 0.697),
         "spider" to Dimensions(4.658, 0.554),
     )
@@ -49,6 +49,15 @@ internal object VehicleCamera {
     // Smooth angular velocity on arrival at the close-up, then one complete
     // orbit and a gentle slowdown if the driver is still waiting at red.
     fun orbit(seconds: Double): Double {
+        val angle = sweep(seconds)
+        // Ease past the side profiles. The phase correction and its first
+        // derivative vanish at either end of the first circuit.
+        if (angle >= 360) return angle
+        val radians = Math.toRadians(angle)
+        return angle + 4.8 * sin(2 * radians) * (1 - cos(radians))
+    }
+
+    private fun sweep(seconds: Double): Double {
         val speed = 360 / 8.05
         val launch = 1.4
         if (seconds < launch) {

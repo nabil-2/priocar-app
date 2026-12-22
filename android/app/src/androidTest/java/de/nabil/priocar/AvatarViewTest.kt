@@ -3,11 +3,13 @@ package de.nabil.priocar
 import android.app.Presentation
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.media.Image
 import android.media.ImageReader
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.TextureView
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -70,12 +72,25 @@ class AvatarViewTest {
             val bytes = mesh.bytes
             val stride = AvatarMesh.STRIDE
             var triangleMoves = false
+            val totalVertices = bytes.limit() / stride
+            assertEquals(id, 0, mesh.opaqueVertices % 3)
+            assertTrue(id, mesh.opaqueVertices < totalVertices)
+            var doors = 0
+            var part = 0
             var body = 0
             for (p in 0 until bytes.limit() step stride) {
-                val tag = bytes.get(p + 31).toInt() and 255
+                val raw = bytes.get(p + 31).toInt() and 255
+                val tag = if (raw < 64) raw and 0xf0 else raw
+                val panel = if (raw < 64) raw and 15 else 0
+                if (p % (stride * 3) == 0) part = panel
+                if (part != panel || part > (if (id == "lc70") 6 else 5)) fail("$id split panel triangle")
+                if (part != 0) doors = doors or (1 shl (minOf(5, part) - 1))
                 val moves = tag == AvatarMesh.HUB || tag == AvatarMesh.WHEEL
                 if (p % (stride * 3) == 0) triangleMoves = moves
                 if (triangleMoves != moves) fail("$id partially rotating triangle")
+                if ((p / stride >= mesh.opaqueVertices) != (tag == AvatarMesh.GLASS))
+                    fail("$id panes must form the final draw range")
+                if (tag == AvatarMesh.GLASS) continue
                 if (tag == AvatarMesh.PAINT) {
                     if (bytes.get(p + 29).toInt() != 0) fail("$id paintable light")
                     body++
@@ -99,6 +114,7 @@ class AvatarViewTest {
                 if (abs(y) < .01f) ground[corner] = true
                 counts[corner]++
             }
+            assertEquals(id, DoorPose.maskFor(id), doors)
             assertTrue(id, counts.all { it > 1000 })
             assertTrue("$id has no paintable panels", body > 0)
             assertTrue(id, hubs.all { it } && ground.all { it })
@@ -243,6 +259,39 @@ class AvatarViewTest {
                 finish(0)
                 previous = awaitFrame(reader, "factory paint") {
                     ready.get() && it.model && it.differsFrom(blue) && !it.differsFrom(original)
+                }
+                fun switches(bits: Int) = instrumentation.runOnMainSync {
+                    avatar.pose(ids.first(), 128f, 128f, 192f, 180f, 56f, false, vehicleDoors = bits)
+                }
+                switches(3)
+                val open = awaitFrame(reader, "both front doors") {
+                    ready.get() && it.model && it.differsFrom(original)
+                }
+                switches(0)
+                previous = awaitFrame(reader, "closing doors") {
+                    ready.get() && it.model && it.differsFrom(open) && !it.differsFrom(original)
+                }
+                // Android Auto can go straight from a small icon to a fixed
+                // close-up. The first swap may still have the icon's buffer.
+                // With no further poses, observe the full-resolution redraw.
+                val updates = AtomicInteger()
+                instrumentation.runOnMainSync {
+                    val listener = checkNotNull(avatar.surfaceTextureListener)
+                    avatar.surfaceTextureListener = object : TextureView.SurfaceTextureListener by listener {
+                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                            listener.onSurfaceTextureUpdated(surface)
+                            updates.incrementAndGet()
+                        }
+                    }
+                    avatar.pose(ids.first(), 128f, 128f, 348f, 180f, 56f, false)
+                }
+                awaitFrame(reader, "stationary resize") { ready.get() && updates.get() >= 2 }
+                instrumentation.runOnMainSync {
+                    avatar.surfaceTextureListener = avatar
+                    avatar.pose(ids.first(), 128f, 128f, 192f, 180f, 56f, false)
+                }
+                previous = awaitFrame(reader, "return to small model") {
+                    ready.get() && it.model && !it.differsFrom(original)
                 }
                 assertEquals(interruptions, hidden.get())
                 // A fast A → B → A can overwrite the pending B. The last A

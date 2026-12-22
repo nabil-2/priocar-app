@@ -9,6 +9,8 @@ import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/signals.dart';
 
 RouteProgress _path({
+  LaneGuidance? guidance,
+  String modifier = '',
   String instruction = 'Rechts abbiegen · Willy-Brandt-Straße',
   bool off = false,
   double remaining = 3420,
@@ -19,6 +21,8 @@ RouteProgress _path({
   instruction: instruction,
   turnMeters: 170,
   street: 'Kanalstraße',
+  guidance: guidance,
+  modifier: modifier,
 );
 
 class _Drive extends Drive {
@@ -123,6 +127,78 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'earlier lane choice keeps the turn, fits car screens and clears on GPS loss',
+    (tester) async {
+      const guide = LaneGuidance(80, [
+        TurnLane([LaneArrow.left], null),
+        TurnLane([LaneArrow.straight, LaneArrow.right], LaneArrow.straight),
+        TurnLane([LaneArrow.none], LaneArrow.none),
+        TurnLane([LaneArrow.uRight], null),
+      ]);
+      for (final size in [
+        const Size(393, 810),
+        const Size(800, 480),
+        const Size(480, 300),
+      ]) {
+        d.progress = _path(guidance: guide);
+        await render(tester, size, scale: 1.8);
+        expect(find.text('170 m'), findsOneWidget);
+        expect(find.textContaining('80 m'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            RegExp(
+              'Spurwahl in 80 m.*Spur 2 geradeaus oder rechts, empfohlen geradeaus',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        d.progress = _path(guidance: guide, off: true);
+        await render(tester, size);
+        expect(find.textContaining('80 m'), findsNothing);
+        d.progress = null;
+        await render(tester, size);
+        expect(find.textContaining('80 m'), findsNothing);
+      }
+    },
+  );
+
+  testWidgets(
+    'right-hand U-turn marker follows the current marked branch only',
+    (tester) async {
+      d.progress = _path(
+        instruction: 'Wenden',
+        modifier: 'uturn',
+        guidance: const LaneGuidance(170, [
+          TurnLane([LaneArrow.straight], null),
+          TurnLane([LaneArrow.right, LaneArrow.uRight], LaneArrow.uRight),
+        ]),
+      );
+      await render(tester, const Size(393, 810));
+      expect(find.byIcon(Icons.u_turn_right), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'turn and matching lanes share a single distance even with eight lanes',
+    (tester) async {
+      d.progress = _path(
+        guidance: LaneGuidance(170, [
+          for (final arrow in LaneArrow.values.take(8))
+            TurnLane([arrow], arrow == LaneArrow.right ? arrow : null),
+        ]),
+      );
+      await render(tester, const Size(480, 300));
+      expect(find.textContaining('170 m'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Spurwahl in 170 m.*Spur 8')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'separates the next street and turn distance from the destination',

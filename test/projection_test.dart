@@ -114,6 +114,21 @@ class _Routes extends RouteService {
                     'modifier': 'right',
                     'location': [10, 53.501],
                   },
+                  'intersections': [
+                    {
+                      'location': [10, 53.501],
+                      'lanes': [
+                        {
+                          'valid': false,
+                          'indications': ['straight'],
+                        },
+                        {
+                          'valid': true,
+                          'indications': ['straight', 'right'],
+                        },
+                      ],
+                    },
+                  ],
                 },
               ],
             },
@@ -997,6 +1012,15 @@ void main() {
       expect(frames.last['road']['steps'][1][3], 'turn');
       final nav = frames.last['nav'] as Map;
       expect(nav['cue'], 'Rechts abbiegen · Markt');
+      expect(nav['lanes'], [
+        [-1, 'straight'],
+        [1, 'straight', 'right'],
+      ]);
+      expect(nav['laneMeters'], nav['turn']);
+      expect(nav['laneSeconds'], closeTo(nav['turnSeconds'], .01));
+      expect(frames.last['road']['laneSteps'], [
+        [nav['turn'], nav['lanes']],
+      ]);
       expect(nav['street'], 'Alte Straße');
       expect(nav['type'], 'turn');
       expect(nav['modifier'], 'right');

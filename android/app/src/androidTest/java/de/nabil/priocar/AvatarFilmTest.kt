@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import java.io.File
 import java.nio.ByteBuffer
@@ -36,7 +37,8 @@ import java.util.concurrent.atomic.AtomicLong
  * day = Spider, night = GT3 RS, golf = Golf 6 R in daylight,
  * lamps = Golf 6 R with simulated headlights, brakes and a turn signal at night. Copy each
  * take before the next replaces cache/film/000.jpg ... 959.jpg.
- * Optional -e settleMs 450 increases real wait
+ * Optional -e pick 345,421 captures just those orbit frames with the full
+ * approach speed history. Optional -e settleMs 450 increases real wait
  * per frame without changing playback speed. Label this as a demo with map
  * attribution on the publishing page. Vehicle movement and the
  * phases are scripted. No live signal, GPS, Flutter controls or screen capture.
@@ -49,7 +51,9 @@ class AvatarFilmTest {
     private val failed = AtomicBoolean()
     private var illuminate = false
     private val mapFrame = AtomicLong()
+    private val mapTexture = AtomicLong()
     private val carFrame = AtomicLong()
+    private lateinit var map: MapLibreMap
     // Recorded on the eastbound carriageway approaching Kleiner Burstah.
     private val here = RoadPoint(53.547365, 9.988268)
     private val stopLine = RoadPoint(53.5473703, 9.9884062)
@@ -122,6 +126,22 @@ class AvatarFilmTest {
             }
         }
 
+        // The GL map thread may swap twice with the same old camera before
+        // applying an update. Check a strip of road outside the car and lamp
+        // in the actual composite, even when both textures have fired.
+        fun roadSignature(): Int {
+            var hash = 1
+            // The pavement can fill one strip at the broadside view.
+            // Include the other verge and vary the sample phase between rows.
+            for (y in 36 until height - 24 step 3) {
+                if (y in height / 4..height * 4 / 5) continue
+                for (x in 16 + y % 5 until width * 3 / 4 step 5) {
+                    hash = 31 * hash + bitmap.getPixel(x, y)
+                }
+            }
+            return hash
+        }
+
         fun write(dir: File, number: Int) {
             check(count > 0)
             val tmp = File(dir, ".frame")
@@ -137,6 +157,16 @@ class AvatarFilmTest {
         return (0 until group.childCount).map { group.getChildAt(it) }.filterIsInstance<T>().single()
     }
 
+    private fun observeTexture(view: TextureView, updates: AtomicLong) {
+        val listener = checkNotNull(view.surfaceTextureListener)
+        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener by listener {
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                listener.onSurfaceTextureUpdated(surface)
+                updates.incrementAndGet()
+            }
+        }
+    }
+
     private fun warmup(road: NativeRoad, frames: Frames) {
         val until = now() + 35000
         while (now() < until) {
@@ -150,65 +180,95 @@ class AvatarFilmTest {
             "Hamburg tiles or composed frames unavailable"
         }
         instrumentation.runOnMainSync {
-            val view = child<AvatarView>(road)
-            // Preserve all worker and surface callbacks. Also record when a
-            // new texture has actually reached Android's composition pass.
-            view.surfaceTextureListener = object : TextureView.SurfaceTextureListener by view {
-                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-                    view.onSurfaceTextureUpdated(surface)
-                    carFrame.set(now())
-                }
-            }
+            // MapLibre's finished-rendering event can precede the texture by
+            // a frame. Watch both actual consumers while preserving listeners.
+            observeTexture(child<MapView>(road).renderView as TextureView, mapTexture)
+            observeTexture(child<AvatarView>(road), carFrame)
         }
-        check(road.avatar.hasPixels) { "No vehicle texture after warm-up" }
+        check(::map.isInitialized && road.avatar.hasPixels) { "No map or vehicle texture after warm-up" }
     }
 
     private fun take(road: NativeRoad, frames: Frames, dir: File, id: String, wait: Long, from: Int, step: Int) {
         warmup(road, frames)
+        val pick = InstrumentationRegistry.getArguments().getString("pick")?.split(',')
+            ?.map { it.trim().toInt().also { n -> require(n in 315..812) } }?.toSet()
+        var lastRoad: Int? = null
         for (index in 0 until 960) {
             // When resuming a capture, initialise the orbit at its original
             // timestamp before seeking to the saved portion of the timeline.
-            if ((index < from || index % step != 0) && index != 24 && index != 240 && index != 816) continue
             val ms = (index * 1000L + 30L) / 60L
-            val previousMap = mapFrame.get()
-            val previousCar = carFrame.get()
-            val previousImage = frames.count
+            if (pick != null || (from in 315..812 && index < from)) {
+                if (pick != null && index > pick.maxOrNull()!!) break
+                // Wheel rotation integrates every speed sample. Reproduce
+                // those without waiting for the intermediate images, then
+                // settle each key camera pose before the selected frames.
+                if (index <= 120 && index != 24) {
+                    instrumentation.runOnMainSync {
+                        road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
+                        road.avatar.accept(scene(id, ms))
+                    }
+                    continue
+                }
+                if (pick?.contains(index) != true && index != 24 && index != 239 && index != 240 && index != 310) continue
+            } else if ((index < from || index % step != 0) && index != 24 && index != 240 && index != 816) continue
+            var previousMap = 0L
+            var previousCar = 0L
             instrumentation.runOnMainSync {
-                road.avatar.frameTimeMillis = ms
+                previousMap = mapTexture.get()
+                previousCar = carFrame.get()
+                road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
                 road.render(scene(id, ms))
+                map.triggerRepaint()
             }
             val minimum = now() + wait
             // Stationary bookends and the last sub-tenth-degree change may
             // have no new SurfaceTexture buffer because poses are quantised.
             val moving = ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
-            var bothReady = 0L
-            var repainted = false
+            var afterTextures = -1
+            var confirmed = false
             while (true) {
                 frames.poll()
-                val map = mapFrame.get()
-                val car = carFrame.get()
                 val time = now()
-                if (bothReady == 0L && car > previousCar && map > previousMap) bothReady = time
-                if (time >= minimum) {
-                    if (!moving) break
-                    if (bothReady != 0L && time >= bothReady + 43 && frames.count > previousImage) break
-                    // Allow for software GPUs that occasionally miss the first
-                    // composition when map zoom changes. Repaint the same pose,
-                    // never skip an animation step to catch up with the wall clock.
-                    if (time >= minimum + 1800 && frames.count == previousImage && !repainted) {
-                        repainted = true
-                        instrumentation.runOnMainSync { road.view.invalidate() }
+                check(time < minimum + 8000) { "Stalled display at frame $index" }
+                if (afterTextures >= 0) {
+                    if (time >= minimum && frames.count > afterTextures) {
+                        if (index !in 315..812 || frames.roadSignature() != lastRoad) break
+                        // Stay at this exact timestamp until the map catches
+                        // up. A timeout is a bad take, never duplicate it.
+                        instrumentation.runOnMainSync {
+                            previousMap = mapTexture.get()
+                            map.triggerRepaint()
+                        }
+                        afterTextures = -1
+                        continue
                     }
-                    if (time >= minimum + 8000 || (time >= minimum + 380 && frames.count > previousImage)) {
-                        check(frames.count > previousImage) { "Stalled display at frame " + index }
-                        Log.w("AvatarFilm", "Renderer did not report both updates at frame " + index)
-                        break
+                    if (frames.count == afterTextures) road.view.postInvalidateOnAnimation()
+                } else if (mapTexture.get() > previousMap) {
+                    if (!confirmed) {
+                        // The first queued map buffer can still describe the
+                        // preceding camera. Request this exact pose again and
+                        // wait for its own texture before accepting an image.
+                        instrumentation.runOnMainSync {
+                            previousMap = mapTexture.get()
+                            map.triggerRepaint()
+                        }
+                        confirmed = true
+                    } else if (!moving || carFrame.get() > previousCar || time >= minimum + 500) {
+                        if (moving && carFrame.get() <= previousCar) {
+                            Log.w("AvatarFilm", "Unchanged vehicle texture at frame $index")
+                        }
+                        // Discard any queued image from before the later
+                        // texture. Require a subsequent composition pass.
+                        frames.poll()
+                        afterTextures = frames.count
+                        road.view.postInvalidateOnAnimation()
                     }
                 }
-                SystemClock.sleep(17)
+                SystemClock.sleep(8)
             }
             check(!failed.get() && road.avatar.hasPixels) { "Renderer failed at frame " + index }
-            if (index >= from && index % step == 0) frames.write(dir, index)
+            lastRoad = if (index in 314..812) frames.roadSignature() else null
+            if (pick?.contains(index) ?: (index >= from && index % step == 0)) frames.write(dir, index)
             if (index % 20 == 0) Log.i("AvatarFilm", id + " frame " + index + "/960")
         }
     }
@@ -250,6 +310,7 @@ class AvatarFilmTest {
                     val road = NativeRoad(presentation.context, events, night)
                     renderer = road
                     road.avatar.frameTimeMillis = 0L
+                    child<MapView>(road).getMapAsync { map = it }
                     child<MapView>(road).addOnDidFinishRenderingFrameListener(
                         MapView.OnDidFinishRenderingFrameListener { _, _, _ -> mapFrame.set(now()) }
                     )

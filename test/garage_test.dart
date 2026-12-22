@@ -177,6 +177,25 @@ void main() {
     },
   );
 
+  testWidgets('only mounted doors animate and stale readings close the car', (
+    t,
+  ) async {
+    await start(t);
+    await fix(t, 0);
+    d.garage.select(Vehicle.golf6r);
+    final scene = RoadScene();
+    await vehicle(12, name: 'vehicleDoors');
+    expect(d.openDoors, 0);
+    expect(scene.frame(d, null, phone: true)!['vehicleDoors'], 0);
+    await vehicle(31, name: 'vehicleDoors');
+    expect(scene.frame(d, null, phone: true)!['vehicleDoors'], 19);
+    d.garage.select(Vehicle.rs7);
+    expect(scene.frame(d, null, phone: true)!['vehicleDoors'], 31);
+    await t.pump(const Duration(milliseconds: 601));
+    expect(scene.frame(d, null, phone: true)!['vehicleDoors'], 0);
+    d.dispose();
+  });
+
   testWidgets(
     'door info requires verified standstill and expires after signal loss',
     (t) async {

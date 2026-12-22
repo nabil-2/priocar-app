@@ -647,7 +647,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       demoOnMap: demoOnMap,
                       onSearch: search,
                       onSettings: settings,
-                      onMaps: () => openGoogleMaps(context, goal),
+                      onMaps: () =>
+                          openGoogleMaps(context, goal, d.routePreferences),
                       onGps: gps,
                       onRetry: () => start(goal),
                     ),

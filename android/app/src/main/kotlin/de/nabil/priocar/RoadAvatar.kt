@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import android.widget.FrameLayout
 import kotlin.math.*
@@ -27,6 +28,43 @@ internal data class MapAim(
     private fun wrapDegrees(value: Double) = ((value + 180) % 360 + 360) % 360 - 180
 }
 
+/** Use the display's presentation clock, independent of how late the UI
+ * thread starts work. The film fixture drives the same clock explicitly. */
+internal class AvatarTiming {
+    private var began = 0L
+    private var previous = Long.MIN_VALUE
+    private var rampStart = 0L
+    private var duration = 1L
+
+    fun begin(now: Long, seconds: Double, hold: Double = 0.0) {
+        began = now
+        previous = Long.MIN_VALUE
+        rampStart = now + (hold * 1e9).roundToLong()
+        duration = (seconds * 1e9).roundToLong()
+    }
+
+    fun due(now: Long, wheelsOnly: Boolean): Boolean {
+        // Allow both 59.94 and 60 Hz. At higher refresh rates use a uniform
+        // cadence (45 Hz on 90 Hz, 60 Hz on 120 Hz).
+        val interval = if (wheelsOnly) 32_000_000L else 16_000_000L
+        if (previous != Long.MIN_VALUE && now - previous < interval) return false
+        previous = now
+        return true
+    }
+
+    fun elapsed(now: Long) = (now - began).coerceAtLeast(0L) * 1e-9
+    fun progress(now: Long) = ((now - rampStart).toDouble() / duration).coerceIn(0.0, 1.0)
+
+    // A faster departure shortens the remaining camera move. Switching
+    // durations against the original start time would teleport the camera.
+    fun expedite(now: Long, seconds: Double) {
+        val faster = (seconds * 1e9).roundToLong()
+        if (faster >= duration) return
+        rampStart = now - (progress(now) * faster).roundToLong()
+        duration = faster
+    }
+}
+
 /** Camera-only controller shared by the independent phone maps. Navigation,
  * lane matching and route geometry never see these interpolated positions. */
 internal class RoadAvatar(
@@ -43,6 +81,7 @@ internal class RoadAvatar(
     private var id = "arrow"
     private var vehicleLights = 0
     private var vehiclePaint = 0
+    private var vehicleDoors = 0
     private var driver: RoadPin? = null
     private var road: RoadCamera? = null
     private var enabled = false
@@ -53,7 +92,6 @@ internal class RoadAvatar(
     private var projected = false
     private var parked = false
     private var orbitPermitted = false
-    private var pullAway = false
     private val viewport = Rect()
     private val wheels = WheelTravel()
     private var dismissed = false
@@ -66,17 +104,20 @@ internal class RoadAvatar(
     private var fromAmount = 0f
     // An instrumentation renderer can step the same animation one frame at
     // a time. Normal maps always follow uptime and the display vsync.
-    internal var frameTimeMillis: Long? = null
-    private var began = 0L
-    private var previous = -1L
+    internal var frameTimeNanos: Long? = null
+    internal var frameTimeMillis: Long?
+        get() = frameTimeNanos?.let { (it + 500_000L) / 1_000_000L }
+        set(value) { frameTimeNanos = value?.times(1_000_000L) }
+    private val timing = AvatarTiming()
+    private val display = Choreographer.getInstance()
     private var queued = false
     private var pixels = false
     private var showing = false
     private var lastPixel: PointF? = null
     private var firstPixel: PointF? = null
-    private val tick = Runnable {
+    private val tick = Choreographer.FrameCallback { frameNanos ->
         queued = false
-        advance()
+        advance(frameNanos)
     }
     val active get() = start != null
     val hasPixels get() = showing && pixels
@@ -99,6 +140,7 @@ internal class RoadAvatar(
     }
 
     private fun time() = frameTimeMillis ?: SystemClock.uptimeMillis()
+    private fun nanos() = frameTimeNanos ?: System.nanoTime()
 
     fun viewport(area: Rect) {
         viewport.set(area)
@@ -114,6 +156,8 @@ internal class RoadAvatar(
         id = frame.avatar.takeIf { it in AvatarMesh.models } ?: "arrow"
         vehicleLights = if (selected && frame.vehicleLights in 0..31) frame.vehicleLights else 0
         vehiclePaint = if (selected && frame.vehiclePaint in 0..0xFFFFFF) frame.vehiclePaint else 0
+        vehicleDoors = if (selected && frame.speedMps in 0.0..0.42 && frame.vehicleDoors in 0..31)
+            frame.vehicleDoors and DoorPose.maskFor(id) else 0
         if (!selected) hideModel()
         top = frame.focusTop * dp
         bottom = frame.focusBottom * dp
@@ -148,12 +192,17 @@ internal class RoadAvatar(
             firstPixel = lastPixel
         }
         start = actual
-        pullAway = next == Mode.FOLLOW && mode == Mode.CLOSE && !dismissed &&
+        val pullAway = next == Mode.FOLLOW && mode == Mode.CLOSE && !dismissed &&
             wheels.speed in .42..3.0 && !projected
         mode = next
         fromAmount = amount
-        began = time()
-        previous = -1L
+        val duration = when {
+            pullAway -> 1.22
+            closing -> if (wheels.speed > 3.0) .45 else .82
+            mode == Mode.APPROACH -> 1.35
+            else -> 1.68 - .5 * fromAmount
+        }
+        timing.begin(nanos(), duration, if (pullAway) .18 else 0.0)
         orbitPermitted = parked
         schedule()
     }
@@ -161,16 +210,16 @@ internal class RoadAvatar(
     fun ready() {
         reconcile()
         if (!active && !wheels.rolling(time())) return
-        if (frameTimeMillis == null) schedule() else advance()
+        if (frameTimeNanos == null) schedule() else advance(nanos())
     }
 
     private fun schedule() {
-        if (frameTimeMillis != null || disposed || queued || !enabled || !host.isAttachedToWindow) return
+        if (frameTimeNanos != null || disposed || queued || !enabled || !host.isAttachedToWindow) return
         queued = true
-        host.postOnAnimation(tick)
+        display.postFrameCallback(tick)
     }
 
-    private fun advance() {
+    private fun advance(frameNanos: Long) {
         if (disposed || !enabled || !host.isAttachedToWindow) return
         val now = time()
         val rolling = !projected && wheels.rolling(now)
@@ -178,32 +227,24 @@ internal class RoadAvatar(
         if (origin == null) {
             // On a normal map the icon is small. Only update the wheel pose,
             // without moving the map camera or forcing a new GPS calculation.
-            if (rolling && now - previous >= 32) {
-                previous = now
-                model?.roll(wheels.distance(now))
-            }
+            if (rolling && timing.due(frameNanos, wheelsOnly = true)) model?.roll(wheels.distance(now))
             if (rolling) schedule()
             return
         }
-        if (previous >= 0L && now - previous < 15) {
+        if (!timing.due(frameNanos, wheelsOnly = false)) {
             schedule()
             return
         }
-        val elapsed = (now - began) / 1000.0
-        previous = now
-        val animate = (frameTimeMillis != null || ValueAnimator.areAnimatorsEnabled()) &&
+        val elapsed = timing.elapsed(frameNanos)
+        val animate = (frameTimeNanos != null || ValueAnimator.areAnimatorsEnabled()) &&
             (!projected || orbitPermitted)
         // Show the first turns of the wheels as the vehicle starts to creep.
         // On rapid acceleration, invalid GPS or manual dismissal return promptly.
-        val movingOff = pullAway && wheels.speed in .42..3.0 && rolling
-        val duration = when {
-            movingOff -> 1.22
-            closing -> if (wheels.speed > 3.0) .45 else .82
-            mode == Mode.APPROACH -> 1.35
-            else -> 1.68 - .5 * fromAmount
+        if (closing) {
+            if (wheels.speed > 3.0) timing.expedite(frameNanos, .45)
+            else if (!rolling || wheels.speed < .42) timing.expedite(frameNanos, .82)
         }
-        val t = if (!animate) 1.0 else
-            ((elapsed - if (movingOff) .18 else 0.0) / duration).coerceIn(0.0, 1.0)
+        val t = if (animate) timing.progress(frameNanos) else 1.0
         val ease = t * t * (3 - 2 * t)
         val endAmount = when (mode) {
             Mode.FOLLOW -> 0f
@@ -223,17 +264,22 @@ internal class RoadAvatar(
                 val approaching = mode == Mode.APPROACH
                 val size = VehicleCamera.sizes.getValue(id)
                 val width = usable()
-                val zoom = VehicleCamera.zoom(car.point.lat, width / dp.toDouble(), size.length)
-                val rise = width * .705 * size.midHeight / size.length * sin(Math.toRadians(60.0))
                 val bearing = when {
                     approaching -> normal?.bearing ?: origin.bearing
                     !animate -> car.rotation + 38.0
                     else -> origin.bearing + VehicleCamera.orbit(elapsed)
                 }
+                // A gentle push toward the narrower end-on views. Move the
+                // physical map camera too, keeping the contact patches fixed.
+                val endOn = cos(Math.toRadians(bearing - car.rotation)).pow(2)
+                val push = if (approaching || !animate) 1.0 else 1 + .067 * endOn
+                val pitch = if (approaching) 55.0 else 60.0 - 4.0 * endOn
+                val zoom = VehicleCamera.zoom(car.point.lat, width * push / dp, size.length)
+                val rise = width * push * .705 * size.midHeight / size.length * sin(Math.toRadians(pitch))
                 // During final braking keep the view facing along the route.
                 // Full magnification and rotation require a confirmed stop.
                 MapAim(car.point, if (approaching) min(zoom - 1.04, 21.3) else zoom,
-                    (bearing + 360.0) % 360, if (approaching) 55.0 else 60.0,
+                    (bearing + 360.0) % 360, pitch,
                     insetTop() + if (approaching) safeHeight() * .19 else 2 * rise,
                     insetBottom().toDouble(), safeLeft().toDouble(), safeRight().toDouble())
             }
@@ -315,7 +361,7 @@ internal class RoadAvatar(
         val centre = dimensions.midHeight / dimensions.length
         val rise = projected * centre * sin(pitch) / (1 + 2 * centre * cos(pitch) * perspective)
         view.pose(id, pixel.x, pixel.y - (rise * amount).toFloat(), diameter, (car.rotation - bearing).toFloat(),
-            tilt.toFloat(), night, perspective, wheels.distance(time()), vehicleLights, vehiclePaint)
+            tilt.toFloat(), night, perspective, wheels.distance(time()), vehicleLights, vehiclePaint, vehicleDoors)
     }
 
     /** True when a single live focus signal replaces the small map icon. */
@@ -358,9 +404,8 @@ internal class RoadAvatar(
 
     private fun suspendFrames() {
         wheels.sample(time(), 0.0)
-        host.removeCallbacks(tick)
+        display.removeFrameCallback(tick)
         queued = false
-        previous = -1L
         signal?.visibility = View.INVISIBLE
         hideModel()
     }
@@ -387,7 +432,7 @@ internal class RoadAvatar(
         disposed = true
         host.closeFocus = null
         host.removeOnAttachStateChangeListener(this)
-        host.removeCallbacks(tick)
+        display.removeFrameCallback(tick)
         model?.onReady = null
         model?.dispose()
         model = null

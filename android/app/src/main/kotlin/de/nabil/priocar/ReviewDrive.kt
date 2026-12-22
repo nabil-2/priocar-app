@@ -10,7 +10,9 @@ import kotlin.math.sin
  * One instance per selected route, advanced by the host session every 500 ms.
  * The phone's route cursor, GPS provider and warning services are never touched.
  */
-internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
+internal class ReviewDrive(
+    steps: List<*>? = null, distance: Number? = null, laneSteps: List<*>? = null
+) {
     private data class Step(
         val at: Double, val cue: String, val street: String, val type: String, val modifier: String
     )
@@ -23,6 +25,12 @@ internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
         fun field(i: Int) = row.getOrNull(i) as? String ?: ""
         Step(at, field(1), field(2), field(3), field(4))
     }.sortedBy { it.at }
+    private val lanePoints = laneSteps.orEmpty().mapNotNull { item ->
+        val row = item as? List<*> ?: return@mapNotNull null
+        val at = (row.getOrNull(0) as? Number).positive() ?: return@mapNotNull null
+        val lanes = row.getOrNull(1) as? List<*> ?: return@mapNotNull null
+        at to lanes
+    }.sortedBy { it.first }
 
     private var path: List<RoadPoint>? = null
     private var offsets = DoubleArray(0)
@@ -34,6 +42,7 @@ internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
     private var travelled = 0.0
     private var segment = 0
     private var stepIndex = 0
+    private var laneIndex = 0
     private var street = ""
 
     private fun begin(road: RoadFrame, nav: Map<*, *>): List<RoadPoint>? {
@@ -131,6 +140,7 @@ internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
                 turn = first - travelled
             }
         }
+        while (laneIndex < lanePoints.size && lanePoints[laneIndex].first <= along + 0.5) laneIndex++
         return initial.toMutableMap().apply {
             put("offRoute", false)
             put("remaining", left)
@@ -141,6 +151,20 @@ internal class ReviewDrive(steps: List<*>? = null, distance: Number? = null) {
             put("modifier", modifier)
             remove("remainingSeconds")
             remove("turnSeconds")
+            // A review cursor moves independently. Never replay the lanes
+            // from the phone's initial GPS fix after leaving that junction.
+            remove("lanes")
+            remove("laneMeters")
+            remove("laneSeconds")
+            if (laneIndex < lanePoints.size && left >= 20) {
+                val (at, lanes) = lanePoints[laneIndex]
+                val distance = at - along
+                if (distance <= turn && distance <= 400) {
+                    put("lanes", lanes)
+                    put("laneMeters", distance)
+                    duration?.let { put("laneSeconds", it * distance / length) }
+                }
+            }
             duration?.let {
                 put("remainingSeconds", it * left / length)
                 put("turnSeconds", it * turn / length)

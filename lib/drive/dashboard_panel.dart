@@ -332,9 +332,29 @@ class _DestinationPanelState extends State<DestinationPanel> {
                   ? 'Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
                   : d.offlineMode
                   ? 'Offline-Route im gespeicherten Gebiet.'
-                  : 'Start und Ziel gehen an OSRM / FOSSGIS.',
+                  : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS.',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
+            if (!d.demo)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: busy || !d.parked
+                      ? null
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => RouteOptionsPage(d),
+                          ),
+                        ),
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(
+                    d.routePreferences.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             _start(context),
           ],

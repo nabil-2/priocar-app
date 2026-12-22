@@ -12,7 +12,8 @@ import kotlin.math.roundToLong
  * of the surface, and does not need a new turn card for every metre of GPS noise. */
 internal data class CarTurn(
     val destination: String, val cue: String, val kind: Int, val next: Int, val left: Int,
-    val seconds: Long?, val nextSeconds: Long?, val offRoute: Boolean
+    val seconds: Long?, val nextSeconds: Long?, val offRoute: Boolean,
+    val lanes: TurnLanes? = null
 ) {
     companion object {
         private val roundabout = Regex("""Im Kreisverkehr die ([1-9][0-9]*)[.] Ausfahrt nehmen""")
@@ -31,6 +32,14 @@ internal data class CarTurn(
             val mod = text("modifier")
             val right = mod.endsWith("right")
             val left = mod.endsWith("left")
+            val laneMeters = number("laneMeters")
+            val turn = number("turn")
+            val lanes = if (nav["offRoute"] != true && laneMeters != null &&
+                laneMeters > 0.5 && laneMeters <= 400 && turn != null && laneMeters <= turn
+            ) {
+                TurnLanes.read(nav["lanes"], distance("laneMeters"), laneMeters < turn - 0.5,
+                    number("laneSeconds")?.roundToLong())
+            } else null
             val kind = when {
                 type == "arrive" || cue.startsWith("Ziel") -> Maneuver.TYPE_DESTINATION
                 type.contains("roundabout") || type.contains("rotary") -> Maneuver.TYPE_UNKNOWN
@@ -46,14 +55,15 @@ internal data class CarTurn(
                     "slight right" -> Maneuver.TYPE_TURN_SLIGHT_RIGHT
                     "sharp left" -> Maneuver.TYPE_TURN_SHARP_LEFT
                     "sharp right" -> Maneuver.TYPE_TURN_SHARP_RIGHT
-                    "uturn" -> Maneuver.TYPE_U_TURN_LEFT
+                    "uturn" -> if (lanes?.rightUTurn == true) Maneuver.TYPE_U_TURN_RIGHT
+                        else Maneuver.TYPE_U_TURN_LEFT
                     "straight" -> Maneuver.TYPE_STRAIGHT
                     else -> Maneuver.TYPE_UNKNOWN
                 }
             }
             return CarTurn(text("name").ifEmpty { "Ziel" }, cue, kind, distance("turn"),
                 distance("remaining"), number("remainingSeconds")?.roundToLong(),
-                number("turnSeconds")?.roundToLong(), nav["offRoute"] == true)
+                number("turnSeconds")?.roundToLong(), nav["offRoute"] == true, lanes)
         }
 
         private fun distance(m: Int): Distance = when {
@@ -85,6 +95,7 @@ internal data class CarTurn(
         return Step.Builder(text).apply {
             if (road.isNotEmpty()) setRoad(road)
             if (kind != Maneuver.TYPE_UNKNOWN) setManeuver(Maneuver.Builder(kind).build())
+            if (lanes != null && !lanes.intermediate) lanes.attach(this)
         }.build()
     }
 
@@ -92,7 +103,14 @@ internal data class CarTurn(
         if (offRoute) {
             template.setNavigationInfo(MessageInfo.Builder("Route verlassen").build())
         } else {
-            template.setNavigationInfo(RoutingInfo.Builder().setCurrentStep(step(), distance(next)).build())
+            // A lane choice can precede the spoken turn by several junctions.
+            // Retain the actual turn, but never attach earlier arrows to it.
+            template.setNavigationInfo(RoutingInfo.Builder().apply {
+                if (lanes?.intermediate == true) {
+                    setCurrentStep(lanes.step(), distance(lanes.meters))
+                    setNextStep(step())
+                } else setCurrentStep(step(), distance(next))
+            }.build())
             seconds?.let { template.setDestinationTravelEstimate(estimate(left, it)) }
         }
     }
@@ -100,6 +118,10 @@ internal data class CarTurn(
     fun trip(): Trip = Trip.Builder().apply {
         if (offRoute) setLoading(true) else {
             seconds?.let { addDestination(Destination.Builder().setName(destination).build(), estimate(left, it)) }
+            if (lanes?.intermediate == true && lanes.seconds != null) {
+                val duration = nextSeconds?.let { minOf(it, lanes.seconds) } ?: lanes.seconds
+                addStep(lanes.step(), estimate(lanes.meters, duration))
+            }
             nextSeconds?.let { addStep(step(), estimate(next, it)) }
         }
     }.build()

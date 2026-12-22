@@ -33,7 +33,7 @@ data class RoadFrame @JvmOverloads constructor(
     val focusTop: Float = 0f, val focusBottom: Float = 0f,
     val speedMps: Double = 0.0, val approachingStop: Boolean = false,
     val parkedOrbit: Boolean = false, val vehicleLights: Int = 0,
-    val vehiclePaint: Int = 0
+    val vehiclePaint: Int = 0, val vehicleDoors: Int = 0
 )
 
 interface RoadEvents {
@@ -188,6 +188,7 @@ internal class RoadFrames {
     private var approachingStop = false
     private var vehicleLights = 0
     private var vehiclePaint = 0
+    private var vehicleDoors = 0
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
     private var remaining = emptyList<RoadPoint>()
@@ -217,7 +218,10 @@ internal class RoadFrames {
         }
         if (camera != null) lastCamera = camera
         (data["avatar"] as? String)?.let {
-            if (avatar != it) vehiclePaint = 0
+            if (avatar != it) {
+                vehiclePaint = 0
+                vehicleDoors = 0
+            }
             avatar = it
         }
         // A missing delta retains this model's colour. An explicit zero or
@@ -237,6 +241,10 @@ internal class RoadFrames {
             speedMps = (data["speedMps"] as? Number)?.toDouble()
                 ?.takeIf { it.isFinite() && it in 0.0..100.0 } ?: 0.0
         }
+        if ("vehicleDoors" in data) {
+            val mask = data["vehicleDoors"] as? Int
+            vehicleDoors = if (mask != null && mask in 0..31) mask and DoorPose.maskFor(avatar) else 0
+        }
         if ("vehicleLights" in data) {
             vehicleLights = (data["vehicleLights"] as? Number)?.toInt()?.takeIf { it in 0..31 } ?: 0
         }
@@ -245,7 +253,7 @@ internal class RoadFrames {
         // be requested by the Android Auto host, never through this channel.
         return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
             avatar, focus, focusTop, focusBottom, speedMps, approachingStop,
-            vehicleLights = vehicleLights, vehiclePaint = vehiclePaint)
+            vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors)
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

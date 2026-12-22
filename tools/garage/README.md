@@ -1,6 +1,6 @@
 # 3D-Fahrzeuge
 
-Die zehn [Fahrzeugmodelle](../../docs/vehicles.md) sind eigene Annäherungen. Die Python-Dateien beschreiben Karosserien, Aufbauten, Räder, Leuchten und Anbauteile. Die App enthält fertige Netze und Vorschaubilder. Für einen normalen App-Build sind weder Python noch Node.js erforderlich.
+Die zehn [Fahrzeugmodelle](../../docs/vehicles.md) sind eigene Annäherungen. Die Python-Dateien beschreiben Karosserien, Innenräume, Türen, Räder, Leuchten und Anbauteile. Die App enthält fertige Netze und Vorschaubilder. Für einen normalen App-Build sind weder Python noch Node.js erforderlich.
 
 ## Modelle und Vorschaubilder erneuern
 
@@ -20,11 +20,46 @@ Der [Farbkatalog](../../lib/drive/paint_catalog.dart) liefert die sechs Lackieru
 
 Karosserieteile mit `body_paint` behalten beim Schattieren ihre Kennung. Der Vertex-Shader ändert nur deren RGB-Werte. Die Materialeigenschaften bleiben erhalten. Ein Farbwert von null stellt die ursprüngliche Lackierung wieder her. Beim Wechsel der Farbe bleibt das Modell im Grafikspeicher.
 
-## Geometrie und Licht
+## Geometrie und Dateiformat
 
-* Ein Meter entspricht einer Einheit. Die Y-Achse zeigt nach oben, das Auto fährt in Richtung −Z. Der Ursprung liegt mittig zwischen den Stoßfängern auf der Fahrbahn.
-* Eine `.pcar`-Datei enthält eine gzip-komprimierte Folge von Dreiecken. Jeder Eckpunkt enthält auf 32 Bytes Position und Normale als je drei Little-Endian-Floats sowie je vier Bytes für Farbe und Material. [AvatarMesh](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarMesh.kt) prüft Größe und Geometrie beim Laden. Das letzte Materialbyte unterscheidet unveränderte Teile (0), lackierte Karosserie (32), Achsmitten (128) und drehende Teile (255). Die Achsmitten liefern den Radius je Achse. Beide Renderer drehen die markierten Teile um den Winkel Fahrstrecke geteilt durch Radius.
-* [Android](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarRenderer.kt) und [WebGL](studio.js) verwenden die gleichen [Shader](../../android/app/src/main/assets/garage/). Die Reflexe entstehen rechnerisch. Es werden keine Fotos oder Umgebungsaufnahmen geladen.
+Eine Einheit entspricht einem Meter. Die Y-Achse zeigt nach oben, das Auto fährt in Richtung −Z. Die Baupläne messen Z ab der Fahrzeugfront. [models.py](models.py) verschiebt die Geometrie einschließlich aller Scharniere vor dem Speichern um die halbe Modelllänge. Der Ursprung liegt dann mittig auf der Fahrbahn.
+
+[mesh.py](mesh.py) speichert eine `.pcar`-Datei als gzip-komprimierte Folge von 32-Byte-Datensätzen. Position und Normale belegen je drei 32-Bit-Fließkommazahlen in Little-Endian-Reihenfolge. Darauf folgen acht einzelne Bytes für Rot, Grün, Blau, Metallanteil, Rauheit, Leuchtstärke, Umgebungsabschattung und Kennung.
+
+Die **ersten drei Datensätze** tragen die Kennung 64. Ihre Positionen geben die Scharnierachsen der vorderen Türen, der hinteren Türen und der Heckklappe an. [AvatarMesh](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarMesh.kt) trennt diese 96 Bytes vor der Größenberechnung und dem Hochladen ab. Erst danach bilden je drei Eckpunkte ein Dreieck. Die Größenangabe von `models.py` zählt den Vorspann als ein zusätzliches Dreieck mit.
+
+| Kennung im letzten Byte | Bedeutung |
+|---|---|
+| 0–6 | Grundmaterial, zum Beispiel Türverkleidung |
+| 16–22 | Durchsichtige Scheiben |
+| 32–38 | Umlackierbare Karosserie |
+| 128 | Nabenmitte mit Achshöhe und Z-Position |
+| 255 | Mit dem Rad drehendes Teil |
+
+In den ersten drei Gruppen bestimmt der Abstand zum Gruppenanfang das bewegliche Teil. 0 bleibt fest, 1 und 2 stehen für vorn links und rechts, 3 und 4 für hinten links und rechts. 5 bezeichnet die Heckklappe, 6 den zweiten Heckflügel des Land Cruiser. So bezeichnet 17 das Glas der linken Vordertür und 33 deren Außenlack. Alle drei Ecken eines Dreiecks gehören zum selben Teil. Die Achshöhe entspricht dem Rollradius. Die Drehung der Räder in Radiant ergibt sich aus Fahrstrecke geteilt durch Radius.
+
+## Innenraum, Türen und Schatten
+
+[cabin.py](cabin.py) liefert unter anderem Sitze, Armaturen und Lenkrad. [doors.py](doors.py) teilt die Außenhaut an den Türfugen, interpoliert die Normalen an den Schnittkanten und ergänzt Türverkleidungen und Laderaum. Seitentüren drehen um Y, eine nach oben öffnende Heckklappe um X. Ein negativer X-Wert am Heckscharnier kennzeichnet die seitlich angeschlagenen Hecktüren von G 63 und Land Cruiser. Beim Land Cruiser steuert ein Schalter beide Flügel.
+
+[DoorPose](../../android/app/src/main/kotlin/de/nabil/priocar/DoorPose.kt) berücksichtigt nur vorhandene Türen. Die fünf Schaltwerte werden für die Darstellung auf Öffnungsgrade zwischen 0 und 1 abgebildet. Der Übergang dauert bei eingeschalteten Animationen 485 ms für eine Seitentür und 760 ms für das Heck. [Android](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarRenderer.kt) und [WebGL](studio.js) verwenden dieselben [Shader](../../android/app/src/main/assets/garage/). Beide zeichnen zuerst die undurchsichtigen Flächen. Sämtliche Scheibendreiecke stehen am Ende der Datei. Die Renderer zeichnen erst die Rückseiten und dann die Vorderseiten der Scheiben mit vormultiplizierten Farbwerten und Tiefentest.
+
+Der Schatten entsteht aus zwei Projektionen des Netzes. Die senkrechte Projektion erfasst den Abstand zur Fahrbahn einschließlich der Reifenkontakte, die schräge den Schlagschatten. Die Renderer filtern die vier Kanäle unterschiedlich stark und halten das Ergebnis in einer Textur mit 256 × 512 Pixeln. Nachts wird der Schlagschatten schwächer. Kameradrehung, Lackwechsel und rollende Räder verwenden die gespeicherte Textur weiter. Für die Neuberechnung beim Öffnen und Schließen unterscheiden die Renderer pro Tür vier Stellungen einschließlich der beiden Endlagen.
+
+## Türen und Glas prüfen
+
+Das folgende Beispiel erzeugt pro Fahrzeug drei PNG-Dateien. Die erste Ansicht zeigt die geschlossene Karosserie, die zweite die geöffneten Türen und das Heck, die dritte die Rückansicht bei Nacht mit Abblendlicht und Warnblinker.
+
+```sh
+OUT="$(mktemp -d)"
+POSES='[[-90,79,0,0],[38,54,0,0.1,0,0,1.46,null,0,[1,1,1,1,1]],[-35,64,1,0.1,0,27,2.45,null,0,[0,0,0,0,1]]]' \
+  OUT="$OUT" node tools/garage/render.cjs golf6r rs7 lc70 g63
+printf '%s\n' "$OUT"
+```
+
+Jeder Eintrag in `POSES` entspricht den Argumenten von `draw` in [studio.js](studio.js). Der letzte Parameter enthält die Öffnungsgrade in der Reihenfolge vorn links, vorn rechts, hinten links, hinten rechts, Heck. Bei direkter WebGL-Nutzung erhält `load(bytes, id)` die entpackte Datei als `Uint8Array` und die Modell-ID für die Lampenanordnung.
+
+[AvatarViewTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarViewTest.kt) prüft unter anderem die Scheibenreihenfolge, die beweglichen Teile aller zehn Netze und das Öffnen und Schließen im Android-Renderer. [RoadAvatarTest](../../android/app/src/androidTest/java/de/nabil/priocar/RoadAvatarTest.kt) prüft Modellwechsel und Übergänge. [garage_test.dart](../../test/garage_test.dart) prüft, wann die Karte Türmeldungen übernimmt und wieder verwirft.
 
 ## Leuchten prüfen
 

@@ -6,6 +6,9 @@ varying vec4 vColor;
 varying vec4 vFinish;
 uniform float shadow;
 uniform float perspective;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+uniform highp vec4 orbit;
+#endif
 uniform float night;
 // Left indicator, right indicator, brake, dipped headlights. Unset uniforms
 // are zero, so the web preview and cars with no live sample keep their paint.
@@ -71,59 +74,173 @@ vec4 glint() {
     return vec4(mix(tint,vec3(1.),core*(.32+.68*front))*a,a);
 }
 
+// Material bytes are constant across each triangle.
+bool matches(float metal, float rough) {
+    return abs(vColor.a*255.-metal)<.5 && abs(vFinish.x*255.-rough)<.5;
+}
+
+// The shadow map is baked per model, in metres, with its own guard band.
+// The first pass finds the lowest part of the car above each point on the
+// ground. A second projection records the silhouette cast by a high sun.
+uniform sampler2D footprint;
+
+vec4 penumbra(vec2 uv, vec2 d, float bias) {
+    return .28 * texture2D(footprint,uv,bias)
+        + .18 * (texture2D(footprint,uv+d,bias) + texture2D(footprint,uv-d,bias)
+        + texture2D(footprint,uv+vec2(d.x,-d.y),bias)
+        + texture2D(footprint,uv+vec2(-d.x,d.y),bias));
+}
+
+vec4 bake() {
+    vec2 uv = vColor.xy;
+    vec2 unit = vPosition.xy;
+    float tread = penumbra(uv,.012*unit,.6).r;
+    float low = penumbra(uv,.042*unit,2.1).g;
+    float ambient = penumbra(uv,.140*unit,3.85).b;
+    float direct = penumbra(uv,.069*unit,2.9).a;
+    vec2 edge = abs(uv-.5);
+    float guard = 1.-smoothstep(.46,.498,max(edge.x,edge.y));
+    return vec4(tread,low,ambient,direct)*guard;
+}
+
+float groundShadow() {
+    vec4 s = texture2D(footprint,vNormal.xy);
+    float ambient = min(.91, .39*s.b + .62*s.g);
+    float light = (1.-.99*s.r) * (1.-ambient) * (1.-s.a*mix(.37,.07,night));
+    // Preserve contact at close range but fade the outer penumbra before
+    // the edges of the vehicle's transparent surface.
+    vec2 screen = vColor.xy / max(.02,1.-vPosition.z*perspective);
+    return (1.-light)*(1.-smoothstep(.88,.998,max(abs(screen.x),abs(screen.y))));
+}
+
 void main() {
+    if (shadow > 4.5) {
+        gl_FragColor = bake();
+        return;
+    }
+    if (shadow > 2.5) {
+        float h = max(0.,vPosition.y);
+        gl_FragColor = vec4(1.-smoothstep(.002,.040,h),exp(-4.75*h),1.,1.);
+        return;
+    }
     if (shadow > 1.5) {
-        gl_FragColor = glint();
+        gl_FragColor = glint() * (1. - smoothstep(.05,.4,vNormal.x));
         return;
     }
     if (shadow > .5) {
-        // Rounded underbody, a softer penumbra, and the short contact
-        // shadows of the tyres. Fade before the edge of the floor quad.
-        vec2 d = abs(vWorld.xz);
-        float contact = length(max((d - vec2(.53,.60)) * vec2(.97,.8), vec2(0.)));
-        vec2 offset = abs(vWorld.xz - vec2(.075,.028));
-        float falloff = length(max((offset - vec2(.38,.54))*vec2(.80,1.), vec2(0.)));
-        float tread = length((d - vec2(.76,.555)) * vec2(.61,1.));
-        float a = .43*(1.-smoothstep(.07,.68,falloff)) + .38*(1.-smoothstep(.08,.38,contact));
-        a += (.98-a)*(1.-smoothstep(.034,.17,tread));
+        float a = groundShadow();
         gl_FragColor = night > .5 ? roadLight(vWorld.xz,a) : vec4(vec3(.026,.034,.057)*a, a);
         return;
     }
+    // Keep the horizon horizontal while the camera sweeps from the road
+    // to the overhead navigation view. R is the reflected camera ray.
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vec3(0.,0.,1.)-vPosition*perspective);
     vec3 R = reflect(-V,N);
-    vec3 key = normalize(vec3(-.72,.92,.68));
-    vec3 rim = normalize(vec3(.95,.58,-.58));
     float spec = vColor.a;
     float gloss = 1.-vFinish.x;
     float ao = vFinish.z;
     vec3 base = vColor.rgb * vColor.rgb;
-    float f = pow(1.-clamp(dot(N,V),0.,1.),4.);
-    float altitude = clamp(R.y*.65 + .52,0.,1.);
-    vec3 sky = mix(vec3(.88,.96,1.),vec3(.15,.35,.72),altitude)*mix(1.,.51,night);
-    vec3 ground = mix(vec3(.16,.18,.23),vec3(.018,.026,.046),night);
-    vec3 env = mix(ground,sky,smoothstep(-.28,.05,R.y));
-    // Broad softboxes broken by a dark horizon and thin strips along the flanks.
-    float soft = .025 + .21*vFinish.x;
-    float strip = 1.-smoothstep(.037,.037+soft,abs(R.y-.28-.16*R.x));
-    float roof = 1.-smoothstep(.11,.11+soft,abs(R.x+.42*R.z-.19));
-    float panel = 1.-smoothstep(.06,.06+soft,abs(R.z+.36+.13*R.x));
-    env += vec3(.79,.90,1.)*(strip*.86 + roof*.93*smoothstep(.35,.8,R.y))*gloss;
-    env += vec3(1.,.84,.69)*panel*.77*smoothstep(.10,.72,abs(R.x))*gloss;
-    // Long light panels pick out curved bodywork and the edges of the glass.
-    float belt = 1.-smoothstep(.022,.022+soft,abs(R.y+.31-.19*R.x+.1*R.z));
-    float bounce = 1.-smoothstep(.08,.08+soft,abs(R.x-.37*R.z+.64));
-    env += gloss*gloss*(vec3(.58,.68,1.)*belt*2.+vec3(.75,.86,1.)*bounce*1.65);
-    vec3 fill = normalize(vec3(-.84,.22,-.41));
-    float light = mix(.26,.17,night)+.12*N.y+.72*max(dot(N,key),0.)+.23*max(dot(N,rim),0.);
-    light += .12*max(dot(N,fill),0.);
-    vec3 color = base*(light + .065)*(1.-spec*.40);
-    vec3 fresnel = mix(vec3(.032),base*.58+vec3(.051),spec);
-    color += env * (fresnel + f*.29) * (.28+gloss*.72);
+    // Finish byte 16 marks a pane with a real cabin behind it. The
+    // far-side windows are seen from inside, so use two-sided Fresnel.
+    bool pane = abs(vFinish.w*255.-16.) < .5;
+    float incidence = dot(N,V);
+    float f = pow(1.-clamp(pane ? abs(incidence) : incidence,0.,1.),4.);
+    float opacity = 1.;
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+        vec2 up = orbit.wz;
+    #else
+        vec2 up = vec2(.866,.5);
+    #endif
+    float rise = dot(N.yz,up);
+    float skyY = dot(R.yz,up);
+    float height = vWorld.y;
+    float day = 1.-night;
+    vec3 key = normalize(vec3(-.72,.92,.68));
+    vec3 rim = normalize(vec3(.95,.58,-.58));
+    float light = .12+.17*max(0.,rise)+.65*max(dot(N,key),0.)+.21*max(dot(N,rim),0.);
+    light *= mix(.64,1.,day);
+    float soft = .014+.20*vFinish.x;
+    float roof = 1.-smoothstep(.06,.17+soft,abs(R.x+.28*R.z+.27*vPosition.x-.37));
+    float horizon = smoothstep(-.02-soft,.03+soft,skyY);
+    vec3 sky = mix(vec3(.89,.97,1.),vec3(.09,.21,.41),smoothstep(.02,.85,skyY));
+    vec3 ground = mix(vec3(.016,.022,.035),vec3(.085,.108,.16),smoothstep(-.9,0.,skyY));
+    vec3 env = mix(ground,sky,horizon);
+    float canopy = .25+.75*smoothstep(-.05,.60,skyY);
+    float panel = 1.-smoothstep(.07,.22+soft,abs(R.z+.24+.18*R.x+.14*vPosition.z));
+    float breakLine = 1.-smoothstep(.015,.07+soft,abs(skyY-.22+.09*R.x));
+    float longStrip = 1.-smoothstep(.012,.036+soft,abs(R.x+.40*R.z+.19*vPosition.x+.58));
+    env += vec3(.79,.90,1.)*gloss*(1.34*roof*canopy + 2.1*longStrip + .73*breakLine);
+    env += vec3(1.,.91,.83)*panel*1.35*gloss*smoothstep(.12,.72,abs(R.x));
+    env *= mix(.43,1.,day);
     float k = mix(160.,14000.,gloss*gloss);
-    color += (.038+spec*.18)*gloss*(vec3(1.,.94,.85)*lobe(dot(R,key),k)*3.2+
-        vec3(.7,.82,1.)*lobe(dot(R,rim),k*.55)*2.);
-    color *= ao*mix(.68,1.,smoothstep(.01,.83,vWorld.y));
+    vec3 sun = vec3(1.,.94,.85)*lobe(dot(R,key),k)*3.2+
+               vec3(.7,.82,1.)*lobe(dot(R,rim),k*.55)*2.;
+    vec3 color;
+    bool coat = vFinish.w > .12 && vFinish.w < .13;
+    bool tinted = matches(166.,33.);
+    bool glass = pane || tinted || matches(123.,35.) || matches(114.,39.) || matches(136.,34.);
+    if (coat) {
+        // A broad reflected light source with a crisp lower edge picks
+        // out the shoulder line and wraps around the wheel arches.
+        float side = smoothstep(.60,.84,abs(vWorld.x)) * (1.-smoothstep(.34,.80,abs(rise)));
+        float shoulder = height-1.048+.53*rise+.035*R.x+
+            .054*sq(vWorld.z)-.075*up.y;
+        float band = smoothstep(-.008,.006,shoulder)*(1.-smoothstep(.055,.25,shoulder));
+        float low = exp(-190.*sq(shoulder+.51));
+        float bar = smoothstep(.074,.086,shoulder)*(1.-smoothstep(.097,.154,shoulder));
+        float edge = exp(-2180.*sq(shoulder-.027));
+        float shine = side*(.67*band+.32*edge+.26*low+.42*bar);
+        float flake = .10+.704*light+.087*max(0.,rise)+.52*shine;
+        // A second, distant softbox grazes the curved roof and bonnet.
+        float arc = R.x+.21*R.y+.35*vPosition.x+.37;
+        float sweep = smoothstep(.40,.81,rise) * exp(-31.*sq(arc));
+        float lip = exp(-430.*sq(arc+.10))*smoothstep(.52,.96,rise);
+        // A cooler highlight on blue pearl finishes.
+        float pearl = smoothstep(.1,.45,vColor.b-vColor.r);
+        base.g *= 1.+.24*pearl;
+        color = base*flake*mix(.79,1.,day);
+        color += (vec3(.035)+base*.14+f*.42)*env;
+        color += (.07+.12*spec)*sun;
+        color += vec3(.71,.87,1.)*(sweep*.092+lip*.074)*mix(.44,1.,day);
+        color += (.15+base*.27)*vec3(.84,.95,1.)*shine*mix(.46,1.,day);
+    } else if (glass) {
+        // Preserve the cabin visible through the tinted glass. The
+        // reflected sky takes over at grazing angles.
+        float tint = tinted ? .54 : .87;
+        float top = smoothstep(1.21,1.88,height);
+        float visor = .30+.76*top;
+        float transmittance = clamp(vColor.b*4.-.39,.24,1.);
+        if (pane) {
+            float density = (tinted ? .70 : .48) + .11*night;
+            opacity = mix(density,.975,sqrt(f));
+            tint *= .68;
+        }
+        color = base*tint*visor*mix(.46,1.,day);
+        float horizonLine = height-1.52+.19*skyY+.035*R.x-.072*sq(vPosition.x);
+        float skyBand = smoothstep(-.032,.04,horizonLine);
+        // Reflections remain on the surface as the cabin shows through.
+        color += (env*(.011+.106*f)*visor+sun*.027)/opacity;
+        color += vec3(.016,.021,.027)*skyBand*transmittance*mix(.24,1.,day);
+    } else if (matches(4.,194.)) {
+        // Matte rubber keeps just a broad rim light, deepening towards
+        // the contact patch. It has no painted clearcoat reflection.
+        float bevel = exp(-18.*sq(rise-.27));
+        color = base*(.20+.84*light)+vec3(.021,.026,.032)*f;
+        color += vec3(.009,.011,.014)*bevel*mix(.6,1.,day);
+    } else if (spec > .60 && vColor.b > .30 && vFinish.y < .01) {
+        // Brushed metal and machined faces on the wheels and brightwork.
+        color = base*(.07+.45*light)+(.15+base*.60)*env+sun*.24;
+        float rimEdge = exp(-66.*sq(skyY+.39+.27*R.x));
+        float polished = exp(-39.*sq(R.x-.13*R.z-.26*vPosition.x));
+        color += base*(rimEdge*.65+polished*.47)*mix(.53,1.,day);
+    } else {
+        vec3 fresnel = mix(vec3(.021),base*.58+vec3(.034),spec);
+        color = base*(light+.12)*(1.-spec*.40);
+        color += env * (fresnel + f*.24) * (.28+gloss*.72);
+        color += (.038+spec*.18)*gloss*sun;
+    }
+    color *= ao*mix(.49,1.,smoothstep(.01,.80,height));
     color += base*vFinish.y*mix(.48,.16,night);
     // Only the emissive lens materials participate. Keep the paint, wheels,
     // reflectors and decorative red badges untouched. The LC has separate
@@ -145,5 +262,5 @@ void main() {
     }
     // Soft shoulder on highlights instead of clipping the hue to white.
     color = min(color,vec3(.74)) + .26*(1.-exp(-max(color-.74,vec3(0.))*3.84));
-    gl_FragColor = vec4(sqrt(max(color,vec3(0.))),1.);
+    gl_FragColor = vec4(sqrt(max(color,vec3(0.)))*opacity,opacity);
 }

@@ -5,6 +5,7 @@ openings and waist pressings are different on the two bodies. No photo textures.
 """
 
 from chassis import rolling_wheel, wheel
+from cabin import interior
 from mesh import *
 
 charcoal = paint("33363b", 30, 147)
@@ -13,8 +14,10 @@ nickel = paint("acafb0", 179, 69)
 graphite = paint("454950", 157, 72)
 gasket = paint("0d0f11", 5, 194)
 recess = paint("07090c", 2, 185, 0, 100)
-sideglass = paint("253541", 120, 45)
-smoke = paint("14212c", 119, 43)
+sideglass = paint("283c50", 123, 35)
+smoke = paint("1c2838", 114, 39)
+lining = paint("22252b", 9, 161, 0, 164)
+fabric = paint("40434a", 16, 173, 0, 175)
 burgundy = paint("740412", 40, 45, 28)
 indicator = paint("d76e12", 49, 53, 65)
 pearl = paint("e3e5e9", 146, 57)
@@ -208,6 +211,10 @@ class Wagon:
                 opening = self.fender(s, axle)
             cuts[axle] = curve(opening)
         samples = set(series(self.nose, self.tail, 53))
+        samples.update(
+            [1.47, 1.503, 1.534, 2.423, 2.453, 2.474, 2.891, 3.067, 3.417, 3.43]
+            if toy else [1.58, 2.574, 2.605, 3.111, 3.414, 3.454]
+        )
         for a in cuts:
             samples.update(series(a - 0.515, a + 0.515, 48))
         ys = (
@@ -287,7 +294,12 @@ class Wagon:
             for row, other in zip(rows, rows[1:]):
                 a, b = row[0], other[0]
                 quad(a, b, (s * 0.55, *b[1:]), (s * 0.55, *a[1:]), intake, (0, -1, 0))
-            grid([[(s * 0.556, r[j][1], r[j][2]) for r in rows] for j in [0, -1]], recess, (s, 0, 0))
+            # Stop the inboard liners at the floor or wheel arch. Extending
+            # them all the way to the belt would bisect each seat.
+            low = [(s * 0.556, r[0][1], r[0][2]) for r in rows]
+            high = [(x, max(y + 0.028, 0.708) if z > self.foot else row[-1][1], z)
+                    for (x, y, z), row in zip(low, rows)]
+            grid([low, high], recess, (s, 0, 0))
         for d, z in [(-1, self.nose), (1, self.tail)]:
             limit = self.wing(z) if d == -1 else self.belt
             surface(
@@ -297,13 +309,6 @@ class Wagon:
                 self.coat,
                 (0, 0, d),
             )
-        # Shoulder behind the windscreen. The exposed lip also meets the cowl.
-        box(
-            (0, self.belt - 0.013, (self.foot + self.tail) / 2),
-            (2 * self.w(self.belt) - 0.028, 0.024, self.tail - self.foot),
-            self.coat,
-            0.052,
-        )
 
     def fender(self, s, axle):
         # A polygonal crown and two tangential returns follow the real
@@ -434,12 +439,17 @@ class Wagon:
             x, y, z = p
             return (x, -0.01, (z - self.foot - 1.6) * 0.52)
 
-        rings = []
-        for y in series(self.belt, h, 8):
-            rings.append(
-                ring(y, self.front_plane(y), self.tail_plane(y), self.width(3, y), 0.055 if toy else 0.08)
-            )
-        grid(rings, self.coat, out, cyclic=True)
+        # Only the four rounded corners are uninterrupted. Each flat wall
+        # is built around the window openings, down to the actual seals.
+        radius = 0.055 if toy else 0.08
+        rings = [
+            ring(y, self.front_plane(y), self.tail_plane(y), self.width(3, y), radius)
+            for y in (self.belt, h)
+        ]
+        for i in range(0, 28, 7):
+            grid([row[i:i + 7] for row in rings], self.coat, out)
+        foot = ring(self.belt - 0.016, self.foot, self.tail, self.w(self.belt) - 0.018, radius)
+        grid([foot, rings[0]], self.coat, out, cyclic=True)
         a, b = self.peak, self.peakrear
         w = self.halfroof
         # A continuous recessed drip rail overhangs the sides and rear glass.
@@ -470,7 +480,20 @@ class Wagon:
             ]
         ]
         grid(dome, self.coat, Y, cyclic=True)
-        cap(dome[-1], Y, self.coat)
+        lining_ring = ring(h - 0.005, a + 0.004, b - 0.004, w - 0.004, radius)
+        if toy:
+            cap(dome[-1], Y, self.coat)
+            cap(lining_ring, mul(Y, -1), fabric)
+        else:
+            # The Mercedes sliding glass roof opens through both the roof
+            # skin and the headliner. Keep the roof ribs aft of the seal.
+            rim = ring(h + 0.072, 2.118, 2.699, 0.517, 0.047)
+            inner = [add(p, (0, -0.077, 0)) for p in rim]
+            grid([dome[-1], rim], self.coat, Y, cyclic=True)
+            grid([lining_ring, inner], lining, mul(Y, -1), cyclic=True)
+            grid([rim, inner], gasket, lambda p: sub((0, h, 2.41), p), cyclic=True)
+            tube(rim, 0.012, gasket, 6, True)
+            cap(rim, Y, glazing(tint))
         for k in range(-3, 4):
             x = k * 0.147
             if not toy and not k:
@@ -490,9 +513,7 @@ class Wagon:
                 self.coat,
                 Y,
             )
-        if not toy:
-            box((0, h + 0.075, 2.351), (1.091, 0.018, 0.621), black, 0.063)
-            box((0, h + 0.084, 2.351), (1.058, 0.01, 0.593), smoke, 0.053)
+        self.furnish()
         for d in sides:
             plane = self.front_plane if d < 0 else self.tail_plane
 
@@ -501,12 +522,20 @@ class Wagon:
 
             def glass_end(x0, x1, y0, y1, rad):
                 points = rounded((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, rad, 5)
-                coords = [
-                    pane(x * (1 - (0.137 if toy else 0.069) * span(y, y0, y1)), y) for x, y in points
-                ]
+                taper = 0.137 if toy else 0.069
+                coords = [(x * (1 - taper * span(y, y0, y1)), y, plane(y)) for x, y in points]
+                split = toy and d == 1
+
+                def edge(s, y):
+                    if split and ((s > 0) == (x1 < 0)):
+                        x = lerp(-0.117, -0.104, span(y, self.belt, h))
+                    else:
+                        x = s * (self.width(3, y) - radius)
+                    return (x, y, plane(y))
+
+                corners = [edge(1, h), edge(-1, h), edge(-1, self.belt), edge(1, self.belt)]
                 slope = abs(plane(self.gutter) - plane(self.belt)) / (self.gutter - self.belt)
-                glazing(coords, (0, slope, d), sideglass if d == -1 else smoke)
-                tube(coords, 0.014, seal, 7, True)
+                self.opening(corners, coords, (0, slope, d), smoke if d == -1 else tint)
 
             if toy and d == 1:
                 glass_end(-0.721, -0.144, 1.298, 1.807, 0.031)
@@ -537,27 +566,120 @@ class Wagon:
                 )
                 tube([pane(t, 1.367 - t * 0.13, 0.034) for t in [-0.18, 0.201]], 0.01, black)
                 rounded_panel(pane(0, h - 0.049, 0.027), 0.537, 0.043, 0.018, stop, black, 0.009)
+        pillars = [(self.foot + radius, a + radius)]
+        if toy:
+            pillars += [(2.48, 2.48), (3.417, 3.348)]
+            panes = [
+                (1.566, 2.424, 1.901, 2.409, 1.286, 1.821, 0.019, sideglass),
+                (2.542, 3.319, 2.551, 3.241, 1.286, 1.821, 0.012, sideglass),
+                (3.527, 4.417, 3.435, 4.242, 1.292, 1.825, 0.077, tint),
+            ]
+        else:
+            pillars += [(2.59, 2.59), (3.471, 3.436)]
+            panes = [
+                (1.654, 2.469, 1.98, 2.474, 1.307, 1.806, 0.071, sideglass),
+                (2.727, 3.371, 2.728, 3.337, 1.307, 1.806, 0.065, tint),
+                (3.59, 4.372, 3.537, 4.29, 1.307, 1.806, 0.067, tint),
+            ]
+        pillars.append((self.tail - radius, b - radius))
         for s in sides:
             self.line(s, [(self.foot + 0.043, self.belt), (a + 0.039, h - 0.013)], 0.013, black)
+            for (p0, p1), (q0, q1), pane in zip(pillars, pillars[1:], panes):
+                corners = [self.side(s, z, y) for z, y in [
+                    (p0, self.belt), (q0, self.belt), (q1, h), (p1, h)
+                ]]
+                self.window(s, corners, *pane)
             if toy:
-                self.window(s, 1.566, 2.424, 1.901, 2.409, 1.286, 1.821, 0.019, sideglass)
-                self.window(s, 2.542, 3.319, 2.551, 3.241, 1.286, 1.821, 0.012, sideglass)
-                self.window(s, 3.527, 4.461, 3.435, 4.272, 1.292, 1.825, 0.077, smoke)
                 self.line(s, [(2.992, 1.281), (2.994, 1.824)], 0.012, gasket, 0.018)
             else:
-                self.window(s, 1.654, 2.469, 1.98, 2.474, 1.307, 1.806, 0.071, sideglass)
-                self.window(s, 2.727, 3.371, 2.728, 3.337, 1.307, 1.806, 0.065, smoke)
-                self.window(s, 3.59, 4.372, 3.537, 4.29, 1.307, 1.806, 0.067, smoke)
                 self.line(s, [(4.427, 1.323), (4.342, 1.763)], 0.021, black, 0.001)
                 self.line(s, [(4.427, 1.344), (4.352, 1.744)], 0.006, carbon, 0.021)
 
-    def window(self, s, left, right, left_top, right_top, base, top, r, color):
-        corners = soften([(left, base, r), (right, base, r), (right_top, top, r), (left_top, top, r)])
-        # Cabin walls are planar. Window seals follow the actual cut-outs.
-        points = [self.side(s, z, y, 0.009) for z, y in corners]
-        glazing(points, (s, (self.w(self.belt) - self.halfroof) / (self.gutter - self.belt), 0), color)
-        tube(points, 0.016, gasket, 7, True)
-        tube([self.side(s, z, y, 0.021) for z, y in corners], 0.005, carbon, 5, True)
+    def window(self, s, wall, left, right, left_top, right_top, base, top, r, color):
+        rim = soften([(left, base, r), (right, base, r), (right_top, top, r), (left_top, top, r)])
+        points = [self.side(s, z, y) for z, y in rim]
+        slope = (self.w(self.belt) - self.halfroof) / (self.gutter - self.belt)
+        self.opening(wall, points, (s, slope, 0), color)
+        tube([self.side(s, z, y, 0.021) for z, y in rim], 0.005, carbon, 5, True)
+
+    def opening(self, corners, rim, normal, color):
+        # Each rounded quarter of the cutout fans out to one panel corner.
+        # Give the exposed returns depth and line the inside of the pillars.
+        axis = norm(normal)
+        wall = [p for p in corners for _ in range(len(rim) // 4)]
+        offset = mul(axis, -0.024)
+        for i, p in enumerate(rim):
+            face = (wall[i - 1], wall[i], p, rim[i - 1])
+            quad(*face, self.coat, axis)
+            quad(*(add(v, offset) for v in face), lining, mul(axis, -1))
+            quad(rim[i - 1], p, add(p, offset), add(rim[i - 1], offset), gasket)
+        seal_line = [add(p, mul(axis, 0.007)) for p in rim]
+        tube(seal_line, 0.015, gasket, 7, True)
+        crowned_pane(seal_line, axis, color)
+
+    def furnish(self):
+        toy = self.toy
+        front, rear = (2.31, 3.193) if toy else (2.395, 3.315)
+        width = 0.733 if toy else 0.765
+        belt = 1.286 if toy else 1.307
+        roof = self.gutter - 0.011
+        start = self.front_plane(1.295) + 0.019
+        interior(start, self.peak, front, belt, roof, rear, width, "truck" if toy else "luxury")
+
+        # Footwells and the raised cargo floor above the live rear axle.
+        end = self.tail - 0.045
+        box((0, 0.673, (start + end) / 2), (width * 2.06, 0.08, end - start), lining)
+        box((0, 0.945, start), (width * 2.02, 0.49, 0.101), lining)
+        box((0, 0.886, (rear + end) / 2), (width * 1.96, 0.366, end - rear), lining, 0.032)
+        box((0, 1.12, end - 0.02), (width * 2.04, 0.211, 0.037), lining)
+        for s in sides:
+            for z in [front, rear]:
+                box((s * width * 0.508, 0.825, z - 0.202), (0.406, 0.244, 0.346), lining, 0.036)
+            # Each inner door card ends at its own jamb. The aft pair step
+            # up over the wheel arches alongside the rear seat cushions.
+            cards = ([(1.551, 2.397, 2.397), (2.498, 3.36, 2.852)] if toy else
+                     [(1.624, 2.529, 2.529), (2.652, 3.367, 3.063)])
+            x = 0.767 if toy else 0.796
+            for a, b, low in cards:
+                outline = [(a, 0.629), (low, 0.629)]
+                if low < b:
+                    outline += [(low + 0.17, 0.975), (b, 1.014)]
+                outline += [(b, belt - 0.049), (a, belt - 0.049)]
+                slab([(s * x, y, z) for z, y in outline], (-s * 0.038, 0, 0), lining)
+                arm = (a + b) / 2
+                box((s * (x - 0.018), 1.051, arm), (0.058, 0.068, 0.463), fabric, 0.026, 0)
+                box((s * (x - 0.011), 1.168, arm - 0.142),
+                    (0.029, 0.036, 0.135), graphite if toy else nickel, 0.015, 0)
+            # Solid trim below the rear quarter glass, clear of the wheel well.
+            box((s * (width - 0.02), 1.099, (rear + end) / 2 + 0.126),
+                (0.088, 0.265, end - rear - 0.246), fabric, 0.031, 0)
+            # Front grab handles follow the A-pillars inside the glass.
+            grip = []
+            for y, inset in [(1.394, 0), (1.421, 0.042), (1.655, 0.042), (1.682, 0)]:
+                grip.append(self.side(s, self.front_plane(y) + 0.085, y, -0.035 - inset))
+            tube(grip, 0.013, fabric if toy else lining, 8)
+            # Roof visors folded up. The central mirror is on a short stalk.
+            box((s * 0.363, roof - 0.021, self.peak + 0.113),
+                (0.418, 0.038, 0.184), fabric if toy else lining, 0.027)
+        rod((0, roof + 0.003, self.peak + 0.018), (0, roof - 0.088, self.peak + 0.014), 0.014, black)
+
+        if toy:
+            # LC76 has an exposed ribbed load mat behind the rear bench.
+            for i in range(-5, 6):
+                box((i * 0.108, 1.073, (rear + end) / 2 + 0.067),
+                    (0.053, 0.009, end - rear - 0.241), rubber, 0.018)
+        else:
+            # Retractable luggage shade and a satin handle in the Mercedes.
+            z = rear + 0.145
+            box((0, 1.228, (z + end) / 2), (1.418, 0.027, end - z - 0.091), fabric, 0.038)
+            rod((-0.715, 1.235, z), (0.715, 1.235, z), 0.036, lining)
+            box((0, 1.244, end - 0.122), (0.146, 0.008, 0.049), lining, 0.014)
+            dash = front - 0.583
+            box((-0.208, belt + 0.014, dash + 0.034), (0.765, 0.163, 0.041), black, 0.025, 2)
+            box((-0.208, belt + 0.014, dash + 0.056), (0.722, 0.137, 0.008),
+                paint("1c2736", 127, 56), 0.015, 2)
+            tube([(0.275, belt - 0.019, dash), (0.296, belt - 0.019, dash + 0.076),
+                  (0.567, belt - 0.019, dash + 0.076), (0.589, belt - 0.019, dash)], 0.02, graphite, 8)
 
     def bonnet(self):
         toy = self.toy
@@ -1356,10 +1478,9 @@ def offroad_wheel(origin, axis, spare=False):
     )
 
 
-def glazing(points, normal, color):
+def crowned_pane(points, normal, color):
     # A shallow crowned pane, with a ceramic border under the perimeter seal.
-    # The shell under a side window is planar, so this also guarantees that
-    # a glancing camera sees a continuous edge instead of the body colour.
+    color = glazing(color)
     n = norm(normal)
     center = mul(tuple(map(sum, zip(*points))), 1 / len(points))
 

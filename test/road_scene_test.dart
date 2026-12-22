@@ -281,6 +281,7 @@ void main() {
           'focus',
           'speedMps',
           'vehicleLights',
+          'vehicleDoors',
           'vehiclePaint',
           'approachingStop',
         ]),
@@ -289,6 +290,7 @@ void main() {
       expect(reload['focus'], isFalse);
       expect(reload['speedMps'], 0.0);
       expect(reload['vehicleLights'], 0);
+      expect(reload['vehicleDoors'], 0);
       expect(reload['vehiclePaint'], 0);
       expect(reload['approachingStop'], isFalse);
       expect(_camera(reload).last, isFalse);

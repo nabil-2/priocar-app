@@ -10,6 +10,7 @@ import 'signals.dart';
 import 'vehicle_notices.dart';
 
 part 'signal_summary.dart';
+part 'lane_strip.dart';
 
 /// Give map, maneuvers and controls disjoint bounds, including attribution.
 class DriveLayout extends StatelessWidget {
@@ -127,105 +128,121 @@ class ManeuverBanner extends StatelessWidget {
         (action == 'Rechts abbiegen' || action == 'Links abbiegen'
             ? action.split(' ').first
             : action);
+    final guide = interrupted || arrived ? null : p.guidance;
+    final intermediate = guide != null && guide.meters < p!.turnMeters - .5;
     final icon = p == null
         ? Icons.gps_off_rounded
         : finalLeg
         ? Icons.flag_rounded
+        : p.modifier == 'uturn' &&
+              guide != null &&
+              !intermediate &&
+              guide.lanes.any((lane) => lane.recommended == LaneArrow.uRight)
+        ? Icons.u_turn_right
         : turnIcon(p);
-    return Material(
-      color: interrupted ? const Color(0xff70400a) : const Color(0xff00664f),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          14,
-          14 + MediaQuery.paddingOf(context).top,
-          16,
-          15,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 54, color: Colors.white),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (distance != null)
-                    Row(
-                      children: [
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              distance,
-                              style: const TextStyle(
-                                fontSize: 32,
-                                height: 1.12,
-                                letterSpacing: -.8,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
+    final heading = Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        14 + MediaQuery.paddingOf(context).top,
+        16,
+        guide == null ? 15 : 9,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 54, color: Colors.white),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (distance != null)
+                  Row(
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            distance,
+                            style: const TextStyle(
+                              fontSize: 32,
+                              height: 1.12,
+                              letterSpacing: -.8,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
-                        if (road.isNotEmpty) ...[
-                          const SizedBox(width: 10),
-                          Flexible(
-                            flex: 2,
-                            child: Text(
-                              text,
-                              semanticsLabel: action,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                height: 1.12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xffd0fff0),
-                              ),
+                      ),
+                      if (road.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Flexible(
+                          flex: 2,
+                          child: Text(
+                            text,
+                            semanticsLabel: action,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              height: 1.12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xffd0fff0),
                             ),
                           ),
-                        ],
+                        ),
                       ],
+                    ],
+                  ),
+                if (distance == null || road.isEmpty)
+                  Text(
+                    text,
+                    semanticsLabel: action,
+                    maxLines: compact ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 23,
+                      height: 1.16,
                     ),
-                  if (distance == null || road.isEmpty)
-                    Text(
-                      text,
-                      semanticsLabel: action,
+                  ),
+                if (road.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      road,
                       maxLines: compact ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 23,
+                        fontWeight: interrupted
+                            ? FontWeight.w500
+                            : FontWeight.w600,
+                        fontSize: interrupted ? 16 : 21,
+                        letterSpacing: -.25,
                         height: 1.16,
                       ),
                     ),
-                  if (road.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        road,
-                        maxLines: compact ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: interrupted
-                              ? FontWeight.w500
-                              : FontWeight.w600,
-                          fontSize: interrupted ? 16 : 21,
-                          letterSpacing: -.25,
-                          height: 1.16,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    return Material(
+      color: interrupted ? const Color(0xff70400a) : const Color(0xff00664f),
+      child: guide == null
+          ? heading
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                heading,
+                _LaneStrip(guide, intermediate: intermediate, compact: compact),
+              ],
+            ),
     );
   }
 }

@@ -33,7 +33,7 @@ class RoadScene {
   bool? _focus;
   double? _speedMps;
   DateTime? _speedFix;
-  int? _vehicleLights;
+  int? _vehicleLights, _vehicleDoors;
   bool? _approachingStop;
   (double, double)? _insets;
   bool get focused => _focus == true;
@@ -52,6 +52,7 @@ class RoadScene {
     _speedMps = null;
     _speedFix = null;
     _vehicleLights = null;
+    _vehicleDoors = null;
     _approachingStop = null;
     _insets = null;
     _route = null;
@@ -74,6 +75,7 @@ class RoadScene {
     if (!focused &&
         _approachingStop != true &&
         (_speedMps ?? 0) == 0 &&
+        (_vehicleDoors ?? 0) == 0 &&
         (_vehicleLights ?? 0) == 0) {
       return null;
     }
@@ -81,12 +83,14 @@ class RoadScene {
     _speedMps = 0;
     _speedFix = null;
     _vehicleLights = 0;
+    _vehicleDoors = 0;
     _approachingStop = false;
     return {
       'focus': false,
       'speedMps': 0.0,
       'approachingStop': false,
       'vehicleLights': 0,
+      'vehicleDoors': 0,
     };
   }
 
@@ -111,6 +115,7 @@ class RoadScene {
     final avatar = d.garage.vehicle;
     if (_avatar != avatar) {
       _avatar = avatar;
+      _vehicleDoors = null;
       _paint = null;
       row['avatar'] = avatar.name;
     }
@@ -122,6 +127,17 @@ class RoadScene {
       row['vehiclePaint'] = finishes.isEmpty || paint == finishes.first
           ? 0
           : paint.rgb;
+    }
+    final doors =
+        pending == null &&
+            !d.demo &&
+            d.garage.car &&
+            (phone ? d.visible : d.projecting)
+        ? d.openDoors & avatar.doorMask
+        : 0;
+    if (_vehicleDoors != doors) {
+      _vehicleDoors = doors;
+      row['vehicleDoors'] = doors;
     }
     final lights =
         pending == null && d.garage.car && (phone ? d.visible : d.projecting)

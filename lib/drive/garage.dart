@@ -18,6 +18,12 @@ enum Vehicle {
   const Vehicle(this.label, [this.detail]);
   final String label;
   final String? detail;
+  int get doorMask => switch (this) {
+    Vehicle.arrow => 0,
+    Vehicle.bodo || Vehicle.spider || Vehicle.gt3rs => 3,
+    Vehicle.golf6r => 19,
+    _ => 31,
+  };
 }
 
 /// Own the stop once per Drive, independently of platform view recreation.

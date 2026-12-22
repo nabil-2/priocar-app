@@ -34,7 +34,7 @@ class GoogleSession {
     onEnded(reason);
   }
 
-  Future<void> start(Place goal) async {
+  Future<void> start(Place goal, {RoutePreferences? preferences}) async {
     if (_disposed || _requested) return;
     _requested = true;
     channel.setMethodCallHandler((call) async {
@@ -62,6 +62,7 @@ class GoogleSession {
         'lat': goal.point.latitude,
         'lon': goal.point.longitude,
         'title': goal.originalName ?? goal.name,
+        if (preferences != null) ...preferences.payload,
       });
       if (accepted != true) _end('unavailable');
     } on Exception {
@@ -148,7 +149,9 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
       onPath: widget.drive.guidancePath,
     );
     _session = session;
-    unawaited(session.start(widget.goal));
+    unawaited(
+      session.start(widget.goal, preferences: widget.drive.routePreferences),
+    );
     _pins();
   }
 
@@ -195,7 +198,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
           Text(
             widget.drive.offlineMode
                 ? 'Offline-Route im gespeicherten Gebiet.'
-                : 'Start und Ziel gehen an OSRM / FOSSGIS.',
+                : 'Start und Ziel gehen an ${widget.drive.routePreferences.router} / FOSSGIS.',
             style: TextStyle(color: context.muted, fontSize: 12),
           ),
           TextButton(

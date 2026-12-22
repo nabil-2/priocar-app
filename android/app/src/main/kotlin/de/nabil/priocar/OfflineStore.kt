@@ -338,8 +338,11 @@ internal class OfflineStore private constructor(private val app: Context) {
         val message = "Offline muss die gesamte Strecke in deinen Karten liegen. Bitte einen weiteren Bereich herunterladen."
         require(bounds.any { it.contains(p.lat,p.lon) } && bounds.any { it.contains(q.lat,q.lon) }) { message }
         val route = try {
-            OfflineRouter.route(app,roads.dir,p.lat,p.lon,q.lat,q.lon)
+            OfflineRouter.route(app,roads.dir,p.lat,p.lon,q.lat,q.lon,args)
         } catch (_: Exception) {
+            if (args["avoidTolls"] == true || args["avoidHighways"] == true || args["avoidFerries"] == true) {
+                throw IllegalArgumentException("Keine passende Offline-Autoroute gefunden. Routenoptionen und Kartenausschnitt prüfen.")
+            }
             throw IllegalArgumentException("Keine Offline-Autoroute gefunden. Kartenausschnitt und Straßennähe prüfen.")
         }
         val first = (route["routes"] as List<*>).first() as Map<*,*>

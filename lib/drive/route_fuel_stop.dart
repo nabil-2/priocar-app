@@ -214,7 +214,7 @@ class _FuelState extends State<_FuelPage> {
           )
         else ...[
           Text(
-            'Die Suche sendet einen grob gerundeten Punkt der Strecke an Photon. Die Auswahl einer Station sendet Start, Stopp und Ziel an OSRM.',
+            'Die Suche sendet einen grob gerundeten Punkt der Strecke an Photon. Die Auswahl einer Station sendet Start, Stopp und Ziel an ${d.routePreferences.router}.',
             style: muted,
           ),
           const SizedBox(height: 8),

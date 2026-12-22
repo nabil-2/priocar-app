@@ -12,10 +12,8 @@ function checkLights({data, id, vs, fs}) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const model = vehicleStudio(canvas,vs,fs);
-  model.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)));
+  model.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)),id);
   const gl = canvas.getContext('webgl');
-  const program = gl.getParameter(gl.CURRENT_PROGRAM);
-  gl.uniform1f(gl.getUniformLocation(program, 'lampLayout'), id === 'lc70' ? 1 : id === 'g63' ? 2 : 0);
   function render(yaw,mask,night=0,tilt=72,powers=null,extent=night?2.45:1) {
     model.draw(yaw,tilt,night,.105,0,mask,extent,powers);
     const bytes = new Uint8Array(size*size*4);

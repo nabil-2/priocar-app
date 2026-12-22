@@ -97,6 +97,17 @@ class Drive extends ChangeNotifier {
   };
 
   final RouteService services;
+  bool _changedRouting = false;
+  RoutePreferences get routePreferences => services.preferences;
+
+  void setRoutePreferences(RoutePreferences next) {
+    if (working || _disposed || !parked) return;
+    _changedRouting = true;
+    services.preferences = next;
+    _prefs?.setInt('routeOptions.v1', next.bits);
+    _emit();
+  }
+
   final PlaceLibrary places;
   late final Garage garage = Garage._(this);
   late final TripReports reports;
@@ -265,7 +276,9 @@ class Drive extends ChangeNotifier {
   double? get vehicleRangeMeters => _vehicle.range;
   bool? get vehicleElectric =>
       vehicleRangeMeters == null ? null : _vehicle.electric;
-  int get openDoors => _vehicle.visibleDoors;
+  int get openDoors => garage.car
+      ? _vehicle.visibleDoors & garage.vehicle.doorMask
+      : _vehicle.visibleDoors;
   String? get maneuverToRepeat => _vehicle.prompt;
   RouteEstimate? get estimatedPosition => _vehicle.estimate;
   Place? get resumeGoal =>
@@ -725,6 +738,13 @@ class Drive extends ChangeNotifier {
       _prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
       garage._restore(_prefs!);
+      if (_changedRouting) {
+        _prefs!.setInt('routeOptions.v1', routePreferences.bits);
+      } else {
+        services.preferences = RoutePreferences.restore(
+          _prefs!.get('routeOptions.v1'),
+        );
+      }
       // The settings screen can already be visible during cold startup.
       // A late preference read must never undo a fresh opt-out.
       if (_sourceChosen) {

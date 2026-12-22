@@ -12,6 +12,7 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -83,5 +84,22 @@ public class OfflineRouterTest {
             }
         }
         assertEquals((double) route.get("duration"), duration, 0.001);
+    }
+
+    @Test public void distanceSearchRetainsCarTimingAndDoesNotAffectTheNextRoute() {
+        Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("segments")));
+        Assume.assumeTrue("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
+        File directory = new File(app.getFilesDir(), "offline-fixture");
+        Map<?, ?> fastest = (Map<?, ?>) ((List<?>) hamburg(directory).get("routes")).get(0);
+        Map<String, Object> response = OfflineRouter.INSTANCE.route(app, directory,
+                53.5475256, 9.9873799, 53.5528, 10.00638,
+                Collections.singletonMap("routeMode", "shortest"));
+        Map<?, ?> shortest = (Map<?, ?>) ((List<?>) response.get("routes")).get(0);
+        assertTrue((int) shortest.get("distance") <= (int) fastest.get("distance"));
+        assertTrue((double) shortest.get("duration") > 0);
+        if (shortest.get("geometry").equals(fastest.get("geometry"))) {
+            assertEquals((double) fastest.get("duration"), (double) shortest.get("duration"), 0.01);
+        }
+        assertEquals(fastest, ((List<?>) hamburg(directory).get("routes")).get(0));
     }
 }

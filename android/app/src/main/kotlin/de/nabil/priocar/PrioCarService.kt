@@ -227,7 +227,8 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         }
         if (!active && !busy) clearReview()
         if (reviewPending && active && road != null && (!busy || changedRoute)) {
-            simulation = ReviewDrive(delta["steps"] as? List<*>, delta["distance"] as? Number)
+            simulation = ReviewDrive(delta["steps"] as? List<*>, delta["distance"] as? Number,
+                delta["laneSteps"] as? List<*>)
             reviewPending = false
         }
         val replay = simulation

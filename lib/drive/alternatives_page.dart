@@ -267,7 +267,7 @@ class _AlternativesState extends State<AlternativesPage> {
             Text(
               routes.first.offline
                   ? 'Norden oben · BRouter · © OpenStreetMap contributors'
-                  : 'Norden oben · OSRM · © OpenStreetMap contributors',
+                  : 'Norden oben · ${d.routePreferences.router} · © OpenStreetMap contributors',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -305,7 +305,7 @@ class _AlternativesState extends State<AlternativesPage> {
               Text(
                 routes.first.offline
                     ? 'Offline ist eine Route verfügbar.'
-                    : 'OSRM hat nur eine Strecke gefunden.',
+                    : '${d.routePreferences.router} hat nur eine Strecke gefunden.',
                 style: TextStyle(color: context.muted),
               )
             else if (_checking) ...[

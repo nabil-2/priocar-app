@@ -150,7 +150,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
                       title: Text(_modeTitle(option)),
                       subtitle: Text(switch (option) {
                         CommuteMode.standard =>
-                          'Online erhält OSRM / FOSSGIS Start und Ziel. Offline berechnet PrioCar die Route auf dem Gerät.',
+                          'Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start und Ziel. Offline berechnet PrioCar die Route auf dem Gerät.',
                         CommuteMode.google when google =>
                           'Google erhält Standort und Ziel. Kosten pro Ziel möglich.',
                         CommuteMode.google =>

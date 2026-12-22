@@ -1,4 +1,4 @@
-# Offlinekarten in PrioCar 2.11.0
+# Offlinekarten in PrioCar
 
 ## Einen Bereich speichern
 
@@ -10,7 +10,7 @@
 
 <img src="screens/offline-select.png" width="31%" alt="Kartenausschnitt mit 1.933 Kacheln und geschätzter Downloadgröße"> <img src="screens/offline-ready.png" width="31%" alt="Gespeicherte Karte mit Datenständen und Einstellungen"> <img src="screens/offline-drive.png" width="31%" alt="Offline-Route zum Hamburger Hauptbahnhof im Flugmodus">
 
-Die Aufnahmen zeigen einen Android-16-Emulator mit simulierter Position und echten Kartendaten. Die Auswahl ist nur ein Beispiel. Die App hat keine voreingestellte Stadt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Aufnahmen zeigen PrioCar 2.11.0 auf einem Android-16-Emulator mit simulierter Position und echten Kartendaten. Die Auswahl ist nur ein Beispiel. Die App hat keine voreingestellte Stadt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Größe und Speicher
 
@@ -24,16 +24,26 @@ Die [öffentlichen Bedingungen von OpenFreeMap](https://openfreemap.org/tos/) er
 
 ## Offline fahren
 
-Mit Internet nutzt die Standardnavigation üblicherweise Photon und OSRM. Fehlt die Verbindung, wechselt sie bei vorhandenen Karten zur lokalen Suche und Routenberechnung. Auch wenn der Onlinedienst ausfällt, versucht PrioCar die lokale Berechnung. Für einen Test mit aktiver Verbindung gibt es **Nur offline suchen und routen**. Dann sind Suche und Autorouten auf gespeicherte Gebiete beschränkt. Für eine Online-Suche außerhalb dieser Gebiete den Schalter wieder ausschalten.
+Mit Internet nutzt die Standardnavigation Photon für die Suche. Den Weg berechnet FOSSGIS in der Voreinstellung mit [OSRM](https://routing.openstreetmap.de/about.html). Änderst du die [Routenoptionen](route-options.md#routenoptionen-festlegen), gehen Start und Ziel an den [Valhalla-Dienst von FOSSGIS](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Fehlt die Verbindung, wechselt PrioCar bei vorhandenen Karten zur lokalen Suche und Routenberechnung. Auch wenn der Onlinedienst ausfällt, versucht PrioCar die lokale Berechnung.
+
+Mit **Nur offline suchen und routen** bleiben Ortssuche und Berechnung der Standardroute auch bei aktiver Verbindung auf dem Gerät. Für eine Online-Suche außerhalb gespeicherter Gebiete den Schalter wieder ausschalten.
 
 <img src="screens/offline-search.png" width="32%" alt="Lokale Suchergebnisse für Hamburg Hauptbahnhof mit Luftlinienentfernungen im Flugmodus">
 
 Die Suche fasst nahe beieinanderliegende, gleichnamige Kartenbeschriftungen zusammen. Die Entfernung neben einem Treffer ist die Luftlinie. Die Streckenlänge ergibt sich erst bei der Routenberechnung.
 
 * **Ziel suchen** findet beschriftete Straßen, Orte und Einrichtungen aus den Kacheln. Die Abdeckung variiert. Es gibt kein vollständiges Hausnummernverzeichnis. Bei unklarer Adresse auf die Karte lange drücken oder eine gespeicherte Einfahrt wählen. Ein Google-Maps-Kurzlink braucht eine Internetverbindung zum Auflösen.
-* **Route starten** berechnet eine Autoroute mit dem BRouter-Profil `car-vario`. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Die lokalen Abbiegehinweise kennen die Richtung, aber keine verlässlichen Straßennamen aus den Routingdateien. Es gibt jeweils einen lokalen Routenvorschlag.
+* **Route starten** berechnet eine Autoroute. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Eine Route mit Tank- oder Ladestopp benötigt Internet.
 * **PrioCar Navi** in [Android Auto](android-auto.md) verwendet dieselben Downloads wie das Telefon. Verwaltung und Aktualisierung erfolgen auf dem Telefon. Für gesprochene Hinweise im Auto muss dort eine deutsche Offline-Stimme installiert sein.
 * **Live-Dienste** wie Ampelmeldungen, aktuelle Warnungen und Verkehrsdaten benötigen weiterhin Internet. Die Option zur Offline-Suche schaltet diese Dienste nicht aus. Die [Google-Navigation](navigation.md) nutzt eigene Kartendaten. Eine bereits laufende Google-Führung wird bei Netzverlust nicht automatisch ersetzt.
+
+## Routenoptionen offline
+
+Wähle im Stand unter **Fahrt & Daten → Routenoptionen** die **Schnellste Route** oder die **Kürzeste Strecke**. Die Auswahl gilt auch beim Wechsel zur lokalen Berechnung. PrioCar verwendet dafür [BRouter](https://brouter.de/brouter/) mit einer passenden Variante des [Autoprofils `car-vario`](https://github.com/abrensch/brouter/blob/ddceb13809a78ed8e0305f6ccf7b9dfa9bef2b68/misc/profiles2/car-vario.brf). Es gibt einen Vorschlag. Auch bei der kürzesten Strecke berechnet BRouter die geschätzte Fahrzeit. Live-Verkehr fließt in keine der beiden Varianten ein.
+
+Wenn du **Mautstraßen**, **Autobahnen** oder **Fähren** meiden möchtest, schließt BRouter entsprechend gekennzeichnete Wege aus. Fehlen Angaben in den gespeicherten Straßendaten, kann ein solcher Abschnitt trotzdem vorkommen. Gibt es etwa zu einer Insel nur eine Fährverbindung, kann die Berechnung mit ausgeschlossenen Fähren scheitern. Prüfe dann deine Auswahl und den Kartenausschnitt. PrioCar setzt die Optionen nicht selbstständig zurück.
+
+Die lokalen Abbiegehinweise nennen die Richtung. Die Straßendateien liefern dafür keine verlässlichen Straßennamen und keine [Spurpfeile](route-options.md#spurwahl). Das gilt auch für eine offline berechnete Route in Android Auto.
 
 ## Aktualisieren und löschen
 

@@ -100,7 +100,9 @@ def spider():
     u, v = basis(axis)
     hub = (-0.384, 0.815, 2.142)
     rod((-0.384, 0.732, 1.968), hub, 0.053, carbon)
-    tube([add(hub, mul(radial(u, v, i * tau / 32), 0.153)) for i in range(32)], 0.018, seal, 8, True)
+    tube(
+        [add(hub, mul(radial(u, v, i * tau / 32), 0.153)) for i in range(32)], 0.018, seal, 8, True
+    )
     for a in [0, pi, -pi / 2]:
         rod(hub, add(hub, mul(radial(u, v, a), 0.146)), 0.019, carbon, 6)
     rod(hub, add(hub, mul(axis, 0.016)), 0.049, yellow, 18)
@@ -113,14 +115,18 @@ def spider():
             1.083 + 0.948 * t + (0.417 - 0.315 * t) * u * u,
         )
 
-    surface(screen, series(-1, 1, 25), series(0, 1, 12), glass, (0, 0.6, -1))
+    surface(screen, series(-1, 1, 25), series(0, 1, 12), glazing(glass), (0, 0.6, -1))
+    # Dashboard lid and mirror seen through the single curved screen.
     surface(
-        lambda u, t: add(screen(u, t), (0, -0.004, 0.003)),
-        series(-1, 1, 25),
-        series(0, 1, 12),
-        tint,
-        (0, -0.6, 1),
+        lambda u, t: c.top(u, lerp(1.122 + 0.38 * u * u, 1.976, t), 0.009),
+        series(-0.794, 0.794, 24),
+        series(0, 1, 16),
+        black,
+        Y,
     )
+    rod((0, 1.177, 2.024), (0, 1.113, 2.081), 0.012, black)
+    box((0, 1.113, 2.081), (0.202, 0.059, 0.034), black, 0.016, 2)
+    box((0, 1.113, 2.10), (0.18, 0.045, 0.006), clear, 0.014, 2)
     for k in [0, 1]:
         tube([screen(u, k) for u in series(-1, 1, 24)], 0.021 if k else 0.011, seal, 8)
     tube([add(screen(u, 0.978), (0, 0.012, -0.006)) for u in series(-1, 1, 25)], 0.022, rosso, 9)
@@ -167,9 +173,13 @@ def spider():
             target = 1.169 - 0.247 * v
             return (p[0], y + max(0, target - y) * sin(pi * u) ** 0.523, z)
 
-        surface(buttress, series(0, 1, 20), series(0, 1, 19), lambda j, i: black if j < 2 else rosso, Y)
+        surface(
+            buttress, series(0, 1, 20), series(0, 1, 19), lambda j, i: black if j < 2 else rosso, Y
+        )
         cap([buttress(u, 0) for u in series(0, 1, 20)], (0, 0, -1), black)
-        tube([add(buttress(u, 0), (0, 0, -0.004)) for u in series(0.017, 0.983, 20)], 0.019, black, 7)
+        tube(
+            [add(buttress(u, 0), (0, 0, -0.004)) for u in series(0.017, 0.983, 20)], 0.019, black, 7
+        )
         tube([buttress(u, 2 / 19) for u in series(0.02, 0.98, 20)], 0.007, seal, 6)
         c.seam(
             s,
@@ -208,7 +218,12 @@ def spider():
         oval(c.side(s, 1.488, 0.602, 0.018), (0.013, 0.016, 0.016), amber, 9, 5)
         c.inset(
             s,
-            [(2.595, 0.733, 0.74), (2.714, 0.71, 0.781), (2.747, 0.718, 0.775), (2.764, 0.739, 0.755)],
+            [
+                (2.595, 0.733, 0.74),
+                (2.714, 0.71, 0.781),
+                (2.747, 0.718, 0.775),
+                (2.764, 0.739, 0.755),
+            ],
             shadow(rosso, 0.38),
             0.012,
         )
@@ -461,7 +476,9 @@ def bodo():
         ]
         tube(pts, 0.017, black, 6)
         tube([add(p, (0.002, 0, -0.013)) for p in pts], 0.006, titanium, 5)
-    c.relief(-1, [(-0.071, 0.682), (0.071, 0.682), (0.058, 0.663), (-0.058, 0.663)], titanium, 0.054)
+    c.relief(
+        -1, [(-0.071, 0.682), (0.071, 0.682), (0.058, 0.663), (-0.058, 0.663)], titanium, 0.054
+    )
     # Narrow rear visor and its wraparound returns.
     c.relief(1, rounded(0, 0.67, 1.696, 0.133, 0.037), black, 0.02, carbon, 0.008)
     for i in range(6):
@@ -511,7 +528,12 @@ def bodo():
         c.seam(s, [(4.314, 0.193), (4.613, 0.218), (4.824, 0.28)], carbon, 0.024)
         c.inset(
             s,
-            [(2.814, 0.843, 0.851), (2.838, 0.834, 0.864), (2.968, 0.834, 0.864), (2.985, 0.844, 0.851)],
+            [
+                (2.814, 0.843, 0.851),
+                (2.838, 0.834, 0.864),
+                (2.968, 0.834, 0.864),
+                (2.985, 0.844, 0.851),
+            ],
             midnight,
             0.01,
             black,
@@ -542,7 +564,11 @@ def bodo():
         for i in range(6):
             x = 0.624 + 0.034 * i
             c.strip(
-                -1, [(s * x, 0.642 + 0.008 * i), (s * (x + 0.022), 0.646 + 0.008 * i)], led, 0.008, 0.043
+                -1,
+                [(s * x, 0.642 + 0.008 * i), (s * (x + 0.022), 0.646 + 0.008 * i)],
+                led,
+                0.008,
+                0.043,
             )
         c.inset(
             s,
@@ -583,7 +609,14 @@ def bodo():
         )
         c.deck(
             s,
-            [(0, 0.626), (0.41, 0.648), (0.633, 0.74), (0.701, 0.853), (0.779, 1.442), (0.804, 1.747)],
+            [
+                (0, 0.626),
+                (0.41, 0.648),
+                (0.633, 0.74),
+                (0.701, 0.853),
+                (0.779, 1.442),
+                (0.804, 1.747),
+            ],
             seal,
             0.005,
         )
@@ -605,7 +638,12 @@ def bodo():
                 )
         c.inset(
             s,
-            [(4.791, 0.676, 0.686), (4.833, 0.635, 0.726), (4.926, 0.631, 0.736), (5.062, 0.621, 0.738)],
+            [
+                (4.791, 0.676, 0.686),
+                (4.833, 0.635, 0.726),
+                (4.926, 0.631, 0.736),
+                (5.062, 0.621, 0.738),
+            ],
             black,
             0.014,
             carbon,
@@ -613,14 +651,20 @@ def bodo():
         for i in range(3):
             for h in (0.663, 0.7):
                 tube(
-                    [c.side(s, 4.848 + i * 0.066 + j * 0.047, h + 0.006 * j, 0.023) for j in [0, 1]],
+                    [
+                        c.side(s, 4.848 + i * 0.066 + j * 0.047, h + 0.006 * j, 0.023)
+                        for j in [0, 1]
+                    ],
                     0.007,
                     stop,
                     5,
                 )
         c.relief(
             1,
-            [(s * x, y) for x, y in [(0.352, 0.382), (0.831, 0.387), (0.841, 0.581), (0.477, 0.574)]],
+            [
+                (s * x, y)
+                for x, y in [(0.352, 0.382), (0.831, 0.387), (0.841, 0.581), (0.477, 0.574)]
+            ],
             black,
             0.018,
         )

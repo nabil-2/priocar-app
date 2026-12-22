@@ -1,8 +1,22 @@
-# Fahrzeuge in PrioCar 2.19.0
+# Fahrzeuge in PrioCar 2.20.0
 
-Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen.
+Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 
-Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+## Innenraum und Türen
+
+In der [Nahansicht](#nahansicht-auf-handy-und-android-radio) siehst du durch die Scheiben Sitze, Lenkrad und Armaturen. Je nach Blickwinkel spiegeln die Scheiben stärker oder geben den Blick ins Fahrzeug frei. Beim offenen Ferrari 458 Spider kannst du von oben ins Cockpit schauen. Zum Ausprobieren der Kamerafahrt genügt **Hamburg ausprobieren**.
+
+Mit aktuellen [Türsignalen](vehicle-inputs.md#türen-und-heckklappe) öffnen und schließen sich im Stand die entsprechenden Teile am Modell. Das funktioniert auf dem Handy und auf der Karte von **PrioCar Navi** in Android Auto. Der Öffnungswinkel ist eine Animation. Bei ausgeschalteten Systemanimationen wechselt das Modell direkt zwischen offen und geschlossen.
+
+| Modell | Bewegliche Teile |
+|---|---|
+| Porsche 911 GT3 RS, Ferrari 458 Spider, BRABUS BODO | Beide Vordertüren |
+| VW Golf 6 R | Beide Vordertüren und die Heckklappe des Dreitürers |
+| Audi RS 3, RS 6 und RS 7, Mercedes-AMG S 63 | Vier Seitentüren und Heckklappe bzw. Kofferraumdeckel |
+| Mercedes-AMG G 63 | Vier Seitentüren und die seitlich angeschlagene Hecktür mit Reserverad |
+| Toyota Land Cruiser 70 | Vier Seitentüren und zwei Heckflügel, die auf dasselbe Signal reagieren |
+
+Die Anzeige richtet sich nach dem gewählten Modell. Meldet das Auto zum Beispiel eine offene hintere Tür, bleibt der dreitürige Golf unverändert. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** kannst du die empfangenen Meldungen unabhängig vom Modell prüfen. **Bei fehlenden Daten zeigt das Modell geschlossene Türen. Das bestätigt nicht, dass die Türen am Auto geschlossen sind.**
 
 ## Lackierungen
 
@@ -88,6 +102,10 @@ Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Meter
 
 ## Android Auto
 
+<img src="screens/cabin-auto-day.png" width="48%" alt="3D-Fahrzeug mit modelliertem Innenraum auf der Tageskarte von PrioCar Navi."> <img src="screens/cabin-auto.png" width="48%" alt="3D-Fahrzeug in der Nachtansicht von PrioCar Navi.">
+
+PrioCar 2.20.0 im [Projektionstest](../tools/projection_test/) mit simulierten Fahrdaten. Links sieht man den festen Blickwinkel beim Halt an einer roten Ampel auf dem 800 × 480 Pixel großen Display. Rechts läuft die Kamerafahrt bei Nacht mit simulierter Parkfreigabe in 1280 × 720 Pixeln. Je nach Lichteinfall und Blickwinkel sind die Sitze hinter den getönten Scheiben unterschiedlich gut sichtbar.
+
 <img src="screens/paint-auto-day.png" width="48%" alt="Roter Golf 6 R beim simulierten Ampelstopp in Android Auto."> <img src="screens/paint-auto.png" width="48%" alt="Roter Golf 6 R mit Abblendlicht bei Nacht in der Android-Auto-Kartenfläche.">
 
 Der [Projektionstest](../tools/projection_test/) der signierten Version 2.19.0 zeigt den Golf in Rot. Links ist der Blickwinkel beim Halt an der roten Ampel fest, rechts läuft die Kamerafahrt mit simulierter Parkfreigabe. Die Position und die Ampeln sind simuliert.
@@ -112,4 +130,6 @@ Bei direkter Installation auf einem geeigneten Android-Radio gilt die Handyansic
 
 ## Wie die Modelle entstehen
 
-Die [Modellbauwerkzeuge](../tools/garage/) erzeugen die zehn eigenen Nachbildungen. Formen, Abmessungen und Ausstattung sind angenähert. Der Spider hat ein offenes Cockpit mit Sitzen, Mittelkonsole und Lenkrad. Bei geschlossenen Fahrzeugen ist die Verglasung von außen dunkel und undurchsichtig. Lack, Glas, Metall, Reifen und Leuchten verwenden unterschiedliche Materialwerte. Beim Drehen ändern sich Reflexe und Lichtkanten. Die Beleuchtung ist synthetisch und hängt auch vom Tag- oder Nachtdesign der Karte ab.
+Die [Modellbauwerkzeuge](../tools/garage/) erzeugen die zehn eigenen Nachbildungen. Formen, Abmessungen und Ausstattung sind angenähert. Lack, Glas, Metall, Reifen und Leuchten reagieren unterschiedlich auf das Licht. Beim Drehen ändern sich Reflexe und Lichtkanten.
+
+PrioCar berechnet die Schatten aus der Form des jeweiligen Fahrzeugs. An den Auflageflächen der Reifen ist der Schatten besonders dicht. Unter der Karosserie laufen die Ränder weicher aus. Auch offene Türen verändern den Schatten. Bei Nacht tritt der seitliche Schlagschatten zurück. Die Beleuchtung folgt dem Kartendesign. Der tatsächliche Sonnenstand und die Umgebung vor Ort werden nicht gemessen.

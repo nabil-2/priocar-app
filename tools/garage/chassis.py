@@ -475,7 +475,10 @@ class Body:
                     Y,
                 )
         else:
-            surface(self.top, us, allz, self.coat, Y)
+            from cabin import tub
+
+            start, end = (1.81, 3.032) if self.id == "gt3rs" else (2.006, 3.281)
+            tub(self, us, allz, start, end, self.sill + 0.075, 0.946)
         for s in sides:
             for a, r, w, rim, zs in archPaths:
                 x = self.w(a) - w / 2 + (0.073 if self.truck else 0.009)

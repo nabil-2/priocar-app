@@ -41,7 +41,7 @@ internal data class AvatarPose(
     val id: String, val yaw: Float, val tilt: Float, val night: Boolean, val pixels: Int,
     val selection: Long, val perspective: Float, val distance: Float, val vehicleLights: Int = 0,
     val extent: Float = 1f, val powers: LampPowers = LampPowers.resolve(vehicleLights, night),
-    val vehiclePaint: Int = 0
+    val vehiclePaint: Int = 0, val doors: DoorPose = DoorPose.SHUT
 )
 
 /**
@@ -64,6 +64,21 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 
     // Real indicator pulses are supplied by the car. Smooth only the edges.
     // These few updates also run when stopped, without a perpetual frame loop.
+    private var doorsFrom = DoorPose.SHUT
+    private var doorsTarget = DoorPose.SHUT
+    private var doorsStarted = 0L
+    private val swing = object : Runnable {
+        override fun run() {
+            val pose = current ?: return
+            val doors = doorsFrom.toward(doorsTarget, SystemClock.uptimeMillis() - doorsStarted)
+            if (pose.doors != doors) {
+                val next = pose.copy(doors = doors)
+                current = next
+                worker?.request(next)
+            }
+            if (doors != doorsTarget) postOnAnimation(this)
+        }
+    }
     private var from = LampPowers.OFF
     private var target = LampPowers.OFF
     private var started = 0L
@@ -108,7 +123,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 
     fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean,
              perspective: Float = .105f, distance: Float = 0f, vehicleLights: Int = 0,
-             vehiclePaint: Int = 0) {
+             vehiclePaint: Int = 0, vehicleDoors: Int = 0) {
         if (disposed || failed == id) return
         if (!x.isFinite() || !y.isFinite() || !yaw.isFinite() || !tilt.isFinite() ||
             !diameter.isFinite() || diameter <= 0f || id !in AvatarMesh.models) {
@@ -126,7 +141,9 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         locate()
         val resolution = when {
             size <= 220f -> 256
-            size <= 465f -> 512
+            // Even on an 800 × 480 display the parked close-up needs
+            // enough samples for glass edges, pillars and wheel spokes.
+            size <= 320f || (night && size <= 465f) -> 512
             night && size > 1130f -> 1536
             else -> 1024
         }
@@ -139,6 +156,17 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
             (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights, extent,
             vehiclePaint = vehiclePaint)
         val previous = current
+        val desired = DoorPose.from(id, vehicleDoors)
+        if (previous == null || previous.id != id || desired != doorsTarget) {
+            removeCallbacks(swing)
+            doorsTarget = desired
+            if (previous?.id == id && previous.doors != desired && ready && ValueAnimator.areAnimatorsEnabled()) {
+                doorsFrom = previous.doors
+                doorsStarted = SystemClock.uptimeMillis()
+                next = next.copy(doors = doorsFrom)
+                postOnAnimation(swing)
+            } else next = next.copy(doors = desired)
+        } else next = next.copy(doors = previous.doors)
         if (previous == null || previous.id != id || previous.night != night) {
             removeCallbacks(fade)
             target = next.powers
@@ -181,6 +209,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 
     fun hide() {
         if (current == null && worker == null) return
+        removeCallbacks(swing)
         removeCallbacks(fade)
         current = null
         visibleModel(false)
@@ -264,6 +293,7 @@ private class AvatarWorker(
     private val pending = AtomicReference<AvatarPose?>()
     private var gl: AvatarRenderer? = null
     private var drawn: Long? = null
+    private var drawnPixels = 0
 
     fun request(pose: AvatarPose) {
         if (pending.getAndSet(pose) == null) handler.post { draw() }
@@ -274,8 +304,12 @@ private class AvatarWorker(
         try {
             val renderer = gl ?: AvatarRenderer(context.assets, texture).also { gl = it }
             renderer.draw(pose)
-            if (drawn != pose.selection) {
+            // EGL may draw the first new pose into the old buffer. On a
+            // static Android Auto stop there is no next animation frame to
+            // fix it. Reuse the post-composition redraw for each resize.
+            if (drawn != pose.selection || drawnPixels != pose.pixels) {
                 drawn = pose.selection
+                drawnPixels = pose.pixels
                 main.post { complete(this, pose, true) }
             }
         } catch (e: Exception) {

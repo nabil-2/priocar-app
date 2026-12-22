@@ -20,6 +20,7 @@ import java.util.concurrent.Future
 import com.google.android.libraries.navigation.NavigationApi
 import com.google.android.libraries.navigation.NavigationView
 import com.google.android.libraries.navigation.Navigator
+import com.google.android.libraries.navigation.RoutingOptions
 import com.google.android.libraries.navigation.Waypoint
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -34,6 +35,25 @@ class GuidanceFactory(
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         GuidanceView(owner, access, MethodChannel(messenger, "priocar/guide/$viewId"))
+}
+
+/** Snapshot the requested preferences before the asynchronous navigator callback.
+ * DEFAULT_BEST is Google's traffic-sensitive ranking. The SDK has no separate
+ * fastest-only or traffic switch. An omitted setting preserves the SDK default,
+ * including avoidFerries=true in 7.6.1. An explicit false must override it. */
+internal fun googleRoutingOptions(args: Map<*, *>): RoutingOptions? {
+    val strategy = when (args["routeMode"]) {
+        null, "fastest" -> RoutingOptions.RoutingStrategy.DEFAULT_BEST
+        "shortest" -> RoutingOptions.RoutingStrategy.SHORTER
+        else -> return null
+    }
+    val options = RoutingOptions()
+        .travelMode(RoutingOptions.TravelMode.DRIVING)
+        .routingStrategy(strategy)
+    if ("avoidTolls" in args) options.avoidTolls(args["avoidTolls"] as? Boolean ?: return null)
+    if ("avoidHighways" in args) options.avoidHighways(args["avoidHighways"] as? Boolean ?: return null)
+    if ("avoidFerries" in args) options.avoidFerries(args["avoidFerries"] as? Boolean ?: return null)
+    return options
 }
 
 /** One destination, one route request. Flutter rebuilds and location updates
@@ -72,15 +92,20 @@ internal class GuidanceView(
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
-                    val lat = call.argument<Double>("lat")
-                    val lon = call.argument<Double>("lon")
-                    val title = call.argument<String>("title").orEmpty().take(128)
-                    val valid = !disposed && !requested && !terminal && access.enabled &&
-                        lat != null && lat in -90.0..90.0 && lon != null && lon in -180.0..180.0
-                    result.success(valid)
-                    if (valid) {
+                    val args = call.arguments as? Map<*, *>
+                    val lat = (args?.get("lat") as? Number)?.toDouble()
+                    val lon = (args?.get("lon") as? Number)?.toDouble()
+                    if (disposed || requested || terminal || !access.enabled || args == null ||
+                        lat == null || lat !in -90.0..90.0 || lon == null || lon !in -180.0..180.0) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val options = googleRoutingOptions(args)
+                    result.success(options != null)
+                    if (options != null) {
                         requested = true
-                        safely { start(lat!!, lon!!, title) }
+                        val title = (args["title"] as? String).orEmpty().take(128)
+                        safely { start(lat, lon, title, options) }
                     }
                 }
                 "pins" -> {
@@ -105,7 +130,7 @@ internal class GuidanceView(
         }
     }
 
-    private fun start(lat: Double, lon: Double, title: String) {
+    private fun start(lat: Double, lon: Double, title: String, options: RoutingOptions) {
         val navView = NavigationView(owner)
         owner.guidance = this
         screen = navView
@@ -135,7 +160,7 @@ internal class GuidanceView(
                     ready.addRouteChangedListener(changed)
                     ready.addReroutingListener(rerouting)
                     val waypoint = Waypoint.builder().setLatLng(lat, lon).setTitle(title).build()
-                    val route = ready.setDestination(waypoint)
+                    val route = ready.setDestination(waypoint, options)
                     request = route
                     route.setOnResultListener { status ->
                         main.post { safely { handleRoute(status) } }

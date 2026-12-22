@@ -440,6 +440,8 @@ if __name__ == "__main__":
     fleet = {fn.__name__: fn for fn in (gt3rs, spider, lc70, g63, s63, bodo, rs3, rs6, rs7, golf6r)}
     for name in sys.argv[1:] or fleet:
         body = fleet[name]()
+        from doors import articulations
+        articulations(body)
         # The construction plans use distance aft of the front bumper.
         for i in range(0, len(data), 32):
             (z,) = struct.unpack_from("<f", data, i + 8)

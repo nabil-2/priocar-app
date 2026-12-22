@@ -26,10 +26,14 @@ public final class PrioCarRouting {
         config.turnInstructionMode = 3; // Generate turn hints including roundabout exits.
         RoutingEngine engine = new RoutingEngine(null, null, directory, waypoints, config);
         engine.quite = true; // BRouter spelling. Never print a GPX track.
-        if (!config.carMode || !config.considerTurnRestrictions || config.buildBeelineOnRange
+        if (!config.carMode || !(config.pm instanceof KinematicModel)
+                || !config.considerTurnRestrictions || config.buildBeelineOnRange
                 || config.turnInstructionMode != 3) {
             ProfileCache.releaseProfile(config);
             throw new IllegalStateException("Ungültiges Profil für Autorouten.");
+        }
+        if (config.expctxWay.getVariableValue("prioDistance", 0f) == 1f) {
+            config.pm = new PrioCarDistanceModel((KinematicModel) config.pm, config);
         }
         engine.doRun(15_000L);
         OsmTrack track = engine.getFoundTrack();

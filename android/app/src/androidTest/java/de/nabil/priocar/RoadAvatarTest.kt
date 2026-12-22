@@ -16,11 +16,83 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RoadAvatarTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    @Test fun doorSwitchDeltasNeverMigrateToAnotherBody() {
+        val frames = RoadFrames()
+        assertEquals(19, frames.decode(mapOf("avatar" to "golf6r", "vehicleDoors" to 31)).vehicleDoors)
+        assertEquals(19, frames.decode(mapOf("vehicleLights" to 3)).vehicleDoors)
+        assertEquals(0, frames.decode(mapOf("avatar" to "g63")).vehicleDoors)
+        assertEquals(12, frames.decode(mapOf("vehicleDoors" to 12)).vehicleDoors)
+        assertEquals(0, frames.decode(mapOf("vehicleDoors" to -1)).vehicleDoors)
+        assertEquals(0, frames.decode(mapOf("vehicleDoors" to 1.5)).vehicleDoors)
+    }
+
+    @Test fun independentlyHingedPanelsOnlyFollowSupportedSwitches() {
+        assertEquals(DoorPose.SHUT, DoorPose.from("arrow",31))
+        assertEquals(DoorPose.SHUT, DoorPose.from("golf6r",12))
+        assertEquals(DoorPose.SHUT, DoorPose.from("rs3",32))
+        assertEquals(DoorPose(1f, 1f), DoorPose.from("gt3rs",31))
+        val open = DoorPose.from("rs7", 21)
+        assertEquals(DoorPose(1f, 0f, 1f, 0f, 1f), open)
+        val half = DoorPose.SHUT.toward(open,240)
+        assertTrue(half.frontLeft in .48f.. .51f)
+        assertTrue(half.hatch > 0 && half.hatch < half.frontLeft)
+        assertEquals(half, half.toward(DoorPose.SHUT,0))
+        assertEquals(DoorPose.SHUT, half.toward(DoorPose.SHUT,760))
+        assertEquals(4, (0..760).map { DoorPose.SHUT.toward(DoorPose.from("rs7", 2), it.toLong()).shadowKey }.distinct().size)
+    }
+
+    @Test fun orbitIsContinuousAndMonotoneAtDisplayRefresh() {
+        var before = 0.0
+        for (frame in 1..840) {
+            val angle = VehicleCamera.orbit(frame/60.0)
+            assertTrue("frame $frame", angle >= before && angle - before < 1.03)
+            before = angle
+        }
+    }
+
     private val packet = mapOf(
         "camera" to listOf(53.55, 10.0, 17.0, 99.0, 50.0, true, false),
         "pins" to listOf(listOf("car", 53.55, 10.0, "car", 5, 99.0)),
         "avatar" to "rs6", "focus" to true, "focusTop" to 88, "focusBottom" to 14.5
     )
+
+    @Test fun cameraUsesEvenVsyncIntervalsAndCatchesUpAfterADroppedFrame() {
+        val timer = AvatarTiming()
+        val start = 1_234_567_890_123L
+        for ((hz, fps) in listOf(60 to 60, 90 to 45, 120 to 60, 144 to 48)) {
+            timer.begin(start, 1.0)
+            for (i in 0 until hz) {
+                val frame = start + i * 1_000_000_000L / hz
+                assertEquals(i % (hz / fps) == 0, timer.due(frame, wheelsOnly = false))
+                assertFalse(timer.due(frame, wheelsOnly = false))
+                assertEquals(i.toDouble() / hz, timer.elapsed(frame), 1e-8)
+            }
+        }
+        timer.begin(start, 1.0)
+        assertTrue(timer.due(start, wheelsOnly = true))
+        assertFalse(timer.due(start + 16_666_667L, wheelsOnly = true))
+        assertTrue(timer.due(start + 33_333_333L, wheelsOnly = true))
+        assertTrue(timer.due(start + 500_000_000L, wheelsOnly = false))
+        assertEquals(.5, timer.progress(start + 500_000_000L), 1e-8)
+    }
+
+    @Test fun accelerationAndLossOfSpeedNeverJumpOrRewindAnExit() {
+        val timer = AvatarTiming()
+        timer.begin(0L, 1.22, .18)
+        assertEquals(0.0, timer.progress(180_000_000L), 0.0)
+        val change = 600_000_000L
+        val before = timer.progress(change)
+        assertEquals(.42 / 1.22, before, 1e-8)
+        timer.expedite(change, .45)
+        assertEquals(before, timer.progress(change), 1e-8)
+        timer.expedite(change + 20_000_000L, .82)
+        assertEquals(before + .05 / .45, timer.progress(change + 50_000_000L), 1e-8)
+        assertEquals(1.0, timer.progress(900_000_000L), 0.0)
+        timer.begin(0L, 1.22, .18)
+        timer.expedite(50_000_000L, .82)
+        assertEquals(0.0, timer.progress(50_000_000L), 0.0)
+        assertEquals(1.0, timer.progress(870_000_000L), 0.0)
+    }
 
     @Test fun deltaFramesRetainFocusButCannotAuthorizeAParkedOrbit() {
         val phone = RoadFrames()

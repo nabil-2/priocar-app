@@ -1,10 +1,10 @@
-# Fahrzeugdaten in PrioCar 2.18.0
+# Fahrzeugdaten in PrioCar 2.20.0
 
 PrioCar wählt die Datenquelle automatisch. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** siehst du im Stand, welche Signale ankommen und wie aktuell sie sind. Die Übersicht funktioniert auch direkt auf einem Android-Radio. Es gibt keinen Schalter für die Betriebsart.
 
 <img src="screens/vehicle-signals.png" width="32%" alt="Fahrzeugdaten mit USB-Tempo, offener Fahrertür, Beleuchtung und Restreichweite."> <img src="screens/vehicle-range.png" width="32%" alt="Bei 184 km Reichweite für 289 km Strecke stehen drei Tankstellen zur Auswahl."> <img src="screens/vehicle-detour.png" width="32%" alt="Vor dem Start zeigt die App die Fahrstrecke über die ausgewählte Tankstelle.">
 
-Im [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt) sind die Position in Hamburg, die VW-PQ-Signale und die Reichweite über Android Auto simuliert. Die Suche und die Streckenberechnung nach Berlin liefen über Photon und OSRM. Die tatsächliche Zufahrt kann erheblich länger sein als der seitliche Abstand zur Route.
+Die Aufnahmen aus PrioCar 2.18.0 zeigen den [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/VehicleReplayTest.kt) mit simulierter Position in Hamburg, simulierten VW-PQ-Signalen und einer simulierten Reichweite über Android Auto. Die Suche und die Streckenberechnung nach Berlin liefen über Photon und OSRM. Die tatsächliche Zufahrt kann erheblich länger sein als der seitliche Abstand zur Route.
 
 ## Welche Verbindung verwendet die App?
 
@@ -24,7 +24,15 @@ Das aktuelle Tempo des Fahrzeugdienstes hat Vorrang. Bleibt es für 2,2 Sekunden
 * **Tempo** fließt in Ampelprognose, Stopperkennung und Raddrehung ein. Bei der freien Fahrt ohne aktive Zielführung kann ein einzelner Blinker zwei plausible Fahrbeziehungen desselben Knotens unterscheiden. Dafür müssen die Fahrtrichtung und eine Ortungsgenauigkeit von höchstens 12 m vorliegen. Eine solche Zuordnung bleibt ein Hinweis. Sie löst weder Ampelton noch Nahansicht noch Lernen aus.
 * **Kurze GPS-Lücken** kann die Standardkarte bei laufender Route, aktuellem Fahrzeugtempo und gemessener Drehrate überbrücken. Zwischen 2,2 und 7 Sekunden nach dem letzten genauen Standort bewegt sich nur das geschätzte Kartensymbol, höchstens 85 m weit und bis 25 m vor einem Manöver oder Ziel. Die Schätzung endet bei unplausibler Richtung, über 18 m Unsicherheit oder nach 500 ms ohne aktuelle Messung. Damit werden weder der Routenfortschritt noch Ampeln oder Warnungen fortgeschrieben.
 * **Rückwärtsgang** pausiert Fahrhinweise, Ampelton und Nahansicht. Die Route bleibt erhalten. Die App steuert weder die Rückfahrkamera noch das Fahrzeug.
-* **Licht** kann die direkt installierte App abdunkeln. Fehlt ein Innenraumsignal, nutzt sie dafür nach Möglichkeit das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten. In der [3D-Ansicht](vehicles.md#licht-bei-nacht) ändern gemeldete Blinker, Bremse und Abblendlicht die Beleuchtung. Bei Nacht simuliert das Modell das Abblendlicht, solange keine Messung vorliegt. Eine ausdrückliche Aus-Meldung hat Vorrang. Offene Türen werden bei verfügbaren Messwerten im Stand angezeigt.
+* **Licht** kann die direkt installierte App abdunkeln. Fehlt ein Innenraumsignal, nutzt sie dafür nach Möglichkeit das Abblendlicht. Das dunkle Systemdesign bleibt auch bei ausgeschaltetem Abblendlicht erhalten. In der [3D-Ansicht](vehicles.md#licht-bei-nacht) ändern gemeldete Blinker, Bremse und Abblendlicht die Beleuchtung. Bei Nacht simuliert das Modell das Abblendlicht, solange keine Messung vorliegt. Eine ausdrückliche Aus-Meldung hat Vorrang.
+
+## Türen und Heckklappe
+
+PrioCar liest über den [VW-PQ-Empfänger](#experimenteller-can-empfang-für-vw-pq) die Schalter für Fahrertür, Beifahrertür, beide hinteren Türen und Heckklappe. Eine Verbindung zu Android Auto allein liefert diese Daten nicht. Unter **Fahrzeugdaten → Türen** siehst du die gemeldeten offenen Türen oder **Geschlossen** und das Alter der Meldung. Fehlt eine gültige Meldung, entfällt die Zeile.
+
+Auf der Karte bewegt sich nur, was am [gewählten Modell](vehicles.md#innenraum-und-türen) vorhanden ist. Die Fahrertür liegt am Modell vorn links. Die Schalter melden offen oder geschlossen. Den Öffnungswinkel stellt PrioCar schematisch dar. Die App betätigt keine Türen oder Schlösser.
+
+Für die Anzeige auf der Karte braucht PrioCar eine aktuelle Ortung mit höchstens 12 m Unsicherheit und ein gemessenes Tempo von höchstens 1,5 km/h. Bei Bewegung, Rückwärtsgang, widersprüchlichem Tempo oder fehlenden Daten verschwindet der Hinweis. Bleibt die Aktualisierung aus, verwirft die Kartenansicht den letzten Türzustand nach 600 ms. Auch dann kehrt das Modell in die geschlossene Stellung zurück. **Prüfe die Türen am Fahrzeug selbst.** Im Hamburg-Beispiel und bei aktiver Google-Routenführung gibt es keine Türanimation.
 
 ## Weiterfahren und Parkplatz
 
@@ -36,7 +44,7 @@ Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindesten
 
 PrioCar prüft beim Start der Standardroute im Stand eine vom Auto gemeldete Restreichweite, die jünger als 60 Sekunden ist. Die Planungsreserve beträgt 10 % der Strecke, mindestens 20 km. Ist die Reserve knapp, kannst du direkt fahren oder einen Tank- oder Ladestopp prüfen. Ohne bekannte Antriebsart stehen beide Suchen zur Wahl. Die App rechnet einen Tankstand in Prozent nicht in Kilometer um.
 
-Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält OSRM den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
+Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält je nach [Routenoptionen](route-options.md#routenoptionen-festlegen) OSRM oder Valhalla bei FOSSGIS den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
 
 ## Experimenteller CAN-Empfang für VW PQ
 

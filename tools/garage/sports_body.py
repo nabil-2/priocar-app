@@ -1,6 +1,7 @@
 """Section lofts for the three sports cars. All longitudinal stations in metres."""
 
 from chassis import *
+from cabin import deck, interior
 
 
 class Coupe(Body):
@@ -9,7 +10,9 @@ class Coupe(Body):
         crown = self.crown(z)
         peak = self.h(z) + crown
         # The deck rolls outward to a raised shoulder over each axle.
-        y = lerp(self.c(z), peak, smooth(v, 0.24, 0.805)) - crown * (1 - sqrt(1 - span(v, 0.805, 1) ** 2))
+        y = lerp(self.c(z), peak, smooth(v, 0.24, 0.805)) - crown * (
+            1 - sqrt(1 - span(v, 0.805, 1) ** 2)
+        )
         y -= 0.012 * sin(pi * span(v, 0, 0.81)) ** 2
         return (u * self.w(z), y + dy, self.depth(z, v))
 
@@ -33,12 +36,16 @@ class Coupe(Body):
         v = 0.023 * sin(pi * t) - sill
         if self.id == "spider":
             # Rounded convex belt above the undercut in the rocker panel.
-            v += cabin * (0.023 * sin(pi * t) ** 2 - 0.024 * smooth(t, 0.31, 0.62) * smooth(t, 1, 0.62))
+            v += cabin * (
+                0.023 * sin(pi * t) ** 2 - 0.024 * smooth(t, 0.31, 0.62) * smooth(t, 1, 0.62)
+            )
         elif self.id == "gt3rs":
             v -= cabin * 0.036 * sin(pi * t) ** 2
             v += 0.011 * smooth(t, 0.49, 0.87) * smooth(t, 1, 0.87)
         else:
-            v -= cabin * (0.064 * sin(pi * t) ** 2 + 0.019 * smooth(t, 0.57, 0.79) * smooth(t, 1, 0.79))
+            v -= cabin * (
+                0.064 * sin(pi * t) ** 2 + 0.019 * smooth(t, 0.57, 0.79) * smooth(t, 1, 0.79)
+            )
         return (s * (self.w(z) + v + dx), y, self.depth(z, 1))
 
     def contour(self, nose, tail):
@@ -114,11 +121,47 @@ class Coupe(Body):
 
         surface(p, series(0, 1, 4), zs, mat, mul(X, s))
         if lip:
-            tube([p(t, z) for t, order in ((0, zs), (1, zs[::-1])) for z in order], 0.006, lip, 5, True)
+            tube(
+                [p(t, z) for t, order in ((0, zs), (1, zs[::-1])) for z in order],
+                0.006,
+                lip,
+                5,
+                True,
+            )
 
     def canopy(self, roof, panes, front, rear, pillar):
         # Independent longitudinal rail width, roof and side-glass curves.
         height, rail = profiles(roof)
+        track = self.id == "gt3rs"
+        start, end, seat, belt, ceiling = (
+            (1.81, 3.032, 2.563, 0.865, 1.243) if track else (2.006, 3.281, 2.814, 0.949, 1.29)
+        )
+        interior(
+            roof[0][0],
+            front,
+            seat,
+            belt,
+            ceiling,
+            style="track" if track else "luxury",
+            width=0.714,
+        )
+        deck(self, roof[0][0], start, 0.942)
+        deck(self, end, roof[-1][0] - 0.073, 0.765)
+        if track:
+            # Tubular half-cage behind the two light bucket seats.
+            for s in sides:
+                tube(
+                    [
+                        (s * 0.55, 0.775, 2.854),
+                        (s * 0.508, 1.156, 2.943),
+                        (s * 0.428, 1.18, 2.946),
+                        (0, 1.189, 2.946),
+                    ],
+                    0.022,
+                    carbon,
+                    8,
+                )
+                rod((s * 0.48, 1.14, 2.95), (-s * 0.486, 0.865, 3.546), 0.019, carbon, 8)
         a, b = roof[0][0], roof[-1][0]
         rs = sorted(set([r[0] for r in roof] + [front, rear] + series(a, b, 47)))
 
@@ -132,8 +175,8 @@ class Coupe(Body):
 
         def panel_material(j, i):
             if rs[j] < front or rs[j] >= rear:
-                return glass if rs[j] < front else tint
-            return carbon if self.id == "gt3rs" else glass
+                return glazing(glass if rs[j] < front else tint)
+            return carbon if track else glazing(tint)
 
         surface(panel, series(-1, 1, 26), rs, panel_material, Y)
         for z in (front, rear):
@@ -147,19 +190,47 @@ class Coupe(Body):
                 foot = self.top(s * 0.955, top[2], -0.029)
                 return add(blend(foot, top, t), (s * 0.039 * sin(pi * t), 0, 0))
 
-            surface(lambda t, z: point(z, t), series(0, 1, 8), rs, self.coat, mul(X, s))
+            def rail_at(z):
+                k = z
+                for _ in range(5):
+                    k += z - panel(1, k)[2]
+                return k
+
+            for l, r in [(a, rail_at(zs[0])), (rail_at(zs[-1]), b)]:
+                surface(
+                    lambda t, z: point(z, t),
+                    series(0, 1, 8),
+                    series(l, r, 22),
+                    self.coat,
+                    mul(X, s),
+                )
             tube([point(z, 1) for z in rs], 0.012, self.coat, 7)
 
             def window(t, z, dx=0.008):
-                k = z
-                for _ in range(4):
-                    k += z - panel(1, k)[2]
+                k = rail_at(z)
                 y = lerp(lo(z), hi(z), t)
                 bot, top = point(k, 0), point(k, 1)
                 x = point(k, span(y, bot[1], top[1]))[0]
                 return (x + s * dx, y, z)
 
-            surface(window, series(0, 1, 7), zs, glass, mul(X, s))
+            for t in (0, 1):
+                surface(
+                    lambda z, f: blend(point(rail_at(z), t), window(t, z), f),
+                    zs,
+                    [0, 1],
+                    self.coat,
+                    mul(X, s),
+                )
+            for z in [zs[0], zs[-1]]:
+                grid(
+                    [
+                        [point(rail_at(z), t) for t in series(0, 1, 7)],
+                        [window(t, z) for t in series(0, 1, 7)],
+                    ],
+                    seal,
+                    mul(X, s),
+                )
+            surface(window, series(0, 1, 7), zs, glazing(glass), mul(X, s))
             edge = [window(t, z) for t, order in ((0, zs), (1, zs[::-1])) for z in order]
             tube(edge, 0.011, seal, 6, True)
             if self.id == "bodo":
@@ -171,7 +242,12 @@ class Coupe(Body):
                 black,
                 mul(X, s),
             )
-            tube([window(t, lerp(*pillar, t) + 0.014, 0.016) for t in series(0, 1, 9)], 0.005, carbon, 5)
+            tube(
+                [window(t, lerp(*pillar, t) + 0.014, 0.016) for t in series(0, 1, 9)],
+                0.005,
+                carbon,
+                5,
+            )
             if self.id == "gt3rs":
                 tube(
                     [
@@ -208,7 +284,13 @@ class Coupe(Body):
         grid(
             [
                 [add(pod(a, k), (0, 0, dz)) for a in series(0, tau, 20)[:-1]]
-                for k, dz in ((0.01, -0.134), (0.49, -0.116), (0.84, -0.077), (1, -0.017), (0.94, 0.014))
+                for k, dz in (
+                    (0.01, -0.134),
+                    (0.49, -0.116),
+                    (0.84, -0.077),
+                    (1, -0.017),
+                    (0.94, 0.014),
+                )
             ],
             lambda j, i: mat if i < 10 else carbon,
             lambda p: (p[0] - s * reach, p[1] - h, p[2] - z),
