@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,11 +54,21 @@ class _Gps extends GeolocatorPlatform {
 
 class _Routes extends RouteService {
   int searches = 0, requests = 0;
+  final queries = <String>[];
+  Completer<List<Place>>? pendingSearch;
   Completer<void>? wait;
   @override
   Future<List<Place>> search(String query, LatLng? near) async {
     searches++;
-    return List.generate(8, (i) => Place('$query $i', _goal));
+    queries.add(query);
+    if (pendingSearch != null) return pendingSearch!.future;
+    return List.generate(
+      8,
+      (i) => Place(
+        '$query $i',
+        LatLng(_goal.latitude + i * .0002, _goal.longitude),
+      ),
+    );
   }
 
   @override
@@ -105,7 +116,8 @@ class _Routes extends RouteService {
 }
 
 class _Drive extends Drive {
-  _Drive(_Routes routes) : super(services: routes);
+  _Drive(_Routes routes)
+    : super(services: routes, places: PlaceLibrary.memory());
   @override
   DateTime now = DateTime.utc(2026, 12, 20, 12);
 }
@@ -142,7 +154,6 @@ void main() {
     gps = _Gps();
     GeolocatorPlatform.instance = gps;
     routes = _Routes();
-    d = _Drive(routes);
     frames.clear();
     outputs.clear();
     SharedPreferences.setMockInitialValues({'lights': false});
@@ -169,6 +180,8 @@ void main() {
   });
 
   Future<void> start(WidgetTester tester) async {
+    // Keep the in-memory place library's write queue in the widget test's zone.
+    d = _Drive(routes);
     ready = Completer<bool>();
     ready.complete(true);
     await d.start();
@@ -187,6 +200,7 @@ void main() {
         'cap': 40,
       });
       ready = Completer<bool>()..complete(true);
+      d = _Drive(routes);
       final starting = d.start();
       d.setWarnings(false);
       d.setLive(false);
@@ -415,6 +429,110 @@ void main() {
     },
   );
 
+  testWidgets('opening, filtering and choosing saved places never geocodes', (
+    tester,
+  ) async {
+    await start(tester);
+    const home = Place('Alte Straße 12', _goal);
+    await d.places.save(home, label: 'Mein Haus', tag: PlaceTag.home);
+    await d.places.save(
+      const Place('Kontor', LatLng(53.502, 10.01)),
+      tag: PlaceTag.work,
+    );
+    await d.places.save(const Place('Park', LatLng(53.502, 10.02)));
+    const frequent = Place('Museum', LatLng(53.502, 10.04));
+    await d.places.record(frequent);
+    await d.places.record(frequent);
+    await d.places.record(const Place('Markt', LatLng(53.502, 10.03)));
+    final opened = await send('suggest', '') as List;
+    expect(
+      opened.map((e) => e['source']),
+      containsAll(['Zuhause', 'Arbeit', 'Gespeichert', 'Häufig', 'Zuletzt']),
+    );
+    expect(await send('suggest', 'Privat'), isEmpty);
+    expect(await send('suggest', 'Zuhause'), hasLength(1));
+    final result = (await send('suggest', 'mein ha') as List).single as Map;
+    expect(result['name'], home.name);
+    expect(result['title'], 'Mein Haus');
+    expect(result['source'], 'Zuhause');
+    expect(await send('route', result), isNull);
+    expect(d.destination?.point, _goal);
+    expect(d.places.find(home)?.label, 'Mein Haus');
+    expect(routes.requests, 1);
+    expect(routes.queries, isEmpty);
+    await send('detach');
+    expect(await send('suggest', ''), isEmpty);
+    d.dispose();
+  });
+
+  testWidgets(
+    'explicit lookup merges distinct valid hits and keeps locals offline',
+    (tester) async {
+      await start(tester);
+      for (int i = 0; i < 6; i++) {
+        await d.places.save(
+          Place('Markt $i', LatLng(53.501 + i * .001, 10.001)),
+        );
+      }
+      final locals = await send('suggest', 'Markt') as List;
+      expect(locals, hasLength(5));
+      routes.pendingSearch = Completer<List<Place>>()
+        ..complete(const [
+          Place('Invalid', LatLng(91, 4)),
+          Place('Bad longitude', LatLng(50, double.nan)),
+          Place(' ', LatLng(53, 10)),
+          Place('Markt 3, Hamburg', LatLng(53.50401, 10.001)),
+          Place('Treffer Nord', LatLng(53.6, 10)),
+          Place('Doppelter Treffer', LatLng(53.6, 10)),
+          Place('Treffer Süd', LatLng(53.4, 10)),
+        ]);
+      final hits = await send('search', ' Markt ') as List;
+      expect(hits, hasLength(5));
+      expect(hits.take(3).every((e) => e['source'] == 'Gespeichert'), true);
+      expect(hits.skip(3).map((e) => e['name']), [
+        'Treffer Nord',
+        'Treffer Süd',
+      ]);
+      expect(routes.queries, ['Markt']);
+      routes.pendingSearch = Completer<List<Place>>();
+      final offline = send('search', 'Markt');
+      await tester.pump();
+      routes.pendingSearch!.completeError(StateError('private URI'));
+      expect(await offline, await send('suggest', 'Markt'));
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'a later edit or reconnect invalidates outstanding search replies',
+    (tester) async {
+      await start(tester);
+      await d.places.save(const Place('Markt', _goal));
+      for (final detach in [false, true]) {
+        routes.pendingSearch = Completer<List<Place>>();
+        final old = send('search', 'Markt');
+        await tester.pump();
+        if (detach) {
+          await send('detach');
+          await send('attach');
+        } else {
+          expect(await send('suggest', 'Kontor'), isEmpty);
+        }
+        routes.pendingSearch!.complete(const [
+          Place('Treffer', LatLng(53.6, 10)),
+        ]);
+        expect(await old, isEmpty);
+      }
+      d.setGoogleGuidance(true);
+      expect(await send('suggest', ''), isEmpty);
+      d.setGoogleGuidance(false);
+      d.example();
+      expect(await send('suggest', ''), isEmpty);
+      expect(routes.searches, 2);
+      d.dispose();
+    },
+  );
+
   testWidgets(
     'explicit search, route, reroute and stop share the local route',
     (tester) async {
@@ -504,6 +622,7 @@ void main() {
     (tester) async {
       gps.permitted = false;
       ready = Completer<bool>();
+      d = _Drive(routes);
       await d.start();
       await send('detach');
       ready.complete(true);

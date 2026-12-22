@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive.dart';
+import 'places.dart';
 import 'road_scene.dart';
 import 'route.dart';
 import 'sheets.dart';
@@ -53,13 +54,46 @@ Uri navigationLink(LatLng p) => Uri.https('www.google.com', '/maps/dir/', {
   'dir_action': 'navigate',
 });
 
-Future<void> openGoogleMaps(BuildContext context, Place goal) async {
+/// A selection survives SDK retries and switching to another route provider.
+/// A preview or a rejected route request alone is never a visit.
+class PhoneDestination {
+  PhoneDestination(this.drive, this.goal);
+
+  final Drive drive;
+  final Place goal;
+  bool _used = false, _opening = false;
+  bool get used {
+    final active = drive.destination;
+    return _used || active != null && PlaceLibrary.same(active, goal);
+  }
+
+  bool get opening => _opening;
+
+  void started() {
+    if (used || drive.demo) return;
+    _used = true;
+    drive.remember(goal);
+  }
+
+  Future<void> openMaps(BuildContext context) async {
+    if (_opening) return;
+    _opening = true;
+    final demo = drive.demo;
+    try {
+      if (await openGoogleMaps(context, goal) && !demo) started();
+    } finally {
+      _opening = false;
+    }
+  }
+}
+
+Future<bool> openGoogleMaps(BuildContext context, Place goal) async {
   try {
     if (await launchUrl(
       navigationLink(goal.point),
       mode: LaunchMode.externalApplication,
     )) {
-      return;
+      return true;
     }
   } catch (_) {
     // Surface the failure without logging the destination.
@@ -71,6 +105,7 @@ Future<void> openGoogleMaps(BuildContext context, Place goal) async {
       ),
     );
   }
+  return false;
 }
 
 /// The SDK can insert a SurfaceView asynchronously, after Flutter chooses a

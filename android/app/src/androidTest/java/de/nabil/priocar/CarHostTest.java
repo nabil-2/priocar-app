@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import androidx.car.app.CarContext;
 import androidx.car.app.Session;
 import androidx.car.app.model.Action;
+import androidx.car.app.model.Row;
 import androidx.car.app.model.SearchTemplate;
 import androidx.car.app.navigation.model.Maneuver;
 import androidx.car.app.navigation.model.MessageInfo;
@@ -36,6 +37,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 import static org.junit.Assert.*;
 
@@ -129,6 +133,78 @@ public class CarHostTest {
         fail("No initial Flutter location or permission state reached the car");
     }
 
+    private static class SearchHost implements CarSearchHost {
+        final List<String> queries = new ArrayList<>();
+        final List<Function1<? super Object, Unit>> replies = new ArrayList<>();
+        CarDestination chosen;
+
+        @Override public void findPlaces(String query, boolean online, Function1<? super Object, Unit> result) {
+            queries.add((online ? "online:" : "local:") + query);
+            replies.add(result);
+        }
+
+        @Override public boolean route(CarDestination goal) {
+            chosen = goal;
+            return true;
+        }
+    }
+
+    private void checkSearch() {
+        SearchHost host = new SearchHost();
+        CarSearch screen = new CarSearch(car, host, null);
+        screens.push(screen);
+        screen.begin();
+        Map<String, Object> saved = new HashMap<>();
+        saved.put("name", "Markt 12");
+        saved.put("title", "Mein Büro");
+        saved.put("source", "Arbeit");
+        saved.put("lat", 53.55);
+        saved.put("lon", 9.99);
+        Map<String, Object> bad = new HashMap<>(saved);
+        bad.put("lat", Double.NaN);
+        host.replies.get(0).invoke(Arrays.asList(bad, saved));
+        SearchTemplate initial = (SearchTemplate) screen.onGetTemplate();
+        assertFalse(initial.isShowKeyboardByDefault());
+        assertEquals(1, initial.getItemList().getItems().size());
+        Row old = (Row) initial.getItemList().getItems().get(0);
+        assertEquals("Mein Büro", old.getTitle().toString());
+        assertTrue(old.getTexts().toString().contains("Arbeit"));
+        assertTrue(old.getTexts().size() <= 2);
+
+        screen.onSearchTextChanged("M");
+        screen.onSearchTextChanged("Mein");
+        assertEquals(Arrays.asList("local:", "local:M", "local:Mein"), host.queries);
+        host.replies.get(2).invoke(Arrays.asList(saved));
+        host.replies.get(1).invoke(new ArrayList<>());
+        old.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+        assertNull(host.chosen);
+        SearchTemplate filtered = (SearchTemplate) screen.onGetTemplate();
+        Row valid = (Row) filtered.getItemList().getItems().get(0);
+        valid.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+        assertEquals("Markt 12", host.chosen.getName());
+        assertEquals(53.55, host.chosen.getLat(), .00001);
+        assertEquals(9.99, host.chosen.getLon(), .00001);
+        assertEquals(3, host.queries.size());
+        assertSame(drive, screens.getTop());
+
+        CarSearch external = new CarSearch(car, host, new CarDestination("Bahnhof", null, null));
+        screens.push(external);
+        external.begin();
+        assertEquals("online:Bahnhof", host.queries.get(3));
+        host.replies.get(3).invoke("Anfrage fehlgeschlagen");
+        assertFalse(((SearchTemplate) external.onGetTemplate()).isLoading());
+        external.onSearchSubmitted("Hafen");
+        assertEquals("online:Hafen", host.queries.get(4));
+        external.onSearchSubmitted("92,10");
+        host.replies.get(4).invoke(Arrays.asList(saved));
+        assertEquals(5, host.queries.size());
+        assertTrue(((SearchTemplate) external.onGetTemplate()).getItemList().getItems().isEmpty());
+        external.onSearchTextChanged("");
+        screens.popToRoot();
+        host.replies.get(5).invoke(Arrays.asList(saved));
+        assertSame(drive, screens.getTop());
+    }
+
     private void checkTemplates() {
         // Keep this group synchronous so an actual GPS tick cannot split the sequence.
         Map<String, Object> input = new HashMap<>();
@@ -165,6 +241,7 @@ public class CarHostTest {
         assertEquals(Action.TYPE_BACK, search.getHeaderAction().getType());
         screens.popToRoot();
         assertSame(drive, screens.getTop());
+        checkSearch();
 
         input.put("working", true);
         input.put("routingFromCar", false);

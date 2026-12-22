@@ -14,6 +14,7 @@ import 'camera_feed.dart';
 import 'lanes.dart';
 import 'google_messages.dart';
 import 'phone_estimate.dart';
+import 'places.dart';
 import 'road_scene.dart';
 import 'route.dart';
 import 'signals.dart';
@@ -25,9 +26,12 @@ const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
 class Drive extends ChangeNotifier {
-  Drive({CameraFeed? feed, RouteService? services})
-    : _feed = feed ?? CameraFeed(),
-      services = services ?? RouteService();
+  Drive({CameraFeed? feed, RouteService? services, PlaceLibrary? places})
+    : places = places ?? PlaceLibrary(),
+      _feed = feed ?? CameraFeed(),
+      services = services ?? RouteService() {
+    this.places.addListener(_emit);
+  }
   final CameraFeed _feed;
   CameraMode? _source;
   bool get warnings => _source != null;
@@ -68,6 +72,7 @@ class Drive extends ChangeNotifier {
   };
 
   final RouteService services;
+  final PlaceLibrary places;
   late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
@@ -945,7 +950,16 @@ class Drive extends ChangeNotifier {
     _emit();
   }
 
+  /// Only accepted routes count. A failed storage write must not interrupt GPS.
+  void remember(Place goal) {
+    if (!_disposed && !demo) unawaited(places.record(goal));
+  }
+
   Future<String?> navigate(Place goal) => _navigate(goal, fromCar: false);
+
+  /// Switching providers for an already counted journey.
+  Future<String?> continueRoute(Place goal) =>
+      _navigate(goal, fromCar: false, countStart: false);
 
   /// Discard just a pending handset selection. A committed route and any
   /// replacement currently being calculated by the car remain untouched.
@@ -961,7 +975,11 @@ class Drive extends ChangeNotifier {
     working = false;
   }
 
-  Future<String?> _navigate(Place goal, {required bool fromCar}) async {
+  Future<String?> _navigate(
+    Place goal, {
+    required bool fromCar,
+    bool countStart = true,
+  }) async {
     if (_disposed || !_active || !_canMatch) {
       return 'Zuerst Standort aktivieren';
     }
@@ -976,10 +994,15 @@ class Drive extends ChangeNotifier {
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.
       progress = null;
+      final previous = destination;
       destination = goal;
       route = result;
       _routeId++;
       _match();
+      if (countStart &&
+          (previous == null || !PlaceLibrary.same(previous, goal))) {
+        remember(goal);
+      }
       return null;
     } on RouteException catch (e) {
       return token == _routes && !_disposed ? e.message : null;
@@ -1013,6 +1036,7 @@ class Drive extends ChangeNotifier {
     _stopGps();
     _status?.cancel();
     services.dispose();
+    places.dispose();
     _feed.clear();
     _client.close();
     super.dispose();

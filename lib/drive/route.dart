@@ -8,9 +8,13 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 class Place {
-  const Place(this.name, this.point);
+  const Place(this.name, this.point, {this.originalName});
   final String name;
   final LatLng point;
+
+  /// An optional local nickname is for display. Pass the original title to
+  /// navigation providers, even if the bookmark is deleted during preview.
+  final String? originalName;
 }
 
 class RouteException implements Exception {

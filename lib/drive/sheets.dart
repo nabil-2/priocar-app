@@ -11,10 +11,12 @@ import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
+import 'places.dart';
 import 'trip_page.dart';
 import 'route.dart';
 
 part 'google_settings.dart';
+part 'places_ui.dart';
 
 const mint = Color(0xff70f5ca);
 const ink = Color(0xff0e1e26);
@@ -36,7 +38,10 @@ Future<void> openLink(String url) async {
 class SearchPage extends StatefulWidget {
   final Drive drive;
   final String query;
-  const SearchPage(this.drive, {super.key, this.query = ''});
+  final PlaceTag? _assignment;
+  const SearchPage(this.drive, {super.key, this.query = ''})
+    : _assignment = null;
+  const SearchPage._assign(this.drive, this._assignment) : query = '';
   @override
   State<SearchPage> createState() => _SearchState();
 }
@@ -50,12 +55,39 @@ class _SearchState extends State<SearchPage> {
 
   void changed(String _) {
     revision++;
-    if (!busy && results.isEmpty && notice == null) return;
     setState(() {
       busy = false;
       results = [];
       notice = null;
     });
+  }
+
+  Future<void> choose(Place place) async {
+    final tag = widget._assignment;
+    if (tag == null) {
+      Navigator.pop(context, place);
+      return;
+    }
+    if (busy) changed(text.text);
+    if (await _editPlace(context, widget.drive, place, tag: tag) &&
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true) {
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> manage() async {
+    FocusScope.of(context).unfocus();
+    if (busy) changed(text.text);
+    final selected = await Navigator.push<Place>(
+      context,
+      MaterialPageRoute(builder: (_) => _PlacesPage(widget.drive)),
+    );
+    if (mounted &&
+        selected != null &&
+        ModalRoute.isCurrentOf(context) == true) {
+      await choose(selected);
+    }
   }
 
   Future<void> search() async {
@@ -80,8 +112,7 @@ class _SearchState extends State<SearchPage> {
         if (parsed == null) throw const FormatException();
         final place = parsed.waypoint;
         if (place != null) {
-          Navigator.pop(
-            context,
+          await choose(
             Place(place.address ?? 'Google Maps', LatLng(place.lat, place.lon)),
           );
           return;
@@ -120,62 +151,100 @@ class _SearchState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ziel wählen')),
+    appBar: AppBar(
+      title: Text(
+        widget._assignment == null
+            ? 'Ziel wählen'
+            : '${_tagName(widget._assignment!)} festlegen',
+      ),
+      actions: [
+        if (widget._assignment == null)
+          IconButton(
+            tooltip: 'Orte verwalten',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: manage,
+          ),
+      ],
+    ),
     body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          TextField(
-            controller: text,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            autocorrect: false,
-            onChanged: changed,
-            onSubmitted: (_) => search(),
-            decoration: InputDecoration(
-              labelText: 'Adresse oder Google-Maps-Link',
-              filled: true,
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                onPressed: busy ? null : search,
-                icon: const Icon(Icons.search),
-                tooltip: 'Suchen',
+      child: ListenableBuilder(
+        listenable: widget.drive.places,
+        builder: (context, _) => ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            TextField(
+              controller: text,
+              autofocus: widget.query.isNotEmpty,
+              textInputAction: TextInputAction.search,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              onChanged: changed,
+              onSubmitted: (_) => search(),
+              decoration: InputDecoration(
+                labelText: 'Adresse oder Google-Maps-Link',
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (text.text.isNotEmpty)
+                      IconButton(
+                        onPressed: () {
+                          text.clear();
+                          changed('');
+                        },
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Eingabe löschen',
+                      ),
+                    IconButton(
+                      onPressed: busy ? null : search,
+                      icon: const Icon(Icons.search),
+                      tooltip: 'Suchen',
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (busy) const LinearProgressIndicator(),
-          if (notice != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(notice!, style: const TextStyle(color: gold)),
+            if (busy) const LinearProgressIndicator(),
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(notice!, style: const TextStyle(color: gold)),
+              ),
+            ..._placeSuggestions(
+              widget.drive,
+              query: text.text.trim(),
+              results: results,
+              choose: choose,
+              manage: manage,
+              assigning: widget._assignment != null,
             ),
-          for (final place in results)
-            ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: Text(place.name),
-              onTap: () => Navigator.pop(context, place),
-            ),
-          if (results.isEmpty && !busy) ...[
-            const SizedBox(height: 24),
+            if (results.isEmpty && !busy) ...[
+              const SizedBox(height: 24),
+              const Text(
+                'Aus Google Maps übernehmen',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'In Google Maps den Ort öffnen und „Teilen“ → „PrioCar“ wählen. Alternativ einen Punkt auf der PrioCar-Karte gedrückt halten.',
+              ),
+            ],
+            const SizedBox(height: 20),
             const Text(
-              'Aus Google Maps übernehmen',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              'Beim Tippen sucht PrioCar nur auf diesem Gerät. Erst „Suchen“ sendet die Adresse und ggf. die ungefähre Umgebung an Photon. Maps-Kurzlinks werden über Google aufgelöst.',
+              style: TextStyle(color: muted),
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'In Google Maps den Ort öffnen und „Teilen“ → „PrioCar“ wählen. Alternativ einen Punkt auf der PrioCar-Karte gedrückt halten.',
+            TextButton(
+              onPressed: () => openLink(copyrightUrl),
+              child: const Text(credits),
             ),
           ],
-          const SizedBox(height: 20),
-          const Text(
-            'Die Suche sendet Text und ggf. die ungefähre Umgebung an Photon. Maps-Kurzlinks werden über Google aufgelöst.',
-            style: TextStyle(color: muted),
-          ),
-          TextButton(
-            onPressed: () => openLink(copyrightUrl),
-            child: const Text(credits),
-          ),
-        ],
+        ),
       ),
     ),
   );

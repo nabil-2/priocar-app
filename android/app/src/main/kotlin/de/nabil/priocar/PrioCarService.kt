@@ -51,7 +51,7 @@ private class DriveSession : Session() {
     }
 }
 
-internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallback {
+internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallback, CarSearchHost {
     private val map = ProjectionMap(ctx)
     private val voice = CarVoice(ctx) { message ->
         if (!closed) {
@@ -305,9 +305,12 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         search.begin()
     }
 
-    fun search(query: String, result: (Any?) -> Unit) = runtime.request(this, "search", query, result)
+    override fun findPlaces(query: String, online: Boolean, result: (Any?) -> Unit) {
+        if (closed) return
+        runtime.request(this, if (online) "search" else "suggest", query, result)
+    }
 
-    fun route(place: CarDestination?): Boolean {
+    override fun route(place: CarDestination?): Boolean {
         if (closed || !ready || routing || stopping) {
             if (!closed) toast(if (working || routing) "Route wird bereits berechnet" else "Standort noch nicht verfügbar")
             return false

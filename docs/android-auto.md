@@ -1,4 +1,4 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.6.2
+# Android Auto und Handy-Anzeige mit PrioCar 2.7.0
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
@@ -40,7 +40,7 @@ Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/androi
 
 1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Bei **Beispiel** zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy](screens/car-setup.png)
 2. Das Smartphone mit Android Auto verbinden. Im App-Menü **PrioCar Navi** wählen. Über die Apps-Schaltfläche oder das App-Symbol zur großen Ansicht wechseln. Die verfügbare Fläche bestimmt das Auto. **Fahrtanzeige starten** ist hierzu nicht erforderlich.
-3. Ohne Ziel folgt die Karte der Fahrt. Für eine Route **Ziel suchen** antippen, die Eingabe bestätigen und einen Treffer mit **Route starten · OSRM** auswählen. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
+3. Ohne Ziel folgt die Karte der Fahrt. Unter **Ziel suchen** erscheinen bis zu fünf Vorschläge aus [deinen Orten und deinem Zielverlauf](../README.md#ziele-speichern-und-wiederfinden). Wähle eine Zeile mit **Route starten · OSRM**, um die Route direkt zu berechnen. Beim Tippen filtert PrioCar die lokalen Vorschläge. Eine bestätigte Adresse löst die Online-Suche aus. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
 4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
 5. **Route beenden** führt zur freien Fahrt zurück. **Schließen** beendet die Ansicht. Eine separat gestartete Medienkarte oder Fahrtanzeige lässt sich unabhängig davon beenden.
 

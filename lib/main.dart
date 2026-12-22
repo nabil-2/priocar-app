@@ -85,7 +85,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   late final StreamSubscription<String> incoming;
   int _selection = 0;
   MapsDestination? _afterGuidance;
-  Place? pending;
+  PhoneDestination? _selected;
+  Place? get pending => _selected?.goal;
   bool _guidanceOpen = false;
   @override
   void initState() {
@@ -159,21 +160,28 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     _selection++;
     d.cancelPhoneRequest();
     setState(() {
-      pending = goal;
+      _selected = goal == null ? null : PhoneDestination(d, goal);
     });
   }
 
   Future<void> start(Place goal) async {
-    if (d.googleBusy || d.working || _guidanceOpen) return;
+    final selected = _selected;
+    if (goal != (selected?.goal ?? d.destination)) return;
+    if (d.googleBusy ||
+        d.working ||
+        _guidanceOpen ||
+        selected?.opening == true) {
+      return;
+    }
     _selection++;
-    if (d.useGoogleRoute) {
+    if (d.useGoogleRoute && selected != null) {
       _guidanceOpen = true;
       d.setGoogleGuidance(true);
       GuidanceResult? result;
       try {
         result = await Navigator.push<GuidanceResult>(
           context,
-          MaterialPageRoute(builder: (_) => GoogleGuidance(d, goal)),
+          MaterialPageRoute(builder: (_) => GoogleGuidance.preview(selected)),
         );
       } finally {
         d.setGoogleGuidance(false);
@@ -184,24 +192,28 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       final next = _afterGuidance;
       _afterGuidance = null;
       if (next != null) {
-        setState(() => pending = null);
+        setState(() => _selected = null);
         _preview(next);
         return;
       }
-      if (pending != goal || result == null) return;
+      if (_selected != selected || result == null) return;
       if (result == GuidanceResult.done) {
-        setState(() => pending = null);
+        setState(() => _selected = null);
         return;
       }
       // Only a deliberate tap on "Standardroute berechnen" shares this
       // destination with the independent routing service.
     }
-    final problem = await d.navigate(goal);
+    final problem = selected == null || selected.used
+        ? await d.continueRoute(goal)
+        : await d.navigate(goal);
     if (!mounted) return;
     if (problem != null) {
       message(problem);
-    } else if (goal == pending && d.destination == goal) {
-      setState(() => pending = null);
+    } else if (selected != null &&
+        selected == _selected &&
+        d.destination == goal) {
+      setState(() => _selected = null);
     }
   }
 
@@ -266,9 +278,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            pending?.name ??
-                                d.destination?.name ??
-                                'Ziel suchen',
+                            switch (pending ?? d.destination) {
+                              final goal? => d.places.displayName(goal),
+                              null => 'Ziel suchen',
+                            },
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -295,7 +308,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     String title,
     String subtitle, {
     Color color = mint,
-    Widget? action,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
@@ -332,10 +344,50 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ],
           ),
         ),
-        ?action,
       ],
     ),
   );
+
+  Widget destinationPreview(Place goal) {
+    final title = d.places.displayName(goal);
+    final original = goal.originalName ?? goal.name;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: mint,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DestinationBookmark(d, goal),
+              IconButton(
+                onPressed: () => choose(null),
+                tooltip: 'Verwerfen',
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          if (title != original)
+            Text(original, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(
+            '${goal.point.latitude.toStringAsFixed(5)}, ${goal.point.longitude.toStringAsFixed(5)}',
+            style: const TextStyle(color: muted, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget summary() {
     final signal = d.current;
@@ -344,12 +396,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final estimate = d.phoneEstimate;
     final speed = estimate.displayedSpeed;
     final camera = d.warning;
+    final selected = _selected;
     return SingleChildScrollView(
+      key: ObjectKey(selected),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (selected != null) destinationPreview(selected.goal),
           if (d.demo)
             Row(
               children: [
@@ -389,17 +444,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               child: const Text('Hamburg ausprobieren'),
             ),
           ],
-          if (pending != null) ...[
-            detail(
-              Icons.place,
-              pending!.name,
-              '${pending!.point.latitude.toStringAsFixed(5)}, ${pending!.point.longitude.toStringAsFixed(5)}',
-              action: IconButton(
-                onPressed: () => choose(null),
-                tooltip: 'Verwerfen',
-                icon: const Icon(Icons.close),
-              ),
-            ),
+          if (selected != null) ...[
             Text(
               d.googleMap
                   ? 'Google Navigation · Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
@@ -409,7 +454,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             FilledButton(
               onPressed: d.working || d.googleBusy || !d.located
                   ? null
-                  : () => start(pending!),
+                  : () => start(selected.goal),
               child: Text(
                 d.demo
                     ? 'Beispielroute starten'
@@ -419,9 +464,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: d.working
-                  ? null
-                  : () => openGoogleMaps(context, pending!),
+              onPressed: d.working ? null : () => selected.openMaps(context),
               icon: const Icon(Icons.open_in_new_rounded, size: 19),
               label: const Text('In Google Maps starten'),
             ),
@@ -518,7 +561,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 ? header()
                 : ManeuverBanner(
                     path: d.located ? d.progress : null,
-                    destination: goal.name,
+                    destination: d.places.displayName(goal),
                     location: d.location,
                   ),
             panel: (wide) => goal == null

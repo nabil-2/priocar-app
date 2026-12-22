@@ -1,5 +1,14 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.7.0
+
+* Alle 224 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. `flutter analyze --no-pub` meldete keine Probleme. Android Lint meldete 0 Fehler und 35 Warnungen.
+* Die [Bibliothek](../test/places_test.dart) wurde mit Speichern, Umbenennen, Zuordnung von Zuhause und Arbeit, zeitlicher Gewichtung, Begrenzung auf 100 verschiedene Ziele, pausiertem Verlauf, parallelen Änderungen und Speicherfehlern geprüft. Die [Suchtests](../test/place_search_test.dart) decken die Filterung ohne Netzabfrage, Koordinaten, die Darstellung bei großer Schrift und die Verwaltung des Verlaufs ab.
+* Die [Tests der Zielvorschau](../test/phone_bookmarks_test.dart) und [Google-Navigation](../test/google_guidance_test.dart) verwenden simulierte Antworten für App-Wechsel und Navigation. Sie prüfen unter anderem, dass der Wechsel zum Standardanbieter dieselbe Fahrt nur einmal zählt und der persönliche Name nicht als Wegpunkttitel ans SDK geht.
+* Alle drei Tests im [AndroidX-Testhost](../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java) bestanden. Die neue Zielauswahl prüft lokale Vorschläge vor der Online-Suche, verspätete Ergebnisse und die Auswahl per Koordinaten. Ein Test startete mit simulierten Positionen eine echte OSRM-Route in Hamburg. Das Ziel erschien anschließend auf dem Handy und blieb mit einem neu vergebenen Namen nach einem Neustart der App erhalten.
+* Die signierte APK aktualisierte Version 2.6.2 auf dem Android-16-Emulator. Nach einer Umbenennung, dem Pausieren und Löschen des Verlaufs sowie einem Neustart blieben der eigene Name, die gespeicherten Orte und die Zuordnungen zu Zuhause und Arbeit erhalten. Der Verlauf war leer und weiterhin pausiert. Das Standardpaket bestand die Validierung mit bundletool. Signaturen und Prüfsummen beider Pakete wurden geprüft.
+* Die Aufnahmen in der [Anleitung](../README.md#ziele-speichern-und-wiederfinden) verwenden eine vorbereitete Liste mit Hamburger Beispielorten und simulierten Fahrthäufigkeiten auf Android 16. Die installierbare APK enthält keine Beispielziele. Der Test umfasst keine echte Fahrzeugprojektion und keine Google-Navigation mit freigeschaltetem Schlüssel.
+
 ## Version 2.6.2
 
 * Die [Handy-Anzeige](android-auto.md#auf-dem-handy-ohne-android-auto) wurde ohne verbundenes Fahrzeug geprüft. Auf Android 16 ließ sich bei verweigerten Benachrichtigungen direkt die passende Android-Einstellung aufrufen. Nach der Freigabe erschien die laufende Fahrt. Bei simulierten Positionen entlang der Willy-Brandt-Straße in Hamburg aktualisierte sich der Player im Hintergrund mit live abgerufenen Ampeldaten. Die Werte verschwanden nach dem Ausbleiben aktueller Positionen.

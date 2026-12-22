@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/google_guidance.dart';
 import 'package:priobike/drive/google_messages.dart';
+import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 
 void main() {
@@ -47,10 +48,22 @@ void main() {
     }
   });
 
+  test('a personal nickname is not passed to the navigation SDK', () async {
+    final library = PlaceLibrary.memory();
+    await library.save(destination, label: 'Mein Treffpunkt');
+    final selected = library.saved.single.place;
+    await library.unsave(selected);
+    await session.start(selected);
+    expect(outgoing.single.arguments['title'], destination.name);
+    await library.record(selected);
+    expect(library.recent.single.place.name, destination.name);
+  });
+
   test(
     'one route request per session and no credential in route updates',
     () async {
       await session.start(destination);
+      await native('guiding');
       await native('guiding');
       await session.start(destination);
       await session.pins(null);
@@ -193,7 +206,7 @@ void main() {
   testWidgets(
     'one SDK view survives rebuilds and a failed route offers explicit local fallback',
     (tester) async {
-      final drive = Drive()..googleEnabled = true;
+      final drive = Drive(places: PlaceLibrary.memory())..googleEnabled = true;
       final calls = <String>[];
       final platform = SystemChannels.platform_views;
       MethodChannel? sdk;
@@ -231,14 +244,18 @@ void main() {
       );
       await tester.pump();
       expect(calls.where((e) => e == 'start'), hasLength(1));
+      expect(drive.places.recent, isEmpty);
       expect(find.text('Google berechnet die Route …'), findsOneWidget);
       await post('guiding');
+      await post('guiding');
+      expect(drive.places.find(destination)?.visits, 1);
       expect(find.text(destination.name), findsOneWidget);
       expect(find.byTooltip('Navigation beenden'), findsOneWidget);
       drive.setLive(false);
       await tester.pump();
       expect(calls.where((e) => e == 'start'), hasLength(1));
       await post('ended', 'quota');
+      expect(drive.places.find(destination)?.visits, 1);
       expect(find.text('Standardroute berechnen'), findsOneWidget);
       expect(find.text('In Google Maps starten'), findsOneWidget);
       expect(find.textContaining('Kontingent'), findsOneWidget);

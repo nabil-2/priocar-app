@@ -23,7 +23,7 @@ class GoogleSession {
   final VoidCallback onGuiding;
   final ValueChanged<Float64List?>? onPath;
   final ValueChanged<String> onEnded;
-  bool _requested = false;
+  bool _requested = false, _guiding = false;
   bool _ended = false;
   bool _disposed = false;
 
@@ -38,7 +38,10 @@ class GoogleSession {
     _requested = true;
     channel.setMethodCallHandler((call) async {
       if (_disposed || _ended) return;
-      if (call.method == 'guiding') onGuiding();
+      if (call.method == 'guiding' && !_guiding) {
+        _guiding = true;
+        onGuiding();
+      }
       if (call.method == 'path') onPath?.call(call.arguments as Float64List?);
       if (call.method == 'ended') {
         _end(
@@ -50,7 +53,7 @@ class GoogleSession {
       final accepted = await channel.invokeMethod<bool>('start', {
         'lat': goal.point.latitude,
         'lon': goal.point.longitude,
-        'title': goal.name,
+        'title': goal.originalName ?? goal.name,
       });
       if (accepted != true) _end('unavailable');
     } on Exception {
@@ -81,9 +84,12 @@ class GoogleSession {
 }
 
 class GoogleGuidance extends StatefulWidget {
-  const GoogleGuidance(this.drive, this.goal, {super.key});
-  final Drive drive;
-  final Place goal;
+  GoogleGuidance(Drive drive, Place goal, {super.key})
+    : selection = PhoneDestination(drive, goal);
+  const GoogleGuidance.preview(this.selection, {super.key});
+  final PhoneDestination selection;
+  Drive get drive => selection.drive;
+  Place get goal => selection.goal;
 
   @override
   State<GoogleGuidance> createState() => _GoogleGuidanceState();
@@ -106,7 +112,13 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
     final session = GoogleSession(
       MethodChannel('priocar/guide/$id'),
       () {
-        if (mounted) setState(() => _guiding = true);
+        if (!mounted ||
+            _error != null ||
+            ModalRoute.isCurrentOf(context) != true) {
+          return;
+        }
+        widget.selection.started();
+        setState(() => _guiding = true);
       },
       (reason) {
         if (!mounted) return;
@@ -158,7 +170,11 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 22),
           FilledButton.icon(
-            onPressed: () => Navigator.pop(context, GuidanceResult.standard),
+            onPressed: () {
+              if (!widget.selection.opening) {
+                Navigator.pop(context, GuidanceResult.standard);
+              }
+            },
             icon: const Icon(Icons.directions),
             label: const Text('Standardroute berechnen'),
           ),
@@ -167,7 +183,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
             style: TextStyle(color: muted, fontSize: 12),
           ),
           TextButton(
-            onPressed: () => openGoogleMaps(context, widget.goal),
+            onPressed: () => widget.selection.openMaps(context),
             child: const Text('In Google Maps starten'),
           ),
           TextButton(

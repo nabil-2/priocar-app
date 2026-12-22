@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.*
+import androidx.lifecycle.Lifecycle
 
 internal data class CarDestination(val name: String, val lat: Double? = null, val lon: Double? = null) {
     fun args() = mapOf("name" to name, "lat" to lat, "lon" to lon)
@@ -39,52 +40,74 @@ internal data class CarDestination(val name: String, val lat: Double? = null, va
     }
 }
 
-/** Submit once, never send a partial query as the user types. */
-internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private val initial: CarDestination?) :
+internal interface CarSearchHost {
+    fun findPlaces(query: String, online: Boolean, result: (Any?) -> Unit)
+    fun route(place: CarDestination?): Boolean
+}
+
+/** Use the local library while editing. Only a submitted address goes to Photon. */
+internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, private val initial: CarDestination?) :
     Screen(ctx), SearchTemplate.SearchCallback {
+    private data class Match(
+        val goal: CarDestination,
+        val title: String = goal.name,
+        val source: String? = null
+    )
+
     private var query = initial?.name.orEmpty()
-    private var matches = listOf<CarDestination>()
+    private var matches = listOf<Match>()
     private var generation = 0
     private var submitted = false
     private var loading = false
+    private val current get() = lifecycle.currentState != Lifecycle.State.DESTROYED &&
+        screenManager.top === this
 
     fun begin() {
-        initial?.let { submit(it) }
+        if (initial == null) lookup("", online = false) else submit(initial)
     }
 
     override fun onSearchTextChanged(searchText: String) {
-        if (searchText == query) return
-        generation++
-        query = searchText
-        submitted = false
-        matches = emptyList()
-        loading = false
-        invalidate()
+        if (!current || searchText == query) return
+        lookup(searchText, online = false)
     }
 
     override fun onSearchSubmitted(searchText: String) {
-        if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.DESTROYED) return
+        if (!current) return
+        if (searchText.isBlank()) return lookup("", online = false)
         // Confirming a labelled coordinate must not send its label to Photon.
-        val supplied = initial?.takeIf { it.lat != null && it.name == searchText }
-        (supplied ?: CarDestination.parse(searchText))?.let { submit(it) }
+        val supplied = initial?.takeIf { it.lat != null && it.name == searchText.trim() }
+        val destination = supplied ?: CarDestination.parse(searchText)
+        if (destination != null) submit(destination)
+        else {
+            // Reject out-of-range coordinates and any outstanding replies.
+            generation++
+            query = searchText
+            submitted = true
+            loading = false
+            matches = emptyList()
+            invalidate()
+        }
     }
 
     private fun submit(destination: CarDestination) {
+        if (destination.lat == null) return lookup(destination.name, online = true)
+        generation++
         query = destination.name
-        matches = emptyList()
         submitted = true
-        val ticket = ++generation
-        if (destination.lat != null) {
-            matches = listOf(destination)
-            loading = false
-            invalidate()
-            return
-        }
-        loading = true
+        loading = false
+        matches = listOf(Match(destination))
         invalidate()
-        drive.search(query) { result ->
-            if (ticket != generation || lifecycle.currentState == androidx.lifecycle.Lifecycle.State.DESTROYED)
-                return@search
+    }
+
+    private fun lookup(text: String, online: Boolean) {
+        query = text
+        submitted = online
+        matches = emptyList()
+        loading = online
+        val ticket = ++generation
+        invalidate()
+        drive.findPlaces(text.take(192), online) { result ->
+            if (ticket != generation || !current) return@findPlaces
             loading = false
             matches = (result as? List<*>)?.mapNotNull { item ->
                 val row = item as? Map<*, *> ?: return@mapNotNull null
@@ -93,7 +116,9 @@ internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private v
                 val lat = (row["lat"] as? Number)?.toDouble() ?: return@mapNotNull null
                 val lon = (row["lon"] as? Number)?.toDouble() ?: return@mapNotNull null
                 if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
-                CarDestination(name, lat, lon)
+                val title = (row["title"] as? String)?.trim()?.ifBlank { null } ?: name
+                val source = (row["source"] as? String)?.trim()?.ifBlank { null }
+                Match(CarDestination(name, lat, lon), title, source)
             }?.take(5).orEmpty()
             invalidate()
         }
@@ -101,22 +126,26 @@ internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private v
 
     override fun onGetTemplate(): Template {
         val template = SearchTemplate.Builder(this).setHeaderAction(Action.BACK)
-            .setSearchHint("Ziel suchen · Photon").setShowKeyboardByDefault(initial == null)
+            .setSearchHint("Ziel suchen · Photon").setShowKeyboardByDefault(false)
         if (initial != null) template.setInitialSearchText(query)
         if (loading) return template.setLoading(true).build()
-        val rows = ItemList.Builder().setNoItemsMessage(if (submitted) "Kein Treffer · Suche erneut versuchen"
-            else "Ort oder Adresse eingeben")
+        val rows = ItemList.Builder().setNoItemsMessage(when {
+            submitted -> "Kein Treffer · Suche erneut versuchen"
+            query.isNotBlank() -> "Für die Online-Suche bestätigen"
+            else -> "Ort oder Adresse eingeben"
+        })
         val ticket = generation
-        for (place in matches) {
-            rows.addItem(Row.Builder().setTitle(place.name.take(140)).addText("Route starten · OSRM")
-                .setOnClickListener {
-                    if (ticket == generation && lifecycle.currentState.isAtLeast(
-                            androidx.lifecycle.Lifecycle.State.STARTED) && screenManager.top === this &&
-                        drive.route(place)) {
-                        generation++
-                        screenManager.popToRoot()
-                    }
-                }.build())
+        for (match in matches) {
+            val row = Row.Builder().setTitle(match.title.take(140))
+            if (match.title != match.goal.name) row.addText(match.goal.name.take(140))
+            row.addText(listOfNotNull(match.source, "Route starten · OSRM").joinToString(" · "))
+            rows.addItem(row.setOnClickListener {
+                if (ticket == generation && current && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                    drive.route(match.goal)) {
+                    generation++
+                    screenManager.popToRoot()
+                }
+            }.build())
         }
         return template.setItemList(rows.build()).build()
     }

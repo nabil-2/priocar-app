@@ -1,0 +1,273 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/sheets.dart';
+
+const _office = Place('Bürogebäude, Elbchaussee 7', LatLng(53.5, 9.91));
+const _flat = Place('Am See 7', LatLng(53.6, 9.95));
+const _park = Place('Stadtpark', LatLng(53.55, 9.97));
+const _mall = Place('Einkaufszentrum', LatLng(53.59, 9.92));
+
+class _Search extends RouteService {
+  final requests = <String>[];
+  @override
+  Future<List<Place>> search(String query, LatLng? near) async {
+    requests.add(query);
+    return [_office];
+  }
+}
+
+class _Drive extends Drive {
+  _Drive(_Search search, PlaceLibrary places)
+    : super(services: search, places: places);
+  @override
+  bool get located => here != null;
+}
+
+void main() {
+  late _Drive drive;
+  late PlaceLibrary library;
+  late _Search service;
+  Place? selected;
+
+  void initialize([PlaceLibrary? supplied]) {
+    service = _Search();
+    library = supplied ?? PlaceLibrary.memory();
+    drive = _Drive(service, library);
+    selected = null;
+    addTearDown(drive.dispose);
+  }
+
+  Future<void> tap(WidgetTester tester, Finder target) async {
+    await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              child: const Text('Open'),
+              onPressed: () async {
+                selected = await Navigator.push<Place>(
+                  context,
+                  MaterialPageRoute(builder: (_) => SearchPage(drive)),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tap(tester, find.text('Open'));
+  }
+
+  testWidgets(
+    'shortcuts, frequent, saved and recent stay unique and type locally',
+    (tester) async {
+      initialize();
+      await library.save(_flat, tag: PlaceTag.home);
+      await library.save(_office, tag: PlaceTag.work);
+      await library.save(_park, label: 'Schöner Park');
+      await library.record(_park);
+      await library.record(_park);
+      await library.record(_flat);
+      await library.record(_flat);
+      await library.record(_mall);
+      await library.save(const Place('Schule', LatLng(53.5, 9.89)));
+      await open(tester);
+      for (final item in [
+        'Zuhause',
+        'Arbeit',
+        'Gespeichert',
+        'Häufig',
+        'Zuletzt',
+        _flat.name,
+        _office.name,
+        'Schöner Park',
+        _mall.name,
+        'Schule',
+      ]) {
+        expect(find.text(item), findsOneWidget, reason: item);
+      }
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.enterText(find.byType(TextField), 'schoe');
+      await tester.pumpAndSettle();
+      expect(find.text('Schöner Park'), findsOneWidget);
+      expect(find.text('Schule'), findsNothing);
+      expect(service.requests, isEmpty);
+      await tap(tester, find.byTooltip('Eingabe löschen'));
+      await tap(tester, find.text('Zuhause'));
+      expect(selected?.point, _flat.point);
+      expect(drive.destination, isNull);
+    },
+  );
+
+  testWidgets(
+    'save a result, rename it and set work without routing or searching twice',
+    (tester) async {
+      initialize();
+      await open(tester);
+      await tester.enterText(find.byType(TextField), 'Büro');
+      await tester.pumpAndSettle();
+      expect(service.requests, isEmpty);
+      await tap(tester, find.byTooltip('Suchen'));
+      await tap(tester, find.byTooltip('Ort speichern'));
+      await tester.enterText(find.byType(TextField).last, 'Kontor');
+      await tap(tester, find.text('Arbeit'));
+      await tap(tester, find.text('Speichern'));
+      expect(library.tagged(PlaceTag.work)?.label, 'Kontor');
+      expect(find.text(_office.name), findsOneWidget);
+      await tap(tester, find.byTooltip('Gespeicherten Ort bearbeiten'));
+      await tester.enterText(find.byType(TextField).last, 'Agentur');
+      await tap(tester, find.text('Speichern'));
+      expect(library.tagged(PlaceTag.work)?.label, 'Agentur');
+      expect(library.saved.single.original.name, _office.name);
+      expect(library.recent, isEmpty);
+      expect(drive.destination, isNull);
+      expect(service.requests, ['Büro']);
+      await tap(tester, find.byTooltip('Eingabe löschen'));
+      expect(find.text('Agentur'), findsOneWidget);
+      await tap(tester, find.text('Arbeit'));
+      expect(selected?.name, 'Agentur');
+    },
+  );
+
+  testWidgets(
+    'empty shortcut accepts coordinates without geocoding or selecting a route',
+    (tester) async {
+      initialize();
+      await open(tester);
+      await tap(tester, find.text('Zuhause'));
+      expect(find.text('Zuhause festlegen'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '53.6, 9.95');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Suchen'));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await tap(tester, find.text('Speichern'));
+      expect(service.requests, isEmpty);
+      expect(library.tagged(PlaceTag.home)?.place.point, _flat.point);
+      expect(selected, isNull);
+      expect(find.text('Ziel wählen'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'save from history, pause, show frequent, remove one, clear, then unsave separately',
+    (tester) async {
+      initialize();
+      await library.record(_park);
+      await library.record(_office);
+      await library.record(_office);
+      await open(tester);
+      await tap(tester, find.text('Alle Orte & Verlauf'));
+      await tap(tester, find.text('Verlauf'));
+      await tap(tester, find.text('Zielverlauf'));
+      expect(library.historyEnabled, isFalse);
+      await tap(tester, find.text('Häufig'));
+      expect(find.text(_park.name), findsNothing);
+      expect(find.text(_office.name), findsOneWidget);
+      expect(find.text('2× als Ziel'), findsOneWidget);
+      await tap(tester, find.byTooltip('Ort speichern'));
+      await tap(tester, find.text('Speichern'));
+      expect(library.saved.single.place.name, _office.name);
+      await tap(tester, find.byTooltip('Aus Verlauf löschen'));
+      await tap(tester, find.text('Löschen'));
+      expect(library.recent.single.place.name, _park.name);
+      await tap(tester, find.text('Verlauf löschen'));
+      await tap(tester, find.text('Löschen'));
+      expect(library.recent, isEmpty);
+      expect(library.saved.single.place.name, _office.name);
+      await tap(tester, find.text('Gespeichert'));
+      await tap(tester, find.byTooltip('Gespeicherten Ort bearbeiten'));
+      await tap(tester, find.text('Entfernen'));
+      await tap(tester, find.widgetWithText(TextButton, 'Entfernen').last);
+      expect(library.saved, isEmpty);
+      expect(selected, isNull);
+      expect(service.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'all saved places stay reachable and choosing one returns to preview',
+    (tester) async {
+      initialize();
+      await library.save(_flat, label: 'Am Wasser');
+      for (var n = 0; n < 6; n++) {
+        await library.save(Place('Park $n', LatLng(53.5 + n / 1000, 9.95)));
+      }
+      await open(tester);
+      expect(find.text('Am Wasser'), findsNothing);
+      await tap(tester, find.byTooltip('Orte verwalten'));
+      await tap(tester, find.text('Am Wasser'));
+      expect(selected?.name, 'Am Wasser');
+      expect(selected?.originalName, _flat.name);
+      expect(drive.destination, isNull);
+      expect(library.recent, isEmpty);
+    },
+  );
+
+  testWidgets('failed save leaves the editor open for correction or retry', (
+    tester,
+  ) async {
+    var writable = false;
+    initialize(
+      PlaceLibrary(read: () async => null, write: (_) async => writable),
+    );
+    drive.here = _park.point;
+    await open(tester);
+    await tap(tester, find.text('Standort speichern'));
+    await tester.enterText(find.byType(TextField).last, 'Festwiese');
+    await tap(tester, find.text('Speichern'));
+    expect(library.saved, isEmpty);
+    expect(find.text('Festwiese'), findsOneWidget);
+    expect(
+      find.textContaining('nicht auf dem Gerät gespeichert'),
+      findsWidgets,
+    );
+    writable = true;
+    await tap(tester, find.text('Speichern'));
+    expect(library.saved.single.label, 'Festwiese');
+    expect(selected, isNull);
+  });
+
+  testWidgets(
+    'current position requires a live fix and the editor scrolls above the keyboard',
+    (tester) async {
+      initialize();
+      await tester.binding.setSurfaceSize(const Size(318, 550));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(() {
+        tester.view.resetViewInsets();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        return tester.binding.setSurfaceSize(null);
+      });
+      drive.here = _flat.point;
+      drive.demo = true;
+      await open(tester);
+      final current = find.text('Standort speichern');
+      expect(current, findsNothing);
+      drive.demo = false;
+      drive.notifyListeners();
+      await tester.pumpAndSettle();
+      await tap(tester, current);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.enterText(
+        find.byType(TextField).last,
+        'An einem ausgesprochen langen Straßennamen in Hamburg',
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Speichern'));
+      expect(library.saved.single.place.point, _flat.point);
+      expect(tester.takeException(), isNull);
+      expect(service.requests, isEmpty);
+    },
+  );
+}

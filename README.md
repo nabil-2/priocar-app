@@ -18,6 +18,19 @@ Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue P
 
 <img src="docs/screens/nav-wide.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
 
+## Ziele speichern und wiederfinden
+
+<img src="docs/screens/places-search.png" width="31%" alt="Zielsuche mit Zuhause, Arbeit, häufigen und zuletzt verwendeten Orten"> <img src="docs/screens/places-edit.png" width="31%" alt="Ort unter eigenem Namen als Favorit, Zuhause oder Arbeit speichern"> <img src="docs/screens/places-history.png" width="31%" alt="Zielverlauf auf dem Handy verwalten">
+
+Die Aufnahmen zeigen Beispieldaten auf einem Android-16-Emulator.
+
+* Öffne **Ziel suchen**. Tippe auf **Zuhause** oder **Arbeit**, um ein Ziel für die Schnellwahl festzulegen. Beim nächsten Mal öffnet ein Tipp die Vorschau. Die Route startet erst nach deiner Bestätigung.
+* Tippe auf das Lesezeichen neben einem Suchtreffer oder in der Zielvorschau. Du kannst einen eigenen Namen eingeben, etwa „Sporthalle“. Auch ein lang gedrückter Kartenpunkt, ein geteiltes Ziel aus Google Maps und eingegebene Koordinaten lassen sich ohne Routenstart speichern. **Standort speichern** übernimmt die aktuelle GPS-Position.
+* Beim Tippen durchsucht PrioCar die Namen, Adressen und Koordinaten deiner Orte direkt auf dem Handy. „Müllerstraße“ findest du auch mit „Muellerstrasse“. Für eine Online-Suche bestätigst du den eingegebenen Text mit **Suchen**.
+* Unter **Alle Orte & Verlauf → Gespeichert** kannst du Orte umbenennen, neu zuordnen oder entfernen. In **Verlauf** kannst du nach **Zuletzt** oder **Häufig** sortieren, einzelne Ziele löschen, den gesamten Verlauf leeren oder die Aufzeichnung neuer Ziele pausieren. Die gespeicherten Orte bleiben dabei erhalten.
+
+Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge unter **Ziel suchen** an. Im Auto startet die Auswahl eines Ziels direkt die Routenberechnung.
+
 ## Ausprobieren
 
 1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Gold markiert eine unsichere Schätzung, Grau ein Vergleichstempo ohne Grünprognose.
@@ -72,7 +85,10 @@ Unter **Fahrt & Daten → Blitzer auf der Karte** eine Quelle auswählen. Bei ei
 
 ## Daten und Datenschutz
 
-Es gibt keine Fahrtaufzeichnung, Anmeldung oder eigenen Server. Die App speichert Einstellungen und zwischengespeicherte Kartenkacheln auf dem Gerät. Suchergebnisse und Straßenabfragen bleiben im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
+PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Gerät. Die App zeichnet keine GPS-Spuren auf und benötigt kein Konto. Die Zielvorschläge stammen aus PrioCar selbst. Es gibt keine Synchronisierung mit einem Google-Konto. Die Liste der Suchtreffer bleibt im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
+
+* **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen und die Zuordnung zu Zuhause oder Arbeit. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
+* **Zielverlauf** ist standardmäßig aktiv. Er merkt sich bis zu 100 unterschiedliche Ziele mit Name, Koordinaten, Anzahl, letztem Startzeitpunkt und einem Wert für die Sortierung. Bei neuen Zielen fällt der jeweils älteste Verlaufseintrag heraus. Favoriten bleiben gespeichert. Gezählt werden erfolgreiche Routenstarts und die erfolgreiche Übergabe an die externe Maps-App. Das bestätigt keine Ankunft. Die Vorschau, eine abgebrochene Anfrage, eine Neuberechnung und das Hamburg-Beispiel zählen nicht. Ab zwei Starts kann ein Ort unter **Häufig** erscheinen. Das Gewicht eines Starts halbiert sich alle 30 Tage. Unter **Ziel suchen → Alle Orte & Verlauf → Verlauf** kannst du den Verlauf pausieren oder löschen.
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)
 * **Android Auto** kann bei laufender Verbindung die Karte, die gewählte Route, den Standort und aktivierte Hinweise anzeigen. Sprachanweisungen verwenden eine auf dem Handy installierte deutsche Offline-Stimme. [Einrichtung und Datenschutz](docs/android-auto.md)

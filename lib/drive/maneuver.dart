@@ -261,7 +261,7 @@ class ManeuverBanner extends StatelessWidget {
   }
 }
 
-enum _RouteAction { maps, settings }
+enum _RouteAction { search, maps, settings }
 
 /// Pinned controls stay reachable when large text or a short display requires
 /// scrolling the alerts. The map has its own bounds above or beside this panel.
@@ -281,8 +281,11 @@ class NavigationSummary extends StatelessWidget {
   final VoidCallback onSearch, onSettings, onMaps, onGps, onRetry;
   final bool wide;
 
-  Widget _controls() {
+  Widget _controls(double width) {
     final d = drive;
+    final goal = d.destination;
+    // On a narrow landscape panel, the destination itself opens search.
+    final searchIcon = goal == null || width >= 320;
     final path = d.located ? d.progress : null;
     final left = path == null || path.offRoute ? 'Ziel' : meters(path.meters);
     return Material(
@@ -302,47 +305,63 @@ class NavigationSummary extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: InkWell(
-                onTap: onSearch,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      left,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: mint,
+              child: Tooltip(
+                message: searchIcon ? '' : 'Ziel ändern',
+                child: InkWell(
+                  onTap: onSearch,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        left,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: mint,
+                        ),
                       ),
-                    ),
-                    Text(
-                      d.destination?.name ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, color: Colors.white),
-                    ),
-                  ],
+                      Text(
+                        goal == null ? '' : d.places.displayName(goal),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            IconButton(
-              onPressed: onSearch,
-              tooltip: 'Ziel ändern',
-              icon: const Icon(Icons.search_rounded),
-            ),
+            if (goal != null) DestinationBookmark(d, goal),
+            if (searchIcon)
+              IconButton(
+                onPressed: onSearch,
+                tooltip: 'Ziel ändern',
+                icon: const Icon(Icons.search_rounded),
+              ),
             PopupMenuButton<_RouteAction>(
               tooltip: 'Routenoptionen',
-              onSelected: (action) =>
-                  action == _RouteAction.maps ? onMaps() : onSettings(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              onSelected: (action) => switch (action) {
+                _RouteAction.search => onSearch(),
+                _RouteAction.maps => onMaps(),
+                _RouteAction.settings => onSettings(),
+              },
+              itemBuilder: (_) => [
+                if (!searchIcon)
+                  const PopupMenuItem(
+                    value: _RouteAction.search,
+                    child: Text('Ziel ändern'),
+                  ),
+                const PopupMenuItem(
                   value: _RouteAction.maps,
                   child: Text('In Google Maps starten'),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: _RouteAction.settings,
                   child: Text('Fahrt & Daten'),
                 ),
@@ -449,7 +468,7 @@ class NavigationSummary extends StatelessWidget {
               ),
             ),
           Flexible(fit: wide ? FlexFit.tight : FlexFit.loose, child: alerts),
-          _controls(),
+          LayoutBuilder(builder: (_, box) => _controls(box.maxWidth)),
         ],
       ),
     );

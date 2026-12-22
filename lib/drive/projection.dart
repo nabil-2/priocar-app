@@ -13,6 +13,7 @@ class _Projection {
   bool _parkedOnly = false;
   int _revision = 0;
   int _session = 0;
+  int _queryId = 0;
   int? _publishing;
 
   bool get attached => _timer != null;
@@ -90,26 +91,74 @@ class _Projection {
     return null;
   }
 
-  Future<List<Map<String, Object>>> _search(Object? query) async {
-    if (!attached ||
-        drive.demo ||
-        _google ||
-        query is! String ||
-        query.trim().isEmpty) {
-      return const [];
-    }
+  static bool _validPlace(Place p) =>
+      p.name.trim().isNotEmpty &&
+      p.point.latitude.abs() <= 90 &&
+      p.point.longitude.abs() <= 180;
+
+  static Map<String, Object> _suggestion(PlaceEntry entry) => {
+    // Keep aliases out of search requests and route arguments.
+    ..._place(entry.original),
+    'title': entry.place.name,
+    'source': switch (entry.tag) {
+      PlaceTag.home => 'Zuhause',
+      PlaceTag.work => 'Arbeit',
+      PlaceTag.normal when entry.saved => 'Gespeichert',
+      PlaceTag.normal when entry.frequent => 'Häufig',
+      PlaceTag.normal => 'Zuletzt',
+    },
+  };
+
+  Future<List<Map<String, Object>>> _search(
+    Object? query, {
+    required bool online,
+  }) async {
+    final id = ++_queryId;
     final session = _session;
+    bool current() =>
+        attached &&
+        !drive.demo &&
+        !_google &&
+        session == _session &&
+        id == _queryId;
+    if (!current() || query is! String) return const [];
+    final text = query.trim();
+    if (online && text.isEmpty) return const [];
+    final library = drive.places;
+    var remote = const <Place>[];
     try {
-      final places = await drive.services.search(
-        query.trim(),
-        _fresh ? drive.here : null,
-      );
-      if (_session != session || drive.demo || _google) return const [];
-      return places.take(5).map(_place).toList();
+      if (online) {
+        remote = await drive.services.search(text, _fresh ? drive.here : null);
+      }
     } catch (_) {
-      // Never send a URI, query or location from an HTTP error to the host.
-      return const [];
+      // Keep local matches on a failed lookup. Never forward a server error.
     }
+    if (!current()) return const [];
+    await library.ready;
+    if (!current()) return const [];
+    final local = library
+        .suggestions(text)
+        .where((e) => _validPlace(e.original))
+        .take(5)
+        .toList();
+    if (remote.isEmpty) return local.map(_suggestion).toList();
+
+    // Keep room for at least two distinct Photon hits on explicit submit.
+    final hits = <Place>[];
+    for (final p in remote) {
+      if (!_validPlace(p) ||
+          local.any((e) => PlaceLibrary.same(e.original, p)) ||
+          hits.any((other) => PlaceLibrary.same(other, p))) {
+        continue;
+      }
+      hits.add(p);
+      if (hits.length == 5) break;
+    }
+    final first = local.take(5 - hits.take(2).length);
+    return [
+      ...first.map(_suggestion),
+      ...hits.take(5 - first.length).map(_place),
+    ];
   }
 
   Future<Object?> _handle(MethodCall call) async {
@@ -128,8 +177,9 @@ class _Projection {
           refresh();
         }
         return null;
+      case 'suggest':
       case 'search':
-        return _search(call.arguments);
+        return _search(call.arguments, online: call.method == 'search');
       case 'route':
       case 'reroute':
       case 'stop':

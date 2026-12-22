@@ -1,4 +1,6 @@
-# Karte und Navigation in PrioCar 2.5.0
+# Karte und Navigation in PrioCar 2.7.0
+
+Über **Ziel suchen** erreichst du [gespeicherte Orte, häufige und letzte Ziele](../README.md#ziele-speichern-und-wiederfinden). Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
 
 | Auswahl | Karte und Routenführung | Eigener Schlüssel |
 |---|---|---|
