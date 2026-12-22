@@ -1,4 +1,4 @@
-# Karte und Navigation in PrioCar 2.7.0
+# Karte und Navigation in PrioCar 2.8.0
 
 Über **Ziel suchen** erreichst du [gespeicherte Orte, häufige und letzte Ziele](../README.md#ziele-speichern-und-wiederfinden). Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
 
@@ -33,11 +33,13 @@ Der Schlüssel wird auf dem Gerät mit einem Schlüssel aus dem Android Keystore
 
 Die [native Google-Navigationsansicht](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/NavigationView) übernimmt Karte, Fahrtrichtung, Abbiegehinweise und Ankunftszeit. Die App startet Sprachführung und überlässt Google die Neuberechnung. Die vollständige Google-Maps-App mit Nutzerkonto, gespeicherten Orten und allen Suchfunktionen ist separat verfügbar. PrioCar sucht weiterhin mit Photon.
 
-Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM. Es gibt keine lokale Fahrtaufzeichnung. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation. Ein Ort, den du währenddessen aus Google Maps teilst, bleibt bis zum Ende der laufenden Navigation vorgemerkt. Bei mehreren geteilten Zielen merkt sich PrioCar nur das zuletzt aufgelöste Ziel. Der Wechsel löst keine automatische Routenanfrage aus.
+Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM. Eine anfänglich verfügbare Google-Fahrzeit kann im [Fahrtrückblick](reports.md) mit der gemessenen Dauer verglichen werden. Google-Zeiten und der Streckenverlauf bleiben im Arbeitsspeicher. [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) ist separat zuschaltbar. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation. Ein Ort, den du währenddessen aus Google Maps teilst, bleibt bis zum Ende der laufenden Navigation vorgemerkt. Bei mehreren geteilten Zielen merkt sich PrioCar nur das zuletzt aufgelöste Ziel. Der Wechsel löst keine automatische Routenanfrage aus.
 
 Bei abgelehnter Freischaltung bleibt die Standardkarte verfügbar. Wenn eine Google-Route fehlschlägt, bietet PrioCar **Standardroute berechnen** oder **In Google Maps starten** an. Erst die Wahl der Standardroute übermittelt Start und Ziel an OSRM. Bei einer nicht geladenen Google-Karte lässt sich über **Standardkarte verwenden** zum bisherigen Anbieter wechseln.
 
 ## Standardkarte ohne API-Schlüssel
+
+Auf der Standardkarte kannst du im Stand [Routen vergleichen](route-options.md) und die gewünschte Variante direkt starten. Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren mit diesem Anbieter. Wenn du eine Google-Fahrzeit als Vergleich wünschst, kannst du sie von Hand eintragen. Für den optionalen [automatischen Abruf mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) ist ein separater Schlüssel nötig.
 
 <img src="screens/nav-drive.png" width="32%" alt="Die Karte folgt der Fahrtrichtung zur nächsten Abbiegung"> <img src="screens/nav-north.png" width="32%" alt="Dieselbe Route in der Nordansicht"> <img src="screens/nav-goal.png" width="32%" alt="Ausgewähltes Ziel mit zwei Startmöglichkeiten">
 
@@ -58,7 +60,7 @@ Die Blickrichtung ist eine Anzeigehilfe. Sie ändert weder die GPS-Messung noch 
 
 **In Google Maps starten** öffnet die Navigation zum gewählten Ziel. Während einer Route ist der Befehl unter **⋮** zu finden. Nur die Zielkoordinaten gehen über eine [Maps-URL](https://developers.google.com/maps/documentation/urls/get-started) an Google. Für diese Übergabe brauchst du keinen Schlüssel. Google Maps verwendet den eigenen aktuellen Standort und berechnet die Strecke selbst. Je nach Standortfreigabe erscheint zuerst die Streckenvorschau. Ohne installierte Maps-App kann sich die Webseite öffnen.
 
-Die Google-Maps-App zeigt ihre eigene Bedienoberfläche. Ampelhinweise von PrioCar bleiben in PrioCar. Für die separate [Fahrtanzeige](android-auto.md) vor dem Wechsel **Fahrt & Daten → Android Auto → Fahrtanzeige starten** wählen. Das funktioniert mit echtem GPS. Die Auswahl eines neuen Ziels in Google Maps wird erst nach dem Teilen an PrioCar übergeben.
+Die Google-Maps-App zeigt ihre eigene Bedienoberfläche. Ampelhinweise von PrioCar bleiben in PrioCar. Für die separate [Fahrtanzeige](android-auto.md) kannst du direkt beim Ziel [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten) wählen. Das funktioniert mit echtem GPS. Die Auswahl eines neuen Ziels in Google Maps wird erst nach dem Teilen an PrioCar übergeben.
 
 ## Kartendaten und Android-Build
 

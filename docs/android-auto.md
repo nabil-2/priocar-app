@@ -1,4 +1,4 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.7.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.8.0
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
@@ -48,7 +48,7 @@ Wenn Android nur den ungefähren Standort freigegeben hat, öffne auf dem Handy 
 
 Bei einer GPS-Unterbrechung pausieren die Abbiegehinweise und Ansagen. **Route beenden** bleibt verfügbar. Sobald wieder ein aktueller Standort vorliegt, setzt PrioCar die Führung fort. **Abbrechen** verwirft eine im Auto gestartete Neuberechnung und lässt die bisherige Route bestehen. Eine Berechnung vom Handy lässt sich dort mit **Verwerfen** abbrechen.
 
-PrioCar Navi nutzt die Standardkarte, Photon für bestätigte Suchanfragen und OSRM für die Route. Die geschätzte Restzeit basiert auf der Routendauer von OSRM und der verbleibenden Strecke. Ampelwartezeiten und aktuelle Staus fließen nicht gesondert ein. Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
+PrioCar Navi nutzt die Standardkarte, Photon für bestätigte Suchanfragen und OSRM für die Route. PrioCar schätzt die [Restzeit je Streckenabschnitt](route-options.md#ankunftszeit-am-ziel). Bei genügend eigenen Vergleichsfahrten und bestätigten Halten kann die nächste Ampel die Ankunftszeit verändern. Der Host erhält einen einzelnen Zeitwert. Aktuelle Staudaten sind in der Standardroute nicht enthalten. Die Routenwahl, **Routen vergleichen** und die Anzeige für mehrere Ampeln findest du auf dem Handy. Im Auto kannst du weiterhin ein Ziel auswählen oder die bereits laufende Standardroute nutzen. Bei gespeicherten Orten gilt die bevorzugte [Einfahrt](commute.md#eine-einfahrt-statt-der-hausadresse-wählen). Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
 
 Während einer Sitzung können Standort und die gewählten Datenquellen bei gesperrtem Telefon aktiv bleiben. Bei fehlender Standortfreigabe oder gesperrtem Dienst PrioCar im Stand am Handy öffnen und **Erneut prüfen** im Auto antippen. Veraltete Werte verschwinden. Unterstützte Kombiinstrumente erhalten eine eigene Karte ohne Warnkarte. Ein Test in einem realen Fahrzeug steht aus.
 
@@ -73,6 +73,8 @@ So liefert PrioCar das Bild an die Mediensitzung. Die Werte stammen aus einem Te
 Bei selbst installierten APKs kann Android Auto die Medien-App ausblenden. Google beschreibt den [Test mit unbekannten Quellen](https://developer.android.com/training/cars/testing#unknown-sources) in den Android-Auto-Entwicklereinstellungen. Diese Option betrifft auch andere Apps. Nach dem Test wieder ausschalten. Die Medienkarte ist ein experimenteller Weg für den privaten Build. Die Darstellung in einem echten Fahrzeug ist noch ungeprüft.
 
 ## So liest du die Anzeige
+
+Ab 2.8.0 kennzeichnen ein Symbol und eine leichte Tönung im Ampelfeld von Medienkarte und Widget die [erwartete Ankunft bei gleichbleibendem Tempo](arrival.md). Der Punkt zeigt die gemeldete Farbe. PrioCar Navi zeigt den Hinweis an der nächsten Ampel. Bei stockendem Verkehr entfallen Tönung und Ton. Den optionalen **Ton bei Grün** schaltest du auf dem Handy in **Fahrt & Daten** ein. Die älteren Abbildungen zeigen diese Ergänzungen noch nicht.
 
 | Feld | Bedeutung |
 |---|---|

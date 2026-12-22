@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Ideen für künftige Versionen](docs/ideas.md) · [Testprotokoll](docs/checks.md)
+[Die zehn Ideen in Version 2.8.0](docs/ideas.md) · [Testprotokoll](docs/checks.md)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -8,13 +8,23 @@ PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. 
 
 Die Aufnahmen zeigen die Version 2.3.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.8.0
+
+<img src="docs/screens/drive-settings.png" width="31%" alt="Fahrt und Daten mit Kurzbefehlen, Rückblick, lokalem Lernen und Ton bei Grün"> <img src="docs/screens/compare-routes.png" width="31%" alt="Zwei Hamburger Routen mit unterschiedlicher Ampelabdeckung"> <img src="docs/screens/trip-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt mit Eingabe einer Vergleichszeit">
+
+* **Vor der Fahrt** kannst du auf der Standardkarte [Routen vergleichen](docs/route-options.md). Für den Arbeitsweg lässt sich ein [Kurzbefehl zur Einfahrt](docs/commute.md) auf dem Startbildschirm ablegen.
+* **Unterwegs** siehst du, ob dein aktuelles Tempo voraussichtlich [für Grün reicht](docs/arrival.md). Bei stockendem Verkehr pausiert die Einschätzung. Auf einer Standardroute zeigt das Handy zusätzlich die Ankunftszeit und bei passenden Schaltungen einen gemeinsamen Tempobereich für bis zu drei Ampeln.
+* **Nach der Fahrt** zeigt der [Fahrtrückblick](docs/reports.md), welche Wechsel sich bestätigen ließen und wie lange die Fahrt gedauert hat. **Ton bei Grün**, **Fahrtzeiten lokal speichern** und **Lernen auf diesem Gerät** kannst du unter **Fahrt & Daten** unabhängig voneinander einschalten. Alle drei sind anfangs aus.
+
+Die Bilder zeigen PrioCar 2.8.0 im Android-16-Emulator. Die Position und das Ziel sind Beispiele. Die beiden Routen und Ampelmeldungen wurden in Hamburg live abgefragt. Streckendaten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
 ## Fahransicht und Google Maps
 
 Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** ein eigener Schlüssel einfügen. Die [integrierte Google-Navigation](docs/navigation.md) braucht einen für das **Navigation SDK for Android** freigeschalteten Schlüssel. Google erlaubt das SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies) und [kann pro Ziel abrechnen](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing). Ohne Schlüssel bleiben die Standardkarte mit OSRM und die Übergabe an die separate Google-Maps-App verfügbar.
 
 Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Ziehen pausiert das Folgen, das Fadenkreuz zentriert wieder.
 
-**In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund vor dem Wechsel die [Fahrtanzeige](docs/android-auto.md) starten. [Details zu den Karten und zur Einrichtung](docs/navigation.md)
+**In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund kannst du beim Ziel [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten) wählen. [Details zu den Karten und zur Einrichtung](docs/navigation.md)
 
 <img src="docs/screens/nav-wide.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
 
@@ -29,7 +39,7 @@ Die Aufnahmen zeigen Beispieldaten auf einem Android-16-Emulator.
 * Beim Tippen durchsucht PrioCar die Namen, Adressen und Koordinaten deiner Orte direkt auf dem Handy. „Müllerstraße“ findest du auch mit „Muellerstrasse“. Für eine Online-Suche bestätigst du den eingegebenen Text mit **Suchen**.
 * Unter **Alle Orte & Verlauf → Gespeichert** kannst du Orte umbenennen, neu zuordnen oder entfernen. In **Verlauf** kannst du nach **Zuletzt** oder **Häufig** sortieren, einzelne Ziele löschen, den gesamten Verlauf leeren oder die Aufzeichnung neuer Ziele pausieren. Die gespeicherten Orte bleiben dabei erhalten.
 
-Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge unter **Ziel suchen** an. Im Auto startet die Auswahl eines Ziels direkt die Routenberechnung.
+Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge unter **Ziel suchen** an. Im Auto startet die Auswahl eines Ziels direkt die Routenberechnung. Bei einem gespeicherten Ort mit bevorzugter [Einfahrt](docs/commute.md#eine-einfahrt-statt-der-hausadresse-wählen) ist diese das Ziel.
 
 ## Ausprobieren
 
@@ -63,7 +73,7 @@ Unter **Fahrt & Daten → Abdeckung prüfen** lassen sich Stadt, Straße oder Kr
 
 Der Hamburger Datenstrom umfasst in PrioCar **6.370 Kfz-Fahrbeziehungen an 522 Kreuzungen** mit kürzlich beobachteten Signalen beim Katalogabruf am 21.12.2026. Darin enthalten sind zwei Grenzkreuzungen bei Norderstedt und eine bei Schenefeld. [Welche anderen Städte liefern Daten?](docs/signals.md) Einzelne Meldungen können jederzeit fehlen. Außerhalb der Abdeckung bleiben Karte, Suche, Routenführung und die optionale Kameraanzeige verfügbar.
 
-Bei einer passenden Zufahrt in bis zu 250 m Entfernung fragt PrioCar die letzten 24 Signalwechsel direkt bei Hamburg ab. Die App berücksichtigt Fahrtrichtung, Haltelinie und bei aktiver Route die Ausfahrt. Bei konkurrierenden Signalgruppen wird keine Richtung geraten. Der angezeigte Zustand ist die letzte Meldung der Stadt.
+Bei einer passenden Zufahrt in bis zu 250 m Entfernung fragt PrioCar die letzten 24 Signalwechsel direkt bei Hamburg ab. Die App berücksichtigt Fahrtrichtung, Haltelinie und bei aktiver Route die Ausfahrt. Bei konkurrierenden Signalgruppen wird keine Richtung geraten. Der angezeigte Zustand ist die letzte Meldung der Stadt. Für die [Grüne Welle](docs/route-options.md#grüne-welle) kann die App zwei weitere Ampeln bis 500 m voraus abrufen. Für den Routenvergleich und zur späteren [Bestätigung eines Wechsels](docs/reports.md#ampeln-auswerten) sind weitere, begrenzte Abfragen möglich.
 
 | Anzeige auf dem Handy | Bedeutung |
 |---|---|
@@ -87,7 +97,9 @@ Unter **Fahrt & Daten → Blitzer auf der Karte** eine Quelle auswählen. Bei ei
 
 PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Gerät. Die App zeichnet keine GPS-Spuren auf und benötigt kein Konto. Die Zielvorschläge stammen aus PrioCar selbst. Es gibt keine Synchronisierung mit einem Google-Konto. Die Liste der Suchtreffer bleibt im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
 
-* **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen und die Zuordnung zu Zuhause oder Arbeit. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
+* **Fahrtrückblick** hält die aktuelle und letzte Auswertung im Arbeitsspeicher. Auf Wunsch speichert PrioCar Zusammenfassungen von Standardfahrten bis zu 180 Tage und Lerndaten zu einzelnen Zufahrten bis zu 90 Tage. Beides kann Rückschlüsse auf deine Wege erlauben. [Inhalt, Aufbewahrung und Löschen](docs/reports.md#zeitvergleiche-und-datenschutz)
+* **Google-Fahrzeit mit Verkehr** sendet nach Bestätigung einmalig Start und Ziel an Google. Für diese optionale [Abfrage](docs/reports.md#google-fahrzeit-mit-verkehr) brauchst du einen eigenen Routes-API-Schlüssel. Es können [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) entstehen. Die manuelle Zeitangabe funktioniert ohne Schlüssel.
+* **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen, eine Einfahrt, die Zuordnung zu Zuhause oder Arbeit und die Auswahl für den Kurzbefehl. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
 * **Zielverlauf** ist standardmäßig aktiv. Er merkt sich bis zu 100 unterschiedliche Ziele mit Name, Koordinaten, Anzahl, letztem Startzeitpunkt und einem Wert für die Sortierung. Bei neuen Zielen fällt der jeweils älteste Verlaufseintrag heraus. Favoriten bleiben gespeichert. Gezählt werden erfolgreiche Routenstarts und die erfolgreiche Übergabe an die externe Maps-App. Das bestätigt keine Ankunft. Die Vorschau, eine abgebrochene Anfrage, eine Neuberechnung und das Hamburg-Beispiel zählen nicht. Ab zwei Starts kann ein Ort unter **Häufig** erscheinen. Das Gewicht eines Starts halbiert sich alle 30 Tage. Unter **Ziel suchen → Alle Orte & Verlauf → Verlauf** kannst du den Verlauf pausieren oder löschen.
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)

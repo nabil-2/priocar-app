@@ -1,5 +1,7 @@
 # Wann reicht das Tempo für Grün?
 
+Die folgenden Messungen und Bilder dokumentieren Version 2.4.0. Ab 2.8.0 kommen die [Ankunft bei aktuellem Tempo und Stop-and-go](arrival.md), die [Grüne Welle](route-options.md#grüne-welle) und das optionale [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) hinzu. Die früheren Messwerte bewerten diese Funktionen nicht.
+
 Die Geschwindigkeitsanzeige von PrioCar 2.4.0 gehört zur erkannten Zufahrt. Für freie Fahrt und Navigation gilt dieselbe Rechnung. Die Farbe der Ampel stammt aus der letzten Messung. Die Stadt liefert mit diesem Datenstrom keine Garantie für den nächsten Wechsel. **Die echte Ampel und die Verkehrsregeln haben Vorrang. Nie für Grün beschleunigen.**
 
 <img src="screens/estimate.png" width="31%" alt="Bei Grün erscheint der unsichere Bereich 20 bis 30 km/h"> <img src="screens/estimate-red.png" width="31%" alt="Bei Rot steht der Durchschnitt einschließlich Halt in Gold"> <img src="screens/estimate-offline.png" width="31%" alt="Ohne Netz bleiben 30 km/h in Grau und die Fahrzeit zur Linie">

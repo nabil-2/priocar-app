@@ -10,6 +10,10 @@ Bei freier Fahrt oder nach Übergabe an eine externe App im Stand **Rückblick a
 
 Nach 15 Minuten ohne verwertbare Position endet eine freie Messung beim nächsten Aufruf oder bei einer neuen Fahrt mit der letzten bekannten Messzeit. Sie erhält keine bestätigte Ankunft. So bleibt die Eingabe für die nächste Fahrt frei.
 
+<img src="screens/report-finished.png" width="32%" alt="Abgeschlossene Fahrt ohne bestätigte Ankunft und ohne Zeitvergleich">
+
+Der Test im Android-16-Emulator dauerte 37 Sekunden. Die simulierte freie Fahrt wurde ohne Zeitvergleich abgeschlossen. Es lag kein bestätigter Signalwechsel vor.
+
 ## Ampeln auswerten
 
 Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet die App den Gelbbeginn und den Countdown bis Rot getrennt. Bei gleichzeitiger Anzeige desselben Wechsels auf Handy und Auto hat die Zeitprognose am Handy Vorrang.
@@ -31,7 +35,23 @@ Für diesen Vergleich zählen dieselbe aus der Route abgeleitete Streckenkennung
 
 Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendertag, Zeitfenster, Verkehrslage, Dauer, OSRM-Schätzung und Einstellung der Ampelhinweise. Werte über 180 Tage werden beim Laden und bei neuen Einträgen verworfen. Es werden keine Ortsnamen oder GPS-Spuren in diese Liste geschrieben. Ausschalten pausiert die Erfassung. **Vergleichsfahrten löschen** entfernt die Zusammenfassungen.
 
+## Google-Fahrzeit mit Verkehr
+
+Für einen Vergleich ohne Schlüssel kannst du **Google-Fahrzeit eintragen** wählen. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück. Bei der [integrierten Google-Navigation](navigation.md) übernimmt PrioCar die erste verfügbare Dauer beim Start aus dem [Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/Navigator). Ein späterer Routenwechsel macht den Vergleich ungültig.
+
+Auf einer Standardroute kannst du stattdessen eine einzelne Fahrzeit mit Verkehr von Google abrufen.
+
+1. Starte im Stand auf der Standardkarte eine Route und bleibe am Start. Öffne **⋮ → Fahrt & Daten → Fahrtrückblick**. **Routes API einrichten** erscheint bei genauer aktueller Position vor dem Losfahren, solange noch keine Vergleichszeit vorliegt.
+2. Richte in Google Cloud einen separaten Schlüssel für die Routes API ein. Prüfe [Kosten und Kontingente](https://developers.google.com/maps/documentation/routes/usage-and-billing) und die [Beschränkungen für die Android-App](https://developers.google.com/maps/api-security-best-practices#secure-direct-mobile). Paketname und SHA-1 der installierten App stehen im Dialog. Prüfe, dass andere Apps abgewiesen werden. Verwende keinen Serverschlüssel. Der Schlüssel für die integrierte Navigation bleibt getrennt.
+3. Füge den Schlüssel ein und wähle **Lokal speichern**. Er wird verschlüsselt auf dem Gerät abgelegt. Damit wird noch keine Fahrzeit angefordert.
+4. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Die Anfrage kann Kosten verursachen. Die App fordert nur Dauer und Entfernung an. Sie wiederholt den Abruf weder während der Fahrt noch bei einem Fehler automatisch.
+5. Mit **Routes-Schlüssel löschen** entfernst du den Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
+
+Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft bei stark abweichender Entfernung, veraltetem Standort oder verspäteter Antwort den Vergleich. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Ein manueller Vergleich bleibt möglich, wenn kein Wert übernommen wurde.
+
 ## Lernen an Kreuzungen
+
+<img src="screens/junction-learning.png" width="32%" alt="Lokales Lernen ist vor der ersten Aktivierung ausgeschaltet">
 
 Unter **Fahrt & Daten → Lernen auf diesem Gerät** kannst du das Lernen unabhängig von den Vergleichsfahrten einschalten. Standardmäßig ist es aus. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
 
