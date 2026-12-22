@@ -70,6 +70,9 @@ def _road_wheel(p, axis, r, w, rim, design, caliper):
                     for (depth, radius, arc), edge in ((a, 0), (a, 0.14), (b, 0.14), (b, 0))
                 ]
                 quad(*pts, groove, radial(u, v, angle))
+    if design in ("talladega", "golf6r"):
+        _talladega(c, axis, rim, local, front=p[2] < 2.0)
+        return
     # A single valve per rim makes rotation readable on symmetric multi-spokes.
     rod(local(rim - 0.015, 0.48, -0.003), local(rim - 0.018, 0.48, 0.012), 0.007, seal, 7)
     rod(local(rim - 0.018, 0.48, 0.012), local(rim - 0.018, 0.48, 0.015), 0.006, steel, 7)
@@ -204,6 +207,189 @@ def _road_wheel(p, axis, r, w, rim, design, caliper):
             steel if design != "gt3rs" else black,
             5,
         )
+
+
+def _talladega(center, axis, rim, local, front):
+    """19-inch Golf VI R wheel, section dimensions in metres.
+
+    The five paired spokes have flat outer faces, beveled edges and a
+    recessed centre rib between the two through slots. 19 inches refers
+    to the bead seat, so the polished lip projects slightly past it.
+    """
+    silver = paint("cdd0d4", 158, 53)
+    flank = paint("767c83", 151, 68)
+    recess = paint("454a52", 124, 86)
+    gloss = paint("15171b", 128, 45)
+    lathe(
+        center,
+        axis,
+        [
+            (-0.039, rim),
+            (-0.005, rim + 0.01),
+            (0.001, rim + 0.009),
+            (0.003, rim + 0.005),
+            (0, rim - 0.006),
+            (-0.013, rim - 0.013),
+            (-0.041, rim - 0.019),
+        ],
+        [recess, silver, chrome, silver, flank, recess],
+        50,
+    )
+    # Ventilated steel rotors with a machined lip. The front discs are
+    # 345 mm in diameter, the rears 310 mm. No cross-drilling on this car.
+    rotor = 0.1725 if front else 0.155
+    lathe(
+        center,
+        axis,
+        [
+            (-0.044, rotor),
+            (-0.038, rotor),
+            (-0.037, rotor - 0.004),
+            (-0.037, 0.091),
+            (-0.034, 0.085),
+            (-0.03, 0),
+        ],
+        [recess, steel, paint("777777", 126, 118), steel, carbon],
+        36,
+    )
+    u, v = basis(axis)
+
+    def xy(x, y, depth):
+        return add(add(center, mul(axis, depth)), add(mul(u, x), mul(Y, y)))
+
+    # Axle-facing R caliper and its small cast ridge remain fixed while the
+    # disc rotates. The slider sits on opposite sides of the two axles.
+    with rolling_wheel(None):
+        side = axis[0] if front else -axis[0]
+        outer = [
+            (rotor - 0.048, -0.058),
+            (rotor - 0.026, -0.074),
+            (rotor + 0.011, -0.059),
+            (rotor + 0.024, -0.027),
+            (rotor + 0.024, 0.037),
+            (rotor + 0.008, 0.069),
+            (rotor - 0.028, 0.068),
+            (rotor - 0.048, 0.044),
+        ]
+        slab([xy(side * x, y, -0.021) for x, y in outer], mul(axis, 0.028), gloss, black)
+        tube(
+            [
+                xy(side * (rotor + x), y, -0.019)
+                for x, y in [(0.008, -0.055), (0.015, -0.029), (0.015, 0.03), (0.005, 0.057)]
+            ],
+            0.004,
+            carbon,
+            5,
+        )
+        if front:
+            for path in [
+                [
+                    (-0.012, -0.021),
+                    (-0.012, 0.02),
+                    (0.004, 0.02),
+                    (0.011, 0.013),
+                    (0.011, 0.004),
+                    (0.002, -0.001),
+                    (-0.012, -0.001),
+                ],
+                [(0, -0.001), (0.012, -0.021)],
+            ]:
+                tube([xy(side * (rotor - 0.009) - x, y, -0.017) for x, y in path], 0.003, white, 5)
+
+    # Concave five-bolt dish and a raised black centre cap.
+    lathe(
+        center,
+        axis,
+        [
+            (-0.030, 0.076),
+            (-0.008, 0.076),
+            (-0.002, 0.066),
+            (-0.005, 0.044),
+            (-0.007, 0.033),
+            (-0.003, 0.032),
+            (-0.002, 0.029),
+            (-0.001, 0),
+        ],
+        [recess, flank, silver, silver, seal, chrome, gloss],
+        30,
+    )
+    for k in range(5):
+        a = -pi / 2 + tau * k / 5
+        bolt = local(0.056, a, 0)
+        lathe(
+            bolt,
+            axis,
+            [(-0.006, 0.019), (0.001, 0.018), (0.002, 0.016), (0.001, 0.0135), (-0.001, 0)],
+            [silver, silver, steel, intake],
+            14,
+        )
+        lathe(bolt, axis, [(0, 0.009), (0.002, 0.009), (0.002, 0)], [carbon, black], 6)
+        radial_axis, tangent = radial(u, v, a), radial(u, v, a + pi / 2)
+
+        def section(radius, lateral, depth):
+            return add(
+                add(center, mul(axis, depth)), add(mul(radial_axis, radius), mul(tangent, lateral))
+            )
+
+        for sign in sides:
+            # From the fastener outward, the blades narrow, bow outward
+            # over the caliper and finally meet the outside edge of the rim.
+            cross_sections = []
+            for r, inside, outside, h in [
+                (0.042, 0.012, 0.029, -0.004),
+                (0.052, 0.017, 0.036, 0.000),
+                (0.064, 0.017, 0.037, 0.002),
+                (0.074, 0.013, 0.037, 0.005),
+                (0.099, 0.012, 0.038, 0.007),
+                (0.169, 0.014, 0.043, 0.009),
+                (0.208, 0.016, 0.047, 0.008),
+                (0.224, 0.017, 0.048, 0.006),
+                (0.235, 0.011, 0.048, 0.004),
+                (0.239, 0.005, 0.046, 0.001),
+            ]:
+                w = outside - inside
+                cross_sections.append(
+                    [
+                        section(r, sign * t, d)
+                        for t, d in [
+                            (inside, -0.017),
+                            (inside, h - 0.007),
+                            (inside + 0.003, h - 0.003),
+                            (inside + w * 0.55, h + 0.001),
+                            (outside - 0.003, h),
+                            (outside, h - 0.004),
+                            (outside, -0.017),
+                        ]
+                    ]
+                )
+            palette = [recess, flank, silver, silver, alloy, flank]
+            grid(cross_sections, lambda j, i: palette[i], axis)
+        # Recessed rib and the asymmetric highlights inside the dark channels.
+        rows = []
+        for r, w, h in [
+            (0.068, 0.01, -0.007),
+            (0.083, 0.006, -0.005),
+            (0.162, 0.006, -0.002),
+            (0.216, 0.008, -0.005),
+            (0.231, 0.011, -0.003),
+            (0.243, 0.022, 0),
+        ]:
+            rows.append(
+                [
+                    section(r, t, d)
+                    for t, d in [(-w, h - 0.009), (-w * 0.74, h), (w * 0.74, h), (w, h - 0.009)]
+                ]
+            )
+        grid(rows, lambda j, i: flank if i == 1 else recess, axis)
+
+    # Raised metal strokes on the recessed hub badge.
+    for path in [
+        [(-0.012, 0.023), (0, 0.003), (0.012, 0.023)],
+        [(-0.025, 0.009), (-0.011, -0.022), (0, -0.003), (0.011, -0.022), (0.025, 0.009)],
+    ]:
+        tube([xy(x, y, 0.002) for x, y in path], 0.0029, chrome, 6)
+    rod(local(rim - 0.014, pi / 2, -0.018), local(rim - 0.021, pi / 2, 0.006), 0.006, black, 8)
+    rod(local(rim - 0.021, pi / 2, 0.006), local(rim - 0.021, pi / 2, 0.011), 0.005, steel, 8)
 
 
 class Body:

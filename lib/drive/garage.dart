@@ -12,7 +12,8 @@ enum Vehicle {
   bodo('BRABUS BODO'),
   rs3('Audi RS 3'),
   rs6('Audi RS 6'),
-  rs7('Audi RS 7');
+  rs7('Audi RS 7'),
+  golf6r('VW Golf 6 R', 'Dreitürer in Blau');
 
   const Vehicle(this.label, [this.detail]);
   final String label;

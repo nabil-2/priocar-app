@@ -1,5 +1,14 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.17.0
+
+* Alle 396 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Der [Fahrzeugtest](../test/garage_test.dart) prüft die Auswahl des VW Golf 6 R und die Übergabe an die Karte.
+* Im Android-16-Emulator bestanden 32 Tests, darunter die [Geometrie- und Radprüfungen](../android/app/src/androidTest/java/de/nabil/priocar/AvatarViewTest.kt) für alle zehn Modelle. Die [Aufnahmen vom Golf](vehicles.md#vw-golf-6-r) zeigen die Fahrzeugwahl und den Rundblick im Hoch- und Querformat.
+* Der [Generator](../tools/garage/) erzeugte alle zehn Modelle erneut. Alle Dateien stimmten bytegenau mit den ausgelieferten Netzen überein. `node tools/garage/check-lights.cjs` prüfte Blinker, Bremslicht, Abblendlicht und das Zurückschalten für jedes Modell.
+* Die signierte APK (Build `21700`) ließ sich über 2.16.0 installieren. Beide APKs tragen dasselbe Zertifikat und bestanden die Prüfungen für v2 und v3. Modell und Vorschaubild im Paket entsprechen den Dateien im Repository.
+* Im [Projektionstest](../tools/projection_test/) der signierten App wurden der Golf und der Navigationspfeil in 800 × 480 und 1.280 × 720 geprüft. Die Nahansicht des Golf zeigte beim simulierten Ampelstopp den festen Blickwinkel und bei simulierter Parkfreigabe den Rundblick.
+* Der separate [Filmtest](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) mit `-e film golf` erzeugte 960 Bilder für eine 16-sekündige Fahrt mit simulierter Ampel. Die Bildrate im Film ist vorgegeben. Die Leistung auf einem echten Autoradio wurde nicht gemessen.
+
 ## Version 2.16.0
 
 * Alle 396 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die Tests prüfen unter anderem den Wechsel der Tempoquelle, veraltete Messungen, Widersprüche zur Ortung, Rückwärtsfahrt, die [Anzeige der Fahrzeugdaten](../test/trip_test.dart) und die [Navigationstasten](../test/map_navigation_keys_test.dart).

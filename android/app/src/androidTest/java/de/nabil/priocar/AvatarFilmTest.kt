@@ -33,8 +33,9 @@ import java.util.concurrent.atomic.AtomicLong
  *     tar xf film.tar
  *     ffmpeg -framerate 60 -i film/%03d.jpg -pix_fmt yuv420p -movflags +faststart film.mp4
  *
- * day = Spider, night = GT3 RS. Copy each take before the next, which replaces
- * cache/film/000.jpg ... 959.jpg. Optional -e settleMs 450 increases real wait
+ * day = Spider, night = GT3 RS, golf = Golf 6 R in daylight. Copy each
+ * take before the next replaces cache/film/000.jpg ... 959.jpg.
+ * Optional -e settleMs 450 increases real wait
  * per frame without changing playback speed. Label this as a demo with map
  * attribution on the publishing page. Vehicle movement and the
  * phases are scripted. No live signal, GPS, Flutter controls or screen capture.
@@ -207,9 +208,13 @@ class AvatarFilmTest {
     @Test fun capture() {
         val args = InstrumentationRegistry.getArguments()
         val mode = args.getString("film")
-        assumeTrue(mode == "day" || mode == "night")
+        assumeTrue(mode == "day" || mode == "night" || mode == "golf")
         val night = mode == "night"
-        val id = if (night) "gt3rs" else "spider"
+        val id = when (mode) {
+            "night" -> "gt3rs"
+            "golf" -> "golf6r"
+            else -> "spider"
+        }
         val wait = (args.getString("settleMs")?.toLongOrNull() ?: 110L).coerceIn(65L, 3000L)
         val dir = File(app.cacheDir, "film")
         check(dir.isDirectory || dir.mkdirs())

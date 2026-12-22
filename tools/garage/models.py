@@ -1,9 +1,10 @@
-"""Generate the nine local garage meshes. Run python3 tools/garage/models.py."""
+"""Generate the ten local garage meshes. Run python3 tools/garage/models.py."""
 
 from sports_body import *
 import sys
 from exotic import spider, bodo
 from utility import g63, lc70
+from golf import golf6r
 from touring import rs3, rs6, rs7, s63
 
 
@@ -435,7 +436,7 @@ def gt3rs():
 
 
 if __name__ == "__main__":
-    fleet = {fn.__name__: fn for fn in (gt3rs, spider, lc70, g63, s63, bodo, rs3, rs6, rs7)}
+    fleet = {fn.__name__: fn for fn in (gt3rs, spider, lc70, g63, s63, bodo, rs3, rs6, rs7, golf6r)}
     for name in sys.argv[1:] or fleet:
         body = fleet[name]()
         # The construction plans use distance aft of the front bumper.

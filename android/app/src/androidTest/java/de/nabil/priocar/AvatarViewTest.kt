@@ -27,9 +27,9 @@ import kotlin.math.abs
 class AvatarViewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext
-    private val ids = listOf("gt3rs", "spider", "lc70", "g63", "s63", "bodo", "rs3", "rs6", "rs7")
+    private val ids = listOf("gt3rs", "spider", "lc70", "g63", "s63", "bodo", "rs3", "rs6", "rs7", "golf6r")
 
-    @Test fun allNinePackagedMeshesHaveSensibleDimensionsAndTriangleCounts() {
+    @Test fun allPackagedMeshesHaveSensibleDimensionsAndTriangleCounts() {
         assertEquals(ids.toSet(), AvatarMesh.models)
         for (id in ids) {
             val mesh = AvatarMesh.load(app.assets, id)

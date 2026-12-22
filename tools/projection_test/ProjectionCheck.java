@@ -40,13 +40,15 @@ public final class ProjectionCheck extends Instrumentation {
     private Context app;
     private DisplayManager displays;
     private Object projection;
-    private boolean vehicle;
+    private String vehicle;
     private Class<?> container, renderer;
     private Method update, stationaryUpdate;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
-        vehicle = args != null && "1".equals(args.getString("vehicle"));
+        String selection = args == null ? null : args.getString("vehicle");
+        if ("1".equals(selection)) vehicle = "spider";
+        if ("golf6r".equals(selection)) vehicle = "golf6r";
         start();
     }
 
@@ -126,10 +128,10 @@ public final class ProjectionCheck extends Instrumentation {
             pin("car", here, "car", 5, 104));
         List<Object> path = Arrays.asList(here, light, warning,
             point(53.54698, 9.99102), goal);
-        if (vehicle) {
+        if (vehicle != null) {
             return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class,
                 String.class, boolean.class, float.class, float.class, double.class)
-                .newInstance(camera, pins, path, "spider", focus, 0f, 0f, speed);
+                .newInstance(camera, pins, path, vehicle, focus, 0f, 0f, speed);
         }
         return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class)
             .newInstance(camera, pins, path);
@@ -179,7 +181,7 @@ public final class ProjectionCheck extends Instrumentation {
 
     private static final class Counts {
         int badge, signal, route, goal, camera, waiting, body, largeBody;
-        Counts(Bitmap frame, boolean night) {
+        Counts(Bitmap frame, boolean night, boolean golf) {
             int width = frame.getWidth(), height = frame.getHeight();
             int[] row = new int[width];
             for (int y = 0; y < height; y += 2) {
@@ -196,8 +198,15 @@ public final class ProjectionCheck extends Instrumentation {
                         if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
                     }
                     int r = (color >> 16) & 255;
-                    if (r > 110 && r > 1.65 * ((color >> 8) & 255) && r > 1.45 * (color & 255)) {
-                        if (Math.abs(x - width / 2) < width / 20 && y > height * .60 && y < height * .77) body++;
+                    int g = (color >> 8) & 255, b = color & 255;
+                    // The Golf's deeper blue must remain distinct from the
+                    // bright blue route line and the default navigation arrow.
+                    boolean paint = golf
+                        ? b > 82 && b < 213 && r >= 18 && b > r + 60 && b > 1.53 * g && b > 1.9 * r
+                        : r > 110 && r > 1.65 * g && r > 1.45 * b;
+                    if (paint) {
+                        if (Math.abs(x - width / 2) < width / 20 && y > height * (golf ? .64 : .60)
+                            && y < height * (golf ? .74 : .77)) body++;
                         // The close view reserves the top-right badge to its right.
                         // Skip the upper edge where the large traffic light sits.
                         if (x > width * .20 && x < width * .64 && y > height * .28 && y < height * .77) largeBody++;
@@ -241,10 +250,10 @@ public final class ProjectionCheck extends Instrumentation {
             try (Image image = reader.acquireLatestImage()) {
                 if (image != null) {
                     Bitmap current = copy(image);
-                    last = new Counts(current, night);
+                    last = new Counts(current, night, "golf6r".equals(vehicle));
                     boolean expected = clear ? last.cleared(current.getWidth() * current.getHeight())
                         : close ? now - start > 2400 && last.badge > 300 && last.signal >= 5 && last.largeBody >= 500
-                        : last.live() && (!vehicle || last.body >= 14);
+                        : last.live() && (vehicle == null || last.body >= 14);
                     if (expected) {
                         if (candidate != null) candidate.recycle();
                         candidate = current;
@@ -297,7 +306,7 @@ public final class ProjectionCheck extends Instrumentation {
                 Bitmap shot = capture(reader, frame, panel, night, false);
                 publish(size, shot);
                 shot.recycle();
-                if (vehicle) {
+                if (vehicle != null) {
                     // Simulate a host reserving part of the landscape map.
                     main(() -> {
                         renderer.getMethod("onVisibleAreaChanged", Rect.class)
@@ -356,7 +365,7 @@ public final class ProjectionCheck extends Instrumentation {
         container = app.getClassLoader().loadClass(CAR + "SurfaceContainer");
         renderer = type("ProjectionMap");
         update = renderer.getMethod("update", type("RoadFrame"), type("PanelFrame"), boolean.class);
-        if (vehicle) stationaryUpdate = renderer.getMethod("update", type("RoadFrame"),
+        if (vehicle != null) stationaryUpdate = renderer.getMethod("update", type("RoadFrame"),
             type("PanelFrame"), boolean.class, boolean.class);
         main(() -> projection = renderer.getConstructor(Context.class).newInstance(app));
         try {

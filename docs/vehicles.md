@@ -1,8 +1,20 @@
-# Fahrzeuge in PrioCar 2.16.0
+# Fahrzeuge in PrioCar 2.17.0
 
-Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen. Die folgenden Aufnahmen zeigen die Grunddarstellung aus 2.15.0.
+Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen.
 
 Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+
+## VW Golf 6 R
+
+Wähle **VW Golf 6 R** am Ende der Liste. Das Modell zeigt den blauen Dreitürer mit schwarzen Spiegeln, silbernen 19-Zoll-Talladega-Felgen und zwei mittigen Endrohren. Zum Ausprobieren reicht **Hamburg ausprobieren**. Die Animation funktioniert auch ohne Verbindung zum Auto.
+
+<img src="screens/golf-picker.png" width="31%" alt="Der Golf 6 R ist im Fahrzeugmenü ausgewählt."> <img src="screens/golf-demo.png" width="31%" alt="Kamerafahrt um den Golf in der Hamburger Demo, schräg von vorn.">
+
+<img src="screens/golf-landscape.png" width="82%" alt="Der Golf von schräg hinten in der Handyansicht im Querformat.">
+
+PrioCar 2.17.0 im Android-16-Emulator. Die Demo simuliert Standort und Tempo. Bei diesen Aufnahmen lag keine aktuelle Ampelfarbe vor. Deshalb bleibt das Signal dunkel. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## Weitere Modelle
 
 | Porsche 911 GT3 RS | Ferrari 458 Spider mit offenem Verdeck | Toyota Land Cruiser 70 mit Schnorchel |
 |---|---|---|
@@ -13,6 +25,8 @@ Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der ge
 | ![RS 3](../assets/garage/rs3.webp) | ![RS 6](../assets/garage/rs6.webp) | ![RS 7](../assets/garage/rs7.webp) |
 
 ## Nahansicht auf Handy und Android-Radio
+
+Die folgenden Aufnahmen mit dem 458 Spider zeigen die Version 2.15.0.
 
 <img src="screens/vehicle-picker.png" width="31%" alt="Auswahl der Fahrzeuge"> <img src="screens/vehicle-stop.png" width="31%" alt="Beide Einstellungen für den Halt bei Rot sind aktiv"> <img src="screens/vehicle-demo.png" width="31%" alt="Die Kamera zeigt den offenen Ferrari mit einer Ampel im Hamburg-Beispiel">
 
@@ -37,6 +51,10 @@ Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Meter
 
 ## Android Auto
 
+<img src="screens/golf-drive.png" width="32%" alt="Der Golf auf der Route in Hamburg in der normalen Fahransicht."> <img src="screens/golf-red.png" width="32%" alt="Der blaue Golf 6 R beim Halt vor einer roten Ampel."> <img src="screens/golf-auto.png" width="32%" alt="Nahansicht des Golf 6 R bei Nacht mit simulierter Parkfreigabe.">
+
+Die drei Golf-Aufnahmen stammen aus 2.17.0. Die Beispiele mit dem 458 Spider zeigen 2.15.0.
+
 <img src="screens/vehicle-auto-day.png" width="48%" alt="Helle Android-Auto-Karte mit dem roten Ferrari vor einer roten Ampel"> <img src="screens/vehicle-auto.png" width="48%" alt="Nachtkarte mit dem 458 Spider und einer grünen Ampel">
 
 <img src="screens/vehicle-auto-focus.png" width="48%" alt="Halt bei Rot aus einem festen Blickwinkel"> <img src="screens/vehicle-auto-parked.png" width="48%" alt="Geparkter 458 Spider bei Nacht aus der 360°-Ansicht">
@@ -49,4 +67,4 @@ Bei direkter Installation auf einem geeigneten Android-Radio gilt die Handyansic
 
 ## Wie die Modelle entstehen
 
-Die [Modellbauwerkzeuge](../tools/garage/) erzeugen die neun eigenen Nachbildungen. Formen, Abmessungen und Ausstattung sind angenähert. Der Spider hat ein offenes Cockpit mit Sitzen, Mittelkonsole und Lenkrad. Bei geschlossenen Fahrzeugen ist die Verglasung von außen dunkel und undurchsichtig. Lack, Glas, Metall, Reifen und Leuchten verwenden unterschiedliche Materialwerte. Beim Drehen ändern sich Reflexe und Lichtkanten. Die Beleuchtung ist synthetisch und hängt auch vom Tag- oder Nachtdesign der Karte ab.
+Die [Modellbauwerkzeuge](../tools/garage/) erzeugen die zehn eigenen Nachbildungen. Formen, Abmessungen und Ausstattung sind angenähert. Der Spider hat ein offenes Cockpit mit Sitzen, Mittelkonsole und Lenkrad. Bei geschlossenen Fahrzeugen ist die Verglasung von außen dunkel und undurchsichtig. Lack, Glas, Metall, Reifen und Leuchten verwenden unterschiedliche Materialwerte. Beim Drehen ändern sich Reflexe und Lichtkanten. Die Beleuchtung ist synthetisch und hängt auch vom Tag- oder Nachtdesign der Karte ab.

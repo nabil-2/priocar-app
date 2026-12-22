@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2160)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2170)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -14,11 +14,13 @@ PrioCar erkennt verfügbare Datenquellen auf dem Handy, direkt auf dem Android-R
 
 Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.
 
-## Fahrzeuge in 3D ab 2.15.0
+## Fahrzeuge in 3D
 
-Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [neun 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
+Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als blauen Dreitürer mit silbernen Talladega-Felgen und mittigem Doppelendrohr.
 
-<img src="assets/garage/gt3rs.webp" width="23%" alt="Porsche 911 GT3 RS"> <img src="assets/garage/spider.webp" width="23%" alt="Offener Ferrari 458 Spider"> <img src="assets/garage/lc70.webp" width="23%" alt="Toyota Land Cruiser 70 mit Schnorchel"> <img src="assets/garage/rs6.webp" width="23%" alt="Audi RS 6">
+Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [zehn 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
+
+<img src="assets/garage/gt3rs.webp" width="23%" alt="Porsche 911 GT3 RS"> <img src="assets/garage/spider.webp" width="23%" alt="Offener Ferrari 458 Spider"> <img src="assets/garage/lc70.webp" width="23%" alt="Toyota Land Cruiser 70 mit Schnorchel"> <img src="assets/garage/golf6r.webp" width="23%" alt="Blauer VW Golf 6 R">
 
 ## Offline navigieren ab 2.11.0
 

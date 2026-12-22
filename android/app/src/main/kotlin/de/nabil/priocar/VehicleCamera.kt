@@ -12,6 +12,7 @@ internal object VehicleCamera {
     val sizes = mapOf(
         "bodo" to Dimensions(5.178, 0.604),
         "g63" to Dimensions(5.111, 0.902),
+        "golf6r" to Dimensions(4.212, 0.665),
         "gt3rs" to Dimensions(4.658, 0.629),
         "lc70" to Dimensions(5.088, 0.914),
         "rs3" to Dimensions(4.482, 0.667),

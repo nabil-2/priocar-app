@@ -1,6 +1,6 @@
 # Ideen für die Verbindung zum Auto
 
-Stand 2.16.0. Die [Übersicht der Fahrzeugdaten](vehicle-inputs.md) erklärt den aktuellen Funktionsumfang. Die Punkte 1, 2 und 9 sind mit passenden Datenquellen verfügbar. Bei 5 pausieren die Nahansicht und der Ampelton. Bei 6 lassen sich die zwei Navigationstasten verwenden, wenn das Radio sie an Android weitergibt. Bei 10 reagieren die Leuchten der neun vorhandenen Modelle auf geeignete VW-PQ-Signale. Die übrigen Vorschläge sind offen.
+Stand 2.17.0. Die [Übersicht der Fahrzeugdaten](vehicle-inputs.md) erklärt den aktuellen Funktionsumfang. Die Punkte 1, 2 und 9 sind mit passenden Datenquellen verfügbar. Bei 5 pausieren die Nahansicht und der Ampelton. Bei 6 lassen sich die zwei Navigationstasten verwenden, wenn das Radio sie an Android weitergibt. Bei 10 reagieren die Leuchten aller zehn Modelle auf geeignete VW-PQ-Signale. Die übrigen Vorschläge sind offen.
 
 Bei **Android Auto** läuft die App auf dem Handy. Das Radio entscheidet mit, welche Daten es an Android Auto liefert. Bei **direkter Installation** läuft die App auf dem Android-Radio. Ein eingebauter CAN-Decoder kann Werte für die vorinstallierte Fahrzeuganzeige liefern, ohne anderen Apps Zugriff zu geben. Ein Android-Radio mit Android Auto ist auch nicht automatisch ein Fahrzeug mit Android Automotive OS.
 
