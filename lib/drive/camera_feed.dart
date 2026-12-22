@@ -132,6 +132,7 @@ class CameraFeed {
 
   bool fresh(LatLng here, DateTime now) =>
       _snapshot != null &&
+      _validPoint(here) &&
       _recent(_received, now, const Duration(seconds: 45)) &&
       CameraIndex.distance(here, _position!) <= 1800;
 
@@ -186,6 +187,9 @@ class CameraFeed {
           .timeout(const Duration(seconds: 8));
       if (session != _session) return;
       final received = clock?.call() ?? now;
+      if (received.isBefore(now)) {
+        throw const FormatException('Clock changed during camera query');
+      }
       _snapshot = _Snapshot.decode(data ?? '', received);
       _received = received;
       failed = false;

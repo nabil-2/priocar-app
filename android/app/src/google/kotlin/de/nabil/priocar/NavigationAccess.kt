@@ -35,6 +35,14 @@ class NavigationAccess(private val activity: Activity, messenger: BinaryMessenge
         private var boundId: ByteArray? = null
         private val storage = Executors.newSingleThreadExecutor()
 
+        // A delayed callback can arrive after a timeout or Activity change.
+        // Never clean up the SDK singleton belonging to a newer session.
+        private var navigatorRequest = 0L
+        fun nextNavigatorRequest() = ++navigatorRequest
+        fun releaseIfLatest(id: Long, navigator: Navigator) {
+            if (id == navigatorRequest) runCatching { navigator.cleanup() }
+        }
+
         fun failure(code: Int): String = when (code) {
             NavigationApi.ErrorCode.NOT_AUTHORIZED -> "auth"
             NavigationApi.ErrorCode.TERMS_NOT_ACCEPTED -> "terms"
@@ -70,8 +78,9 @@ class NavigationAccess(private val activity: Activity, messenger: BinaryMessenge
             storage.execute {
                 var problem: String? = null
                 var key: String? = null
-                val restore = preferences.getBoolean("on", false)
+                var restore = false
                 try {
+                    restore = action == "status" && preferences.getBoolean("on", false)
                     // A key change can never silently inherit a previous activation.
                     if (action != "status") {
                         check(preferences.edit().putBoolean("on", false).commit())
@@ -178,10 +187,10 @@ class NavigationAccess(private val activity: Activity, messenger: BinaryMessenge
             main.removeCallbacks(timeout)
             done(error)
         }
+        val requestId = nextNavigatorRequest()
         NavigationApi.getNavigator(activity, object : NavigationApi.NavigatorListener {
             override fun onNavigatorReady(navigator: Navigator) {
-                if (complete) return
-                runCatching { navigator.cleanup() }
+                releaseIfLatest(requestId, navigator)
                 finish(null)
             }
             override fun onError(errorCode: Int) = finish(failure(errorCode))

@@ -15,6 +15,9 @@ const _goal = LatLng(53.501, 10.001);
 class _Gps extends GeolocatorPlatform {
   final fixes = StreamController<Position>.broadcast();
   bool permitted = true;
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async =>
+      LocationAccuracyStatus.precise;
   int starts = 0;
   @override
   Future<bool> isLocationServiceEnabled() async => true;
@@ -29,26 +32,28 @@ class _Gps extends GeolocatorPlatform {
     return fixes.stream;
   }
 
-  void emit(DateTime now) => fixes.add(
-    Position(
-      longitude: _start.longitude,
-      latitude: _start.latitude,
-      timestamp: now,
-      accuracy: 3,
-      altitude: 0,
-      altitudeAccuracy: 1,
-      heading: 0,
-      headingAccuracy: 3,
-      speed: 10,
-      speedAccuracy: 1,
-      hasHeading: true,
-      hasSpeed: true,
-    ),
-  );
+  void emit(DateTime now, {double? lat, double? lon, double accuracy = 3}) =>
+      fixes.add(
+        Position(
+          longitude: lon ?? _start.longitude,
+          latitude: lat ?? _start.latitude,
+          timestamp: now,
+          accuracy: accuracy,
+          altitude: 0,
+          altitudeAccuracy: 1,
+          heading: 0,
+          headingAccuracy: 3,
+          speed: 10,
+          speedAccuracy: 1,
+          hasHeading: true,
+          hasSpeed: true,
+        ),
+      );
 }
 
 class _Routes extends RouteService {
   int searches = 0, requests = 0;
+  Completer<void>? wait;
   @override
   Future<List<Place>> search(String query, LatLng? near) async {
     searches++;
@@ -58,6 +63,7 @@ class _Routes extends RouteService {
   @override
   Future<DriveRoute> directions(LatLng here, LatLng destination) async {
     requests++;
+    if (wait != null) await wait!.future;
     return DriveRoute.fromOsrm({
       'code': 'Ok',
       'routes': [
@@ -172,6 +178,153 @@ void main() {
   }
 
   testWidgets(
+    'cold startup cannot restore a data source after the user switched it off',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'warnings': true,
+        'cameraMode': 'dash',
+        'lights': true,
+        'cap': 40,
+      });
+      ready = Completer<bool>()..complete(true);
+      final starting = d.start();
+      d.setWarnings(false);
+      d.setLive(false);
+      d.setCap(20);
+      await starting;
+      gps.emit(d.now);
+      await tester.pump(const Duration(milliseconds: 500));
+      final prefs = await SharedPreferences.getInstance();
+      expect([d.warnings, d.live, d.cap], [false, false, 20]);
+      expect(prefs.getBool('warnings'), false);
+      expect(prefs.getBool('lights'), false);
+      expect(prefs.getInt('cap'), 20);
+      expect(outputs, isNot(contains('camera')));
+      expect(outputs, isNot(contains('nearby')));
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'discarding the phone request keeps the active route and any car request',
+    (tester) async {
+      await start(tester);
+      await d.navigate(const Place('Aktiv', _goal));
+      final original = d.route;
+      routes.wait = Completer<void>();
+      final phone = d.navigate(const Place('Verworfen', _goal));
+      expect(d.working, true);
+      d.cancelPhoneRequest();
+      expect(d.working, false);
+      routes.wait!.complete();
+      await phone;
+      expect(d.route, same(original));
+      expect(d.destination?.name, 'Aktiv');
+      routes.wait = Completer<void>();
+      final car = send('route', {'name': 'Auto', 'lat': 53.501, 'lon': 10.001});
+      await tester.pump();
+      d.cancelPhoneRequest();
+      expect(d.working, true);
+      routes.wait!.complete();
+      await car;
+      expect(d.destination?.name, 'Auto');
+      expect(d.route, isNot(same(original)));
+      expect(d.working, false);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'centre screen cancellation preserves the connected instrument cluster',
+    (tester) async {
+      await start(tester);
+      await d.navigate(const Place('Aktiv', _goal));
+      final route = d.route;
+      routes.wait = Completer<void>();
+      final request = send('reroute');
+      await tester.pump();
+      expect(d.working, true);
+      await send('cancelRequest');
+      expect(d.working, false);
+      expect(d.projecting, true);
+      expect(frames.last['activeRoute'], true);
+      routes.wait!.complete();
+      await request;
+      expect(d.route, same(route));
+      routes.wait = Completer<void>();
+      final phone = d.navigate(const Place('Telefon', _goal));
+      await send('cancelRequest');
+      expect(d.working, true);
+      routes.wait!.complete();
+      await phone;
+      expect(d.destination?.name, 'Telefon');
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'detaching drops an unfinished car replacement but leaves phone requests alone',
+    (tester) async {
+      await start(tester);
+      await d.navigate(const Place('Telefon', _goal));
+      final original = d.route;
+      routes.wait = Completer<void>();
+      final request = send('route', {
+        'name': 'Auto',
+        'lat': 53.501,
+        'lon': 10.001,
+      });
+      await tester.pump();
+      expect(d.working, true);
+      await send('detach');
+      expect(d.working, false);
+      routes.wait!.complete();
+      await request;
+      expect(d.route, same(original));
+      expect(d.destination?.name, 'Telefon');
+      await send('attach');
+      routes.wait = Completer<void>();
+      final phone = d.navigate(const Place('Telefon 2', _goal));
+      await send('detach');
+      expect(d.working, true);
+      routes.wait!.complete();
+      expect(await phone, isNull);
+      expect(d.destination?.name, 'Telefon 2');
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'invalid or delayed GPS cannot resurrect old fixes and an ended stream can reconnect',
+    (tester) async {
+      await start(tester);
+      d.now = d.now.add(const Duration(milliseconds: 100));
+      gps.emit(d.now, lat: double.nan);
+      gps.emit(d.now.subtract(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(d.located, false);
+      gps.emit(d.now, lon: 181);
+      await tester.pump();
+      expect(d.located, false);
+      gps.emit(d.now);
+      await tester.pump();
+      expect(d.located, true);
+      d.now = d.now.subtract(const Duration(seconds: 3));
+      expect(d.located, false);
+      gps.emit(d.now);
+      await tester.pump();
+      expect(d.located, true);
+      await gps.fixes.close();
+      await tester.pump();
+      expect(d.located, false);
+      await send('attach');
+      await tester.pump();
+      expect(gps.starts, 2);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
     'attached car owns a heartbeat independent of the media session',
     (tester) async {
       await start(tester);
@@ -237,16 +390,27 @@ void main() {
       d.kmh = 0;
       await send('route', {'name': 'Ziel', 'lat': 53.501, 'lon': 10.001});
       expect(frames.last['nav'], isNotNull);
+      final id = frames.last['routeId'];
+      expect(id, isA<int>());
+      expect(frames.last['fresh'], true);
       d.now = d.now.add(const Duration(milliseconds: 2201));
       await tester.pump(const Duration(milliseconds: 500));
       expect(frames.last['located'], true);
+      expect(frames.last['fresh'], false);
+      expect(frames.last['activeRoute'], true);
+      expect(frames.last['routeId'], id);
       expect(frames.last['nav'], isNull);
       expect(frames.last['panel'], isEmpty);
       expect(frames.last['road']['pins'], isNotEmpty);
       d.now = d.now.add(const Duration(seconds: 5));
       await tester.pump(const Duration(milliseconds: 500));
       expect(frames.last['located'], false);
+      expect(frames.last['activeRoute'], true);
+      expect(frames.last['routeId'], id);
       expect(frames.last['road']['pins'], isEmpty);
+      await send('stop');
+      expect(frames.last['activeRoute'], false);
+      expect(frames.last['routeId'], isNot(id));
       d.dispose();
     },
   );
@@ -316,6 +480,10 @@ void main() {
     );
     expect(routes.requests, 0);
     d.setGoogleGuidance(false);
+    d.guidancePath(Float64List.fromList([53.5, 10, 53.501, 10.001]));
+    await send('attach');
+    expect(frames.last['google'], false);
+    expect(d.progress, isNull);
     expect(frames.last['road']['pins'], isNotEmpty);
     d.now = d.now.add(const Duration(milliseconds: 2201));
     await tester.pump(const Duration(milliseconds: 500));

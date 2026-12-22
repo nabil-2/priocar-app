@@ -220,6 +220,10 @@ typedef PhaseTiming = ({DateTime change, DateTime greenEnd, DateTime cutoff});
 /// The car display needs a stable bound for the *shown* phase. A very
 /// variable green need not disqualify an independently stable red wait.
 PhaseTiming? recoveredTiming(History h) {
+  if (h.events.isEmpty ||
+      h.last.phase != Phase.green && h.last.phase != Phase.red) {
+    return null;
+  }
   final phases = _Phases(h);
   final red = h.last.phase == Phase.red;
   final green = _Sample.of(phases.greens);

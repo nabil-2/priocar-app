@@ -143,6 +143,36 @@ void main() {
   );
 
   test(
+    'a Dash request from the old session cannot block or finish the new one',
+    () async {
+      final d = _Drive();
+      addTearDown(d.dispose);
+      await d.loadOffline();
+      final old = Completer<Object?>();
+      final recent = Completer<Object?>();
+      dash = () => old.future;
+      d.setWarnings(true, mode: CameraMode.dash);
+      d.setWarnings(false);
+      dash = () => recent.future;
+      d.setWarnings(true, mode: CameraMode.dash);
+      expect(calls, ['camera', 'camera']);
+      old.complete(null);
+      await Future<void>.delayed(Duration.zero);
+      d.advance(3);
+      expect(calls, ['camera', 'camera']);
+      recent.complete({
+        'lat': _here.latitude + .001,
+        'lon': _here.longitude,
+        'updated': d.now.millisecondsSinceEpoch,
+        'street': 'Aktuell',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(d.street, 'Aktuell');
+      expect(d.warning?.camera.origin, CameraOrigin.dash);
+    },
+  );
+
+  test(
     'Dash is queried only after explicit selection and a late reply cannot cross modes',
     () async {
       final d = _Drive();

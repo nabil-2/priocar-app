@@ -12,6 +12,7 @@ class _Projection {
   bool _registered = false;
   bool _parkedOnly = false;
   int _revision = 0;
+  int _session = 0;
   int? _publishing;
 
   bool get attached => _timer != null;
@@ -55,10 +56,14 @@ class _Projection {
   }
 
   void _detach() {
+    _session++;
     _revision++;
     _timer?.cancel();
     _timer = null;
     _scene.reset();
+    // Keep an existing route, including an independently requested phone
+    // route. Only invalidate the car's outstanding replacement request.
+    if (drive._routingFromCar) drive._cancelRequest();
     drive._syncActivity();
     drive._emit();
   }
@@ -93,13 +98,13 @@ class _Projection {
         query.trim().isEmpty) {
       return const [];
     }
-    final revision = _revision;
+    final session = _session;
     try {
       final places = await drive.services.search(
         query.trim(),
         _fresh ? drive.here : null,
       );
-      if (_revision != revision || drive.demo || _google) return const [];
+      if (_session != session || drive.demo || _google) return const [];
       return places.take(5).map(_place).toList();
     } catch (_) {
       // Never send a URI, query or location from an HTTP error to the host.
@@ -114,6 +119,14 @@ class _Projection {
         return null;
       case 'detach':
         _detach();
+        return null;
+      case 'cancelRequest':
+        // The centre screen may close while the cluster is still attached.
+        if (attached && drive._routingFromCar) {
+          drive._cancelRequest();
+          drive._emit();
+          refresh();
+        }
         return null;
       case 'search':
         return _search(call.arguments);
@@ -134,8 +147,9 @@ class _Projection {
             ? drive.destination
             : _destination(call.arguments);
         if (goal == null) return 'Kein gültiges Ziel.';
-        final result = await drive.navigate(goal);
-        if (attached) refresh();
+        final session = _session;
+        final result = await drive._navigate(goal, fromCar: true);
+        if (attached && session == _session) refresh();
         return result;
       default:
         throw MissingPluginException();
@@ -195,10 +209,14 @@ class _Projection {
       'road': road,
       'panel': fresh ? drive.panel : const <String, Object>{},
       'located': located,
+      'fresh': fresh && !google,
+      'activeRoute': !google && !drive.demo && goal != null,
+      'routeId': drive._routeId,
       'status': _status,
       'demo': drive.demo,
       'google': google,
       'working': drive.working && !drive.demo && !google,
+      'routingFromCar': drive._routingFromCar,
       if (fresh && !google && goal != null && progress != null)
         'nav': {
           ..._place(goal),

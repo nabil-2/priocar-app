@@ -71,10 +71,12 @@ class Drive extends ChangeNotifier {
   late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
+  bool _sourceChosen = false, _liveChosen = false, _capChosen = false;
   StreamSubscription<Position>? _gps;
   StreamSubscription<ServiceStatus>? _status;
   Timer? _timer, _panelTimer;
   bool _visible = true, _startingTrip = false, _publishing = false;
+  int _tripRequest = 0, _googleRequest = 0;
   bool get projecting => _projection.attached;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
@@ -103,22 +105,26 @@ class Drive extends ChangeNotifier {
       return;
     }
     googleBusy = true;
+    final request = ++_googleRequest;
     _emit();
     try {
       final status = await _google.invokeMapMethod<String, dynamic>(
         action,
         key == null ? null : {'key': key.trim()},
       );
-      if (_disposed) return;
+      if (_disposed || request != _googleRequest) return;
       googleSaved = status?['saved'] == true;
       googleEnabled = googleSaved && status?['enabled'] == true;
       googleIssue = googleMessage(status?['error'] as String?);
     } catch (_) {
+      if (_disposed || request != _googleRequest) return;
       googleEnabled = false;
       googleIssue = action == 'status' ? null : googleMessage('unavailable');
     } finally {
-      googleBusy = false;
-      _emit();
+      if (request == _googleRequest) {
+        googleBusy = false;
+        _emit();
+      }
     }
   }
 
@@ -134,7 +140,10 @@ class Drive extends ChangeNotifier {
   final _streets = <LatLng, String>{};
   DateTime? _fix, _checked, _queried;
   int _epoch = 0, _routes = 0, _signals = 0, _warnings = 0;
+  int _routeId = 0;
+  bool _routingFromCar = false;
   bool _active = true, _disposed = false, _requesting = false;
+  bool _retryGps = false;
   int _pollFailures = 0;
   bool _polling = false, _reading = false, _gettingStreet = false;
 
@@ -164,8 +173,9 @@ class Drive extends ChangeNotifier {
   }
 
   void guidancePath(Float64List? coords) {
-    if (_disposed) return;
+    if (_disposed || !_googleGuidance && coords != null) return;
     _guidance = googleMap ? DriveRoute.fromGuidance(coords) : null;
+    if (_guidance == null && route == null) progress = null;
     _match();
   }
 
@@ -176,12 +186,14 @@ class Drive extends ChangeNotifier {
   CameraHit? warning;
 
   DateTime get now => DateTime.now().toUtc();
-  bool get located =>
-      demo ||
-      here != null &&
-          _fix != null &&
-          now.difference(_fix!).inSeconds.abs() < 7 &&
-          accuracy <= 35;
+  bool get located {
+    if (demo) return true;
+    if (here == null || _fix == null || accuracy > 35) return false;
+    final age = now.difference(_fix!);
+    return age >= const Duration(seconds: -1) &&
+        age < const Duration(seconds: 7);
+  }
+
   bool get parked => demo || !located || kmh < 4;
   String get street {
     final cam = warning?.camera;
@@ -191,11 +203,17 @@ class Drive extends ChangeNotifier {
   }
 
   History? get current =>
-      located && history?.fresh(now) == true ? history : null;
+      live && _canMatch && history?.fresh(now) == true ? history : null;
+
+  // The phone can still show the last position and measured speed while
+  // waiting for GPS. Don't refresh live services against that old position.
+  bool get _canMatch => located && (_fix == null || _freshFix(now));
 
   bool _freshFix(DateTime at) =>
       demo ||
-      (_fix != null && at.difference(_fix!).inMilliseconds.abs() <= 2200);
+      (_fix != null &&
+          at.difference(_fix!) >= const Duration(seconds: -1) &&
+          at.difference(_fix!) <= const Duration(milliseconds: 2200));
 
   PhoneEstimate get phoneEstimate {
     final at = now;
@@ -253,15 +271,30 @@ class Drive extends ChangeNotifier {
     unawaited(_loadLights());
     try {
       _prefs = await SharedPreferences.getInstance();
+      if (_disposed) return;
       // A legacy toggle alone never authorizes a provider or another app.
       final mode = switch (_prefs!.getString('cameraMode')) {
         'direct' => CameraMode.direct,
         'dash' => CameraMode.dash,
         _ => CameraMode.offline,
       };
-      _selectSource(_prefs!.getBool('warnings') ?? false, mode);
-      live = _prefs!.getBool('lights') ?? true;
-      cap = _prefs!.getInt('cap') ?? 30;
+      // The settings screen can already be visible during cold startup.
+      // A late preference read must never undo a fresh opt-out.
+      if (_sourceChosen) {
+        _persistSource();
+      } else {
+        _selectSource(_prefs!.getBool('warnings') ?? false, mode);
+      }
+      if (_liveChosen) {
+        _prefs!.setBool('lights', live);
+      } else {
+        live = _prefs!.getBool('lights') ?? true;
+      }
+      if (_capChosen) {
+        _prefs!.setInt('cap', cap);
+      } else {
+        cap = _prefs!.getInt('cap') ?? 30;
+      }
     } catch (_) {
       /* Preferences are optional. */
     }
@@ -310,21 +343,33 @@ class Drive extends ChangeNotifier {
   }
 
   void setLive(bool enabled) {
+    _liveChosen = true;
     live = enabled;
     _prefs?.setBool('lights', enabled);
+    if (!enabled) {
+      approach = null;
+      hasLocalSignal = false;
+      _resetHistory();
+    }
     _match();
   }
 
   void setCap(int value) {
+    _capChosen = true;
     cap = value;
     _prefs?.setInt('cap', value);
     _emit();
   }
 
-  void setWarnings(bool enabled, {CameraMode mode = CameraMode.offline}) {
-    _selectSource(enabled, mode);
+  void _persistSource() {
     _prefs?.setString('cameraMode', cameraMode.name);
     _prefs?.setBool('warnings', warnings);
+  }
+
+  void setWarnings(bool enabled, {CameraMode mode = CameraMode.offline}) {
+    _sourceChosen = true;
+    _selectSource(enabled, mode);
+    _persistSource();
     _clearWarnings();
     if (warnings && !_useOriginal && _index == null) unawaited(_loadCameras());
     _match();
@@ -332,6 +377,8 @@ class Drive extends ChangeNotifier {
 
   void _clearWarnings({bool suspend = false}) {
     _warnings++;
+    _reading = false;
+    _gettingStreet = false;
     if (suspend) {
       _feed.suspend();
     } else {
@@ -361,6 +408,7 @@ class Drive extends ChangeNotifier {
     _lastHeadingAt = null;
     location = reason;
     approach = null;
+    hasLocalSignal = false;
     progress = null;
     _clearWarnings(suspend: true);
     _resetHistory();
@@ -386,11 +434,7 @@ class Drive extends ChangeNotifier {
 
   Map<String, Object> get panel {
     final time = now;
-    final valid =
-        !demo &&
-        located &&
-        _fix != null &&
-        time.difference(_fix!).inMilliseconds.abs() <= 2200;
+    final valid = !demo && located && _freshFix(time);
     final data = autoPanel(
       live ? current : null,
       time,
@@ -443,22 +487,31 @@ class Drive extends ChangeNotifier {
       return tripActive;
     }
     _startingTrip = true;
+    final request = ++_tripRequest;
+    bool cancelled() =>
+        _disposed || !_visible || demo || request != _tripRequest;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return false;
       var permission = await Geolocator.checkPermission();
+      if (cancelled()) return false;
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (_disposed ||
-          !_visible ||
-          demo ||
+      if (cancelled() ||
           (permission != LocationPermission.always &&
               permission != LocationPermission.whileInUse)) {
         return false;
       }
+      final accuracy = await Geolocator.getLocationAccuracy();
+      if (cancelled()) return false;
+      if (accuracy == LocationAccuracyStatus.reduced) {
+        needsSettings = true;
+        _loseFix('Genauen Standort in Einstellungen erlauben');
+        return false;
+      }
       if (await _device.invokeMethod<bool>('startTrip') != true) return false;
-      if (_disposed) {
-        await _device.invokeMethod<void>('stopTrip');
+      if (cancelled()) {
+        await _stopNativeTrip();
         return false;
       }
       _panelTimer = Timer.periodic(
@@ -477,17 +530,34 @@ class Drive extends ChangeNotifier {
   }
 
   void stopTrip({bool native = false}) {
+    _tripRequest++;
     if (!tripActive) return;
     _panelTimer?.cancel();
     _panelTimer = null;
-    if (!native) unawaited(_device.invokeMethod<void>('stopTrip'));
+    if (!native) unawaited(_stopNativeTrip());
     if (!_visible) active(false);
     _emit();
   }
 
+  Future<void> _stopNativeTrip() async {
+    try {
+      await _device.invokeMethod<void>('stopTrip');
+    } on PlatformException {
+      // The service can already have been stopped by the notification.
+    } on MissingPluginException {
+      // The activity detached first.
+    }
+  }
+
   Future<bool> playCard(bool play) async {
     if (!tripActive) return false;
-    return await _device.invokeMethod<bool>('playPanel', play) == true;
+    try {
+      return await _device.invokeMethod<bool>('playPanel', play) == true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   void active(bool active) {
@@ -499,6 +569,10 @@ class Drive extends ChangeNotifier {
   /// client and destroys Google's view. The cached engine can outlive both.
   void phoneDetached() {
     if (_disposed) return;
+    // The old activity's permission/terms dialog may never reply.
+    _googleRequest++;
+    googleBusy = false;
+    googleEnabled = false;
     _googleGuidance = false;
     _guidance = null;
     active(false);
@@ -524,7 +598,7 @@ class Drive extends ChangeNotifier {
     } else if (demo) {
       heading = 104.28;
       _match();
-    } else if (!_requesting) {
+    } else {
       startGps();
     }
   }
@@ -544,7 +618,11 @@ class Drive extends ChangeNotifier {
   }
 
   Future<void> startGps({bool ask = false}) async {
-    if (_requesting || _disposed) return;
+    if (_disposed) return;
+    if (_requesting) {
+      _retryGps = true;
+      return;
+    }
     if (demo) {
       demo = false;
       here = null;
@@ -552,22 +630,24 @@ class Drive extends ChangeNotifier {
       _loseFix('Standort aktivieren');
     }
     _stopGps();
+    final epoch = _epoch;
+    bool cancelled() => _disposed || demo || !_active || epoch != _epoch;
     _requesting = true;
     needsService = false;
     needsSettings = false;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        if (_disposed || demo || !_active) return;
+        if (cancelled()) return;
         needsService = true;
         _loseFix('Standortdienst ausgeschaltet');
         return;
       }
       var permission = await Geolocator.checkPermission();
-      if (_disposed || demo || !_active) return;
+      if (cancelled()) return;
       if (ask && permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (_disposed || demo || !_active) return;
+      if (cancelled()) return;
       if (permission != LocationPermission.always &&
           permission != LocationPermission.whileInUse) {
         needsSettings = permission == LocationPermission.deniedForever;
@@ -578,9 +658,22 @@ class Drive extends ChangeNotifier {
         );
         return;
       }
-      final epoch = ++_epoch;
+      final precision = await Geolocator.getLocationAccuracy();
+      if (cancelled()) return;
+      if (precision == LocationAccuracyStatus.reduced) {
+        needsSettings = true;
+        _loseFix('Genauen Standort in Einstellungen erlauben');
+        return;
+      }
       _loseFix('GPS-Signal wird gesucht');
       unawaited(_awake(true));
+      DateTime? latest;
+      void lost() {
+        if (cancelled()) return;
+        _stopGps();
+        _loseFix('GPS nicht verfügbar');
+      }
+
       _gps =
           Geolocator.getPositionStream(
             locationSettings: AndroidSettings(
@@ -591,14 +684,26 @@ class Drive extends ChangeNotifier {
             ),
           ).listen(
             (p) {
-              if (_disposed || epoch != _epoch || !_active) return;
-              final age = now.difference(p.timestamp).inMilliseconds;
-              if (age > 6000 ||
-                  age < -1000 ||
-                  _fix != null && p.timestamp.isBefore(_fix!)) {
+              if (cancelled()) return;
+              final time = now;
+              final age = time.difference(p.timestamp);
+              final previous = latest;
+              if (age > const Duration(seconds: 6) ||
+                  age < const Duration(seconds: -1) ||
+                  previous != null &&
+                      p.timestamp.isBefore(previous) &&
+                      !previous.isAfter(time.add(const Duration(seconds: 1)))) {
                 return;
               }
-              if (!p.accuracy.isFinite || p.accuracy > 35 || p.accuracy <= 0) {
+              latest = p.timestamp;
+              if (!p.latitude.isFinite ||
+                  !p.longitude.isFinite ||
+                  p.latitude.abs() > 90 ||
+                  p.longitude.abs() > 180 ||
+                  p.latitude == 0 && p.longitude == 0 ||
+                  !p.accuracy.isFinite ||
+                  p.accuracy > 35 ||
+                  p.accuracy <= 0) {
                 _loseFix('Genauer Standort erforderlich');
                 needsSettings = true;
                 return;
@@ -606,15 +711,17 @@ class Drive extends ChangeNotifier {
               needsSettings = false;
               _fix = p.timestamp;
               here = LatLng(p.latitude, p.longitude);
-              kmh = p.speed.isFinite && p.speed > 0 ? p.speed * 3.6 : 0;
+              final speed = p.speed * 3.6;
+              kmh = p.hasSpeed && speed.isFinite && speed > 0 ? speed : 0;
               heading =
                   p.hasHeading &&
                       p.hasSpeed &&
                       kmh >= 6 &&
                       p.heading >= 0 &&
                       p.heading <= 360 &&
+                      p.headingAccuracy >= 0 &&
                       p.headingAccuracy <= 35
-                  ? p.heading
+                  ? p.heading % 360
                   : null;
               accuracy = p.accuracy;
               // A stationary GPS fix has no new bearing. Reuse an approach
@@ -631,6 +738,7 @@ class Drive extends ChangeNotifier {
                   _lastHeadingAt != null &&
                   identical(route, _lastMovingRoute) &&
                   _lastMoving != null &&
+                  !now.isBefore(_lastHeadingAt!) &&
                   now.difference(_lastHeadingAt!).inSeconds < 100 &&
                   CameraIndex.distance(_lastMoving!, here!) < 7) {
                 heading = _lastHeading;
@@ -638,23 +746,22 @@ class Drive extends ChangeNotifier {
               location = 'GPS';
               _match();
             },
-            onError: (_) {
-              if (epoch == _epoch) {
-                _stopGps();
-                _loseFix('GPS nicht verfügbar');
-              }
-            },
+            onError: (_) => lost(),
+            onDone: lost,
           );
     } catch (_) {
-      if (!demo) _loseFix('Standort nicht verfügbar');
+      if (!cancelled()) _loseFix('Standort nicht verfügbar');
     } finally {
       _requesting = false;
+      final retry = _retryGps && !_disposed && _active && !demo && _gps == null;
+      _retryGps = false;
+      if (retry) unawaited(startGps());
       _emit();
     }
   }
 
   void _match() {
-    if (located && _active) {
+    if (_canMatch && _active) {
       progress = (route ?? (googleMap ? _guidance : null))?.progress(here!);
       final path = progress?.offRoute == false ? progress!.remaining : null;
       final next =
@@ -678,15 +785,26 @@ class Drive extends ChangeNotifier {
 
   void _refresh() {
     if (!located || !_active) return;
+    if (!_canMatch) {
+      if (warning != null ||
+          nearby.isNotEmpty ||
+          _reading ||
+          _useOriginal && (_feed.busy || _feed.fresh(here!, now))) {
+        _clearWarnings(suspend: true);
+      }
+      return;
+    }
     final updated = _dash?.updated;
     if (updated != null &&
         (now.isBefore(updated) || now.difference(updated).inSeconds >= 15)) {
       _dash = null;
       _matchWarnings();
     }
-    if (approach != null &&
+    if (live &&
+        approach != null &&
         !_polling &&
         (_checked == null ||
+            now.isBefore(_checked!) ||
             now.difference(_checked!).inSeconds >=
                 (4 * _pollFailures.clamp(1, 3)))) {
       unawaited(_poll(approach!.lane.stream));
@@ -707,7 +825,9 @@ class Drive extends ChangeNotifier {
     if (_useDash &&
         !demo &&
         !_reading &&
-        (_queried == null || now.difference(_queried!).inSeconds >= 2)) {
+        (_queried == null ||
+            now.isBefore(_queried!) ||
+            now.difference(_queried!).inSeconds >= 2)) {
       unawaited(_readWarning());
     }
   }
@@ -747,7 +867,7 @@ class Drive extends ChangeNotifier {
     await _feed.poll(here!, now, kmh: kmh, heading: heading, clock: () => now);
     if (_disposed ||
         !_active ||
-        !located ||
+        !_canMatch ||
         token != _warnings ||
         !_useOriginal) {
       return;
@@ -768,8 +888,9 @@ class Drive extends ChangeNotifier {
     } catch (_) {
       /* No compatible provider. */
     }
+    if (token != _warnings || _disposed) return;
     _reading = false;
-    if (token != _warnings || _disposed || !located || !_useDash) return;
+    if (!_canMatch || !_useDash) return;
     dashAvailable = row != null;
     _dash = Camera.fromDash(row, now);
     _matchWarnings();
@@ -817,31 +938,56 @@ class Drive extends ChangeNotifier {
     } catch (_) {
       /* Geocoder is optional. */
     }
-    _gettingStreet = false;
     if (_disposed || token != _warnings) return;
+    _gettingStreet = false;
     if (_streets.length >= 100) _streets.clear();
     _streets[point] = name == null || name.isEmpty ? 'Straße unbekannt' : name;
     _emit();
   }
 
-  Future<String?> navigate(Place goal) async {
-    if (!located) return 'Zuerst Standort aktivieren';
+  Future<String?> navigate(Place goal) => _navigate(goal, fromCar: false);
+
+  /// Discard just a pending handset selection. A committed route and any
+  /// replacement currently being calculated by the car remain untouched.
+  void cancelPhoneRequest() {
+    if (_disposed || !working || _routingFromCar) return;
+    _cancelRequest();
+    _emit();
+  }
+
+  void _cancelRequest() {
+    _routes++;
+    _routingFromCar = false;
+    working = false;
+  }
+
+  Future<String?> _navigate(Place goal, {required bool fromCar}) async {
+    if (_disposed || !_active || !_canMatch) {
+      return 'Zuerst Standort aktivieren';
+    }
+    if (_googleGuidance) return 'Google-Navigation zuerst beenden.';
     final token = ++_routes;
+    _routingFromCar = fromCar;
     working = true;
     _emit();
     try {
       final result = await services.directions(here!, goal.point);
       if (token != _routes || _disposed) return null;
+      // Commit the new geometry and its destination together. Never pair an
+      // old progress cursor with the new route after a GPS interruption.
+      progress = null;
       destination = goal;
       route = result;
+      _routeId++;
       _match();
       return null;
     } on RouteException catch (e) {
-      return e.message;
+      return token == _routes && !_disposed ? e.message : null;
     } catch (_) {
-      return 'Route nicht verfügbar';
+      return token == _routes && !_disposed ? 'Route nicht verfügbar' : null;
     } finally {
       if (token == _routes) {
+        _routingFromCar = false;
         working = false;
         _emit();
       }
@@ -849,10 +995,10 @@ class Drive extends ChangeNotifier {
   }
 
   void stopRoute() {
-    _routes++;
-    working = false;
+    _cancelRequest();
     destination = null;
     progress = null;
+    if (route != null) _routeId++;
     route = null;
     _match();
   }

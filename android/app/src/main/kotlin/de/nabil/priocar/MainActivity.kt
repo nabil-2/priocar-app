@@ -3,7 +3,6 @@ package de.nabil.priocar
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.BadParcelableException
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -69,7 +68,10 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private fun acceptShare(intent: Intent) {
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         CarDestination.from(intent)?.let { target ->
-            val query = if (target.lat == null) target.name else "${target.lat},${target.lon}"
+            val query = if (target.lat == null) target.name else {
+                val point = "${target.lat},${target.lon}"
+                if (target.name == "${target.lat}, ${target.lon}") point else "$point(${target.name})"
+            }
             deliver("geo:0,0?q=" + android.net.Uri.encode(query))
             return
         }
@@ -78,7 +80,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         val text = try {
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
                 ?: intent.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text
-        } catch (_: BadParcelableException) {
+        } catch (_: RuntimeException) {
+            // Some senders supply a parcelled object instead of text.
             null
         }
         deliver(text?.takeIf { it.length <= 16384 }?.toString().orEmpty())

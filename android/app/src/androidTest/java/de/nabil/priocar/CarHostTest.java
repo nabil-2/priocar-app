@@ -167,6 +167,10 @@ public class CarHostTest {
         assertSame(drive, screens.getTop());
 
         input.put("working", true);
+        input.put("routingFromCar", false);
+        drive.sample(input);
+        assertEquals(1, template("Schließen").getActionStrip().getActions().size());
+        input.put("routingFromCar", true);
         drive.sample(input);
         template("Abbrechen");
         input.put("working", false);
@@ -180,6 +184,9 @@ public class CarHostTest {
         nav.put("remaining", 1350);
         nav.put("remainingSeconds", 160);
         input.put("nav", nav);
+        input.put("activeRoute", true);
+        input.put("routeId", 42);
+        input.put("fresh", true);
         input.put("status", "Navigation aktiv");
         drive.sample(input);
         NavigationTemplate guiding = template("Route beenden", "Ziel suchen");
@@ -194,6 +201,45 @@ public class CarHostTest {
         assertEquals(1, trip.getDestinations().size());
         assertEquals(18L, trip.getStepTravelEstimates().get(0).getRemainingTimeSeconds());
 
+        // Cancelling a replacement must not terminate the committed journey.
+        input.put("working", true);
+        input.put("routingFromCar", true);
+        drive.sample(input);
+        Action cancel = template("Abbrechen").getActionStrip().getActions().get(0);
+        cancel.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+        template("Route beenden");
+        assertEquals(0, navigation.getNavigationEndedCount());
+        input.put("working", false);
+        input.put("routingFromCar", false);
+        drive.sample(input);
+        assertTrue(template("Route beenden").getNavigationInfo() instanceof RoutingInfo);
+        assertEquals(1, navigation.getNavigationStartedCount());
+
+        // First the fix ages while parked, then location drops altogether.
+        // Even a delayed nav payload cannot keep the last maneuver on screen.
+        input.put("fresh", false);
+        input.put("status", "Standort wird aktualisiert");
+        drive.sample(input);
+        NavigationTemplate paused = template("Route beenden", "Erneut prüfen");
+        assertTrue(paused.getNavigationInfo() instanceof MessageInfo);
+        assertNull(paused.getDestinationTravelEstimate());
+        assertNull(paused.getMapActionStrip());
+        assertTrue(navigation.getTripsSent().get(navigation.getTripsSent().size() - 1).isLoading());
+        input.remove("nav");
+        input.put("located", false);
+        input.put("status", "GPS-Signal fehlt");
+        drive.sample(input);
+        assertTrue(template("Route beenden").getNavigationInfo() instanceof MessageInfo);
+        assertEquals(0, navigation.getNavigationEndedCount());
+
+        input.put("fresh", true);
+        input.put("located", true);
+        input.put("nav", nav);
+        input.put("status", "Navigation aktiv");
+        drive.sample(input);
+        assertTrue(template("Route beenden").getNavigationInfo() instanceof RoutingInfo);
+        assertEquals(1, navigation.getNavigationStartedCount());
+
         nav.put("offRoute", true);
         drive.sample(input);
         NavigationTemplate lost = template("Neu berechnen", "Route beenden", "Ziel suchen");
@@ -204,8 +250,25 @@ public class CarHostTest {
         navigation.getNavigationManagerCallback().onStopNavigation();
         assertEquals(1, navigation.getNavigationEndedCount());
         assertNull(template("Ziel suchen", "Schließen").getNavigationInfo());
+        // One already-published location update can follow host focus loss.
+        nav.put("offRoute", false);
+        drive.sample(input);
+        assertNull(template("Ziel suchen", "Schließen").getNavigationInfo());
+        assertEquals(1, navigation.getNavigationStartedCount());
         assertFalse(app.getTemplatesReturned().isEmpty());
         noPhone();
+    }
+
+    @Test public void unsignedForkAndRampDoNotInventALeftTurn() {
+        Map<String, Object> input = new HashMap<>();
+        input.put("cue", "Ausfahrt nehmen");
+        input.put("modifier", "straight");
+        for (String type : Arrays.asList("fork", "on ramp", "off ramp")) {
+            input.put("type", type);
+            assertEquals(Maneuver.TYPE_STRAIGHT, CarTurn.Companion.read(input).getKind());
+        }
+        input.put("modifier", "");
+        assertEquals(Maneuver.TYPE_UNKNOWN, CarTurn.Companion.read(input).getKind());
     }
 
     private void disconnect() {

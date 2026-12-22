@@ -50,6 +50,24 @@ Map<String, Object> _panel(
 );
 
 void main() {
+  test('countdowns outside the native panel range carry no speed', () {
+    final h = _history(
+      greens: [200, 200, 200, 200],
+      periods: [212, 212, 212, 212],
+    );
+    expect(_panel(h), {'signal': 'green'});
+    expect(
+      _panel(
+        _history(
+          greens: [200, 200, 200, 200],
+          periods: [212, 212, 212, 212],
+          elapsed: 43,
+        ),
+      )['seconds'],
+      160,
+    );
+  });
+
   test('green countdown includes amber but the minimum must beat amber', () {
     final history = _history();
     final panel = _panel(history);

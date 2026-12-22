@@ -156,7 +156,11 @@ class NativeRoad(
         if (surface.height == 0 || surface.width == 0) return
         // MapLibre uses a 512 px world at z0. Google uses 256 px.
         val bounds = Rect(0, 0, surface.width, surface.height)
-        if (!viewport.isEmpty) bounds.intersect(viewport)
+        // During display rotation the previous host insets can be outside
+        // the new surface until Android Auto sends the resized viewport.
+        if (!viewport.isEmpty && !bounds.intersect(viewport)) {
+            bounds.set(0, 0, surface.width, surface.height)
+        }
         val lead = if (command.ahead) bounds.height() * .38 else 0.0
         val next = CameraPosition.Builder()
             .target(LatLng(command.target.lat, command.target.lon))

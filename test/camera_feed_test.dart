@@ -225,6 +225,17 @@ void main() {
   });
 
   test(
+    'a clock rollback during a query discards the reply and permits a retry',
+    () async {
+      await feed.poll(_here, _now, clock: () => _after(-10));
+      expect(feed.nearby(_here, _after(-10)), isEmpty);
+      expect(feed.shouldPoll(_here, _after(-10)), isTrue);
+      await feed.poll(_here, _after(-10));
+      expect(feed.nearby(_here, _after(-10)).single.mobile, false);
+    },
+  );
+
+  test(
     'local snapshots expire from receipt and reject time travel or a distant fix',
     () async {
       await feed.poll(_here, _now, clock: () => _after(3));

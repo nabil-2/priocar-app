@@ -6,7 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../maps_share/maps_share.dart';
+import '../maps_share/resolve.dart';
 import 'drive.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
@@ -46,10 +46,26 @@ class _SearchState extends State<SearchPage> {
   List<Place> results = [];
   bool busy = false;
   String? notice;
+  int revision = 0;
+
+  void changed(String _) {
+    revision++;
+    if (!busy && results.isEmpty && notice == null) return;
+    setState(() {
+      busy = false;
+      results = [];
+      notice = null;
+    });
+  }
 
   Future<void> search() async {
     final query = text.text.trim();
     if (busy || query.isEmpty) return;
+    final ticket = ++revision;
+    bool current() =>
+        mounted &&
+        ticket == revision &&
+        ModalRoute.isCurrentOf(context) == true;
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
@@ -58,9 +74,9 @@ class _SearchState extends State<SearchPage> {
     });
     try {
       var address = query;
-      if (query.contains('://') || query.startsWith('geo:')) {
-        final parsed = await MapsShare.resolve(query);
-        if (!mounted) return;
+      if (isMapInput(query)) {
+        final parsed = await resolveMapsShare(query);
+        if (!mounted || !current()) return;
         if (parsed == null) throw const FormatException();
         final place = parsed.waypoint;
         if (place != null) {
@@ -76,17 +92,19 @@ class _SearchState extends State<SearchPage> {
         address,
         widget.drive.located ? widget.drive.here : null,
       );
-      if (!mounted) return;
+      if (!current()) return;
       results = found;
       if (results.isEmpty) notice = 'Keine Treffer. Ort oder Straße ergänzen.';
     } on FormatException {
-      notice = 'Kein eindeutiges Ziel im Link. Ort direkt in Maps teilen.';
+      if (current()) {
+        notice = 'Kein eindeutiges Ziel im Link. Ort direkt in Maps teilen.';
+      }
     } on RouteException catch (e) {
-      notice = e.message;
+      if (current()) notice = e.message;
     } catch (_) {
-      notice = 'Suche nicht verfügbar';
+      if (current()) notice = 'Suche nicht verfügbar';
     } finally {
-      if (mounted) {
+      if (mounted && ticket == revision) {
         setState(() {
           busy = false;
         });
@@ -112,6 +130,7 @@ class _SearchState extends State<SearchPage> {
             autofocus: true,
             textInputAction: TextInputAction.search,
             autocorrect: false,
+            onChanged: changed,
             onSubmitted: (_) => search(),
             decoration: InputDecoration(
               labelText: 'Adresse oder Google-Maps-Link',

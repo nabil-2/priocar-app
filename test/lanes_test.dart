@@ -189,6 +189,19 @@ void main() {
     expect(catalog.match(_here, 45), isNull);
   });
 
+  test(
+    'a lateral GPS offset cannot bend a parallel route through the wrong light',
+    () {
+      final catalog = _catalog([_lane(1)]);
+      final parallel = [_point(14, 0), _point(14, 350)];
+      expect(catalog.match(_here, 0, route: parallel), isNull);
+      // A short next segment should retain the projected route's true heading.
+      final matched = [_point(10, 0), _point(10, 1), _point(10, 120)];
+      final onRoute = _catalog([_lane(2, x: 10)]);
+      expect(onRoute.match(_here, 0, route: matched)?.meters, closeTo(60, .01));
+    },
+  );
+
   test('real Hamburg approaches work with or without a route', () {
     final data = jsonDecode(
       File('assets/drive/hamburg.json').readAsStringSync(),

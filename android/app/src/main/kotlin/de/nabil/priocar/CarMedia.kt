@@ -44,7 +44,12 @@ class CarMedia : MediaBrowserService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A started service has no browser client identity. Only the session's
+        // onPlayFromSearch callback may start playback or resume a paused card.
         if (!TripService.requested) stopSelf(startId)
+        else if (playing && intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            PanelHub.latest?.let(::changed)
+        }
         return START_NOT_STICKY
     }
 

@@ -55,6 +55,28 @@ PhoneEstimate _phone(
 );
 
 void main() {
+  test('the phone rounds the opening of a green window up, its end down', () {
+    final events = _cycles([30, 30, 30], finalGreen: 30, age: 20).events;
+    events[4] = SignalEvent(
+      events[4].when.add(const Duration(milliseconds: 600)),
+      Phase.green,
+    );
+    final phone = _phone(History(events, _now), meters: 180);
+    expect(phone.uncertain, isFalse);
+    expect(phone.detail, contains('22–40 s'));
+  });
+
+  test('no timing is recovered for missing or transitioning signals', () {
+    final h = _cycles([30, 30, 30, 30], age: 30);
+    expect(recoveredTiming(History([], _now)), isNull);
+    expect(
+      recoveredTiming(
+        History([...h.events, SignalEvent(_now, Phase.amber)], _now),
+      ),
+      isNull,
+    );
+  });
+
   test('a repeated A-B plan uses the matching half, not the majority', () {
     final h = _cycles([24, 26, 24, 26, 24], age: 5);
     expect(forecast(h, _now)?.transition, _t(21));

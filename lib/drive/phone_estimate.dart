@@ -3,6 +3,10 @@ import 'dart:math' as math;
 import 'forecast.dart';
 import 'signals.dart';
 
+// Do not display a green onset before the forecast opens the window.
+int _untilGreen(Duration wait) =>
+    (wait.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+
 /// Separate a speed based on signal timing from the approach reference.
 /// A missing forecast must never leave the old speed or colour on screen.
 class PhoneEstimate {
@@ -84,7 +88,7 @@ PhoneEstimate estimateForPhone({
     final end = strict.end.difference(now).inSeconds;
     return PhoneEstimate(
       red
-          ? 'Grün geschätzt in ${strict.begin.difference(now).inSeconds}–$end s'
+          ? 'Grün geschätzt in ${_untilGreen(strict.begin.difference(now))}–$end s'
           : 'Geschätztes Grünfenster noch $end s',
       kmh: band,
     );
@@ -103,7 +107,9 @@ PhoneEstimate estimateForPhone({
     cap: cap,
   );
   final change = fit.transition?.difference(now);
-  final seconds = change == null ? null : math.max(1, change.inSeconds);
+  final seconds = change == null
+      ? null
+      : math.max(1, red ? _untilGreen(change) : change.inSeconds);
   final timing = seconds == null
       ? 'Schaltzeiten schwanken'
       : red
@@ -167,11 +173,11 @@ PhoneEstimate estimateForPhone({
   // example for this exact distance. Never forward a trip average to Auto.
   final sensitive = bestMargin < 2;
   final distance = sensitive ? 'Nur bei ${meters.round()} m · ' : '';
-  final wait = fit.nextGreen?.difference(now).inMilliseconds;
+  final wait = fit.nextGreen?.difference(now);
   final label = red ? 'Grün' : 'Nächstes Grün';
   final when = wait == null
       ? 'schwankt'
-      : 'in ca. ${math.max(1, (wait / 1000).round())} s';
+      : 'in ca. ${math.max(1, _untilGreen(wait))} s';
   return PhoneEstimate(
     '$distance$label $when · Ø inkl. Halt',
     average: true,

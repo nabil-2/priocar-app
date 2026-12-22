@@ -64,7 +64,8 @@ Map<String, Object> autoPanel(
   final seconds = red
       ? (remaining + second - 1) ~/ second
       : remaining ~/ second;
-  if (seconds < 1) return panel;
+  // Match PanelFrame.read. A speed without a visible timer is ambiguous.
+  if (seconds < 1 || seconds > 160) return panel;
   panel['seconds'] = seconds;
   if (!strict) panel['uncertain'] = true;
 

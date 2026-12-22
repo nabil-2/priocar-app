@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -305,6 +306,8 @@ class DriveRoute {
       _ => throw const RouteException('Keine Autoroute gefunden.'),
     };
     final coords = switch (route['geometry']) {
+      {'type': final type} when type != 'LineString' =>
+        throw const RouteException('Fehlerhafte Routengeometrie.'),
       {'coordinates': List coords} => coords,
       _ => throw const RouteException('Fehlende Routengeometrie.'),
     };
@@ -330,7 +333,11 @@ class DriveRoute {
 
     // Use OSRM's road distance for the total, preserving each segment's share.
     final total = route['distance'];
-    if (total is num && total.isFinite && total > 0) {
+    // The full line should closely track the reported road distance. Ignore
+    // grossly inconsistent totals instead of collapsing or stretching turns.
+    if (total is num &&
+        total >= offsets.last / 2 &&
+        total <= offsets.last * 2) {
       final scale = total / offsets.last;
       for (var i = 1; i < offsets.length; i++) {
         offsets[i] *= scale;
@@ -384,6 +391,9 @@ class DriveRoute {
     var gap = double.infinity;
     var projected = points[segment];
     for (var i = _segment; i < points.length - 1; i++) {
+      // Beyond 220 m the lap penalty alone is 12. No remaining segment can
+      // beat a closer match. Still scan the whole route after a GPS jump.
+      if (best == 0 || best <= 12 && _offsets[i] - _travelled >= 220) break;
       final a = points[i];
       final b = points[i + 1];
       final x = _wrap(here.longitude - a.longitude) * lonScale;
@@ -406,10 +416,14 @@ class DriveRoute {
       gap = distance;
       segment = i;
       along = at;
-      projected = LatLng(
-        a.latitude + t * (b.latitude - a.latitude),
-        _wrap(a.longitude + t * _wrap(b.longitude - a.longitude)),
-      );
+      projected = t == 0
+          ? a
+          : t == 1
+          ? b
+          : LatLng(
+              a.latitude + t * (b.latitude - a.latitude),
+              _wrap(a.longitude + t * _wrap(b.longitude - a.longitude)),
+            );
     }
     final offRoute = gap > 45;
     if (!offRoute) {
@@ -441,7 +455,11 @@ class DriveRoute {
     }
 
     return RouteProgress(
-      remaining: [projected, ...points.skip(segment + 1)],
+      // The route geometry is immutable. Share its tail across fixes without
+      // copying thousands of vertices on every location update.
+      remaining: UnmodifiableListView(
+        [projected].followedBy(points.skip(segment + 1)),
+      ),
       offRoute: offRoute,
       meters: meters,
       instruction: offRoute ? 'Route verlassen' : instruction,

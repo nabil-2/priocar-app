@@ -82,34 +82,53 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Drive get d => widget.drive;
-  late final StreamSubscription<MapsDestination?> incoming;
+  late final StreamSubscription<String> incoming;
+  int _selection = 0;
+  MapsDestination? _afterGuidance;
   Place? pending;
   bool _guidanceOpen = false;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    incoming = MapsShare.destinations.listen(
-      (dest) {
-        if (!mounted) return;
-        if (dest == null) {
-          message('Kein eindeutiges Ziel. Bitte den Ort in Maps teilen.');
-          return;
-        }
-        Navigator.popUntil(context, (route) => route.isFirst);
-        final point = dest.waypoint;
-        if (point != null) {
-          choose(
-            Place(point.address ?? 'Google Maps', LatLng(point.lat, point.lon)),
-          );
-        } else {
-          search(dest.query!);
-        }
-      },
-      onError: (_) {
-        message('Maps-Link nicht erreichbar');
-      },
+    incoming = MapsShare.incoming.listen(
+      _receive,
+      onError: (_) => message('Maps-Link nicht erreichbar'),
     );
+  }
+
+  Future<void> _receive(String text) async {
+    final ticket = ++_selection;
+    MapsDestination? dest;
+    try {
+      dest = await MapsShare.resolve(text);
+    } on Exception {
+      // A malformed share must not replace the current destination.
+    }
+    if (!mounted || ticket != _selection) return;
+    if (dest == null) {
+      message('Kein eindeutiges Ziel. Bitte den Ort in Maps teilen.');
+      return;
+    }
+    if (_guidanceOpen) {
+      // Never terminate live guidance as a side effect of a share intent.
+      _afterGuidance = dest;
+      message('Neues Ziel vorgemerkt. Zuerst die Navigation beenden.');
+      return;
+    }
+    _preview(dest);
+  }
+
+  void _preview(MapsDestination dest) {
+    Navigator.popUntil(context, (route) => route.isFirst);
+    final point = dest.waypoint;
+    if (point != null) {
+      choose(
+        Place(point.address ?? 'Google Maps', LatLng(point.lat, point.lon)),
+      );
+    } else {
+      unawaited(search(dest.query!));
+    }
   }
 
   @override
@@ -135,8 +154,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void choose(Place goal) {
+  void choose(Place? goal) {
     if (!mounted) return;
+    _selection++;
+    d.cancelPhoneRequest();
     setState(() {
       pending = goal;
     });
@@ -144,6 +165,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   Future<void> start(Place goal) async {
     if (d.googleBusy || d.working || _guidanceOpen) return;
+    _selection++;
     if (d.useGoogleRoute) {
       _guidanceOpen = true;
       d.setGoogleGuidance(true);
@@ -159,6 +181,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       d.guidancePath(null);
+      final next = _afterGuidance;
+      _afterGuidance = null;
+      if (next != null) {
+        setState(() => pending = null);
+        _preview(next);
+        return;
+      }
       if (pending != goal || result == null) return;
       if (result == GuidanceResult.done) {
         setState(() => pending = null);
@@ -171,17 +200,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (!mounted) return;
     if (problem != null) {
       message(problem);
-    } else if (goal == pending) {
+    } else if (goal == pending && d.destination == goal) {
       setState(() => pending = null);
     }
   }
 
   Future<void> search([String query = '']) async {
+    final ticket = ++_selection;
     final goal = await Navigator.push<Place>(
       context,
       MaterialPageRoute(builder: (_) => SearchPage(d, query: query)),
     );
-    if (goal != null) choose(goal);
+    if (goal != null && ticket == _selection) choose(goal);
   }
 
   void gps() {
@@ -194,58 +224,69 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
   }
 
-  void settings() => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => SettingsPage(d)),
-  );
+  void settings() {
+    _selection++;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(d)));
+  }
 
   Widget header() => Padding(
     padding: const EdgeInsets.fromLTRB(14, 4, 4, 5),
-    child: Row(
-      children: [
-        const Icon(Icons.navigation_rounded, color: mint, size: 23),
-        const SizedBox(width: 5),
-        const Text(
-          'PrioCar',
-          style: TextStyle(
-            fontSize: 19,
-            letterSpacing: -.6,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Material(
-            color: surface,
-            borderRadius: BorderRadius.circular(22),
-            child: InkWell(
-              onTap: search,
-              borderRadius: BorderRadius.circular(22),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: [
-                    const Icon(Icons.search_rounded, color: mint, size: 20),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        pending?.name ?? d.destination?.name ?? 'Ziel suchen',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final brand =
+            box.maxWidth >=
+            195 + MediaQuery.textScalerOf(context).scale(19) * 4;
+        return Row(
+          children: [
+            if (brand) ...[
+              const Icon(Icons.navigation_rounded, color: mint, size: 23),
+              const SizedBox(width: 5),
+              const Text(
+                'PrioCar',
+                style: TextStyle(
+                  fontSize: 19,
+                  letterSpacing: -.6,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Material(
+                color: surface,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  onTap: search,
+                  borderRadius: BorderRadius.circular(22),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search_rounded, color: mint, size: 20),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            pending?.name ??
+                                d.destination?.name ??
+                                'Ziel suchen',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        IconButton(
-          onPressed: settings,
-          icon: const Icon(Icons.tune),
-          tooltip: 'Fahrt & Daten',
-        ),
-      ],
+            IconButton(
+              onPressed: settings,
+              icon: const Icon(Icons.tune),
+              tooltip: 'Fahrt & Daten',
+            ),
+          ],
+        );
+      },
     ),
   );
 
@@ -354,7 +395,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               pending!.name,
               '${pending!.point.latitude.toStringAsFixed(5)}, ${pending!.point.longitude.toStringAsFixed(5)}',
               action: IconButton(
-                onPressed: () => setState(() => pending = null),
+                onPressed: () => choose(null),
                 tooltip: 'Verwerfen',
                 icon: const Icon(Icons.close),
               ),

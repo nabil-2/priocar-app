@@ -61,6 +61,38 @@ http.Response _json(Object body) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
 
 void main() {
+  test('a projected route snapshot stays valid after a distant GPS jump', () {
+    final route = DriveRoute.fromOsrm(
+      _route(
+        coordinates: List.generate(1000, (i) => [10, 53.5 + i * .0001]),
+        steps: [],
+      ),
+    );
+    final first = route.progress(const LatLng(53.50005, 10));
+    final later = route.progress(route.points[850]);
+    expect(later.offRoute, isFalse);
+    expect(later.remaining, route.points.skip(850));
+    expect(first.remaining.first.latitude, closeTo(53.50005, 1e-8));
+    expect(first.remaining.skip(1), route.points.skip(1));
+    expect(first.remaining.last, route.points.last);
+  });
+
+  test('a collection of separate points is not a drivable line', () {
+    final response = _route();
+    response['routes'][0]['geometry']['type'] = 'MultiPoint';
+    expect(() => DriveRoute.fromOsrm(response), throwsA(isA<RouteException>()));
+  });
+
+  test('missing or inconsistent distances use the full overview geometry', () {
+    for (final total in [double.minPositive, 1, 200000, double.infinity]) {
+      final response = _route();
+      response['routes'][0]['distance'] = total;
+      final first = DriveRoute.fromOsrm(response).progress(start);
+      expect(first.meters, closeTo(244, 2));
+      expect(first.turnMeters, closeTo(111, 1));
+    }
+  });
+
   test('travel times use only valid OSRM durations and on-route progress', () {
     for (final duration in [null, 0, -1, double.nan, double.infinity, '60']) {
       final response = _route();

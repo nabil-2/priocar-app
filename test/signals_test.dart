@@ -184,6 +184,45 @@ void main() {
   });
 
   group('freshness and observed cycle consistency', () {
+    test(
+      'fractional transitions retain their full uncertainty and margins',
+      () {
+        History shifted(int index, int ms) {
+          final events = _cycles(red: true).events;
+          final event = events[index];
+          events[index] = SignalEvent(
+            event.when.add(Duration(milliseconds: ms)),
+            event.phase,
+          );
+          return History(events, _now);
+        }
+
+        // Move one start by 0.6 s, leaving the following amber unchanged.
+        final window = shifted(4, 600).estimate(_now)!;
+        expect(window.begin, _s(31).add(const Duration(milliseconds: 600)));
+        expect(window.end, _s(62).subtract(const Duration(milliseconds: 1200)));
+        expect(shifted(2, 3500).estimate(_now), isNull); // 6.5 s amber.
+        expect(shifted(1, 2000).estimate(_now), isNotNull);
+      },
+    );
+
+    test(
+      'strict green spread cannot be rounded below its four-second limit',
+      () {
+        final events = _cycles().events;
+        final amber = events[1];
+        events[1] = SignalEvent(
+          amber.when.add(const Duration(milliseconds: 4200)),
+          Phase.amber,
+        );
+        events[2] = SignalEvent(
+          events[2].when.add(const Duration(milliseconds: 4200)),
+          Phase.red,
+        );
+        expect(History(events, _now).estimate(_now), isNull);
+      },
+    );
+
     test('a fresh HTTP check cannot make an old controller reading fresh', () {
       for (final (code, lifetime) in [(1, 100), (3, 65), (2, 5), (4, 5)]) {
         expect(_parse([_observation(1 - lifetime, code)]).fresh(_now), isTrue);
@@ -270,6 +309,17 @@ void main() {
   });
 
   group('average speed band', () {
+    test('a fractional start cannot round an early arrival into green', () {
+      final interval = GreenWindow(
+        _s(20).add(const Duration(microseconds: 1)),
+        _s(25),
+      );
+      expect(
+        interval.band(_now, meters: 200, accuracy: 0, kmh: 45, cap: 50)?.high,
+        35,
+      );
+    });
+
     final window = GreenWindow(_s(20), _s(25));
     SpeedBand? band({
       double meters = 200,

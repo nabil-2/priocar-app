@@ -10,6 +10,7 @@ import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.Trip
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -69,14 +70,21 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     private var closed = false
     private var status: String? = "PrioCar startet …"
     private var working = false
+    private var phoneBusy = false
     private var ready = false
     private var queued: CarDestination? = null
     private var reviewMode = false
     private var simulation: ReviewDrive? = null
     private var routing = false
+    private var routeActive = false
+    private var routeId: Long? = null
+    private var stoppedId: Long? = null
+    private var requestId = 0L
+    private var reviewPending = false
+    private var reviewFrame: Pair<RoadFrame, Map<*, *>>? = null
     private val expiry = Runnable {
         map.update(null, null, carContext.isDarkMode)
-        present(null, "Keine aktuellen Fahrdaten", false, false)
+        present(null, "Keine aktuellen Fahrdaten", working, false, routeActive)
     }
 
     fun open(initial: CarDestination?) {
@@ -90,6 +98,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     fun close() {
         if (closed) return
         closed = true
+        requestId++
+        queued = null
+        clearReview()
         main.removeCallbacksAndMessages(null)
         endFocus()
         runCatching { navigation.clearNavigationManagerCallback() }
@@ -105,6 +116,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     }
 
     override fun onAutoDriveEnabled() {
+        if (closed) return
         reviewMode = true
         toast("Testfahrt bei der nächsten Zielwahl")
     }
@@ -124,14 +136,41 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         ProjectionLocation.directions(null)
     }
 
-    private fun stop() {
-        stopping = true
+    private fun clearReview() {
         simulation = null
+        reviewFrame = null
+        reviewPending = false
+    }
+
+    private fun cancelRequest() {
+        if (closed || stopping || !working || phoneBusy) return
+        val ticket = ++requestId
         routing = false
-        turn = null
-        endFocus()
-        runtime.request(this, "stop") { stopping = false }
-        invalidate()
+        clearReview()
+        // A replacement calculation does not own the route already in use.
+        // Keep its focus and geometry until the next fresh maneuver arrives.
+        present(null, "Route wird aktualisiert …", false, false, routeActive)
+        runtime.request(this, "cancelRequest") { error ->
+            if (!closed && ticket == requestId && error is String) toast(error)
+        }
+    }
+
+    private fun stop() {
+        if (closed || stopping) return
+        val ticket = ++requestId
+        stoppedId = routeId
+        stopping = true
+        queued = null
+        clearReview()
+        routing = false
+        map.update(null, null, carContext.isDarkMode)
+        present(null, null, false, ready, false)
+        runtime.request(this, "stop") { error ->
+            if (ticket == requestId && !closed) {
+                stopping = false
+                if (error is String) toast(error)
+            }
+        }
     }
 
     fun sample(data: Map<*, *>) {
@@ -141,27 +180,61 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         val google = data["google"] == true
         val demo = data["demo"] == true
         val available = !google && !demo && data["located"] == true
-        val busy = data["working"] == true
+        val fresh = available && data["fresh"] != false
+        val incoming = (data["routeId"] as? Number)?.toLong()
+        val blocked = stopping || (incoming != null && incoming == stoppedId)
+        val active = !google && !demo && !blocked &&
+            (data["activeRoute"] as? Boolean ?: (data["nav"] is Map<*, *>))
+        val busy = !stopping && !google && !demo && (routing || data["working"] == true)
+        val previousPhoneBusy = phoneBusy
+        phoneBusy = busy && !routing && data["routingFromCar"] == false
         val delta = data["road"] as? Map<*, *> ?: emptyMap<String, Any>()
         var road = if (available) frames.decode(delta, retainCamera = true) else null
-        var panel = (data["panel"] as? Map<*, *>)?.let(PanelFrame::read)
-        var info = if (available && !stopping && !busy) data["nav"] as? Map<*, *> else null
-        if (reviewMode && road != null && info != null && !busy) {
-            if (simulation == null) simulation = ReviewDrive(delta["steps"] as? List<*>, delta["distance"] as? Number)
-            val simulated = simulation?.simulate(road, info)
-            if (simulated == null) {
-                stop()
-                toast("Ziel erreicht · Testfahrt beendet")
-                return
-            }
-            road = simulated.first
-            info = simulated.second
-            panel = null
+        // Keep location and route state independent. A parked position can
+        // outlive the warning data. A route can outlive both.
+        if (road != null && (!active || !fresh)) {
+            road = road.copy(
+                pins = road.pins.filter { it.id == "car" || (it.id == "goal" && active) ||
+                    (fresh && it.id != "goal") },
+                route = if (active) road.route else emptyList()
+            )
         }
-        if (info == null && !busy && data["status"] == "Freie Fahrt") simulation = null
+        var panel = if (fresh) (data["panel"] as? Map<*, *>)?.let(PanelFrame::read) else null
+        var info = if (active && fresh && !busy) data["nav"] as? Map<*, *> else null
+        val changedRoute = active && incoming != routeId
+        if (changedRoute) {
+            routeId = incoming
+            turn = null
+            simulation = null
+            reviewFrame = null
+            map.recenter()
+        }
+        if (!active && !busy) clearReview()
+        if (reviewPending && active && road != null && (!busy || changedRoute)) {
+            simulation = ReviewDrive(delta["steps"] as? List<*>, delta["distance"] as? Number)
+            reviewPending = false
+        }
+        val replay = simulation
+        if (active && !busy && replay != null) {
+            val source = reviewFrame ?: if (road != null && info != null) road to info else null
+            if (source != null) {
+                val simulated = replay.simulate(source.first, source.second)
+                if (simulated == null) {
+                    stop()
+                    toast("Ziel erreicht · Testfahrt beendet")
+                    return
+                }
+                reviewFrame = simulated
+                road = simulated.first
+                info = simulated.second
+                panel = null
+            }
+        }
         map.update(road, panel, carContext.isDarkMode)
         val next = info?.let(CarTurn::read)
-        if (next != null && !next.offRoute && next.left <= 12 && next.cue.startsWith("Ziel")) {
+        val metresLeft = (info?.get("remaining") as? Number)?.toDouble()
+        if (next != null && !next.offRoute && metresLeft != null && metresLeft in 0.0..12.0 &&
+            next.kind == androidx.car.app.navigation.model.Maneuver.TYPE_DESTINATION) {
             stop()
             toast("Ziel erreicht")
             return
@@ -169,45 +242,58 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         val message = when {
             google -> "Im Stand die Google-Navigation am Handy beenden"
             demo -> "Im Stand das Hamburg-Beispiel am Handy beenden"
+            next != null -> null
+            phoneBusy -> "Route wird am Handy berechnet …"
+            busy -> "Route wird berechnet …"
             !available && ProjectionLocation.denied -> "PrioCar im Stand am Handy öffnen und genauen Standort erlauben"
             !available -> (data["status"] as? String)?.let {
                 if (it.contains("Handy")) "Im Stand · $it" else it
             } ?: "GPS-Signal fehlt"
-            busy -> "Route wird berechnet …"
-            data["status"] == "GPS-Signal fehlt" -> "GPS-Signal fehlt"
+            !fresh -> data["status"] as? String ?: "GPS-Signal fehlt"
+            active -> "Route wird aktualisiert …"
             else -> null
         }
-        present(next, message, busy, available && !busy)
-        if (ready) queued?.let {
-            queued = null
-            main.post { if (!closed) destination(it) }
+        present(next, message, busy, (fresh || reviewFrame != null) && !busy, active,
+            force = changedRoute || previousPhoneBusy != phoneBusy)
+        if (ready && !stopping) queued?.let { target ->
+            main.post { if (!closed && queued === target) destination(target) }
         }
     }
 
-    private fun present(next: CarTurn?, message: String?, busy: Boolean, usable: Boolean) {
-        val changed = next != turn || status != message || working != busy || ready != usable
+    private fun present(next: CarTurn?, message: String?, busy: Boolean, usable: Boolean,
+                        active: Boolean, force: Boolean = false) {
+        val changed = force || next != turn || status != message || working != busy || ready != usable ||
+            active != routeActive
+        routeActive = active
         turn = next
         status = message
         working = busy
         ready = usable
         if (next != null && !stopping) {
-            if (!running) {
-                running = runCatching { navigation.navigationStarted() }.isSuccess
-            }
+            val starting = !running
+            if (starting) running = runCatching { navigation.navigationStarted() }.isSuccess
             voice.update(if (running && usable && !busy) next else null)
-            if (changed && running) {
+            if ((changed || starting) && running) {
                 runCatching { navigation.updateTrip(next.trip()) }
                 ProjectionLocation.directions(next.notification())
             }
+        } else if (active && running) {
+            // Clear previous turn instructions on HUD and phone without
+            // claiming navigation focus again on the next GPS fix.
+            voice.update(null)
+            ProjectionLocation.directions(null)
+            if (changed) runCatching { navigation.updateTrip(Trip.Builder().setLoading(true).build()) }
         } else endFocus()
         if (changed) invalidate()
     }
 
     fun destination(place: CarDestination) {
-        if (!ready) {
+        if (closed) return
+        if (!ready || stopping || routing) {
             queued = place
             return
         }
+        queued = null
         screenManager.popToRoot()
         showSearch(place)
     }
@@ -221,14 +307,27 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     fun search(query: String, result: (Any?) -> Unit) = runtime.request(this, "search", query, result)
 
-    fun route(place: CarDestination?) {
-        if (closed || !ready || routing || stopping) return
-        routing = true
-        simulation = null
-        runtime.request(this, if (place == null) "reroute" else "route", place?.args()) { error ->
-            routing = false
-            if (error is String) toast(error)
+    fun route(place: CarDestination?): Boolean {
+        if (closed || !ready || routing || stopping) {
+            if (!closed) toast(if (working || routing) "Route wird bereits berechnet" else "Standort noch nicht verfügbar")
+            return false
         }
+        val ticket = ++requestId
+        routing = true
+        clearReview()
+        reviewPending = reviewMode
+        present(null, "Route wird berechnet …", true, false, routeActive)
+        runtime.request(this, if (place == null) "reroute" else "route", place?.args()) { error ->
+            if (ticket == requestId && !closed) {
+                routing = false
+                if (error is String) {
+                    clearReview()
+                    present(null, error, false, false, routeActive)
+                    toast(error)
+                }
+            }
+        }
+        return true
     }
 
     private fun toast(value: String) {
@@ -239,8 +338,18 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, id)).build())
         .setOnClickListener { onClick() }.build()
 
-    private fun button(label: String, onClick: () -> Unit): Action =
-        Action.Builder().setTitle(label).setOnClickListener { onClick() }.build()
+    private fun button(label: String, onClick: () -> Unit): Action {
+        // A host can retain click delegates after the template has changed.
+        val id = routeId
+        val ticket = requestId
+        val active = routeActive
+        val busy = working
+        val phone = phoneBusy
+        return Action.Builder().setTitle(label).setOnClickListener {
+            if (!closed && ticket == requestId && id == routeId && active == routeActive &&
+                busy == working && phone == phoneBusy) onClick()
+        }.build()
+    }
 
     override fun onGetTemplate(): Template {
         val template = NavigationTemplate.Builder()
@@ -256,7 +365,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             })
         } else {
             status?.let { template.setNavigationInfo(MessageInfo.Builder(it).build()) }
-            if (working) actions.addAction(button("Abbrechen") { stop() })
+            if (working && phoneBusy) actions.addAction(button("Schließen") { carContext.finishCarApp() })
+            else if (working) actions.addAction(button("Abbrechen") { cancelRequest() })
+            else if (routeActive) actions.addAction(button("Route beenden") { stop() })
         }
         if (ready) {
             actions.addAction(button("Ziel suchen") { showSearch() })
@@ -270,7 +381,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
                 runtime.request(this, "attach")
             })
         }
-        if (current == null && !working) actions.addAction(button("Schließen") { carContext.finishCarApp() })
+        if (current == null && !working && !routeActive) actions.addAction(button("Schließen") { carContext.finishCarApp() })
         return template.setActionStrip(actions.build()).build()
     }
 }

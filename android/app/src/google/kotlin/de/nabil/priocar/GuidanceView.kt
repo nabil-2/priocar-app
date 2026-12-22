@@ -1,6 +1,8 @@
 package de.nabil.priocar
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
@@ -113,15 +115,19 @@ internal class GuidanceView(
         navView.getMapAsync { ready -> safely {
             map = ready
             updateMarkers()
-            if (guiding) ready.followMyLocation(GoogleMap.CameraPerspective.TILTED)
+            if (guiding) follow(ready)
         } }
         navView.addOnNavigationUiChangedListener { visible ->
             if (guiding && !visible) main.post { finish("closed") }
         }
         main.postDelayed({ if (!guiding) finish("timeout") }, 90_000L)
+        val requestId = NavigationAccess.nextNavigatorRequest()
         NavigationApi.getNavigator(owner, object : NavigationApi.NavigatorListener {
             override fun onNavigatorReady(ready: Navigator) {
-                if (terminal || disposed) return
+                if (terminal || disposed) {
+                    NavigationAccess.releaseIfLatest(requestId, ready)
+                    return
+                }
                 navigator = ready
                 safely {
                     ready.setTaskRemovedBehavior(Navigator.TaskRemovedBehavior.QUIT_SERVICE)
@@ -140,6 +146,20 @@ internal class GuidanceView(
         })
     }
 
+    private fun follow(ready: GoogleMap) {
+        // A one-time grant may have expired while Google was loading the map.
+        if (owner.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED) {
+            finish("permission")
+            return
+        }
+        try {
+            ready.followMyLocation(GoogleMap.CameraPerspective.TILTED)
+        } catch (_: SecurityException) {
+            finish("permission")
+        }
+    }
+
     private fun handleRoute(status: Navigator.RouteStatus) {
         when (status) {
             Navigator.RouteStatus.OK -> {
@@ -152,8 +172,9 @@ internal class GuidanceView(
                     setEtaCardEnabled(true)
                     setRecenterButtonEnabled(true)
                 }
-                map?.followMyLocation(GoogleMap.CameraPerspective.TILTED)
                 guiding = true
+                map?.let { follow(it) }
+                if (terminal) return
                 channel.invokeMethod("guiding", null)
                 sendPath()
             }

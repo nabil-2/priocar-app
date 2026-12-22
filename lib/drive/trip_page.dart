@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 
 import 'drive.dart';
 
@@ -20,6 +21,7 @@ class _TripPageState extends State<TripPage> {
   Uint8List? bytes;
   bool green = false, loading = false, changing = false;
   Map<String, Object>? last;
+  bool? lastLive;
   String? error;
 
   @override
@@ -48,17 +50,27 @@ class _TripPageState extends State<TripPage> {
     if (!d.visible || loading || !mounted) return;
     final isLive = d.tripActive;
     final frame = isLive ? d.panel : example;
-    if (mapEquals(last, frame)) return;
+    if (isLive == lastLive && mapEquals(last, frame)) return;
     loading = true;
     try {
       final image = await _channel.invokeMethod<Uint8List>('preview', frame);
-      if (!mounted || isLive != d.tripActive) return;
+      if (!mounted ||
+          isLive != d.tripActive ||
+          (!isLive && !mapEquals(frame, example))) {
+        return;
+      }
       setState(() {
         bytes = image;
         last = frame;
+        lastLive = isLive;
       });
-    } on PlatformException {
-      if (mounted) setState(() => bytes = null);
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          last = null;
+          bytes = null;
+        });
+      }
     } finally {
       loading = false;
     }
@@ -156,7 +168,7 @@ class _TripPageState extends State<TripPage> {
                 constraints: const BoxConstraints(maxWidth: 490),
                 child: AspectRatio(
                   aspectRatio: 640 / 384,
-                  child: bytes == null || changing
+                  child: bytes == null || changing || active != lastLive
                       ? const SizedBox()
                       : Image.memory(bytes!, gaplessPlayback: true),
                 ),
@@ -210,6 +222,18 @@ class _TripPageState extends State<TripPage> {
               Text(
                 error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (!active && !d.demo && (d.needsSettings || d.needsService))
+              TextButton.icon(
+                onPressed: d.needsService
+                    ? Geolocator.openLocationSettings
+                    : Geolocator.openAppSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: Text(
+                  d.needsService
+                      ? 'GPS einschalten'
+                      : 'Standortberechtigung ändern',
+                ),
               ),
             const SizedBox(height: 10),
             const Text(

@@ -1,5 +1,15 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.6.1
+
+* Alle 193 Flutter-Tests bestanden im Standardbuild und mit `PRIOCAR_ORIGINAL=true`. `flutter analyze --no-pub` lief ohne Befund. Android Lint meldete für den Release-Build 0 Fehler und 34 Warnungen. Dazu gehören Hinweise auf neuere Build-Werkzeuge, Kotlin-Erweiterungen und die Lebensdauer von Diensten.
+* Die neuen [Tests der Suche](../test/phone_search_test.dart) und [Handy-Abläufe](../test/phone_flow_test.dart) prüfen verspätete Antworten, das Verwerfen einer laufenden Anfrage, die Vorschau von geteilten Zielen und Kartenfehler bei großer Schrift im Querformat. Auf Android 16 führte eine ungefähre Standortfreigabe zur Einstellungsoption. Nach Freigabe des genauen Standorts ließ sich die Route zum geteilten Ziel Hamburg Hauptbahnhof mit simuliertem GPS starten.
+* Alle drei Tests im [AndroidX-Testhost](../android/app/src/androidTest/java/de/nabil/priocar/CarHostTest.java) bestanden. Sie prüfen unter anderem die Route bei GPS-Ausfall, das Abbrechen einer Neuberechnung, verspätete Antworten nach Navigationsende und Abzweigungen ohne Richtungsangabe. Der Test mit simulierten Positionen nutzte eine echte Route in Hamburg.
+* Der [Live-Abruf](../tools/live_probe.dart) für Datenstrom 2421 lieferte am 22. Dezember um 06:57 UTC 24 Beobachtungen. Die [Wiedergabe](forecast.md) der 41.023 gespeicherten Beobachtungen aus 29 Datenströmen ergab bei Eingang der Phasenmeldungen 14.530 Zeitschätzungen für 19.425 auswertbare Wechsel. Der mittlere absolute Fehler lag bei 1,68 s. Bei unsicheren Schätzungen von Grün auf Gelb waren es 6,15 s. Diese Stichprobe war bereits bei der Entwicklung bekannt.
+* Das Standard-App-Bundle bestand die Validierung mit bundletool. Aus dem Bundle erzeugte, lokal signierte Teilpakete ließen sich auf Android 16 installieren und starten. Beide Android-Auto-Dienste wurden erkannt. Der Test der Kartenfläche in 800 × 480 und 1280 × 720 bestand.
+* Die privat signierte APK aktualisierte Version 2.6.0 auf Android 16. Signatur, Ausrichtung, [Keystore](../tools/key_test/) mit künstlichen Schlüsseln, [Medienkarte](../tools/auto_test/) einschließlich Ablauf und Sperrung alter Vorschaubilder und [Kartenfläche](../tools/projection_test/) wurden geprüft.
+* Getestet wurden der AndroidX-Testhost und Android-Emulatoren. Die reale Fahrzeugprojektion, das Kombiinstrument, die akustische Ausgabe und die Google-Navigation mit einem freigeschalteten Schlüssel sind weiterhin ungeprüft. Es gab keine Veröffentlichung über Google Play.
+
 ## Version 2.6.0
 
 * Alle 163 Flutter-Tests bestanden in beiden Konfigurationen von `PRIOCAR_ORIGINAL`. Die statische Analyse lief ohne Befund. Die Tests prüfen unter anderem das Trennen der Projektion, die unabhängige Medienkarte und den Ablauf von GPS- und Ampelinformationen.

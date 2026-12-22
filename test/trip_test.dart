@@ -10,6 +10,9 @@ import 'package:priobike/drive/drive.dart';
 class _Gps extends GeolocatorPlatform {
   final stream = StreamController<Position>();
   Duration? interval;
+  LocationAccuracyStatus precision = LocationAccuracyStatus.precise;
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async => precision;
   @override
   Future<bool> isLocationServiceEnabled() async => true;
   @override
@@ -55,6 +58,46 @@ void main() {
     GeolocatorPlatform.instance = old;
     messenger.setMockMethodCallHandler(channel, null);
   });
+  testWidgets(
+    'approximate permission offers settings without starting a trip',
+    (tester) async {
+      gps.precision = LocationAccuracyStatus.reduced;
+      await d.startGps();
+      expect(d.needsSettings, true);
+      expect(d.location, contains('Genauen Standort'));
+      expect(await d.startTrip(), false);
+      expect(d.tripActive, false);
+      expect(gps.interval, isNull);
+      gps.precision = LocationAccuracyStatus.precise;
+      await d.startGps();
+      expect(d.needsSettings, false);
+      expect(gps.interval, isNotNull);
+    },
+  );
+  testWidgets(
+    'a late native startup cannot enable media after switching to demo',
+    (tester) async {
+      final reply = Completer<bool>();
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'startTrip') return reply.future;
+        return null;
+      });
+      final pending = d.startTrip();
+      await tester.pump();
+      expect(calls, ['startTrip']);
+      d.example();
+      reply.complete(true);
+      expect(await pending, false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(calls, contains('stopTrip'));
+      expect(calls, isNot(contains('panel')));
+      expect(d.tripActive, false);
+      expect(d.demo, true);
+    },
+  );
+
   testWidgets(
     '500 ms heartbeat survives a hidden activity and stops with the trip',
     (tester) async {

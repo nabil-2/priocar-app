@@ -87,7 +87,14 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     fun attach(owner: CarDrive) {
+        val previous = listener
         listener = owner
+        // During rapid reconnect the old session may outlive the new one.
+        // Retire its voice and expiry callbacks before publishing new turns.
+        if (previous != null && previous !== owner) {
+            if (carReady) car.invokeMethod("cancelRequest", null)
+            previous.close()
+        }
         connect()
     }
 
@@ -106,6 +113,9 @@ internal class DriveRuntime private constructor(private val app: Context) {
     fun detach(owner: CarDrive) {
         if (listener !== owner) return
         listener = null
+        // A live cluster keeps the projection attached, but it cannot approve
+        // a pending route change initiated by the former centre session.
+        if (cluster != null && carReady) car.invokeMethod("cancelRequest", null)
         disconnectIfIdle()
     }
 

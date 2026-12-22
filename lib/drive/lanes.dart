@@ -93,7 +93,8 @@ class LaneCatalog {
 
     final path = route == null ? null : _Path.from(route, local);
     if (route != null &&
-        (path == null || !_aligned(path.at(12), forward, 0.70))) {
+        (path == null ||
+            !_aligned(path.at(12) - path.points.first, forward, 0.70))) {
       return null;
     }
 
@@ -185,7 +186,9 @@ bool _aligned(_XY a, _XY b, double cosine) =>
     _dot(a, b) > cosine * a.magnitude * b.magnitude;
 
 class _Path {
-  final List<_XY> points = [const _XY(0, 0)];
+  _Path(_XY start) : points = [start];
+
+  final List<_XY> points;
   final List<double> offsets = [0];
 
   static _Path? from(List<LatLng> route, _XY Function(LatLng) local) {
@@ -194,7 +197,9 @@ class _Path {
         local(route.first).magnitude > 15) {
       return null;
     }
-    final path = _Path();
+    // Start at the projection on the road. Connecting the raw GPS fix to
+    // the next vertex can invent a diagonal segment across a parallel lane.
+    final path = _Path(local(route.first));
     for (final coord in route.skip(1)) {
       if (!_valid(coord)) return null;
       final next = local(coord);

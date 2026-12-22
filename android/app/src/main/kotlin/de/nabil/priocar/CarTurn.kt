@@ -27,14 +27,15 @@ internal data class CarTurn(
             val type = text("type")
             val mod = text("modifier")
             val right = mod.endsWith("right")
+            val left = mod.endsWith("left")
             val kind = when {
                 type == "arrive" || cue.startsWith("Ziel") -> Maneuver.TYPE_DESTINATION
                 type.contains("roundabout") || type.contains("rotary") -> Maneuver.TYPE_UNKNOWN
-                type == "fork" -> if (right) Maneuver.TYPE_FORK_RIGHT else Maneuver.TYPE_FORK_LEFT
-                type == "merge" -> if (right) Maneuver.TYPE_MERGE_RIGHT else if (mod.endsWith("left"))
+                type == "fork" && (left || right) -> if (right) Maneuver.TYPE_FORK_RIGHT else Maneuver.TYPE_FORK_LEFT
+                type == "merge" -> if (right) Maneuver.TYPE_MERGE_RIGHT else if (left)
                     Maneuver.TYPE_MERGE_LEFT else Maneuver.TYPE_MERGE_SIDE_UNSPECIFIED
-                type == "off ramp" && mod.isNotEmpty() -> if (right) Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT else Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT
-                type == "on ramp" && mod.isNotEmpty() -> if (right) Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT else Maneuver.TYPE_ON_RAMP_NORMAL_LEFT
+                type == "off ramp" && (left || right) -> if (right) Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT else Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT
+                type == "on ramp" && (left || right) -> if (right) Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT else Maneuver.TYPE_ON_RAMP_NORMAL_LEFT
                 else -> when (mod) {
                     "left" -> Maneuver.TYPE_TURN_NORMAL_LEFT
                     "right" -> Maneuver.TYPE_TURN_NORMAL_RIGHT

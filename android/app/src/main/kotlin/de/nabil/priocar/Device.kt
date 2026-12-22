@@ -21,6 +21,8 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
             if (awake) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     private var awake = false
+    @Volatile private var cameraSession = 0
+    private var camerasRequested = false
     // A slow Android geocoder must never delay current warning queries.
     private val preview = Executors.newSingleThreadExecutor()
     private val reader = Executors.newSingleThreadExecutor()
@@ -46,7 +48,11 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
                         app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
                             PackageManager.PERMISSION_GRANTED) {
-                        activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 520)
+                        // Location can still run when Android declines to show the
+                        // optional notification prompt during an Activity change.
+                        try {
+                            activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 520)
+                        } catch (_: RuntimeException) { }
                     }
                 }
                 "stopTrip" -> {
@@ -69,18 +75,26 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     else phone?.window?.clearFlags(flag)
                     result.success(null)
                 }
-                "nearby", "stopCameras" -> reader.execute {
-                    val response = try {
-                        val args = Bundle()
-                        if (call.method == "nearby") {
+                "stopCameras" -> {
+                    stopCameras()
+                    result.success(null)
+                }
+                "nearby" -> {
+                    val session = cameraSession
+                    val requestedAt = android.os.SystemClock.elapsedRealtimeNanos()
+                    camerasRequested = true
+                    reader.execute {
+                        val response = try {
+                            val args = Bundle()
+                            args.putLong("requestedAtNanos", requestedAt)
                             args.putDouble("lat", call.argument<Double>("lat")!!)
                             args.putDouble("lon", call.argument<Double>("lon")!!)
                             args.putFloat("speed", call.argument<Double>("speed")!!.toFloat())
                             call.argument<Double>("heading")?.let { args.putFloat("heading", it.toFloat()) }
-                        }
-                        localCameras(if (call.method=="nearby") "nearby" else "stop", args)
-                    } catch (_: Exception) { null }
-                    main.post { result.success(response) }
+                            if (session == cameraSession) localCameras("nearby", args) else null
+                        } catch (_: Exception) { null }
+                        main.post { result.success(response.takeIf { session == cameraSession }) }
+                    }
                 }
                 "camera", "street" -> (if (call.method == "camera") reader else geocoder).execute {
                     val value = try {
@@ -91,6 +105,19 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    // The local provider handles stop synchronously without a database read.
+    // Never queue an opt-out behind a lookup or drop it during engine shutdown.
+    private fun stopCameras() {
+        if (!camerasRequested) return
+        camerasRequested = false
+        cameraSession++
+        try {
+            localCameras("stop", Bundle.EMPTY)
+        } catch (_: Exception) {
+            // The updater is absent in the standard build.
         }
     }
 
@@ -132,6 +159,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         PanelHub.onStop = null
         TripService.disable(app)
         channel.setMethodCallHandler(null)
+        stopCameras()
         preview.shutdownNow()
         reader.shutdownNow()
         geocoder.shutdownNow()

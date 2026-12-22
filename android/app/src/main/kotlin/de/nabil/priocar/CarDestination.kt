@@ -63,11 +63,15 @@ internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private v
     }
 
     override fun onSearchSubmitted(searchText: String) {
-        CarDestination.parse(searchText)?.let { submit(it) }
+        if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.DESTROYED) return
+        // Confirming a labelled coordinate must not send its label to Photon.
+        val supplied = initial?.takeIf { it.lat != null && it.name == searchText }
+        (supplied ?: CarDestination.parse(searchText))?.let { submit(it) }
     }
 
     private fun submit(destination: CarDestination) {
         query = destination.name
+        matches = emptyList()
         submitted = true
         val ticket = ++generation
         if (destination.lat != null) {
@@ -84,9 +88,12 @@ internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private v
             loading = false
             matches = (result as? List<*>)?.mapNotNull { item ->
                 val row = item as? Map<*, *> ?: return@mapNotNull null
-                CarDestination(row["name"] as? String ?: return@mapNotNull null,
-                    (row["lat"] as? Number)?.toDouble() ?: return@mapNotNull null,
-                    (row["lon"] as? Number)?.toDouble() ?: return@mapNotNull null)
+                val name = (row["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: return@mapNotNull null
+                val lat = (row["lat"] as? Number)?.toDouble() ?: return@mapNotNull null
+                val lon = (row["lon"] as? Number)?.toDouble() ?: return@mapNotNull null
+                if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+                CarDestination(name, lat, lon)
             }?.take(5).orEmpty()
             invalidate()
         }
@@ -95,15 +102,20 @@ internal class CarSearch(ctx: CarContext, private val drive: CarDrive, private v
     override fun onGetTemplate(): Template {
         val template = SearchTemplate.Builder(this).setHeaderAction(Action.BACK)
             .setSearchHint("Ziel suchen · Photon").setShowKeyboardByDefault(initial == null)
-        if (initial != null) template.setInitialSearchText(initial.name)
+        if (initial != null) template.setInitialSearchText(query)
         if (loading) return template.setLoading(true).build()
         val rows = ItemList.Builder().setNoItemsMessage(if (submitted) "Kein Treffer · Suche erneut versuchen"
             else "Ort oder Adresse eingeben")
+        val ticket = generation
         for (place in matches) {
             rows.addItem(Row.Builder().setTitle(place.name.take(140)).addText("Route starten · OSRM")
                 .setOnClickListener {
-                    screenManager.popToRoot()
-                    drive.route(place)
+                    if (ticket == generation && lifecycle.currentState.isAtLeast(
+                            androidx.lifecycle.Lifecycle.State.STARTED) && screenManager.top === this &&
+                        drive.route(place)) {
+                        generation++
+                        screenManager.popToRoot()
+                    }
                 }.build())
         }
         return template.setItemList(rows.build()).build()

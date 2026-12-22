@@ -64,8 +64,8 @@ class GreenWindow {
         kmh > cap + 1) {
       return null;
     }
-    final earliest = begin.difference(now).inMilliseconds / 1000;
-    final latest = end.difference(now).inMilliseconds / 1000;
+    final earliest = begin.difference(now).inMicroseconds / 1e6;
+    final latest = end.difference(now).inMicroseconds / 1e6;
     if (latest < 6 || earliest > 60) return null;
     final maxSpeed = math.min(cap, kmh.floor());
     final fastest = earliest <= 0
@@ -115,11 +115,12 @@ class History {
           ordered.isNotEmpty && !time.isBefore(ordered.last.when)) {
         throw const FormatException('Inconsistent signal times');
       }
-      final lag = received.difference(time).inMilliseconds;
+      final lag = received.difference(time);
+      const maxLag = Duration(seconds: 8);
       // Preserve a contiguous recent sequence if only older polling data
       // arrived late. Never skip a gap to join observations across it.
-      if (lag > 8000 && trimLateTail && ordered.length >= 2) break;
-      if (lag.abs() > 8000) {
+      if (lag > maxLag && trimLateTail && ordered.length >= 2) break;
+      if (lag.abs() > maxLag) {
         throw const FormatException('Inconsistent signal times');
       }
       previous = received;
@@ -150,20 +151,24 @@ class History {
     if (greens.length < 4) return null;
     final initial = greens[greens.length - 4];
     const cycle = [Phase.green, Phase.amber, Phase.red, Phase.prepare];
+    // Fractional controller times affect both the spread limit and the latest
+    // possible green onset. Round only the final value shown to the driver.
+    const second = Duration.microsecondsPerSecond;
+    int diff(int a, int b) =>
+        events[b].when.difference(events[a].when).inMicroseconds;
     for (var i = initial; i < events.length; i++) {
       final phase = events[i].phase;
       if (phase != cycle[(i - initial) % 4]) return null;
-      if (i + 1 < events.length &&
-          (phase == Phase.prepare || phase == Phase.amber)) {
-        final seconds = events[i + 1].when.difference(events[i].when).inSeconds;
-        if (seconds < 1 || seconds > (phase == Phase.prepare ? 3 : 6)) {
-          return null;
-        }
+      if (i + 1 == events.length) continue;
+      final elapsed = diff(i, i + 1);
+      if (elapsed < second ||
+          phase == Phase.prepare && elapsed > 3 * second ||
+          phase == Phase.amber && elapsed > 6 * second ||
+          phase == Phase.red && elapsed < 3 * second) {
+        return null;
       }
     }
     final periods = <int>[], lengths = <int>[];
-    int diff(int a, int b) =>
-        events[b].when.difference(events[a].when).inSeconds;
     for (var i = initial; i < greens.last; i += 4) {
       periods.add(diff(i, i + 4));
       lengths.add(diff(i, i + 1));
@@ -173,12 +178,12 @@ class History {
     }
     final pMin = periods.reduce(math.min), pMax = periods.reduce(math.max);
     final gMin = lengths.reduce(math.min), gMax = lengths.reduce(math.max);
-    if (pMin < 30 ||
-        pMax > 150 ||
-        pMax - pMin > 4 ||
-        gMin < 12 ||
-        gMax - gMin > 4 ||
-        pMin - gMax < 7) {
+    if (pMin < 30 * second ||
+        pMax > 150 * second ||
+        pMax - pMin > 4 * second ||
+        gMin < 12 * second ||
+        gMax - gMin > 4 * second ||
+        pMin - gMax < 7 * second) {
       return null;
     }
 
@@ -186,9 +191,13 @@ class History {
     final red = last.phase == Phase.red;
     // Use the intersection of historic intervals with an additional margin
     // on each side. Do not extrapolate further than the very next green.
-    final begin = anchor.add(Duration(seconds: (red ? pMax : 0) + 4));
-    final end = anchor.add(Duration(seconds: (red ? pMin : 0) + gMin - 5));
-    if (red && now.difference(anchor).inSeconds >= pMin ||
+    final begin = anchor.add(
+      Duration(microseconds: (red ? pMax : 0) + 4 * second),
+    );
+    final end = anchor.add(
+      Duration(microseconds: (red ? pMin : 0) + gMin - 5 * second),
+    );
+    if (red && now.difference(anchor).inMicroseconds >= pMin ||
         !now.isBefore(end) ||
         end.difference(begin).inSeconds < 3) {
       return null;

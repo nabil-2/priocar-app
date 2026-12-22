@@ -1,4 +1,4 @@
-# Android Auto mit PrioCar 2.6.0
+# Android Auto mit PrioCar 2.6.1
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
@@ -29,6 +29,10 @@ Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/androi
 3. Ohne Ziel folgt die Karte der Fahrt. Für eine Route **Ziel suchen** antippen, die Eingabe bestätigen und einen Treffer mit **Route starten · OSRM** auswählen. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
 4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
 5. **Route beenden** führt zur freien Fahrt zurück. **Schließen** beendet die Ansicht. Eine separat gestartete Medienkarte oder Fahrtanzeige lässt sich unabhängig davon beenden.
+
+Wenn Android nur den ungefähren Standort freigegeben hat, öffne auf dem Handy **Einstellungen öffnen → Berechtigungen → Standort** und aktiviere den genauen Standort. Die Bezeichnungen hängen vom Hersteller ab.
+
+Bei einer GPS-Unterbrechung pausieren die Abbiegehinweise und Ansagen. **Route beenden** bleibt verfügbar. Sobald wieder ein aktueller Standort vorliegt, setzt PrioCar die Führung fort. **Abbrechen** verwirft eine im Auto gestartete Neuberechnung und lässt die bisherige Route bestehen. Eine Berechnung vom Handy lässt sich dort mit **Verwerfen** abbrechen.
 
 PrioCar Navi nutzt die Standardkarte, Photon für bestätigte Suchanfragen und OSRM für die Route. Die geschätzte Restzeit basiert auf der Routendauer von OSRM und der verbleibenden Strecke. Ampelwartezeiten und aktuelle Staus fließen nicht gesondert ein. Die optionale [Google-Navigation](navigation.md) läuft auf dem Handy. Google-Routen werden nicht auf die Standardkarte übertragen.
 

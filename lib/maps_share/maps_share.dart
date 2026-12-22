@@ -4,15 +4,15 @@ import 'package:priobike/maps_share/resolve.dart';
 
 export 'package:priobike/maps_share/resolve.dart' show MapsDestination;
 
-/// Listen after the routing UI is ready. A null event means there was no
-/// reliable destination in a share, so the existing route should be retained.
+/// Deliver raw shares immediately. The screen owns cancellation when the user
+/// picks a different destination while a short link is still resolving.
 abstract final class MapsShare {
   static const _channel = EventChannel('priocar/maps_share');
 
-  static final Stream<MapsDestination?> destinations =
+  static final Stream<String> incoming =
       kIsWeb || defaultTargetPlatform != TargetPlatform.android
-      ? const Stream<MapsDestination?>.empty()
-      : _channel.receiveBroadcastStream().cast<String>().asyncMap(resolve);
+      ? const Stream<String>.empty()
+      : _channel.receiveBroadcastStream().cast<String>();
 
   static Future<MapsDestination?> resolve(String text) =>
       resolveMapsShare(text);

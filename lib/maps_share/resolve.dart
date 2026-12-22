@@ -29,6 +29,15 @@ final _mapsDomain = RegExp(
 final _shortPath = RegExp(r'^/[a-zA-Z0-9_-]{4,128}/?$');
 final _legacyShortPath = RegExp(r'^/maps/[a-zA-Z0-9_-]{4,128}/?$');
 
+/// Pasted coordinates and map links must not be sent to a text geocoder.
+/// Regular street addresses (including numbers) are still searchable.
+bool isMapInput(String input) =>
+    input.contains('://') ||
+    _link.hasMatch(input) ||
+    input.toLowerCase().startsWith('geo:') ||
+    input.toLowerCase().startsWith('google.navigation:') ||
+    _coordinates.hasMatch(input);
+
 /// Only Maps short URLs need network access. The redirect callback is
 /// injectable so tests can cover complete redirect chains while offline.
 Future<MapsDestination?> resolveMapsShare(
@@ -42,10 +51,10 @@ Future<MapsDestination?> resolveMapsShare(
     if (link == null) {
       // Do not forward arbitrary messages, selected text or unrelated links
       // to the geocoder. A geo: URI's first pair is only the map center.
-      if (text.startsWith('geo:')) {
+      if (text.toLowerCase().startsWith('geo:')) {
         return _value(Uri.parse(text).queryParameters['q']);
       }
-      if (text.startsWith('google.navigation:')) {
+      if (text.toLowerCase().startsWith('google.navigation:')) {
         return _value(
           Uri.splitQueryString(
             text.substring('google.navigation:'.length),
@@ -205,6 +214,7 @@ MapsDestination? _point(String latitude, String longitude, String? name) {
       label != null &&
       label.isNotEmpty &&
       label.length <= 512 &&
+      !RegExp(r'[\x00-\x1f]').hasMatch(label) &&
       !_coordinates.hasMatch(label);
   return MapsDestination._point(
     Waypoint(lat, lon, address: hasName ? label : null),
