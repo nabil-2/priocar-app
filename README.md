@@ -1,5 +1,7 @@
 # PrioCar für Android
 
+[Ideen für künftige Versionen](docs/ideas.md) · [Testprotokoll](docs/checks.md)
+
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Wenn sich die letzten Schaltungen regelmäßig wiederholt haben, schätzt die App ein Grünfenster und den passenden Bereich für die Durchschnittsgeschwindigkeit. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
 <img src="docs/screens/nav-drive.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/nav-free.png" width="31%" alt="Freie Fahrt in Hamburg"> <img src="docs/screens/nav-goal.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
