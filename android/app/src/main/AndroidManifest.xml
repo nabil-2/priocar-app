@@ -58,6 +58,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/panel_widget"/>
         </receiver>
+        <activity android:name=".CommuteActivity" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" android:noHistory="true"/>
         <activity android:name=".MainActivity" android:launchMode="singleTop"
             android:theme="@style/LaunchTheme" android:exported="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

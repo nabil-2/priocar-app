@@ -12,6 +12,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     internal var guidance: GuidanceView? = null
     private lateinit var runtime: DriveRuntime
     private var access: NavigationAccess? = null
+    private var commute: CommuteShortcuts? = null
     private var channel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingShare: String? = null
@@ -26,6 +27,16 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun onResume() {
         super.onResume()
         if (runtime.connected) ProjectionLocation.enable(this)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        commute?.resume()
+    }
+
+    override fun onPause() {
+        commute?.pause()
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +107,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        commute = CommuteShortcuts(this, messenger)
         val google = NavigationAccess(this, messenger)
         access = google
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
@@ -114,6 +126,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        commute?.close()
+        commute = null
         access?.close()
         access = null
         runtime.unbindPhone(this)

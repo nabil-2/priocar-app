@@ -17,6 +17,7 @@ import 'route.dart';
 
 part 'google_settings.dart';
 part 'places_ui.dart';
+part 'places_commute.dart';
 
 const mint = Color(0xff70f5ca);
 const ink = Color(0xff0e1e26);
@@ -350,6 +351,19 @@ class SettingsPage extends StatelessWidget {
               onTap: () => Navigator.push(
                 ctx,
                 MaterialPageRoute<void>(builder: (_) => TripPage(d)),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Kurzbefehle'),
+              subtitle: const Text(
+                'Nach Hause und Zur Arbeit auf dem Startbildschirm',
+              ),
+              leading: const Icon(Icons.shortcut_rounded, color: mint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                ctx,
+                MaterialPageRoute<void>(builder: (_) => _CommuteSettings(d)),
               ),
             ),
             SwitchListTile(

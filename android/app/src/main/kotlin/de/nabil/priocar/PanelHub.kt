@@ -155,6 +155,7 @@ class TripService : Service() {
         internal const val PLAY = "priocar.playCard"
         internal const val PAUSE = "priocar.pauseCard"
         private var current: TripService? = null
+        val started: Boolean get() = requested && current?.running == true
         var requested = false
             private set
         internal fun refreshNotice() {

@@ -1043,6 +1043,13 @@ class Drive extends ChangeNotifier {
     }
   }
 
+  /// An external navigator chooses its own path. Drop stale directions even
+  /// when that app has taken the foreground before the intent returned.
+  void externalTripStarted() {
+    if (_disposed || demo || !tripActive) return;
+    if (destination != null || working) stopRoute();
+  }
+
   void stopRoute() {
     _cancelRequest();
     destination = null;

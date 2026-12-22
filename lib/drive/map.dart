@@ -61,6 +61,7 @@ class PhoneDestination {
 
   final Drive drive;
   final Place goal;
+  bool tripBeforeMaps = false;
   bool _used = false, _opening = false;
   bool get used {
     final active = drive.destination;
@@ -75,15 +76,113 @@ class PhoneDestination {
     drive.remember(goal);
   }
 
-  Future<void> openMaps(BuildContext context) async {
+  Future<bool> _tripReady(bool Function() current) async {
+    if (!drive.tripActive && !await drive.startTrip()) return false;
+    // startForegroundService returning successfully only enqueues the start.
+    // Wait for the service and for any Android permission sheet to close.
+    const channel = MethodChannel('priocar/commute');
+    for (var n = 0; n < 60; n++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!current() || !drive.tripActive) return false;
+      try {
+        final status = await channel
+            .invokeMethod<String>('tripReady')
+            .timeout(const Duration(seconds: 2));
+        if (status == 'ready') return true;
+        if (status == 'failed' || (status == 'blocked' && n >= 3)) return false;
+      } on Exception {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  Future<void> openMaps(
+    BuildContext context, {
+    bool Function()? stillCurrent,
+  }) async {
     if (_opening) return;
     _opening = true;
     final demo = drive.demo;
+    bool current() => context.mounted && (stillCurrent?.call() ?? true);
+    final wasActive = drive.tripActive;
+    var startedHere = false;
+    var handedOff = false;
     try {
-      if (await openGoogleMaps(context, goal) && !demo) started();
+      if (tripBeforeMaps && !demo) {
+        final ready = await _tripReady(current);
+        startedHere = !wasActive && drive.tripActive;
+        if (!context.mounted || !current() || !drive.visible) return;
+        if (!ready) {
+          if (startedHere) {
+            drive.stopTrip();
+            startedHere = false;
+          }
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+              scrollable: true,
+              title: const Text('Fahrtanzeige nicht verfügbar'),
+              content: const Text(
+                'Bitte GPS, genauen Standort und Benachrichtigungen prüfen. Google Maps trotzdem öffnen?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog),
+                  child: const Text('Abbrechen'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, true),
+                  child: const Text('Ohne Anzeige fortfahren'),
+                ),
+              ],
+            ),
+          );
+          if (proceed != true || !drive.visible) return;
+        }
+      }
+      if (!context.mounted || !current()) return;
+      handedOff = await openGoogleMaps(context, goal);
+      if (handedOff && !demo) {
+        started();
+        if (drive.tripActive) drive.externalTripStarted();
+      }
     } finally {
+      if (startedHere && !handedOff && drive.tripActive) drive.stopTrip();
       _opening = false;
     }
+  }
+}
+
+class TripBeforeMaps extends StatefulWidget {
+  const TripBeforeMaps(this.selection, {super.key});
+  final PhoneDestination selection;
+  @override
+  State<TripBeforeMaps> createState() => _TripBeforeMapsState();
+}
+
+class _TripBeforeMapsState extends State<TripBeforeMaps> {
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selection;
+    if (selected.drive.demo || selected.drive.tripActive) {
+      return const SizedBox.shrink();
+    }
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: const Text('Fahrtanzeige vor Maps starten'),
+      subtitle: selected.tripBeforeMaps
+          ? const Text(
+              'GPS bleibt aktiv. Live-Daten können auf dem Sperrbildschirm erscheinen. Musik läuft weiter.',
+            )
+          : null,
+      value: selected.tripBeforeMaps,
+      onChanged: selected.opening
+          ? null
+          : (v) => setState(() => selected.tripBeforeMaps = v == true),
+    );
   }
 }
 

@@ -10,6 +10,8 @@ import 'route.dart';
 
 enum PlaceTag { normal, home, work }
 
+enum CommuteMode { standard, google, maps, mapsWithTrip }
+
 String _clean(String text, int limit) => String.fromCharCodes(
   text.replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ').trim().runes.take(limit),
 );
@@ -44,6 +46,7 @@ class PlaceEntry {
     this.saved = false,
     this.label,
     this.tag = PlaceTag.normal,
+    this.commute,
     this.visits = 0,
     this.lastUsed,
     double score = 0,
@@ -52,6 +55,7 @@ class PlaceEntry {
   final Place original;
   final String? label;
   final PlaceTag tag;
+  final CommuteMode? commute;
   final bool saved;
   final int visits;
   final DateTime? lastUsed;
@@ -106,6 +110,7 @@ class PlaceEntry {
     saved: saved,
     label: label,
     tag: tag,
+    commute: commute,
     visits: visits + 1,
     lastUsed: now,
     score: _weight(now) + 1,
@@ -115,24 +120,35 @@ class PlaceEntry {
     required bool save,
     String? name,
     PlaceTag kind = PlaceTag.normal,
+    CommuteMode? mode,
   }) => PlaceEntry._(
     original,
     saved: save,
     label: name,
     tag: kind,
+    // A provider confirmation belongs to this particular address and tag.
+    commute: save && kind == tag && kind != PlaceTag.normal
+        ? mode ?? commute
+        : null,
     visits: visits,
     lastUsed: lastUsed,
     score: _score,
   );
 
-  PlaceEntry _withoutHistory() =>
-      PlaceEntry._(original, saved: saved, label: label, tag: tag);
+  PlaceEntry _withoutHistory() => PlaceEntry._(
+    original,
+    saved: saved,
+    label: label,
+    tag: tag,
+    commute: commute,
+  );
 
   Map<String, Object> _json() => {
     'name': original.name,
     'lat': original.point.latitude,
     'lon': original.point.longitude,
     if (saved) 'saved': true,
+    if (commute != null) 'commute': commute!.name,
     if (label != null) 'label': label!,
     if (tag != PlaceTag.normal) 'tag': tag.name,
     if (lastUsed != null) ...{
@@ -160,6 +176,11 @@ class PlaceEntry {
               _ => PlaceTag.normal,
             }
           : PlaceTag.normal;
+      final mode = tag == PlaceTag.normal
+          ? null
+          : CommuteMode.values
+                .where((v) => v.name == row['commute'])
+                .firstOrNull;
       final count = row['count'];
       final time = row['time'];
       final score = row['weight'];
@@ -174,6 +195,7 @@ class PlaceEntry {
           saved: saved,
           label: label.isEmpty ? null : label,
           tag: tag,
+          commute: mode,
           visits: count,
           lastUsed: DateTime.fromMillisecondsSinceEpoch(time, isUtc: true),
           score: score is num && score > 0 && score <= count
@@ -187,6 +209,7 @@ class PlaceEntry {
           saved: true,
           label: label.isEmpty ? null : label,
           tag: tag,
+          commute: mode,
         );
       }
     }
@@ -419,6 +442,25 @@ class PlaceLibrary extends ChangeNotifier {
           );
       list.insert(0, entry._visit(now));
     }, visit: true);
+  }
+
+  Future<bool> configureCommute(PlaceEntry expected, CommuteMode mode) async {
+    if (expected.tag == PlaceTag.normal) return false;
+    var changed = false;
+    final ok = await _edit((list) {
+      final entry = tagged(expected.tag);
+      if (entry == null || entry.original.point != expected.original.point) {
+        return;
+      }
+      list[list.indexOf(entry)] = entry._bookmark(
+        save: true,
+        name: entry.label,
+        kind: entry.tag,
+        mode: mode,
+      );
+      changed = true;
+    });
+    return ok && changed;
   }
 
   Future<bool> unsave(Place place) => _edit((list) {

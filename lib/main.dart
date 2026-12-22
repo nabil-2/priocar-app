@@ -9,6 +9,7 @@ import 'drive/drive.dart';
 import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
 import 'drive/map.dart';
+import 'drive/places.dart';
 import 'drive/route.dart';
 import 'drive/sheets.dart';
 import 'maps_share/maps_share.dart';
@@ -83,6 +84,7 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Drive get d => widget.drive;
   late final StreamSubscription<String> incoming;
+  late final CommuteLauncher _shortcuts;
   int _selection = 0;
   MapsDestination? _afterGuidance;
   PhoneDestination? _selected;
@@ -92,9 +94,95 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _shortcuts = CommuteLauncher(_commute);
     incoming = MapsShare.incoming.listen(
       _receive,
       onError: (_) => message('Maps-Link nicht erreichbar'),
+    );
+  }
+
+  Future<void> _commute(PlaceTag tag) async {
+    if (!mounted) return;
+    if (_guidanceOpen ||
+        d.destination != null ||
+        d.working ||
+        d.demo ||
+        _selected?.opening == true ||
+        ModalRoute.isCurrentOf(context) != true) {
+      message('Bitte zuerst die aktuelle Ansicht oder Navigation beenden.');
+      return;
+    }
+    final request = ++_selection;
+    bool current() =>
+        mounted &&
+        request == _selection &&
+        !d.demo &&
+        d.destination == null &&
+        !d.working &&
+        !_guidanceOpen;
+    final entry = await resolveCommute(context, d, tag, current: current);
+    if (!mounted ||
+        !current() ||
+        entry == null ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final mode = entry.commute;
+    final goal = entry.place;
+    choose(goal);
+    final selected = _selected!;
+    if (mode == CommuteMode.maps || mode == CommuteMode.mapsWithTrip) {
+      selected.tripBeforeMaps = mode == CommuteMode.mapsWithTrip;
+      await _openMaps(selected);
+      return;
+    }
+    if (mode == null) return;
+    final ticket = _selection;
+    // On cold start the phone may still be restoring the Google SDK or
+    // acquiring its first fix. The preview stays available for cancellation.
+    for (var n = 0; n < 60 && (!d.located || d.googleBusy); n++) {
+      if (!mounted ||
+          ticket != _selection ||
+          !d.visible ||
+          d.needsSettings ||
+          d.needsService) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    if (!mounted ||
+        ticket != _selection ||
+        !d.visible ||
+        d.demo ||
+        !d.located ||
+        d.destination != null ||
+        d.working ||
+        d.googleBusy ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final latest = d.places.tagged(tag);
+    if (latest?.commute != mode ||
+        latest?.original.point != entry.original.point) {
+      return;
+    }
+    if (mode == CommuteMode.google && !d.useGoogleRoute) {
+      message('Google-Navigation zuerst unter Fahrt & Daten einrichten.');
+      return;
+    }
+    await start(goal, forceStandard: mode == CommuteMode.standard);
+  }
+
+  Future<void> _openMaps(PhoneDestination selected) async {
+    final ticket = _selection;
+    final demo = d.demo;
+    await selected.openMaps(
+      context,
+      stillCurrent: () =>
+          mounted &&
+          ticket == _selection &&
+          _selected == selected &&
+          d.demo == demo,
     );
   }
 
@@ -144,6 +232,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _shortcuts.dispose();
     incoming.cancel();
     super.dispose();
   }
@@ -164,7 +253,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> start(Place goal) async {
+  Future<void> start(Place goal, {bool forceStandard = false}) async {
     final selected = _selected;
     if (goal != (selected?.goal ?? d.destination)) return;
     if (d.googleBusy ||
@@ -174,7 +263,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       return;
     }
     _selection++;
-    if (d.useGoogleRoute && selected != null) {
+    if (!forceStandard && d.useGoogleRoute && selected != null) {
       _guidanceOpen = true;
       d.setGoogleGuidance(true);
       GuidanceResult? result;
@@ -463,8 +552,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     : 'Route starten',
               ),
             ),
+            TripBeforeMaps(selected),
             OutlinedButton.icon(
-              onPressed: d.working ? null : () => selected.openMaps(context),
+              onPressed: d.working ? null : () => _openMaps(selected),
               icon: const Icon(Icons.open_in_new_rounded, size: 19),
               label: const Text('In Google Maps starten'),
             ),
