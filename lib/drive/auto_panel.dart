@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'approach_motion.dart';
 import 'forecast.dart';
 import 'signals.dart';
 
@@ -16,6 +17,7 @@ Map<String, Object> autoPanel(
   required double kmh,
   required int cap,
   required bool freshFix,
+  ApproachState motion = const ApproachState(),
 }) {
   final panel = <String, Object>{};
   if (!freshFix ||
@@ -27,10 +29,11 @@ Map<String, Object> autoPanel(
       accuracy <= 0 ||
       accuracy > 18 ||
       !kmh.isFinite ||
-      kmh < 0 ||
-      current == null ||
-      current.events.isEmpty ||
-      !current.fresh(now)) {
+      kmh < 0) {
+    return panel;
+  }
+  if (motion.queued) panel['queueMetres'] = meters.round();
+  if (current == null || current.events.isEmpty || !current.fresh(now)) {
     return panel;
   }
 
@@ -43,6 +46,9 @@ Map<String, Object> autoPanel(
   }
   panel['signal'] = phase.name;
   if (phase != Phase.red && phase != Phase.green) return panel;
+  if (!motion.queued && motion.arrival != null && kmh <= cap) {
+    panel['arrival'] = motion.arrival!.status.name;
+  }
   // Validate the observed cycles at phase onset. The actual freshness check
   // above still uses now. The phone's five-second arrival buffer shouldn't
   // end a countdown while the signal is still expected to be green.
@@ -55,7 +61,10 @@ Map<String, Object> autoPanel(
   if (timing == null) return panel;
   // A delayed observation must not carry a phase past its earliest expected
   // end. Only a new observation can provide the next signal colour.
-  if (!now.isBefore(timing.cutoff)) return <String, Object>{};
+  if (!now.isBefore(timing.cutoff)) {
+    return {if (motion.queued) 'queueMetres': meters.round()};
+  }
+  if (motion.queued) return panel;
 
   final remaining = timing.change.difference(now).inMicroseconds;
   if (remaining <= 0) return panel;

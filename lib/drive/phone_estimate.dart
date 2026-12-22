@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'approach_motion.dart';
 import 'forecast.dart';
 import 'signals.dart';
 
@@ -18,6 +19,7 @@ class PhoneEstimate {
     this.distanceSensitive = false,
     this.uncertain = false,
     this.referenceText,
+    this.arrival,
   });
 
   final SpeedBand? kmh;
@@ -27,6 +29,7 @@ class PhoneEstimate {
   String? get speedText =>
       kmh == null ? null : "${average ? 'Ø ' : ''}≈ ${kmh!.label} km/h";
   final String? referenceText;
+  final LineArrival? arrival;
   final bool uncertain;
   final String detail;
 }
@@ -41,6 +44,7 @@ PhoneEstimate estimateForPhone({
   required bool freshFix,
   required SpeedBand? band,
   required String unavailable,
+  ApproachState motion = const ApproachState(),
 }) {
   if (!meters.isFinite ||
       meters <= 0 ||
@@ -58,6 +62,15 @@ PhoneEstimate estimateForPhone({
     );
   }
   final ceiling = math.min(cap, kmh.floor());
+  if (motion.queued) {
+    return PhoneEstimate(
+      'Stockender Verkehr · Vergleichstempo',
+      referenceText: '${kmh.round()} km/h',
+    );
+  }
+  final arrival = kmh <= cap && history?.fresh(now) == true
+      ? motion.arrival
+      : null;
   PhoneEstimate reference(String reason) {
     // When the signal can't be timed the only defensible calculation is
     // distance / speed. Do not pass off that comparison as a green target.
@@ -68,6 +81,7 @@ PhoneEstimate estimateForPhone({
           ? 'Stillstand · $reason'
           : 'Vergleich · ca. $seconds s bis zur Linie · $reason',
       referenceText: '$v km/h',
+      arrival: arrival,
     );
   }
 
@@ -91,6 +105,7 @@ PhoneEstimate estimateForPhone({
           ? 'Grün geschätzt in ${_untilGreen(strict.begin.difference(now))}–$end s'
           : 'Geschätztes Grünfenster noch $end s',
       kmh: band,
+      arrival: arrival,
     );
   }
   final fit = forecast(history, now);
@@ -116,7 +131,7 @@ PhoneEstimate estimateForPhone({
       ? 'Grün in ca. $seconds s'
       : 'Noch ca. $seconds s Grün';
   if (rough != null) {
-    return PhoneEstimate(timing, kmh: rough, uncertain: true);
+    return PhoneEstimate(timing, kmh: rough, uncertain: true, arrival: arrival);
   }
 
   final error = accuracy + 3;
@@ -128,6 +143,7 @@ PhoneEstimate estimateForPhone({
         travel + 2 < remaining.inMilliseconds / 1000) {
       return PhoneEstimate(
         '$timing · bei gleichem Tempo',
+        arrival: arrival,
         kmh: SpeedBand(ceiling, ceiling),
         uncertain: true,
       );
@@ -180,6 +196,7 @@ PhoneEstimate estimateForPhone({
       : 'in ca. ${math.max(1, _untilGreen(wait))} s';
   return PhoneEstimate(
     '$distance$label $when · Ø inkl. Halt',
+    arrival: arrival,
     average: true,
     distanceSensitive: sensitive,
     kmh: SpeedBand(selected, selected),

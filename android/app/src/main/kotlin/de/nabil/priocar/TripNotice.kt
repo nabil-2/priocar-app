@@ -40,7 +40,8 @@ internal class TripNotice(private val service: TripService) {
         val title = frame?.title ?: "Fahrtanzeige aktiv"
         val detail = when {
             frame == null -> "Warte auf aktuelle Fahrdaten"
-            frame.metres != null -> frame.detail
+            frame.detail.isNotEmpty() -> frame.detail
+            frame.queueMetres != null -> ""
             frame.signal == null -> "Derzeit keine Hinweise"
             else -> ""
         }

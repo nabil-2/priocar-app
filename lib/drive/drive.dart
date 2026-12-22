@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'approach_motion.dart';
 import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
@@ -220,6 +221,10 @@ class Drive extends ChangeNotifier {
           at.difference(_fix!) >= const Duration(seconds: -1) &&
           at.difference(_fix!) <= const Duration(milliseconds: 2200));
 
+  final motion = ApproachMotion();
+  ApproachState get approachState =>
+      motion.read(approach: approach, now: now, history: current);
+
   PhoneEstimate get phoneEstimate {
     final at = now;
     return estimateForPhone(
@@ -231,6 +236,7 @@ class Drive extends ChangeNotifier {
       cap: cap,
       freshFix: located && _freshFix(at),
       band: speed,
+      motion: approachState,
       unavailable: signalError
           ? 'Keine Live-Daten'
           : history == null
@@ -240,6 +246,7 @@ class Drive extends ChangeNotifier {
   }
 
   SpeedBand? get speed {
+    if (approachState.queued) return null;
     final window = current?.estimate(now);
     if (window == null || approach == null || !_freshFix(now)) {
       return null;
@@ -398,6 +405,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _resetHistory() {
+    motion.reset();
     _signals++;
     _pollFailures = 0;
     _checked = null;
@@ -421,6 +429,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _stopGps() {
+    motion.reset();
     _epoch++;
     _gps?.cancel();
     _gps = null;
@@ -448,6 +457,7 @@ class Drive extends ChangeNotifier {
       kmh: kmh,
       cap: cap,
       freshFix: valid,
+      motion: approachState,
     );
     final hit = warning;
     if (valid &&
@@ -736,8 +746,11 @@ class Drive extends ChangeNotifier {
                 _lastHeadingAt = _fix;
                 _lastMovingRoute = route;
                 _lastHeading = heading;
-              } else if ((tripActive || _projection.attached) &&
+              } else if (live &&
                   approach != null &&
+                  p.hasSpeed &&
+                  speed.isFinite &&
+                  speed >= 0 &&
                   kmh < 6 &&
                   accuracy <= 12 &&
                   _lastHeadingAt != null &&
@@ -749,7 +762,7 @@ class Drive extends ChangeNotifier {
                 heading = _lastHeading;
               }
               location = 'GPS';
-              _match();
+              _match(fix: p);
             },
             onError: (_) => lost(),
             onDone: lost,
@@ -765,7 +778,7 @@ class Drive extends ChangeNotifier {
     }
   }
 
-  void _match() {
+  void _match({Position? fix}) {
     if (_canMatch && _active) {
       progress = (route ?? (googleMap ? _guidance : null))?.progress(here!);
       final path = progress?.offRoute == false ? progress!.remaining : null;
@@ -778,6 +791,19 @@ class Drive extends ChangeNotifier {
           : null;
       if (approach?.lane.stream != next?.lane.stream) _resetHistory();
       approach = next;
+      // Commit motion and the lane together before either UI sees this fix.
+      if (fix != null) {
+        motion.update(
+          approach: next,
+          fix: fix.timestamp,
+          now: now,
+          kmh: kmh,
+          accuracy: accuracy,
+          hasSpeed: fix.hasSpeed && fix.speed.isFinite && fix.speed >= 0,
+          speedAccuracy: fix.speedAccuracy,
+          history: current,
+        );
+      }
       hasLocalSignal =
           live && (next != null || _catalog?.hasLocalSignal(here!) == true);
       if (warnings) {

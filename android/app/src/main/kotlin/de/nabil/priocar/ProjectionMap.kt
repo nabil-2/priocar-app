@@ -319,14 +319,10 @@ private class MapOverlay(context: Context) : View(context) {
     }
 
     private fun badge(canvas: Canvas, data: PanelFrame, available: Float) {
-        val phase = when (data.signal) {
-            "green" -> "Grün"
-            "red" -> "Rot"
-            "amber" -> "Gelb"
-            "prepare" -> "Rot-Gelb"
-            else -> null
-        }
-        if (phase == null && data.metres == null) return
+        val phase = data.phase
+        val queue = data.queueMetres
+        val arrival = data.arrival
+        if (phase == null && data.metres == null && queue == null) return
         val current = when (data.signal) {
             "green" -> 0xff5aecb2.toInt()
             "red" -> 0xffff7772.toInt()
@@ -335,18 +331,31 @@ private class MapOverlay(context: Context) : View(context) {
         val timer = data.seconds?.takeIf { data.target != null }
         val speed = data.speed?.takeIf { timer != null && data.bound != null }
         val camera = data.metres
-        val w = if (speed != null || camera != null) 190f else 104f
-        val h = if (phase == null) 0f else if (timer != null) 69f else 42f
+        val w = if (speed != null || camera != null || queue != null || arrival != null) 190f else 104f
+        val h = when {
+            queue != null -> 60f
+            phase == null -> 0f
+            timer == null -> 42f
+            else -> 69f
+        } + if (arrival == null) 0f else 22f
         val total = h + if (camera == null) 0 else if (data.street == null) 38 else 60
         canvas.translate(available - w - 10f, 10f)
         ink.color = 0x30000000
         canvas.drawRoundRect(-1f, 2f, w + 1, total + 3, 15f, 15f, ink)
         ink.color = 0xff102331.toInt()
         canvas.drawRoundRect(0f, 0f, w, total, 14f, 14f, ink)
-        if (phase != null) {
+        if (queue != null) {
+            if (phase != null) {
+                ink.color = current
+                canvas.drawCircle(17f, 18f, 5f, ink)
+                canvas.line(phase, 56f, 18f, 16f, 65f, current, true)
+            }
+            canvas.line("$queue m", if (phase == null) w/2 else 136f, 18f, 20f, 82f, Color.WHITE, true)
+            canvas.line("Stockender Verkehr", w/2, 42f, 16f, w - 18, light)
+        } else if (phase != null) {
             val mid = if (speed == null) w/2 else 49f
             val label = if (timer == null) phase else "BIS ${data.target!!.uppercase()}"
-            val y = if (timer == null) h/2 else 17f
+            val y = if (timer == null) 21f else 17f
             ink.color = current
             canvas.drawCircle(mid - 35, y, 5f, ink)
             canvas.line(label, mid + 7, y, if (timer == null) 17f else 13f,
@@ -360,6 +369,10 @@ private class MapOverlay(context: Context) : View(context) {
                 val bound = if (data.bound == "max") "MAX." else "MIN."
                 canvas.line("$bound KM/H", 144f, 17f, 13f, 77f, light, true)
                 canvas.line("$prefix$speed", 144f, 45f, 29f, 77f, color, true)
+            }
+            arrival?.let {
+                it.symbol(canvas, 18f, h - 15f, 7f)
+                canvas.line(it.label, 105f, h - 15f, 14f, 150f, it.accent, true)
             }
         }
         if (camera == null) return

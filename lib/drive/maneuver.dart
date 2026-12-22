@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'approach_motion.dart';
 import 'camera_feed.dart';
 import 'drive.dart';
 import 'map.dart';
@@ -46,14 +47,45 @@ extension PhoneEstimateDisplay on PhoneEstimate {
     return _rough ? gold : mint;
   }
 
-  Text get detailText => Text(
-    _rough ? 'Unsicher · $detail' : detail,
-    style: TextStyle(
-      fontSize: _rough ? 14 : 15,
-      fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
-      color: _rough ? gold : null,
-    ),
-  );
+  Widget get detailText {
+    final description = Text(
+      _rough ? 'Unsicher · $detail' : detail,
+      style: TextStyle(
+        fontSize: _rough ? 14 : 15,
+        fontWeight: _rough ? FontWeight.w700 : FontWeight.w600,
+        color: _rough ? gold : null,
+      ),
+    );
+    final prediction = arrival;
+    if (prediction == null) return description;
+    final (symbol, tint) = switch (prediction.status) {
+      ArrivalStatus.fits => (Icons.check_rounded, mint),
+      ArrivalStatus.borderline => (Icons.sync_alt_rounded, gold),
+      ArrivalStatus.stop => (Icons.pause_rounded, const Color(0xffffa46b)),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        description,
+        Row(
+          children: [
+            Icon(symbol, color: tint, size: 18),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Zur Linie ≈ ${prediction.seconds.round()} s · ${prediction.label}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   Text get caution => Text(
     _rough
