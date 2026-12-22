@@ -1,5 +1,13 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.19.0
+
+* Alle 446 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die [Tests zur Farbauswahl](../test/garage_paint_ui_test.dart) prüfen kleine Displays, Querformat, große Schrift, Bedienhilfen, Vorschau und die Sperre während der Fahrt. Die [Speichertests](../test/garage_paint_test.dart) prüfen alle 60 Kombinationen, einen Neustart, ungültige Werte und eine neue Android-Auto-Sitzung.
+* Auf dem Android-16-Emulator bestanden 41 Tests. Die [Rendererprüfung](../android/app/src/androidTest/java/de/nabil/priocar/AvatarViewTest.kt) wechselte am geladenen Modell zwischen Rot, Blau und der Originalfarbe. Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/RoadAvatarTest.kt) prüft Farbänderungen bei gleichbleibendem Modell sowie das Zurücksetzen beim Modellwechsel.
+* Bei allen zehn neu erzeugten Fahrzeugnetzen stimmten nach Entfernen der neuen Lackkennzeichnung alle Vertexdaten bytegenau mit 2.18.0 überein. Das schließt die Radachsen, Positionen, Normalen und Materialwerte ein. Die [Aufnahmen der Fahrzeugwahl](vehicles.md#lackierungen) zeigen den gelben Ferrari und den roten Golf aus derselben Installation. Beide Farben blieben nach einem Neustart im Querformat erhalten.
+* Build `21900` ließ sich über 2.18.0 installieren. Die Zertifikate stimmen überein, beide Signaturen (v2 und v3) und die 16-KiB-Ausrichtung wurden geprüft. Alle 60 Vorschaubilder, die zehn Modelle und die beiden Shader der APK stimmen mit den Quellen überein. Der [Projektionstest](../tools/projection_test/) bestand mit dem roten Golf und dem Navigationspfeil in 800 × 480 und 1.280 × 720.
+* Im Browser lieferte jedes der zehn Modelle sechs unterschiedliche gerenderte Ansichten. Der Test prüfte die Vorschau auf einem Desktop und im Handyformat sowie die Farbauswahl ohne Unterstützung für die Dekompression der 3D-Modelle. Die Geschwindigkeit und Darstellung auf einem physischen Autoradio wurden nicht geprüft.
+
 ## Version 2.18.0
 
 * Alle 436 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme. Die zusätzlichen Prüfungen decken [Ampelzuordnung](../test/lanes_test.dart), [Navigationstasten](../test/map_navigation_keys_test.dart), [kurze Ortungslücken, Rückwärtsgang, Parkplatz und Fortsetzung](../test/vehicle_assist_test.dart), [Stationssuche und Fahrstrecke](../test/fuel_test.dart) sowie [Android Auto](../test/projection_test.dart) ab.

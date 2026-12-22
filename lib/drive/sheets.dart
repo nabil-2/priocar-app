@@ -474,7 +474,9 @@ class SettingsPage extends StatelessWidget {
                   Icons.directions_car_outlined,
                   'Fahrzeug',
                   (_) => GaragePage(d),
-                  detail: d.garage.vehicle.label,
+                  detail: d.garage.car
+                      ? '${d.garage.vehicle.label} · ${d.garage.paint.label}'
+                      : d.garage.vehicle.label,
                 ),
                 _SettingsLink(
                   Icons.file_download_outlined,

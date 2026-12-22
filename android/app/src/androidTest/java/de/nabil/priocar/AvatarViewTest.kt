@@ -19,6 +19,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
 /** Runs the packaged meshes, shaders, EGL worker and Android compositor.
@@ -69,11 +70,17 @@ class AvatarViewTest {
             val bytes = mesh.bytes
             val stride = AvatarMesh.STRIDE
             var triangleMoves = false
+            var body = 0
             for (p in 0 until bytes.limit() step stride) {
                 val tag = bytes.get(p + 31).toInt() and 255
-                if (p % (stride * 3) == 0) triangleMoves = tag != 0
-                if (triangleMoves != (tag != 0)) fail("$id partially rotating triangle")
-                if (tag == 0) continue
+                val moves = tag == AvatarMesh.HUB || tag == AvatarMesh.WHEEL
+                if (p % (stride * 3) == 0) triangleMoves = moves
+                if (triangleMoves != moves) fail("$id partially rotating triangle")
+                if (tag == AvatarMesh.PAINT) {
+                    if (bytes.get(p + 29).toInt() != 0) fail("$id paintable light")
+                    body++
+                } else if (!moves && tag != 0) fail("$id unexpected vertex label $tag")
+                if (!moves) continue
                 val x = bytes.getFloat(p)
                 val y = bytes.getFloat(p + 4)
                 val z = bytes.getFloat(p + 8)
@@ -88,13 +95,12 @@ class AvatarViewTest {
                 if (tag == AvatarMesh.HUB) {
                     if (dy != 0f || dz != 0f) fail("$id inconsistent hub centre")
                     hubs[corner] = true
-                } else if (tag != 255) {
-                    fail("$id unexpected axle label $tag")
                 }
                 if (abs(y) < .01f) ground[corner] = true
                 counts[corner]++
             }
             assertTrue(id, counts.all { it > 1000 })
+            assertTrue("$id has no paintable panels", body > 0)
             assertTrue(id, hubs.all { it } && ground.all { it })
         }
     }
@@ -144,6 +150,15 @@ class AvatarViewTest {
             return false
         }
 
+        fun hasMoreBlueThan(red: Frame): Boolean {
+            var swapped = 0
+            for (i in colors.indices) {
+                if (Color.blue(colors[i]) > Color.blue(red.colors[i]) + 35 &&
+                    Color.red(colors[i]) + 35 < Color.red(red.colors[i]) && ++swapped >= 60) return true
+            }
+            return false
+        }
+
         override fun toString() = "background=" + backdrop + " highlights=" + highlights + " blue=" + blue
     }
 
@@ -166,6 +181,7 @@ class AvatarViewTest {
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
         val ready = AtomicBoolean()
+        val hidden = AtomicInteger()
         ImageReader.newInstance(256, 256, PixelFormat.RGBA_8888, 3).use { reader ->
             val display = checkNotNull(displays.createVirtualDisplay(
                 "PrioCar vehicle test", 256, 256, 160, reader.surface, flags
@@ -187,6 +203,7 @@ class AvatarViewTest {
                     val avatar = AvatarView(content.context)
                     view = avatar
                     avatar.onReady = { visible ->
+                        if (!visible) hidden.incrementAndGet()
                         fallback.visibility = if (visible) View.INVISIBLE else View.VISIBLE
                         ready.set(visible)
                     }
@@ -208,6 +225,26 @@ class AvatarViewTest {
 
                 pose(ids.first(), 0f)
                 pose(ids.first(), 180f)
+                // Change only the uniform. No camera movement, model switch,
+                // fallback arrow or explicit surface invalidation is required.
+                val original = previous
+                val interruptions = hidden.get()
+                fun finish(rgb: Int) = instrumentation.runOnMainSync {
+                    avatar.pose(ids.first(), 128f, 128f, 192f, 180f, 56f, false, vehiclePaint = rgb)
+                }
+                finish(0xff1910)
+                val red = awaitFrame(reader, "red paint") {
+                    ready.get() && it.model && it.differsFrom(original)
+                }
+                finish(0x1045ff)
+                val blue = awaitFrame(reader, "blue paint") {
+                    ready.get() && it.model && it.hasMoreBlueThan(red)
+                }
+                finish(0)
+                previous = awaitFrame(reader, "factory paint") {
+                    ready.get() && it.model && it.differsFrom(blue) && !it.differsFrom(original)
+                }
+                assertEquals(interruptions, hidden.get())
                 // A fast A → B → A can overwrite the pending B. The last A
                 // still needs to take over from the fallback arrow.
                 instrumentation.runOnMainSync {

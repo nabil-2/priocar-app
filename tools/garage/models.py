@@ -64,6 +64,7 @@ def stripe(c, s):
 
 
 def gt3rs():
+    coat = body_paint("f3f5f9", 51, 56)
     c = Coupe(
         "gt3rs",
         [
@@ -89,7 +90,7 @@ def gt3rs():
         (1.002, 0.344, 0.276, 0.263),
         (3.492, 0.361, 0.335, 0.277),
         0.145,
-        white,
+        coat,
         yellow,
     )
     c.crown = curve(
@@ -138,7 +139,7 @@ def gt3rs():
         (2.779, 2.857),
     )
     for s in sides:
-        c.mirror(s, 1.918, 0.922, 1.006, white)
+        c.mirror(s, 1.918, 0.922, 1.006, coat)
         c.seam(
             s,
             [
@@ -163,7 +164,7 @@ def gt3rs():
             8,
         )
         tube(
-            [c.side(s, 2.796 + i * 0.04, 0.692 + 0.004 * i, 0.022) for i in range(-6, 0)], 0.021, white, 8
+            [c.side(s, 2.796 + i * 0.04, 0.692 + 0.004 * i, 0.022) for i in range(-6, 0)], 0.021, coat, 8
         )
         if s == 1:
             tube(
@@ -393,14 +394,14 @@ def gt3rs():
         lambda u, v: (u, 0.836 + v * 0.091 - 0.079 * u * u, 4.372 + 0.117 * v - 0.189 * u * u),
         series(-0.83, 0.83, 26),
         series(0, 1, 6),
-        white,
+        coat,
         Y,
     )
     surface(
         lambda u, v: (u, 0.795 + v * 0.132 - 0.079 * u * u, 4.477 + 0.012 * v - 0.189 * u * u),
         series(-0.83, 0.83, 26),
         series(0, 1, 4),
-        white,
+        coat,
         Z,
     )
     for s in sides:

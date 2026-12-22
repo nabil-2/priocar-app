@@ -25,6 +25,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var night = 0
     private var perspective = 0
     private var lights = 0
+    private var bodyColor = 0
     private var known = 0
     private var extent = 0
     private var lens = 0
@@ -74,6 +75,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         shadow = glGetUniformLocation(program,"shadow")
         night = glGetUniformLocation(program,"night")
         lights = glGetUniformLocation(program,"vehicleLights")
+        bodyColor = glGetUniformLocation(program,"bodyColor")
         known = glGetUniformLocation(program,"lampsKnown")
         extent = glGetUniformLocation(program,"extent")
         lens = glGetUniformLocation(program,"lens")
@@ -189,6 +191,11 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(orbit,cos(yaw).toFloat(),sin(yaw).toFloat(),cos(tilt).toFloat(),sin(tilt).toFloat())
         glUniform1f(night,if (pose.night) 1f else 0f)
         glUniform1f(perspective,pose.perspective)
+        // Match the normalized sRGB vertex attribute. Zero restores the mesh
+        // paint, including when a previously customized model is replaced.
+        val rgb = pose.vehiclePaint
+        glUniform3f(bodyColor, ((rgb ushr 16) and 255) / 255f,
+            ((rgb ushr 8) and 255) / 255f, (rgb and 255) / 255f)
         val power = pose.powers
         glUniform1f(known, 1f) // AvatarView already resolved the night fallback before fading.
         glUniform1f(extent, pose.extent)

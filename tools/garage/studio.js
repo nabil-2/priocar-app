@@ -57,7 +57,7 @@ function vehicleStudio(canvas,vs,fs){
   }
   // Cache GL locations. Reflection and error polling during drag can force
   // a round trip to the GPU process on every single frame.
-  const uniforms = Object.fromEntries(['orbit','bounds','perspective','night','shadow','frontAxle','rearAxle','extent','lens','lampsKnown','vehicleLights']
+  const uniforms = Object.fromEntries(['orbit','bounds','perspective','night','shadow','frontAxle','rearAxle','extent','lens','lampsKnown','vehicleLights','bodyColor']
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const attributes = Object.fromEntries(['position','normal','paint','finish']
     .map(name=>[name,gl.getAttribLocation(program,name)]));
@@ -75,13 +75,14 @@ function vehicleStudio(canvas,vs,fs){
     gl.uniform4f(u(name),radius,z,Math.cos(angle),Math.sin(angle));
   }
   // powers overrides the mask for continuous fades: left, right, brake, dipped (0..1).
-  function draw(yaw,tilt,night,perspective=.105,distance=0,mask=0,extent=night?2.45:1,powers=null) {
+  function draw(yaw,tilt,night,perspective=.105,distance=0,mask=0,extent=night?2.45:1,powers=null,paint=0) {
     gl.viewport(0,0,canvas.width,canvas.height);
     const rad=Math.PI/180;
     gl.uniform4f(u('orbit'),Math.cos(yaw*rad),Math.sin(yaw*rad),Math.cos(tilt*rad),Math.sin(tilt*rad));
     gl.uniform4f(u('bounds'),...dims,.815);
     roll('frontAxle',axles[0],distance);
     roll('rearAxle',axles[1],distance);
+    gl.uniform3f(u('bodyColor'), ((paint>>16)&255)/255, ((paint>>8)&255)/255, (paint&255)/255);
     gl.uniform1f(u('perspective'),perspective);
     gl.uniform1f(u('night'),night||0);
     gl.uniform1f(u('extent'),extent);

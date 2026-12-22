@@ -24,7 +24,10 @@ internal class AvatarMesh private constructor(
     companion object {
         val models = setOf("gt3rs","spider","lc70","g63","s63","bodo","rs3","rs6","rs7","golf6r")
         const val STRIDE = 32
+        // finish.w is a categorical tag. Painted bodywork stays fixed.
+        const val PAINT = 32
         const val HUB = 128
+        const val WHEEL = 255
 
         fun load(assets: AssetManager, id: String): AvatarMesh {
             require(id in models)

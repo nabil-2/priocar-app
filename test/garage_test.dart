@@ -983,7 +983,7 @@ void main() {
         await tap('Audi RS 7');
         expect(d.garage.vehicle, Vehicle.rs7);
         await tap('VW Golf 6 R');
-        expect(find.text('Dreitürer in Blau'), findsOneWidget);
+        expect(find.text('Dreitürer'), findsOneWidget);
         expect(d.garage.vehicle, Vehicle.golf6r);
         expect(RoadScene().frame(d, null, phone: true)!['avatar'], 'golf6r');
         await tap('Navigationspfeil');

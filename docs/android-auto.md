@@ -1,6 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.18.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.19.0
 
-PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). In der [Nahansicht im Stand](#nahansicht-im-stand) siehst du das Fahrzeug und bei passender Live-Ampel auch die aktuelle Farbe.
+PrioCar Navi zeigt auf der Karte den blauen Pfeil oder dein [ausgewähltes Fahrzeug](vehicles.md). Die [Lackierung](vehicles.md#lackierungen) wählst du im Stand am Handy unter **Fahrt & Daten → Fahrzeug**. Sie bleibt auch in der [Nahansicht im Stand](#nahansicht-im-stand) erhalten. Wenn die passende Live-Ampel bekannt ist, erscheint daneben ihr Signal.
 
 Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle oben **Android Auto**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 

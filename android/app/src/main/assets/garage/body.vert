@@ -3,6 +3,9 @@ attribute vec3 position;
 attribute vec3 normal;
 attribute vec4 paint;
 attribute vec4 finish;
+// A zero override preserves the original body material. Only finish tag
+// 32 is repaintable. Glass, decals, wheels, lamps and all trim keep their RGB.
+uniform vec3 bodyColor;
 uniform vec4 orbit;
 uniform vec4 bounds;
 // Each axle is (radius = centre height, centre z, cos(distance/r), sin(distance/r)).
@@ -59,6 +62,9 @@ void main() {
     vWorld = local / bounds.xyz;
     vNormal = rotate(n);
     vColor = shadow > .5 ? vec4(p.xy*radius,0.,0.) : paint;
+    if (shadow < .5 && finish.w > .12 && finish.w < .13 && dot(bodyColor,bodyColor) > 0.) {
+        vColor.rgb = bodyColor;
+    }
     vFinish = finish;
     float w = 1. - p.z * perspective;
     // Keep the ground behind the mesh, even at grazing angles.

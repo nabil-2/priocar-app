@@ -1,8 +1,31 @@
-# Fahrzeuge in PrioCar 2.18.0
+# Fahrzeuge in PrioCar 2.19.0
 
 Bei [verfügbarem Fahrzeugtempo](vehicle-inputs.md) rollen die Räder mit der gemessenen Geschwindigkeit. Der optionale Empfang von VW-PQ-Signalen steuert zusätzlich die Leuchten. Ein aktiver Blinker färbt den entsprechenden Bereich am Modell orange. Bremse und Abblendlicht verstärken die Lichtquellen.
 
 Öffne im Stand über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle ein Modell. Die Auswahl bleibt auf dem Gerät gespeichert. Mit **Navigationspfeil** wechselst du jederzeit zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
+
+## Lackierungen
+
+Tippe im Stand auf eines der sechs Farbfelder beim gewählten Modell. Die Vorschau und das Auto auf der Karte übernehmen die Farbe sofort. Der Haken markiert die Auswahl. PrioCar merkt sich die Lackierung für jedes Modell einzeln auf diesem Gerät. Sie gilt auch für die 360°-Ansicht und Android Auto. Beim Wechsel zum Navigationspfeil bleiben die Farben gespeichert.
+
+<img src="screens/paint-ferrari.png" width="32%" alt="Der offene Ferrari 458 Spider mit ausgewählter gelber Lackierung."> <img src="screens/paint-golf.png" width="32%" alt="Beim Golf 6 R ist Rot ausgewählt.">
+
+<img src="screens/paint-landscape.png" width="82%" alt="Farbwahl für den roten Golf im Querformat. Der Ferrari bleibt gelb.">
+
+Aufnahmen aus PrioCar 2.19.0 im Android-16-Emulator. Die erste Farbe in jeder Reihe ist die ursprüngliche Lackierung. Sie bleibt nach einem Update erhalten, bis du sie änderst.
+
+| Modell | Original | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Porsche 911 GT3 RS | <img src="../assets/garage/gt3rs.webp" width="116" alt="Porsche 911 GT3 RS in Weiß"><br>Weiß | <img src="../assets/garage/gt3rs-black.webp" width="116" alt="Porsche 911 GT3 RS in Schwarz"><br>Schwarz | <img src="../assets/garage/gt3rs-red.webp" width="116" alt="Porsche 911 GT3 RS in Rot"><br>Rot | <img src="../assets/garage/gt3rs-blue.webp" width="116" alt="Porsche 911 GT3 RS in Blau"><br>Blau | <img src="../assets/garage/gt3rs-yellow.webp" width="116" alt="Porsche 911 GT3 RS in Gelb"><br>Gelb | <img src="../assets/garage/gt3rs-lime.webp" width="116" alt="Porsche 911 GT3 RS in Limette"><br>Limette |
+| Ferrari 458 Spider | <img src="../assets/garage/spider.webp" width="116" alt="Ferrari 458 Spider in Rot"><br>Rot | <img src="../assets/garage/spider-black.webp" width="116" alt="Ferrari 458 Spider in Schwarz"><br>Schwarz | <img src="../assets/garage/spider-white.webp" width="116" alt="Ferrari 458 Spider in Weiß"><br>Weiß | <img src="../assets/garage/spider-blue.webp" width="116" alt="Ferrari 458 Spider in Blau"><br>Blau | <img src="../assets/garage/spider-yellow.webp" width="116" alt="Ferrari 458 Spider in Gelb"><br>Gelb | <img src="../assets/garage/spider-green.webp" width="116" alt="Ferrari 458 Spider in Grün"><br>Grün |
+| Toyota Land Cruiser 70 | <img src="../assets/garage/lc70.webp" width="116" alt="Toyota Land Cruiser 70 in Sand"><br>Sand | <img src="../assets/garage/lc70-black.webp" width="116" alt="Toyota Land Cruiser 70 in Schwarz"><br>Schwarz | <img src="../assets/garage/lc70-white.webp" width="116" alt="Toyota Land Cruiser 70 in Weiß"><br>Weiß | <img src="../assets/garage/lc70-red.webp" width="116" alt="Toyota Land Cruiser 70 in Rot"><br>Rot | <img src="../assets/garage/lc70-ocean.webp" width="116" alt="Toyota Land Cruiser 70 in Tiefblau"><br>Tiefblau | <img src="../assets/garage/lc70-green.webp" width="116" alt="Toyota Land Cruiser 70 in Grün"><br>Grün |
+| Mercedes-AMG G 63 | <img src="../assets/garage/g63.webp" width="116" alt="Mercedes-AMG G 63 in Graphit"><br>Graphit | <img src="../assets/garage/g63-black.webp" width="116" alt="Mercedes-AMG G 63 in Schwarz"><br>Schwarz | <img src="../assets/garage/g63-white.webp" width="116" alt="Mercedes-AMG G 63 in Weiß"><br>Weiß | <img src="../assets/garage/g63-red.webp" width="116" alt="Mercedes-AMG G 63 in Rot"><br>Rot | <img src="../assets/garage/g63-blue.webp" width="116" alt="Mercedes-AMG G 63 in Blau"><br>Blau | <img src="../assets/garage/g63-green.webp" width="116" alt="Mercedes-AMG G 63 in Grün"><br>Grün |
+| Mercedes-AMG S 63 | <img src="../assets/garage/s63.webp" width="116" alt="Mercedes-AMG S 63 in Silber"><br>Silber | <img src="../assets/garage/s63-black.webp" width="116" alt="Mercedes-AMG S 63 in Schwarz"><br>Schwarz | <img src="../assets/garage/s63-white.webp" width="116" alt="Mercedes-AMG S 63 in Weiß"><br>Weiß | <img src="../assets/garage/s63-wine.webp" width="116" alt="Mercedes-AMG S 63 in Bordeaux"><br>Bordeaux | <img src="../assets/garage/s63-navy.webp" width="116" alt="Mercedes-AMG S 63 in Nachtblau"><br>Nachtblau | <img src="../assets/garage/s63-green.webp" width="116" alt="Mercedes-AMG S 63 in Grün"><br>Grün |
+| BRABUS BODO | <img src="../assets/garage/bodo.webp" width="116" alt="BRABUS BODO in Carbon"><br>Carbon | <img src="../assets/garage/bodo-silver.webp" width="116" alt="BRABUS BODO in Silber"><br>Silber | <img src="../assets/garage/bodo-white.webp" width="116" alt="BRABUS BODO in Weiß"><br>Weiß | <img src="../assets/garage/bodo-wine.webp" width="116" alt="BRABUS BODO in Bordeaux"><br>Bordeaux | <img src="../assets/garage/bodo-blue.webp" width="116" alt="BRABUS BODO in Blau"><br>Blau | <img src="../assets/garage/bodo-green.webp" width="116" alt="BRABUS BODO in Grün"><br>Grün |
+| Audi RS 3 | <img src="../assets/garage/rs3.webp" width="116" alt="Audi RS 3 in Limette"><br>Limette | <img src="../assets/garage/rs3-black.webp" width="116" alt="Audi RS 3 in Schwarz"><br>Schwarz | <img src="../assets/garage/rs3-white.webp" width="116" alt="Audi RS 3 in Weiß"><br>Weiß | <img src="../assets/garage/rs3-red.webp" width="116" alt="Audi RS 3 in Rot"><br>Rot | <img src="../assets/garage/rs3-blue.webp" width="116" alt="Audi RS 3 in Blau"><br>Blau | <img src="../assets/garage/rs3-purple.webp" width="116" alt="Audi RS 3 in Violett"><br>Violett |
+| Audi RS 6 | <img src="../assets/garage/rs6.webp" width="116" alt="Audi RS 6 in Tiefblau"><br>Tiefblau | <img src="../assets/garage/rs6-black.webp" width="116" alt="Audi RS 6 in Schwarz"><br>Schwarz | <img src="../assets/garage/rs6-white.webp" width="116" alt="Audi RS 6 in Weiß"><br>Weiß | <img src="../assets/garage/rs6-red.webp" width="116" alt="Audi RS 6 in Rot"><br>Rot | <img src="../assets/garage/rs6-silver.webp" width="116" alt="Audi RS 6 in Silber"><br>Silber | <img src="../assets/garage/rs6-green.webp" width="116" alt="Audi RS 6 in Grün"><br>Grün |
+| Audi RS 7 | <img src="../assets/garage/rs7.webp" width="116" alt="Audi RS 7 in Violett"><br>Violett | <img src="../assets/garage/rs7-black.webp" width="116" alt="Audi RS 7 in Schwarz"><br>Schwarz | <img src="../assets/garage/rs7-white.webp" width="116" alt="Audi RS 7 in Weiß"><br>Weiß | <img src="../assets/garage/rs7-red.webp" width="116" alt="Audi RS 7 in Rot"><br>Rot | <img src="../assets/garage/rs7-blue.webp" width="116" alt="Audi RS 7 in Blau"><br>Blau | <img src="../assets/garage/rs7-green.webp" width="116" alt="Audi RS 7 in Grün"><br>Grün |
+| VW Golf 6 R | <img src="../assets/garage/golf6r.webp" width="116" alt="VW Golf 6 R in Blau"><br>Blau | <img src="../assets/garage/golf6r-black.webp" width="116" alt="VW Golf 6 R in Schwarz"><br>Schwarz | <img src="../assets/garage/golf6r-white.webp" width="116" alt="VW Golf 6 R in Weiß"><br>Weiß | <img src="../assets/garage/golf6r-red.webp" width="116" alt="VW Golf 6 R in Rot"><br>Rot | <img src="../assets/garage/golf6r-silver.webp" width="116" alt="VW Golf 6 R in Silber"><br>Silber | <img src="../assets/garage/golf6r-green.webp" width="116" alt="VW Golf 6 R in Grün"><br>Grün |
 
 ## Licht bei Nacht
 
@@ -20,7 +43,7 @@ Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Absch
 
 ## VW Golf 6 R
 
-Wähle **VW Golf 6 R** am Ende der Liste. Das Modell zeigt den blauen Dreitürer mit schwarzen Spiegeln, silbernen 19-Zoll-Talladega-Felgen und zwei mittigen Endrohren. Zum Ausprobieren reicht **Hamburg ausprobieren**. Die Animation funktioniert auch ohne Verbindung zum Auto.
+Wähle **VW Golf 6 R** am Ende der Liste. Das Modell zeigt den Dreitürer mit schwarzen Spiegeln, silbernen 19-Zoll-Talladega-Felgen und zwei mittigen Endrohren. Zum Ausprobieren reicht **Hamburg ausprobieren**. Die Animation funktioniert auch ohne Verbindung zum Auto.
 
 <img src="screens/golf-picker.png" width="31%" alt="Der Golf 6 R ist im Fahrzeugmenü ausgewählt."> <img src="screens/golf-demo.png" width="31%" alt="Kamerafahrt um den Golf in der Hamburger Demo, schräg von vorn.">
 
@@ -64,6 +87,10 @@ Beim Abbremsen auf höchstens 8 km/h kann die Kamera in den letzten zwölf Meter
 * **Bis zum Anfahren zeigen** hält die Ansicht auch über Rot-Gelb und Grün hinweg offen, solange du stehst und die Daten aktuell bleiben. Ausgeschaltet gilt auch bei Rot die normale Dauer. Bei einem Wechsel der Zufahrt, veralteten Daten oder einer unerwarteten Signalfolge endet diese automatische Ansicht.
 
 ## Android Auto
+
+<img src="screens/paint-auto-day.png" width="48%" alt="Roter Golf 6 R beim simulierten Ampelstopp in Android Auto."> <img src="screens/paint-auto.png" width="48%" alt="Roter Golf 6 R mit Abblendlicht bei Nacht in der Android-Auto-Kartenfläche.">
+
+Der [Projektionstest](../tools/projection_test/) der signierten Version 2.19.0 zeigt den Golf in Rot. Links ist der Blickwinkel beim Halt an der roten Ampel fest, rechts läuft die Kamerafahrt mit simulierter Parkfreigabe. Die Position und die Ampeln sind simuliert.
 
 <img src="screens/golf-light-drive.png" width="48%" alt="Der Golf mit Abblendlicht auf der nächtlichen Route."> <img src="screens/golf-light.png" width="48%" alt="Der Golf mit zwei Lichtkegeln in der 3D-Nahansicht bei Nacht.">
 

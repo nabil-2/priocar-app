@@ -41,6 +41,7 @@ public final class ProjectionCheck extends Instrumentation {
     private DisplayManager displays;
     private Object projection;
     private String vehicle;
+    private int bodyColor;
     private Class<?> container, renderer;
     private Method update, stationaryUpdate;
 
@@ -49,6 +50,10 @@ public final class ProjectionCheck extends Instrumentation {
         String selection = args == null ? null : args.getString("vehicle");
         if ("1".equals(selection)) vehicle = "spider";
         if ("golf6r".equals(selection)) vehicle = "golf6r";
+        if ("golf6r-red".equals(selection)) {
+            vehicle = "golf6r";
+            bodyColor = 0xed1120;
+        }
         start();
     }
 
@@ -130,8 +135,10 @@ public final class ProjectionCheck extends Instrumentation {
             point(53.54698, 9.99102), goal);
         if (vehicle != null) {
             return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class,
-                String.class, boolean.class, float.class, float.class, double.class)
-                .newInstance(camera, pins, path, vehicle, focus, 0f, 0f, speed);
+                String.class, boolean.class, float.class, float.class, double.class,
+                boolean.class, boolean.class, int.class, int.class)
+                .newInstance(camera, pins, path, vehicle, focus, 0f, 0f, speed,
+                    false, false, 0, bodyColor);
         }
         return type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class)
             .newInstance(camera, pins, path);
@@ -250,7 +257,7 @@ public final class ProjectionCheck extends Instrumentation {
             try (Image image = reader.acquireLatestImage()) {
                 if (image != null) {
                     Bitmap current = copy(image);
-                    last = new Counts(current, night, "golf6r".equals(vehicle));
+                    last = new Counts(current, night, "golf6r".equals(vehicle) && bodyColor == 0);
                     boolean expected = clear ? last.cleared(current.getWidth() * current.getHeight())
                         : close ? now - start > 2400 && last.badge > 300 && last.signal >= 5 && last.largeBody >= 500
                         : last.live() && (vehicle == null || last.body >= 14);

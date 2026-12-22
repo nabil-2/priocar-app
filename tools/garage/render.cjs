@@ -22,6 +22,9 @@ function render({data, vs, fs, poses, length, thumbnail}) {
   });
 }
 async function main(){
+  const thumbnail=!!process.env.THUMB;
+  const catalog=thumbnail ? JSON.parse(require('node:child_process').execFileSync(
+    'dart', [path.join(__dirname, 'paints.dart')], {encoding:'utf8'})) : null;
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
   try {
     for(const id of process.argv.slice(2)){
@@ -29,11 +32,12 @@ async function main(){
       await page.addScriptTag({path:path.join(__dirname,'studio.js')});
       const mesh=zlib.gunzipSync(fs.readFileSync(path.join(assets,id+'.pcar')));
       if(mesh.length%96 || mesh.length===0)throw Error('bad triangle count');
-      const thumbnail=!!process.env.THUMB;
-      const poses=thumbnail?[[id==='lc70'?125:-125,72,0]]:JSON.parse(process.env.POSES || '[[-130,70],[45,65],[90,78],[0,16]]');
+      const poses=thumbnail ? catalog[id].map(({rgb},i)=>[
+        id==='lc70'?125:-125,72,0,.105,0,0,1,null,i===0?0:rgb
+      ]) : JSON.parse(process.env.POSES || '[[-130,70],[45,65],[90,78],[0,16]]');
       const result=await page.evaluate(render,{vs:shader('vert'),fs:shader('frag'),data:mesh.toString('base64'),poses,
         length:thumbnail?256:Number(process.env.SIZE||512),thumbnail});
-      result.forEach((v,i)=>fs.writeFileSync(path.join(process.env.OUT||'/tmp',id+(thumbnail?'.webp':'-'+i+'.png')),Buffer.from(v,'base64')));
+      result.forEach((v,i)=>fs.writeFileSync(path.join(process.env.OUT||'/tmp',thumbnail?catalog[id][i].image:id+'-'+i+'.png'),Buffer.from(v,'base64')));
       console.log(id,mesh.length/96,'triangles');
       await page.close();
     }

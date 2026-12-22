@@ -22,12 +22,12 @@ pearl = paint("e3e5e9", 146, 57)
 
 def lc70():
     # 2024 GXL wagon, 2.73 m wheelbase, high snorkel with pre-cleaner.
-    return Wagon(True, paint("d6bb92", 49, 88))
+    return Wagon(True, body_paint("d6bb92", 49, 88))
 
 
 def g63():
     # 2025 G 63, 2.89 m wheelbase, metallic graphite with polished trim.
-    return Wagon(False, paint("74797d", 157, 54))
+    return Wagon(False, body_paint("74797d", 157, 54))
 
 
 def framed(face, contours, materials):

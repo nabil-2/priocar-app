@@ -4,19 +4,26 @@ Die zehn [Fahrzeugmodelle](../../docs/vehicles.md) sind eigene Annäherungen. Di
 
 ## Modelle und Vorschaubilder erneuern
 
-Aus dem Stammverzeichnis der App mit Python 3, Node.js und Playwright mit installiertem Chromium ausführen. Für `playwright` kann alternativ der Modulpfad in `PW` gesetzt werden.
+Aus dem Stammverzeichnis der App mit Python 3, Dart aus dem Flutter-SDK, Node.js und Playwright mit installiertem Chromium ausführen. Für `playwright` kann alternativ der Modulpfad in `PW` gesetzt werden.
 
 ```sh
+flutter pub get
 python3 -B tools/garage/models.py
 THUMB=1 OUT="$PWD/assets/garage" node tools/garage/render.cjs gt3rs spider lc70 g63 s63 bodo rs3 rs6 rs7 golf6r
 ```
 
 Beide Programme nehmen auch eine einzelne Modell-ID an. Ohne `THUMB` erzeugt das zweite Programm PNG-Ansichten für die Sichtprüfung. Die Website übernimmt Modelle, Vorschaubilder, Shader und WebGL-Vorschau mit `bash ../priocar-website/tools/garage.sh` aus einem benachbarten Checkout.
 
+## Lackierungen
+
+Der [Farbkatalog](../../lib/drive/paint_catalog.dart) liefert die sechs Lackierungen jedes Modells. Die erste entspricht der ursprünglichen Farbe. `dart tools/garage/paints.dart` gibt denselben Katalog für den Vorschaurenderer und die Website als JSON aus. `THUMB=1` erzeugt alle sechs Varianten pro Modell. Die Namen der Farbwerte dienen auch als Schlüssel für die lokale Auswahl.
+
+Karosserieteile mit `body_paint` behalten beim Schattieren ihre Kennung. Der Vertex-Shader ändert nur deren RGB-Werte. Die Materialeigenschaften bleiben erhalten. Ein Farbwert von null stellt die ursprüngliche Lackierung wieder her. Beim Wechsel der Farbe bleibt das Modell im Grafikspeicher.
+
 ## Geometrie und Licht
 
 * Ein Meter entspricht einer Einheit. Die Y-Achse zeigt nach oben, das Auto fährt in Richtung −Z. Der Ursprung liegt mittig zwischen den Stoßfängern auf der Fahrbahn.
-* Eine `.pcar`-Datei enthält eine gzip-komprimierte Folge von Dreiecken. Jeder Eckpunkt enthält auf 32 Bytes Position und Normale als je drei Little-Endian-Floats sowie je vier Bytes für Farbe und Material. [AvatarMesh](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarMesh.kt) prüft Größe und Geometrie beim Laden. Das letzte Materialbyte unterscheidet feste Teile (0), Achsmitten (128) und drehende Teile (255). Die Achsmitten liefern den Radius je Achse. Beide Renderer drehen die markierten Teile um den Winkel Fahrstrecke geteilt durch Radius.
+* Eine `.pcar`-Datei enthält eine gzip-komprimierte Folge von Dreiecken. Jeder Eckpunkt enthält auf 32 Bytes Position und Normale als je drei Little-Endian-Floats sowie je vier Bytes für Farbe und Material. [AvatarMesh](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarMesh.kt) prüft Größe und Geometrie beim Laden. Das letzte Materialbyte unterscheidet unveränderte Teile (0), lackierte Karosserie (32), Achsmitten (128) und drehende Teile (255). Die Achsmitten liefern den Radius je Achse. Beide Renderer drehen die markierten Teile um den Winkel Fahrstrecke geteilt durch Radius.
 * [Android](../../android/app/src/main/kotlin/de/nabil/priocar/AvatarRenderer.kt) und [WebGL](studio.js) verwenden die gleichen [Shader](../../android/app/src/main/assets/garage/). Die Reflexe entstehen rechnerisch. Es werden keine Fotos oder Umgebungsaufnahmen geladen.
 
 ## Leuchten prüfen

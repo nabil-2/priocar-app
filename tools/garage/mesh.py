@@ -82,8 +82,14 @@ def paint(rgb, metal=110, roughness=60, light=0, ao=255):
     return bytes.fromhex(rgb) + bytes([metal, roughness, light, ao, 0])
 
 
+def body_paint(rgb, metal, roughness):
+    # Mark only the painted panels. The last byte shares the slot with the
+    # wheel tags, both of which are above the vertex shader's roll threshold.
+    return paint(rgb, metal, roughness)[:7] + bytes([32])
+
+
 def shadow(mat, ao):
-    return mat[:6] + bytes([int(ao * mat[6]), 0])
+    return mat[:6] + bytes([int(ao * mat[6]), mat[7]])
 
 
 black = paint("11151b", 42, 118)
@@ -115,7 +121,7 @@ _wheel_origin = None
 def rolling_wheel(origin=()):
     """Tag a road wheel, its optional cosmetic detail, or a fixed part (None).
 
-    The last byte of finish is 0 for stationary geometry, 255 for rolling
+    The last byte of finish is 0 for fixed trim, 32 for paint, 255 for rolling
     geometry and 128 for rolling vertices on the axle. Those hub vertices
     give the renderer the exact pivot after all model centering operations.
     """

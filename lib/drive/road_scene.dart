@@ -29,6 +29,7 @@ class RoadScene {
   bool northUp = false, follow = true, _force = true;
   bool? _demo;
   Vehicle? _avatar;
+  VehiclePaint? _paint;
   bool? _focus;
   double? _speedMps;
   DateTime? _speedFix;
@@ -46,6 +47,7 @@ class RoadScene {
     _driver.reset();
     _demo = null;
     _avatar = null;
+    _paint = null;
     _focus = null;
     _speedMps = null;
     _speedFix = null;
@@ -109,7 +111,17 @@ class RoadScene {
     final avatar = d.garage.vehicle;
     if (_avatar != avatar) {
       _avatar = avatar;
+      _paint = null;
       row['avatar'] = avatar.name;
+    }
+    final paint = d.garage.paint;
+    if (_paint != paint) {
+      _paint = paint;
+      // Zero leaves the model's original materials intact on both displays.
+      final finishes = avatar.paints;
+      row['vehiclePaint'] = finishes.isEmpty || paint == finishes.first
+          ? 0
+          : paint.rgb;
     }
     final lights =
         pending == null && d.garage.car && (phone ? d.visible : d.projecting)

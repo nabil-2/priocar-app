@@ -4,7 +4,7 @@ from sports_body import *
 
 
 def spider():
-    rosso = paint("ed1120", 83, 51)
+    rosso = body_paint("ed1120", 83, 51)
     hide = paint("592e20", 13, 154)
     leather = paint("b76932", 9, 161)
     c = Coupe(
@@ -356,7 +356,7 @@ def spider():
 
 
 def bodo():
-    midnight = paint("2b3038", 147, 52)
+    midnight = body_paint("2b3038", 147, 52)
     titanium = paint("908881", 189, 49)
     c = Coupe(
         "bodo",

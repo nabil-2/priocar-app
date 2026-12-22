@@ -32,7 +32,8 @@ data class RoadFrame @JvmOverloads constructor(
     val avatar: String = "arrow", val focus: Boolean = false,
     val focusTop: Float = 0f, val focusBottom: Float = 0f,
     val speedMps: Double = 0.0, val approachingStop: Boolean = false,
-    val parkedOrbit: Boolean = false, val vehicleLights: Int = 0
+    val parkedOrbit: Boolean = false, val vehicleLights: Int = 0,
+    val vehiclePaint: Int = 0
 )
 
 interface RoadEvents {
@@ -186,6 +187,7 @@ internal class RoadFrames {
     private var speedMps = 0.0
     private var approachingStop = false
     private var vehicleLights = 0
+    private var vehiclePaint = 0
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
     private var remaining = emptyList<RoadPoint>()
@@ -214,7 +216,19 @@ internal class RoadFrames {
             }
         }
         if (camera != null) lastCamera = camera
-        (data["avatar"] as? String)?.let { avatar = it }
+        (data["avatar"] as? String)?.let {
+            if (avatar != it) vehiclePaint = 0
+            avatar = it
+        }
+        // A missing delta retains this model's colour. An explicit zero or
+        // malformed value restores the original material, without ARGB wrap.
+        if ("vehiclePaint" in data) {
+            vehiclePaint = when (val rgb = data["vehiclePaint"]) {
+                is Int -> if (rgb in 0..0xFFFFFF) rgb else 0
+                is Long -> if (rgb in 0L..0xFFFFFFL) rgb.toInt() else 0
+                else -> 0
+            }
+        }
         (data["focus"] as? Boolean)?.let { focus = it }
         fun inset(key: String) = (data[key] as? Number)?.toFloat()?.takeIf { it.isFinite() && it >= 0f }
         inset("focusTop")?.let { focusTop = it }
@@ -230,7 +244,8 @@ internal class RoadFrames {
         // Each screen owns its focus state. A parked animation can only
         // be requested by the Android Auto host, never through this channel.
         return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
-            avatar, focus, focusTop, focusBottom, speedMps, approachingStop, vehicleLights = vehicleLights)
+            avatar, focus, focusTop, focusBottom, speedMps, approachingStop,
+            vehicleLights = vehicleLights, vehiclePaint = vehiclePaint)
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

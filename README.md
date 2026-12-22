@@ -1,6 +1,6 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2180)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2190)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
@@ -18,9 +18,11 @@ Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW
 
 ## Fahrzeuge in 3D
 
+Seit Version 2.19.0 hat jedes der zehn Modelle **sechs Lackierungen**. Wähle im Stand unter **Fahrt & Daten → Fahrzeug** ein Auto und tippe auf ein Farbfeld. PrioCar merkt sich die Auswahl für jedes Auto auf diesem Gerät. Sie gilt auch für die animierte Nahansicht und für Android Auto. [Alle Farben ansehen](docs/vehicles.md#lackierungen)
+
 Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Rundblick können nahe Hauswände den Lichtschein auffangen. Mit passenden Messwerten wechseln Blinker und Bremslicht am Modell mit dem Fahrzeug. Ohne Lichtsignal verwendet die Nachtansicht eine simulierte Beleuchtung.
 
-Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als blauen Dreitürer mit silbernen Talladega-Felgen und mittigem Doppelendrohr.
+Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als Dreitürer mit blauer Standardlackierung, silbernen Talladega-Felgen und mittigem Doppelendrohr.
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du den blauen Pfeil gegen eines von [zehn 3D-Modellen](docs/vehicles.md) austauschen. Zum Ausprobieren wähle ein Auto und starte **Hamburg ausprobieren**. Im Stand öffnet die 360°-Taste eine Kamerafahrt um dein Auto. Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann die Kamera schon vor dem Halt näherkommen. Die automatische Nahansicht bei Rot und das Warten bis zum Anfahren kannst du einzeln einstellen. [Android Auto](docs/android-auto.md#nahansicht-im-stand) zeigt beim Ampelstopp einen festen Blickwinkel. Für die Rundfahrt muss das Auto geparkt sein.
 

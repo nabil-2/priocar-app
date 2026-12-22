@@ -234,7 +234,14 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         if (active && !busy && replay != null) {
             val source = reviewFrame ?: if (road != null && info != null) road to info else null
             if (source != null) {
-                val simulated = replay.simulate(source.first, source.second)
+                // Review owns its geometry, but a garage change must still
+                // reach the display without restarting the simulated drive.
+                val previous = source.first
+                val look = if (road != null && (road.avatar != previous.avatar ||
+                    road.vehiclePaint != previous.vehiclePaint)) {
+                    previous.copy(avatar = road.avatar, vehiclePaint = road.vehiclePaint)
+                } else previous
+                val simulated = replay.simulate(look, source.second)
                 if (simulated == null) {
                     stop()
                     toast("Ziel erreicht · Testfahrt beendet")

@@ -40,7 +40,8 @@ internal data class LampPowers(val left: Float, val right: Float, val brake: Flo
 internal data class AvatarPose(
     val id: String, val yaw: Float, val tilt: Float, val night: Boolean, val pixels: Int,
     val selection: Long, val perspective: Float, val distance: Float, val vehicleLights: Int = 0,
-    val extent: Float = 1f, val powers: LampPowers = LampPowers.resolve(vehicleLights, night)
+    val extent: Float = 1f, val powers: LampPowers = LampPowers.resolve(vehicleLights, night),
+    val vehiclePaint: Int = 0
 )
 
 /**
@@ -106,7 +107,8 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
     }
 
     fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean,
-             perspective: Float = .105f, distance: Float = 0f, vehicleLights: Int = 0) {
+             perspective: Float = .105f, distance: Float = 0f, vehicleLights: Int = 0,
+             vehiclePaint: Int = 0) {
         if (disposed || failed == id) return
         if (!x.isFinite() || !y.isFinite() || !yaw.isFinite() || !tilt.isFinite() ||
             !diameter.isFinite() || diameter <= 0f || id !in AvatarMesh.models) {
@@ -134,7 +136,8 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         if (current?.id != id) selection++
         var next = AvatarPose(id, (yaw * 10).roundToInt() / 10f,
             (tilt * 10).roundToInt() / 10f, night, resolution, selection,
-            (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights, extent)
+            (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights, extent,
+            vehiclePaint = vehiclePaint)
         val previous = current
         if (previous == null || previous.id != id || previous.night != night) {
             removeCallbacks(fade)

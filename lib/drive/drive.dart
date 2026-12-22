@@ -19,6 +19,7 @@ import 'google_messages.dart';
 import 'green_chime.dart';
 import 'green_wave.dart';
 import 'phone_estimate.dart';
+import 'paint_catalog.dart';
 import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
@@ -28,7 +29,10 @@ import 'fuel.dart';
 import 'route_eta.dart';
 import 'signals.dart';
 
+export 'paint_catalog.dart';
+
 part 'garage.dart';
+part 'vehicle_paints.dart';
 part 'projection.dart';
 part 'vehicle_assist.dart';
 

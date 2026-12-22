@@ -13,7 +13,7 @@ enum Vehicle {
   rs3('Audi RS 3'),
   rs6('Audi RS 6'),
   rs7('Audi RS 7'),
-  golf6r('VW Golf 6 R', 'Dreitürer in Blau');
+  golf6r('VW Golf 6 R', 'Dreitürer');
 
   const Vehicle(this.label, [this.detail]);
   final String label;
@@ -27,8 +27,13 @@ class Garage {
   Garage._(this._drive);
   final Drive _drive;
   Vehicle _vehicle = Vehicle.arrow;
+  final _paints = <Vehicle, VehiclePaint>{};
   bool _onRed = true, _hold = true;
   Vehicle get vehicle => _vehicle;
+  VehiclePaint get paint => paintFor(_vehicle);
+  VehiclePaint paintFor(Vehicle car) =>
+      _paints[car] ?? car.paints.firstOrNull ?? VehiclePaint.black;
+  String _paintKey(Vehicle car) => 'vehiclePaint.${car.name}';
   bool get car => _vehicle != Vehicle.arrow;
   bool get onRed => _onRed;
   bool get hold => _hold;
@@ -43,6 +48,20 @@ class Garage {
       _vehicle =
           Vehicle.values.where((v) => v.name == id).firstOrNull ??
           Vehicle.arrow;
+    }
+    for (final car in Vehicle.values) {
+      if (car.paints.isEmpty) continue;
+      final key = _paintKey(car);
+      // Choices made while preferences were loading win for that model only,
+      // including an explicit return to its original finish.
+      final chosen = _paints[car];
+      if (chosen != null) {
+        prefs.setString(key, chosen.name);
+      } else {
+        final id = prefs.get(key);
+        final stored = car.paints.where((p) => p.name == id).firstOrNull;
+        if (stored != null) _paints[car] = stored;
+      }
     }
     if (_redChosen) {
       prefs.setBool('vehicleAtRed', _onRed);
@@ -62,6 +81,13 @@ class Garage {
     _drive._prefs?.setString('vehicle', value.name);
     _cancel();
     _resetBraking();
+    _drive._emit();
+  }
+
+  void setPaint(VehiclePaint value) {
+    if (!_vehicle.paints.contains(value) || _paints[_vehicle] == value) return;
+    _paints[_vehicle] = value;
+    _drive._prefs?.setString(_paintKey(_vehicle), value.name);
     _drive._emit();
   }
 

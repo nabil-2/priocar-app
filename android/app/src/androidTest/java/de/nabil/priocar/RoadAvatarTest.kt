@@ -48,6 +48,28 @@ class RoadAvatarTest {
         assertEquals("arrow", RoadFrames().decode(emptyMap<String, Any>()).avatar)
     }
 
+    @Test fun paintDeltasBelongToOneModelAndOneDisplay() {
+        val phone = RoadFrames()
+        val car = RoadFrames()
+        val rgb = 0xff6701
+        val painted = phone.decode(packet + ("vehiclePaint" to rgb))
+        assertEquals(rgb, painted.vehiclePaint)
+        assertEquals(rgb, phone.decode(mapOf("vehicleLights" to 24)).vehiclePaint)
+        assertEquals(rgb, phone.decode(mapOf("avatar" to "rs6")).vehiclePaint)
+        assertEquals(0, car.decode(packet, retainCamera = true).vehiclePaint)
+        val delta = car.decode(mapOf("vehiclePaint" to 0x0060ff), retainCamera = true)
+        assertNotNull(delta.camera)
+        assertEquals(0x0060ff, delta.copy(focus = false, camera = null).vehiclePaint)
+        assertEquals(0, phone.decode(mapOf("avatar" to "g63")).vehiclePaint)
+        assertEquals(rgb, phone.decode(mapOf("avatar" to "rs7", "vehiclePaint" to rgb)).vehiclePaint)
+        assertEquals(0, phone.decode(mapOf("vehiclePaint" to 0)).vehiclePaint)
+        for (invalid in listOf(null, "123", -1, 0x1000000, 0x100000001L, 3.14)) {
+            assertEquals(0xffffff, phone.decode(mapOf("vehiclePaint" to 0xffffffL)).vehiclePaint)
+            assertEquals(0, phone.decode(mapOf("vehiclePaint" to invalid)).vehiclePaint)
+        }
+        assertEquals(0x0060ff, car.decode(emptyMap<String, Any>()).vehiclePaint)
+    }
+
     @Test fun wheelTravelTracksFreshSpeedAndStopsOnLossOfData() {
         val w = WheelTravel()
         w.sample(100, 2.0)

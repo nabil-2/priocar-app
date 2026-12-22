@@ -5,7 +5,7 @@ from sports_body import Coupe
 from mesh import *
 
 
-coat = paint("1871c4", 103, 53)
+coat = body_paint("1871c4", 103, 53)
 piano = paint("0a1019", 158, 44)
 smoke = paint("1c2838", 114, 39)
 burgundy = paint("570d1c", 108, 48)

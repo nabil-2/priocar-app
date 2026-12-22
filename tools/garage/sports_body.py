@@ -48,7 +48,7 @@ class Coupe(Body):
         for end, knots in ((-1, nose), (1, tail)):
             offset = curve(knots)
             for i in range(0, len(data), 32):
-                if data[i + 31]:  # Keep the wheels round next to the short overhang.
+                if data[i + 31] >= 128:  # Keep the wheels round next to the short overhang.
                     continue
                 y, z = struct.unpack_from("<ff", data, i + 4)
                 d = z if end < 0 else self.length - z
