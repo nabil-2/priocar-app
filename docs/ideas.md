@@ -51,6 +51,21 @@ Unter **Fahrt & Daten → Google-Dienste → API-Schlüssel eingeben** soll sich
 
 Das würde die Geschwindigkeitsanzeige ergänzen. Ein Durchschnitt einschließlich Halt kann sehr niedrig sein, obwohl es sinnvoll ist, einen normalen Stopp einzuplanen. Bei schlechtem GPS, während eines Halts und bei stark wechselndem Tempo wäre keine genaue Ankunftszeit sinnvoll.
 
+### Dezente Hintergrundfarbe auf der Android-Auto-Medienkarte
+
+Der **Hintergrund** könnte auf einen Blick zeigen, ob das aktuelle Tempo für Grün reicht. Der kleine **Ampelpunkt** zeigt weiterhin die zuletzt gemeldete Farbe. So kann der Punkt gerade rot sein und der Hintergrund bereits leicht grün, wenn die Ampel voraussichtlich vor der Ankunft umschaltet.
+
+| Dezente Tönung | Was die Karte damit sagen würde |
+|---|---|
+| Grün | Bei gleichbleibendem Tempo liegt die Ankunft samt Zeit- und Entfernungspuffer im geschätzten Grünfenster. |
+| Gelb bis Bernstein | Es wird knapp. Kleine Abweichungen könnten die Ankunft aus dem Grünfenster verschieben. |
+| Orange | Das aktuelle Tempo passt voraussichtlich nicht zum Grünfenster. Bei einer zu frühen Ankunft könnte ruhiges Ausrollen helfen. Bei einer zu späten Ankunft einen Halt einplanen. |
+| Neutral | Für eine Aussage fehlen frische Daten, eine eindeutige Zufahrt oder ein ausreichend gleichmäßiges Tempo. |
+
+Die Tönung wäre ein Hinweis zur **Ankunft an der nächsten Haltelinie**, keine Aufforderung zum Beschleunigen und keine Freigabe zur Weiterfahrt. Bei 100 m und 30 km/h wären es etwa zwölf Sekunden bis zur Linie. Beginnt das geschätzte Grün in fünf Sekunden und dauert noch lange genug an, könnte die Karte bereits einen grünen Hintergrund zeigen. Endet es ungefähr bei Ankunft, wäre der Hintergrund bernsteinfarben.
+
+Die Tönung sollte nur den Ampelbereich der Grafik betreffen. Zahlen, Kamerabereich und der goldene Hinweis **≈** bleiben lesbar. Ein kleines Formzeichen könnte die Aussage auch ohne Farberkennung vermitteln. Bei einer knappen Grenze verhindert ein kurzer stabiler Verlauf ein Flackern. Bei Datenverlust verschwindet die Tönung sofort. Für die spätere Umsetzung müsste man prüfen, wie die Medienvorschau im jeweiligen Fahrzeug die Farben wiedergibt.
+
 ## 5. Mit einem Tipp in den Arbeitsweg starten
 
 Ein Kurzbefehl **Zur Arbeit** auf dem Startbildschirm könnte die PrioCar-Fahrtanzeige starten und das gespeicherte Ziel an Google Maps übergeben. So würde eine Zieleingabe reichen. Für die Heimfahrt gäbe es einen zweiten Kurzbefehl.
