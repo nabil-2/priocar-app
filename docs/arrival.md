@@ -25,7 +25,7 @@ Die [Bewegungserkennung](../lib/drive/approach_motion.dart) prüft dafür Geschw
 
 ## Optionaler Ton bei Grün
 
-In **Fahrt & Daten** lässt sich der zunächst ausgeschaltete Ton aktivieren. Er erinnert daran, die Kreuzung zu prüfen. Am Steuer ist weiterhin der Blick auf die Ampel nötig.
+Öffne **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Schalte in der Gruppe **Ampeln** zuerst **Live-Ampeln** und dann **Ton bei Grün** ein. Der Ton ist anfangs aus. Er erinnert daran, die Kreuzung zu prüfen. Am Steuer ist weiterhin der Blick auf die Ampel nötig.
 
 - Das Fahrzeug muss bei Rot mindestens zwei Sekunden vor derselben eindeutig zugeordneten Ampel stehen. Die Linie darf höchstens 60 m entfernt sein.
 - Der [Ton](../lib/drive/green_chime.dart) erfordert einen neuen gemeldeten Grünbeginn vor weniger als drei Sekunden und eine Standortmessung, die auch danach noch Stillstand zeigt. Der Countdown löst keinen Ton aus.

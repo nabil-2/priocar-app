@@ -1,25 +1,27 @@
 # Fahrtrückblick
 
-Unter **Fahrt & Daten → Fahrtrückblick** kannst du vor der Abfahrt eine Vergleichszeit eintragen und nach der Fahrt die Schätzungen prüfen. Der Rückblick entsteht bei der Fahrt mit echter GPS-Position, auch ohne Ziel. Das Hamburg-Beispiel bleibt außen vor.
+Öffne **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle in der Gruppe **Auswertung** den **Fahrtrückblick**. Hier kannst du vor der Abfahrt eine Vergleichszeit eintragen und nach der Fahrt die Schätzungen prüfen. Der Rückblick entsteht bei der Fahrt mit echter GPS-Position, auch ohne Ziel. Das Hamburg-Beispiel bleibt außen vor.
 
 ## Eine Fahrt abschließen
 
 PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fahrzeit. Auf einer Standardroute müssen für die automatische Ankunft noch höchstens 15 m Strecke verbleiben. Der Standort muss bei höchstens 12 m gemeldeter Ungenauigkeit innerhalb von 20 m um das Routenende liegen. Die App wartet auf sechs Sekunden unter 2 km/h ohne erkannte Haltelinie in den nächsten 30 m. Sie wertet dann den Beginn des Halts als Ankunft. Die integrierte Google-Navigation kann die Ankunft selbst melden.
 
-Bei freier Fahrt oder nach Übergabe an eine externe App im Stand **Rückblick abschließen** wählen. Nur bei gleicher Strecke ohne Umweg und Zwischenstopp die Ankunft bestätigen. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
+Bei freier Fahrt oder nach Übergabe an eine externe App im Stand **Rückblick abschließen** wählen. **Ankunft bestätigen** gilt für dieselbe Strecke ohne Umweg und Zwischenstopp. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
 
 Nach 15 Minuten ohne verwertbare Position endet eine freie Messung beim nächsten Aufruf oder bei einer neuen Fahrt mit der letzten bekannten Messzeit. Sie erhält keine bestätigte Ankunft. So bleibt die Eingabe für die nächste Fahrt frei.
 
 <img src="screens/report-finished.png" width="32%" alt="Abgeschlossene Fahrt ohne bestätigte Ankunft und ohne Zeitvergleich">
 
-Der Test im Android-16-Emulator dauerte 37 Sekunden. Die simulierte freie Fahrt wurde ohne Zeitvergleich abgeschlossen. Es lag kein bestätigter Signalwechsel vor.
+Beide Bilder in dieser Anleitung zeigen PrioCar 2.8.0 vom 22. Dezember 2026. Die simulierte freie Fahrt im Android-16-Emulator dauerte 37 Sekunden und endete ohne Zeitvergleich. Es lag kein bestätigter Signalwechsel vor.
 
 ## Ampeln auswerten
+
+Unter **Letzte Fahrt** stehen die gemessene Fahrzeit und die **Ampelprognosen**. Wenn Messwerte vorliegen, öffne **Prognosen im Detail** für die einzelnen Wechsel und fehlende Bestätigungen.
 
 Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet die App den Gelbbeginn und den Countdown bis Rot getrennt. Bei gleichzeitiger Anzeige desselben Wechsels auf Handy und Auto hat die Zeitprognose am Handy Vorrang.
 
 * Je Wechsel und Vorlauf von höchstens 10 s, über 10 bis 30 s und über 30 s zählt höchstens eine Schätzung. Die Zahl der Schätzungen kann deshalb größer sein als die Zahl der Kreuzungen.
-* **Auf 4 s genau** schließt vier Sekunden Abweichung ein. Die mittlere Abweichung verwendet die Beträge der Fehler. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
+* **auf 4 s genau** schließt vier Sekunden Abweichung ein. **Ø Abweichung** ist der Mittelwert der Fehlerbeträge. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
 * **Ohne Prognose** bedeutet, dass ein Wechsel bestätigt wurde, aber keine Zeitprognose vorlag. **Ohne spätere Bestätigung** bedeutet, dass der tatsächliche Wechsel offenblieb. Nach dem Wechsel der Zufahrt kann PrioCar bei weiter aktiver Fahrt noch bis zu drei Mal innerhalb von 35 Sekunden den bisherigen Hamburger Datenstrom abrufen. Eine unterbrochene Schaltfolge bleibt offen.
 * Die Ankunft bei gleichbleibendem Tempo ist ein Rechenbeispiel. Die App prüft, ob die erwartete Ankunft ab Grünbeginn und vor Gelbbeginn lag. Sie misst damit keine tatsächliche Überfahrt.
 
@@ -29,7 +31,7 @@ Die erste OSRM-Zeit und eine verfügbare Google-Zeit bleiben von der laufenden A
 
 Nur der aktuelle und der letzte Rückblick bleiben im Arbeitsspeicher. **Rückblick verwerfen** löscht die letzte Auswertung. Die Google-Zeit wird nie dauerhaft gespeichert. Die [Zielhistorie](../README.md#daten-und-datenschutz) ist unabhängig davon.
 
-**Fahrtzeiten lokal speichern** ist anfangs aus. Für eine Vergleichsfahrt aktivierst du die Option und wählst vor jeder Abfahrt die Verkehrslage. Verwende für einige Fahrten derselben Standardroute ausgeschaltete Ampelhinweise. Ändere die Einstellung während der Fahrt nicht. Ab drei vergleichbaren Fahrten ohne Hinweise zeigt der Rückblick für eine Fahrt mit Hinweisen den Median und eine typische Spanne. Ein Unterschied beweist keine Zeitersparnis durch die App.
+Unter **Eigene Vergleichsfahrten** ist **Fahrtzeiten lokal speichern** anfangs aus. Wenn du es einschaltest, wähle vor jeder Fahrt unter **Verkehr bei Abfahrt** eine Stufe. Ohne Auswahl wird die Fahrt nicht gespeichert. Schalte für einige Fahrten derselben Standardroute **Live-Ampeln** unter **Fahrt & Daten** aus. Ändere die Einstellung während der Fahrt nicht. Ab drei vergleichbaren Fahrten ohne Hinweise zeigt der Rückblick für eine Fahrt mit Hinweisen den Median und eine typische Spanne. Ein Unterschied beweist keine Zeitersparnis durch die App.
 
 Für diesen Vergleich zählen dieselbe aus der Route abgeleitete Streckenkennung, Werktag von Montag bis Freitag oder Wochenende, dasselbe lokale Zweistundenfenster und dieselbe gewählte Verkehrslage. Die Kennung entsteht aus gerundeten Kartenpunkten. Auch kleine Änderungen am Routenverlauf können eine Zuordnung verhindern. Sie ist kein Anonymitätsschutz.
 
@@ -37,7 +39,7 @@ Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendert
 
 ## Google-Fahrzeit mit Verkehr
 
-Für einen Vergleich ohne Schlüssel kannst du **Google-Fahrzeit eintragen** wählen. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück. Bei der [integrierten Google-Navigation](navigation.md) übernimmt PrioCar die erste verfügbare Dauer beim Start aus dem [Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/Navigator). Ein späterer Routenwechsel macht den Vergleich ungültig.
+Für einen Vergleich ohne Schlüssel wähle im Abschnitt **Vor der Abfahrt** die Taste **Google-Fahrzeit eintragen**. Gib die Dauer in Minuten ein und tippe auf **Übernehmen**. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück. Bei der [integrierten Google-Navigation](navigation.md) übernimmt PrioCar die erste verfügbare Dauer beim Start aus dem [Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/Navigator). Ein späterer Routenwechsel macht den Vergleich ungültig.
 
 Auf einer Standardroute kannst du stattdessen eine einzelne Fahrzeit mit Verkehr von Google abrufen.
 
@@ -53,7 +55,7 @@ Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.
 
 <img src="screens/junction-learning.png" width="32%" alt="Lokales Lernen ist vor der ersten Aktivierung ausgeschaltet">
 
-Unter **Fahrt & Daten → Lernen auf diesem Gerät** kannst du das Lernen unabhängig von den Vergleichsfahrten einschalten. Standardmäßig ist es aus. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
+Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Der Schalter ist anfangs aus und unabhängig von den Vergleichsfahrten. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
 
 Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Anzeige fasst die Tageswerte je Kreuzung zusammen.
 

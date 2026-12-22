@@ -1,4 +1,6 @@
-# Android Auto und Handy-Anzeige mit PrioCar 2.8.0
+# Android Auto und Handy-Anzeige mit PrioCar 2.9.0
+
+Auf dem Handy öffnest du **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle **Android Auto** in der Gruppe **Navigation**. Die Anleitung für das Vollbild findest du dort unter **PrioCar Navi · Vollbild**.
 
 | Ansicht | Wo starten? | Was ist zu sehen? |
 |---|---|---|
@@ -11,9 +13,9 @@
 
 <img src="screens/auto-preview.png" width="31%" alt="PrioCar mit der Taste Fahrtanzeige starten"> <img src="screens/phone-notification.png" width="31%" alt="Aufgeklappte Benachrichtigung mit Ampel, Tempo und Kamerahinweis sowie den Tasten Medienkarte und Beenden"> <img src="screens/phone-player.png" width="31%" alt="Dieselben Fahrdaten im Android-Medienplayer mit Pausentaste">
 
-Die Aufnahmen zeigen die Einrichtung, die aufgeklappte Benachrichtigung und den Medienplayer auf Android 16. Die Werte stammen aus einem Test ohne verbundenes Fahrzeug. Unter Android 13 zeigen zwei weitere Aufnahmen den [Medienplayer](screens/phone-player-13.png) und die [Benachrichtigung nach der Pause](screens/phone-paused-13.png).
+Die Handy-Aufnahmen stammen aus PrioCar 2.6.2 vom 22. Dezember 2026. Sie zeigen die Einrichtung, die aufgeklappte Benachrichtigung und den Medienplayer auf Android 16 ohne verbundenes Fahrzeug. Unter Android 13 zeigen zwei weitere Aufnahmen den [Medienplayer](screens/phone-player-13.png) und die [Benachrichtigung nach der Pause](screens/phone-paused-13.png).
 
-1. Im Stand **Fahrt & Daten → Android Auto → Fahrtanzeige starten** wählen. Das Hamburg-Beispiel gegebenenfalls vorher verlassen. Den genauen Standort und Benachrichtigungen erlauben.
+1. Im Stand unter **Fahrtanzeige auf dem Handy** auf **Fahrtanzeige starten** tippen. Läuft das Hamburg-Beispiel, zuerst **Beispiel beenden und GPS starten** wählen. Den genauen Standort und Benachrichtigungen erlauben.
 2. Vom oberen Bildschirmrand nach unten wischen. Die Benachrichtigung **PrioCar** zeigt verfügbare Ampel- und Kamerahinweise. Bei fehlenden Werten erscheint eine Statusmeldung. Zum Anzeigen der Tasten die Benachrichtigung aufklappen.
 3. Für die Anzeige im Medienplayer **Medienkarte** antippen oder in der App **Medienkarte starten** wählen. Android zeigt den Player je nach Gerät bei den [Schnelleinstellungen](https://developer.android.com/media/implement/surfaces/mobile). Falls mehrere Player aktiv sind, zwischen den Karten wischen. Die normale Benachrichtigung lässt den Medienplatz für Musik frei.
 4. **Pause** wechselt zurück zur normalen Benachrichtigung. **Beenden** in der Benachrichtigung oder **Fahrtanzeige beenden** in der App beendet die Sitzung. Der Standortdienst für die geöffnete App oder eine laufende Vollbildnavigation ist unabhängig davon.
@@ -24,7 +26,7 @@ Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe 
 
 <img src="screens/projection-800x480.png" width="49%" alt="Helle Karte mit roter Ampel und Countdown auf einer 800 mal 480 Pixel großen Zeichenfläche"> <img src="screens/projection-1280x720.png" width="49%" alt="Nachtkarte mit grüner Ampel und Tempoangabe auf der größeren Zeichenfläche">
 
-Diese Aufnahmen zeigen die von PrioCar gezeichnete Kartenfläche im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.6.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ### Was muss das Radio unterstützen?
 
@@ -38,7 +40,7 @@ Google nennt [Interne App-Freigabe](https://support.google.com/googleplay/androi
 
 ### Im Stand einrichten und losfahren
 
-1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Bei **Beispiel** zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy](screens/car-setup.png)
+1. PrioCar auf dem Handy einmal öffnen, **Standort verwenden** wählen und den genauen Standort erlauben. Im Hamburg-Beispiel zuerst **Zum GPS** antippen. Eine laufende integrierte Google-Navigation auf dem Handy beenden. [Einrichtung am Handy in Version 2.6.2](screens/car-setup.png)
 2. Das Smartphone mit Android Auto verbinden. Im App-Menü **PrioCar Navi** wählen. Über die Apps-Schaltfläche oder das App-Symbol zur großen Ansicht wechseln. Die verfügbare Fläche bestimmt das Auto. **Fahrtanzeige starten** ist hierzu nicht erforderlich.
 3. Ohne Ziel folgt die Karte der Fahrt. Unter **Ziel suchen** erscheinen bis zu fünf Vorschläge aus [deinen Orten und deinem Zielverlauf](../README.md#ziele-speichern-und-wiederfinden). Wähle eine Zeile mit **Route starten · OSRM**, um die Route direkt zu berechnen. Beim Tippen filtert PrioCar die lokalen Vorschläge. Eine bestätigte Adresse löst die Online-Suche aus. Ein übergebener Zielpunkt aus einem Navigations-Intent kann ebenfalls zur Auswahl erscheinen. Eine laufende Standardroute des Handys wird übernommen. Wenn eine andere Navi-App die aktive Führung übernimmt, beendet PrioCar die eigene Route.
 4. Über **+**, **−** und die Verschiebefunktion den Ausschnitt ändern. Das Fadenkreuz folgt wieder dem Fahrzeug. Bei einer Abweichung **Neu berechnen** wählen. **Ansagen an** nutzt eine installierte deutsche Offline-Stimme für den nächsten Abbiegehinweis. **Stumm** schaltet die Ansagen wieder aus.
@@ -56,16 +58,16 @@ Während einer Sitzung können Standort und die gewählten Datenquellen bei gesp
 
 <img src="screens/panel-red.png" width="38%" alt="Rote Ampel, 18 Sekunden bis Grün und höchstens 32 km/h, Kamera in 240 Metern Richtung Nordost"> <img src="screens/panel-green.png" width="38%" alt="Grüne Ampel, 14 Sekunden bis Rot und mindestens 23 km/h">
 
-So liefert PrioCar das Bild an die Mediensitzung. Die Werte stammen aus einem Test mit Beispieldaten. Die folgenden breiten Bilder verwenden dieselbe Zeichenfunktion wie das Widget. Wie viel davon im Fahrzeug sichtbar bleibt, bestimmt Android Auto.
+Die Bilder von Medienkarte und Widget zeigen PrioCar 2.2.0 vom 21. Dezember 2026 mit Beispieldaten. Die folgenden breiten Bilder verwenden dieselbe Zeichenfunktion wie das Widget. Wie viel davon im Fahrzeug sichtbar bleibt, bestimmt Android Auto.
 
 <img src="screens/widget-red.png" width="49%" alt="Breites Widget mit Zeit, Tempo und Kamerahinweis"> <img src="screens/widget-green.png" width="49%" alt="Breites Widget ohne Kamerahinweis">
 
 ### Kompakte Anzeige starten
 
-[Ansicht auf dem Handy](screens/auto-preview.png)
+[Ansicht auf dem Handy in Version 2.6.2](screens/auto-preview.png)
 
-1. **Fahrt & Daten → Android Auto** öffnen. Zwischen **Rot** und **Grün** wechseln, um die beiden Anzeigen anzusehen. Die Vorschau läuft ohne Internet und sendet keine Beispielwerte ans Auto.
-2. Falls das Hamburg-Beispiel aktiv ist, zuerst beenden. Den genauen Standort erlauben, die Obergrenze für die Temposchätzung prüfen und **Fahrtanzeige starten** wählen. Die Fahrtanzeige ist nach jeder neuen Sitzung zunächst ausgeschaltet.
+1. In **Fahrt & Daten** unter **Ampeln** die **Obergrenze der Temposchätzung** prüfen. Dann **Android Auto** öffnen. Solange die Fahrtanzeige aus ist, kannst du unten unter **Vorschau · Beispieldaten** zwischen **Rot** und **Grün** wechseln. Die Vorschau läuft ohne Internet und sendet keine Beispielwerte ans Auto.
+2. Falls das Hamburg-Beispiel aktiv ist, zuerst beenden. Den genauen Standort erlauben und **Fahrtanzeige starten** wählen. Unter **Widget und Medienkarte** kannst du **Anzeige im Auto einrichten** aufklappen. Die Vorschau wechselt auf **Fahrtanzeige · Live**.
 3. Wenn Android Auto eine Widget-Auswahl anbietet und PrioCar darin erscheint, **PrioCar** auswählen. Das [Widget für Autos](https://developer.android.com/design/ui/cars/guides/flows/widgets) kann auch auf dem Android-Startbildschirm platziert werden. Im Widget gibt es keine Wiedergabetasten.
 4. Alternativ die **Medienkarte** verwenden. Auf dem Handy **Medienkarte starten** antippen oder im Fahrzeug **PrioCar → Fahrt → Live-Anzeige** wählen und Play drücken. Falls Google Maps im Vollbild läuft, über die Schaltfläche für die geteilte Ansicht in der Android-Auto-Leiste zum [Dashboard](https://support.google.com/androidauto/answer/6348063?hl=de) wechseln. Die Medienkarte ist stumm und kann den Platz der Musik-App belegen. Android Auto entscheidet über Aufteilung, Zuschnitt, Steuerelemente und Aktualisierungsrate. Manche Fahrzeuge zeigen die Grafik klein, unscharf als Hintergrund oder gar nicht. Deshalb liefert PrioCar zusätzlich zwei Textzeilen.
 5. Die Medientaste **Pause** löscht die Medienkarte. Das separate Widget und GPS bleiben aktiv. Um die Fahrtanzeige ganz zu stoppen, **Fahrtanzeige beenden** auf dem Handy oder **Beenden** in der Benachrichtigung wählen. Die Benachrichtigung erfordert gegebenenfalls eine Freigabe. Bei geöffneter Handy-App läuft die normale Standortanzeige weiter.
@@ -74,7 +76,7 @@ Bei selbst installierten APKs kann Android Auto die Medien-App ausblenden. Googl
 
 ## So liest du die Anzeige
 
-Ab 2.8.0 kennzeichnen ein Symbol und eine leichte Tönung im Ampelfeld von Medienkarte und Widget die [erwartete Ankunft bei gleichbleibendem Tempo](arrival.md). Der Punkt zeigt die gemeldete Farbe. PrioCar Navi zeigt den Hinweis an der nächsten Ampel. Bei stockendem Verkehr entfallen Tönung und Ton. Den optionalen **Ton bei Grün** schaltest du auf dem Handy in **Fahrt & Daten** ein. Die älteren Abbildungen zeigen diese Ergänzungen noch nicht.
+Ab 2.8.0 kennzeichnen ein Symbol und eine leichte Tönung im Ampelfeld von Medienkarte und Widget die [erwartete Ankunft bei gleichbleibendem Tempo](arrival.md). Der Punkt zeigt die gemeldete Farbe. PrioCar Navi zeigt den Hinweis an der nächsten Ampel. Bei stockendem Verkehr entfallen Tönung und Ton. Den optionalen **Ton bei Grün** schaltest du auf dem Handy in **Fahrt & Daten** unter **Ampeln** ein. Die älteren Abbildungen zeigen diese Ergänzungen noch nicht.
 
 | Feld | Bedeutung |
 |---|---|
@@ -89,7 +91,7 @@ Ein goldenes **≈** kennzeichnet unsichere Zeiten und Geschwindigkeiten. Beispi
 
 <img src="screens/widget-uncertain.png" width="57%" alt="PrioCar schätzt 20 Sekunden bis Grün und höchstens 11 km/h">
 
-Das Bild stammt aus dem Android-Test mit vorgegebenen Werten. Die Anzeige im Fahrzeug braucht eine berechenbare Ober- oder Untergrenze. Das [Vergleichstempo und der Durchschnitt einschließlich Halt](forecast.md) bleiben auf dem Handy.
+Das Bild stammt aus dem Android-Test mit vorgegebenen Werten für PrioCar 2.4.0 vom 22. Dezember 2026. Die Anzeige im Fahrzeug braucht eine berechenbare Ober- oder Untergrenze. Das [Vergleichstempo und der Durchschnitt einschließlich Halt](forecast.md) bleiben auf dem Handy.
 
 **Die echte Ampel und die Verkehrsregeln haben Vorrang.** Die Zeiten sind Schätzungen aus den letzten Schaltungen. Nie beschleunigen, um eine Ampel noch zu erreichen. Bei Grün entfällt das Tempo unter anderem, wenn eine Beschleunigung nötig wäre oder weniger als sechs Sekunden bis zum geschätzten Gelbbeginn bleiben. Zu alte, widersprüchliche oder ungenaue Daten ergeben einen Strich. Auch die eingestellte Obergrenze kann eine Anzeige verhindern. Die App erkennt keine Tempolimits.
 

@@ -1,6 +1,8 @@
 # Wann reicht das Tempo für Grün?
 
-Die folgenden Messungen und Bilder dokumentieren Version 2.4.0. Ab 2.8.0 kommen die [Ankunft bei aktuellem Tempo und Stop-and-go](arrival.md), die [Grüne Welle](route-options.md#grüne-welle) und das optionale [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) hinzu. Die früheren Messwerte bewerten diese Funktionen nicht.
+Die folgenden Messungen und Bilder dokumentieren Version 2.4.0 vom 22. Dezember 2026. Ab 2.8.0 kommen die [Ankunft bei aktuellem Tempo und Stop-and-go](arrival.md), die [Grüne Welle](route-options.md#grüne-welle) und das optionale [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) hinzu. Die früheren Messwerte bewerten diese Funktionen nicht.
+
+In PrioCar 2.9.0 erreichst du über das Reglersymbol **Fahrt & Daten**. Unter **Ampeln** kannst du **Live-Ampeln** einschalten und die **Obergrenze der Temposchätzung** wählen. Das Beispiel findest du unter **Hilfe & Datenschutz → Hamburg ausprobieren**.
 
 Die Geschwindigkeitsanzeige von PrioCar 2.4.0 gehört zur erkannten Zufahrt. Für freie Fahrt und Navigation gilt dieselbe Rechnung. Die Farbe der Ampel stammt aus der letzten Messung. Die Stadt liefert mit diesem Datenstrom keine Garantie für den nächsten Wechsel. **Die echte Ampel und die Verkehrsregeln haben Vorrang. Nie für Grün beschleunigen.**
 
@@ -16,7 +18,7 @@ Die Zeit von Rot bis Grün lag in diesem Beispiel trotzdem wiederholt zwischen 3
 
 ## So liest du die Zahlen
 
-* **Türkis** steht für den enger geprüften Bereich aus mindestens drei vollständigen Umläufen. Umlauf und Grünzeit dürfen jeweils höchstens vier Sekunden schwanken. Für die Ankunft bleiben vier Sekunden Abstand zum spätesten Grünbeginn und fünf Sekunden zum frühesten Grünende. Die Rechnung berücksichtigt GPS-Genauigkeit und drei Meter zusätzlichen Abstand.
+* **Grüne Tempozahlen** (in Version 2.4.0 türkis) stehen für den enger geprüften Bereich aus mindestens drei vollständigen Umläufen. Umlauf und Grünzeit dürfen jeweils höchstens vier Sekunden schwanken. Für die Ankunft bleiben vier Sekunden Abstand zum spätesten Grünbeginn und fünf Sekunden zum frühesten Grünende. Die Rechnung berücksichtigt GPS-Genauigkeit und drei Meter zusätzlichen Abstand.
 * **Gold und Unsicher** kennzeichnen einen weniger gut abgesicherten Bereich oder einen theoretischen Durchschnitt. Die App prüft getrennt, wie lange Rot und Grün dauern und wie regelmäßig ein neuer Umlauf beginnt. Sie berücksichtigt bis zu fünf abgeschlossene Intervalle je Messgröße. Ein wiederholter Wechsel zwischen zwei Längen und ein Wechsel auf einen neuen Takt können die Zeitschätzung verändern. Auch bei stark schwankender Dauer gibt es manchmal einen gemeinsamen Ankunftsbereich. Dann kann das Tempo ohne genaue Restzeit erscheinen.
 * **Ø inkl. Halt** zählt auch die Wartezeit. Für 70 m in 42 Sekunden ergibt sich ein Durchschnitt von 6 km/h. Dazu kann man einen Teil der Zeit stehen. Dieser Wert ist keine Aufforderung, mit 6 km/h zur Ampel zu rollen. Bei knappem Grün kann die Berechnung ausdrücklich das **nächste Grün** betreffen.
 * **Nur bei 70 m** bedeutet, dass der angenommene Abstand für das Ergebnis entscheidend ist. PrioCar prüft die Ankunft mit dem tatsächlich angezeigten Zahlenwert. Für niedrige Durchschnitte kann eine Nachkommastelle nötig sein. Beträgt der kleinste zeitliche Abstand zum Rand des Grünfensters unter Einbezug der Ortungsungenauigkeit weniger als zwei Sekunden, ist der Wert nur ein Rechenbeispiel für die angezeigte Entfernung. Diese Durchschnitte werden nicht als Min.- oder Max.-Tempo an Android Auto gesendet.

@@ -1,22 +1,26 @@
 # PrioCar für Android
 
-[Die zehn Ideen in Version 2.8.0](docs/ideas.md) · [Testprotokoll](docs/checks.md)
+[Fahransicht in 2.9.0](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-290)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
-<img src="docs/screens/nav-drive.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/nav-free.png" width="31%" alt="Freie Fahrt in Hamburg"> <img src="docs/screens/nav-goal.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
+<img src="docs/screens/phone-navigation.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/phone-free.png" width="31%" alt="Freie Fahrt in Hamburg"> <img src="docs/screens/phone-preview.png" width="31%" alt="Ziel in PrioCar oder Google Maps starten">
 
-Die Aufnahmen zeigen die Version 2.3.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Aufnahmen zeigen die Version 2.9.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.8.0
+## Neu in 2.9.0
 
-<img src="docs/screens/drive-settings.png" width="31%" alt="Fahrt und Daten mit Kurzbefehlen, Rückblick, lokalem Lernen und Ton bei Grün"> <img src="docs/screens/compare-routes.png" width="31%" alt="Zwei Hamburger Routen mit unterschiedlicher Ampelabdeckung"> <img src="docs/screens/trip-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt mit Eingabe einer Vergleichszeit">
+Die Suche liegt direkt auf der Karte. Das Reglersymbol rechts öffnet **Fahrt & Daten**. Während einer Route findest du die Einstellungen unter **⋮**. Das Ampelfeld zeigt die Entfernung, die gemeldete Farbe und das Tempo. Tippe darauf, um die letzte Meldung und die eingestellte Obergrenze einzusehen.
+
+<img src="docs/screens/phone-search.png" width="31%" alt="Zielsuche mit Zuhause und Arbeit"> <img src="docs/screens/phone-settings.png" width="31%" alt="Fahrt und Daten mit Abschnitten für Navigation und Ampeln"> <img src="docs/screens/phone-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt">
+
+[Zielvorschau vor und nach dem Update](docs/design.md#zielvorschau-im-vergleich) · [Bedienung der Fahransicht](docs/design.md#fahren-mit-und-ohne-ziel)
+
+## Von der Zielwahl bis zum Rückblick
 
 * **Vor der Fahrt** kannst du auf der Standardkarte [Routen vergleichen](docs/route-options.md). Für den Arbeitsweg lässt sich ein [Kurzbefehl zur Einfahrt](docs/commute.md) auf dem Startbildschirm ablegen.
 * **Unterwegs** siehst du, ob dein aktuelles Tempo voraussichtlich [für Grün reicht](docs/arrival.md). Bei stockendem Verkehr pausiert die Einschätzung. Auf einer Standardroute zeigt das Handy zusätzlich die Ankunftszeit und bei passenden Schaltungen einen gemeinsamen Tempobereich für bis zu drei Ampeln.
 * **Nach der Fahrt** zeigt der [Fahrtrückblick](docs/reports.md), welche Wechsel sich bestätigen ließen und wie lange die Fahrt gedauert hat. **Ton bei Grün**, **Fahrtzeiten lokal speichern** und **Lernen auf diesem Gerät** kannst du unter **Fahrt & Daten** unabhängig voneinander einschalten. Alle drei sind anfangs aus.
-
-Die Bilder zeigen PrioCar 2.8.0 im Android-16-Emulator. Die Position und das Ziel sind Beispiele. Die beiden Routen und Ampelmeldungen wurden in Hamburg live abgefragt. Streckendaten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Fahransicht und Google Maps
 
@@ -24,15 +28,15 @@ Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** 
 
 Bei bekannter Fahrtrichtung neigt sich die Karte und dreht sich mit. Der blaue Pfeil bleibt im unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Ziehen pausiert das Folgen, das Fadenkreuz zentriert wieder.
 
-**In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund kannst du beim Ziel [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten) wählen. [Details zu den Karten und zur Einrichtung](docs/navigation.md)
+**In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und wähle [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten). [Details zu den Karten und zur Einrichtung](docs/navigation.md)
 
-<img src="docs/screens/nav-wide.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
+<img src="docs/screens/phone-landscape.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
 
 ## Ziele speichern und wiederfinden
 
 <img src="docs/screens/places-search.png" width="31%" alt="Zielsuche mit Zuhause, Arbeit, häufigen und zuletzt verwendeten Orten"> <img src="docs/screens/places-edit.png" width="31%" alt="Ort unter eigenem Namen als Favorit, Zuhause oder Arbeit speichern"> <img src="docs/screens/places-history.png" width="31%" alt="Zielverlauf auf dem Handy verwalten">
 
-Die Aufnahmen zeigen Beispieldaten auf einem Android-16-Emulator.
+Die Aufnahmen der Ortsverwaltung zeigen Version 2.7.0 mit Beispieldaten auf einem Android-16-Emulator.
 
 * Öffne **Ziel suchen**. Tippe auf **Zuhause** oder **Arbeit**, um ein Ziel für die Schnellwahl festzulegen. Beim nächsten Mal öffnet ein Tipp die Vorschau. Die Route startet erst nach deiner Bestätigung.
 * Tippe auf das Lesezeichen neben einem Suchtreffer oder in der Zielvorschau. Du kannst einen eigenen Namen eingeben, etwa „Sporthalle“. Auch ein lang gedrückter Kartenpunkt, ein geteiltes Ziel aus Google Maps und eingegebene Koordinaten lassen sich ohne Routenstart speichern. **Standort speichern** übernimmt die aktuelle GPS-Position.
@@ -45,7 +49,7 @@ Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge
 
 1. **Hamburg ausprobieren** öffnet die Willy-Brandt-Straße mit simulierter Position und 30 km/h. Im Stand kann man damit beobachten, wie sich die Anzeige mit den echten Ampelmeldungen ändert. Gold markiert eine unsichere Schätzung, Grau ein Vergleichstempo ohne Grünprognose.
 2. **Standort verwenden** mit genauer Position erlaubt die freie Fahrt. Die App braucht Bewegung für die Fahrtrichtung. In PrioCar Navi und während der Fahrtanzeige kann GPS auch bei gesperrtem Handy weiterlaufen.
-3. Über den Regler oben rechts unter **Fahrt & Daten** die eigene Obergrenze für die Schätzung wählen. Voreingestellt sind 30 km/h. Die App erkennt keine Tempolimits.
+3. Über das Reglersymbol rechts in der Suche **Fahrt & Daten → Ampeln → Obergrenze der Temposchätzung** öffnen und das gewünschte Tempo wählen. Voreingestellt sind 30 km/h. Die App erkennt keine Tempolimits.
 4. Für eine Route ein Ziel suchen oder auf die Karte lange drücken. In [Google Maps einen Ort teilen](https://support.google.com/maps/answer/7101463?hl=de&co=GENIE.Platform%3DAndroid) und **PrioCar** auswählen, um ein vorhandenes Ziel zu übernehmen. Den markierten Ort prüfen und **Route starten** oder bei aktivierter Integration **Google-Navigation starten** antippen. Bei einem Ortsnamen die Suche mit dem übernommenen Text bestätigen. Auch Koordinaten wie `53.55, 9.99` lassen sich direkt ins Suchfeld einfügen. PrioCar öffnet dafür die Vorschau ohne Adresssuche. Ein undurchsichtiger Ortscode allein reicht nicht aus.
 5. Auf der Standardkarte folgen die blaue Linie und der Abbiegehinweis der Route. Nach einer Abweichung kann man sie neu berechnen. Mit **×** endet die Route. Ein in Google Maps geöffnetes Ziel ist für PrioCar erst nach dem Teilen sichtbar. Die berechnete Route kann von Google Maps abweichen.
 

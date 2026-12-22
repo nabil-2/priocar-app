@@ -2,15 +2,15 @@
 
 ## Eine Route auswählen
 
-Wähle im Stand auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe auf **Routen vergleichen**. Die Skizze zeigt die Wege mit Norden oben. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) liefert manchmal nur einen Weg.
+Wähle im Stand auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Die Skizze zeigt die Wege mit Norden oben. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) liefert manchmal nur einen Weg.
 
 <img src="screens/compare-routes.png" width="32%" alt="Routen über Fruchtallee oder Ludwig-Erhard-Straße mit zu wenigen Messwerten für einen Vergleich der Stopps">
 
-In diesem Beispiel sind über die Fruchtallee 3 von 14 bekannten Ampeln auswertbar, über die Ludwig-Erhard-Straße 1 von 15. Du kannst Zeit, Strecke und Verlauf vergleichen. Die Lücken sind zu groß für eine zuverlässige Rangfolge nach Stopps. Aufnahme aus dem Android-16-Emulator mit simulierter Position in Hamburg und echten Routen von OSRM auf Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Das Beispiel aus PrioCar 2.8.0 vom 22. Dezember 2026 zeigt über die Fruchtallee 3 von 14 auswertbare Ampeln, über die Ludwig-Erhard-Straße 1 von 15. Du kannst Zeit, Strecke und Verlauf vergleichen. Die Lücken sind zu groß für eine zuverlässige Rangfolge nach Stopps. Aufnahme aus dem Android-16-Emulator mit simulierter Position in Hamburg und echten Routen von OSRM auf Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ### Was zählt als erwarteter Stopp?
 
-Bei eingeschalteten **Live-Ampeln** prüft PrioCar die erkannten Haltelinien auf jeder Alternative. Pro Vergleich berücksichtigt es für den Abruf bis zu acht verschiedene Signalgruppen über alle Wege, höchstens zwei gleichzeitig. Die Vorschau startet keine laufende Überwachung der Wege.
+Aktiviere **Live-Ampeln** in **Fahrt & Daten** unter **Ampeln**. PrioCar prüft die erkannten Haltelinien auf jeder Alternative. Bei ausreichenden Daten kannst du unter den Routen **Geschätzte Ampelstopps** aufklappen. Pro Vergleich berücksichtigt die App für den Abruf bis zu acht verschiedene Signalgruppen über alle Wege, höchstens zwei gleichzeitig. Die Vorschau startet keine laufende Überwachung der Wege.
 
 * Für die erste Ampel kann eine klare Prognose bei sofortiger Abfahrt zählen. Die Ankunft muss weniger als 45 Sekunden entfernt sein und mit fünf Sekunden Spielraum in Grün oder in das noch laufende Rot fallen.
 * Für weitere Schätzungen verwendet die App den Anteil eigener Halte an der entsprechenden Zufahrt, wenn du [lokales Lernen](reports.md#lernen-an-kreuzungen) aktiviert hast und genügend Werte vorliegen. Sonst kann für die nächsten zehn Fahrminuten der Zeitanteil ohne Grün aus drei hinreichend gleichmäßigen Umläufen als Näherung dienen.

@@ -4,11 +4,11 @@ Stand 21. Dezember 2026
 
 PrioCar bezieht Live-Meldungen aus [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6). Der [Katalog](../assets/drive/hamburg.json) enthält **522 Kreuzungen**. Die Meldungen können sich um mehrere Sekunden verzögern oder ausfallen. Das nächste Grünfenster schätzt PrioCar selbst.
 
-Öffne **Fahrt & Daten → Abdeckung prüfen**. Wähle eine Stadt oder suche nach einem Straßennamen. Tippe auf die Kreuzung und dann bei der gewünschten Signalgruppe auf **Abrufen**. Jede Abfrage zeigt eine Momentaufnahme. Die Suche selbst läuft offline.
+Öffne über das Reglersymbol in der Suchleiste **Fahrt & Daten**. Tippe unter **Ampeln** auf **Abdeckung prüfen**. Wähle eine Stadt oder suche nach einem Straßennamen. Tippe auf die Kreuzung und dann bei der gewünschten Signalgruppe auf **Abrufen**. Jede Abfrage zeigt eine Momentaufnahme. Die Suche selbst läuft offline.
 
 <img src="screens/coverage.png" width="31%" alt="Verzeichnis der angebundenen Kreuzungen"> <img src="screens/norderstedt.png" width="31%" alt="Abruf am Krohnstieg bei Norderstedt"> <img src="screens/schenefeld.png" width="31%" alt="Abruf am Engelbrechtweg bei Schenefeld">
 
-Die Aufnahmen aus PrioCar 2.1.0 zeigen echte Einzelabfragen auf einem Android-16-Emulator. Die Messdaten stammen von der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer, unter der [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
+Die Aufnahmen aus PrioCar 2.1.0 vom 21. Dezember 2026 zeigen echte Einzelabfragen auf einem Android-16-Emulator. Die Messdaten stammen von der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer, unter der [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 
 Auch an der Landesgrenze lieferten drei geprüfte Datenströme Signalwechsel. Die Links zeigen jeweils die letzten vier Meldungen einer Signalgruppe.
 
