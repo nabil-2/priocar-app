@@ -437,8 +437,10 @@ class _PickerState extends State<_AreaPicker> {
                   ? 'Karte ${_bytes(estimate.tiles)} · Straßendaten vorhanden'
                   : 'Karte ${_bytes(estimate.tiles)} · Straßendaten ${_bytes(estimate.roads)}',
             ),
+            // The picker can outlive a network change. Show the configured
+            // policy here. WorkManager checks the live connection at transfer time.
             Text(
-              '${_bytes(estimate.free)} frei',
+              '${_bytes(estimate.free)} frei · ${storage.wifiOnly ? 'Nur über WLAN' : 'Mobile Daten erlaubt'}',
               style: TextStyle(color: context.muted),
             ),
           ],
@@ -459,13 +461,6 @@ class _PickerState extends State<_AreaPicker> {
               ),
             ),
             const SizedBox(height: 10),
-            if (!storage.online || storage.wifiOnly && !storage.wifi)
-              Text(
-                storage.wifiOnly
-                    ? 'Start im nächsten ungetakteten Netz.'
-                    : 'Start bei Internetverbindung.',
-                style: TextStyle(color: context.gold),
-              ),
           ],
           Text(
             bulk

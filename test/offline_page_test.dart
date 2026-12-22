@@ -350,6 +350,7 @@ void main() {
         'west': 9.55,
         'east': 10.48,
       };
+      status.addAll({'online': false, 'wifi': false});
       area['sourceDate'] = null;
       estimate = (_) async => {
         ...valid,
@@ -360,6 +361,8 @@ void main() {
       await start(t, target: const Place('Hamburg Stadt', hamburg));
       await visible(t, city);
       expect(find.text('OpenFreeMap · 12.345 Kacheln'), findsOneWidget);
+      expect(find.textContaining('frei · Nur über WLAN'), findsOneWidget);
+      expect(find.textContaining('nächsten ungetakteten'), findsNothing);
       expect(find.text('Karte 1,1 GB · Straßendaten 303 MB'), findsOneWidget);
       expect(find.textContaining('150 × 150 km'), findsOneWidget);
       expect(commands, isEmpty);
