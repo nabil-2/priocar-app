@@ -78,16 +78,13 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<String> calls;
   late Future<String?> Function() nearby;
-  late Future<Object?> Function() dash;
 
   setUp(() {
     calls = [];
     nearby = () async => _original();
-    dash = () async => null;
     messenger.setMockMethodCallHandler(_device, (call) async {
       calls.add(call.method);
       if (call.method == 'nearby') return nearby();
-      if (call.method == 'camera') return dash();
       return null;
     });
   });
@@ -137,70 +134,62 @@ void main() {
       expect(d.nearby, isEmpty);
       d.setWarnings(true, mode: CameraMode.offline);
       expect(d.warning?.camera.origin, CameraOrigin.offline);
-      expect(calls.last, 'stopCameras');
-      expect(calls, isNot(contains('camera')));
+      expect(calls, ['nearby', 'nearby', 'nearby', 'nearby', 'stopCameras']);
     },
   );
 
   test(
-    'a Dash request from the old session cannot block or finish the new one',
+    'the previous direct session cannot complete or block a new request',
     () async {
       final d = _Drive();
       addTearDown(d.dispose);
-      await d.loadOffline();
-      final old = Completer<Object?>();
-      final recent = Completer<Object?>();
-      dash = () => old.future;
-      d.setWarnings(true, mode: CameraMode.dash);
-      d.setWarnings(false);
-      dash = () => recent.future;
-      d.setWarnings(true, mode: CameraMode.dash);
-      expect(calls, ['camera', 'camera']);
-      old.complete(null);
-      await Future<void>.delayed(Duration.zero);
-      d.advance(3);
-      expect(calls, ['camera', 'camera']);
-      recent.complete({
-        'lat': _here.latitude + .001,
-        'lon': _here.longitude,
-        'updated': d.now.millisecondsSinceEpoch,
-        'street': 'Aktuell',
-      });
-      await Future<void>.delayed(Duration.zero);
-      expect(d.street, 'Aktuell');
-      expect(d.warning?.camera.origin, CameraOrigin.dash);
-    },
-  );
-
-  test(
-    'Dash is queried only after explicit selection and a late reply cannot cross modes',
-    () async {
-      final d = _Drive();
-      addTearDown(d.dispose);
-      await d.loadOffline();
-      final pending = Completer<Object?>();
-      dash = () => pending.future;
-      d.advance(3);
-      expect(calls, isEmpty);
-      d.setWarnings(true, mode: CameraMode.dash);
-      expect(calls, ['camera']);
+      final old = Completer<String?>();
+      final recent = Completer<String?>();
+      nearby = () => old.future;
       d.setWarnings(true, mode: CameraMode.direct);
-      pending.complete({
-        'lat': _here.latitude + .001,
-        'lon': _here.longitude,
-        'updated': d.now.millisecondsSinceEpoch,
-        'street': 'Dash',
-      });
+      d.setWarnings(false);
+      nearby = () => recent.future;
+      d.setWarnings(true, mode: CameraMode.direct);
+      expect(calls, ['nearby', 'stopCameras', 'nearby']);
+      old.complete(_original());
       await Future<void>.delayed(Duration.zero);
-      expect(d.dashAvailable, isFalse);
+      expect(d.hasDirectData, isFalse);
+      expect(d.warning, isNull);
+      d.advance(5);
+      expect(calls, ['nearby', 'stopCameras', 'nearby']);
+      recent.complete(_original());
+      await Future<void>.delayed(Duration.zero);
       expect(d.warning?.camera.origin, CameraOrigin.direct);
-      expect(d.nearby.single.origin, CameraOrigin.direct);
-      d.advance(3);
+      expect(d.hasDirectData, isTrue);
+    },
+  );
+
+  test(
+    'returning to offline restores local markers and ignores a late direct reply',
+    () async {
+      final d = _Drive();
+      addTearDown(d.dispose);
+      await d.loadOffline();
+      final local = d.warning!.camera;
+      final pending = Completer<String?>();
+      nearby = () => pending.future;
+      expect(calls, isEmpty);
+      d.setWarnings(true, mode: CameraMode.direct);
+      expect(calls, ['nearby']);
+      expect(d.warning, isNull);
+      d.setWarnings(true, mode: CameraMode.offline);
+      expect(d.warning?.camera, same(local));
+      pending.complete(_original());
+      await Future<void>.delayed(Duration.zero);
+      d.advance(30);
+      expect(d.warning?.camera, same(local));
+      expect(d.nearby.map((c) => c.origin), everyElement(CameraOrigin.offline));
+      expect(d.hasDirectData, isFalse);
       d.setWarnings(false);
       d.advance(30);
       expect(d.warning, isNull);
       expect(d.nearby, isEmpty);
-      expect(calls, ['camera', 'nearby', 'stopCameras']);
+      expect(calls, ['nearby', 'stopCameras']);
     },
   );
 
@@ -215,6 +204,55 @@ void main() {
     expect(d.warning, isNull);
     expect(calls, isEmpty);
   });
+
+  for (final endpoint in ['', 'native']) {
+    final direct = endpoint == 'native';
+    testWidgets(
+      'offline selection needs consent and never starts the updater (direct available: $direct)',
+      (tester) async {
+        // Keep the focus on consent. No decoding on a background isolate in
+        // the widget test. Real bundled data is checked in loadOffline above.
+        messenger.setMockMessageHandler('flutter/assets', (_) async => null);
+        addTearDown(
+          () => messenger.setMockMessageHandler('flutter/assets', null),
+        );
+        final d = _Drive(endpoint: endpoint);
+        addTearDown(d.dispose);
+        await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
+        final toggle = find.text('Blitzer auf der Karte');
+        await tester.scrollUntilVisible(toggle, 150);
+        await Scrollable.ensureVisible(tester.element(toggle), alignment: .5);
+        await tester.pumpAndSettle();
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(find.text('Blitzer einblenden?'), findsOneWidget);
+        expect(find.textContaining('§ 23 Abs. 1c'), findsOneWidget);
+        expect(find.textContaining('Kameraposition'), findsOneWidget);
+        final offered = direct ? findsOneWidget : findsNothing;
+        expect(find.text('Blitzer.de direkt'), offered);
+        expect(find.textContaining('Installationskennung'), offered);
+        expect(d.warnings, isFalse);
+        expect(calls, isEmpty);
+
+        final offline = find.text('Nur Offline-Karte');
+        await tester.ensureVisible(offline);
+        await tester.pumpAndSettle();
+        await tester.tap(offline);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(d.warnings, isTrue);
+        expect(d.cameraMode, CameraMode.offline);
+        expect(find.text('Datenquelle wechseln'), offered);
+        expect(calls, isEmpty);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(d.warnings, isFalse);
+        expect(find.text('Datenquelle wechseln'), findsNothing);
+        expect(calls, isEmpty);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets(
     'camera source disclosures stay reachable without opting in at large text size',
@@ -236,7 +274,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Installationskennung'), findsOneWidget);
       expect(find.textContaining('§ 23 Abs. 1c'), findsOneWidget);
-      final last = find.text('Mit Blitzer.de Dash koppeln');
+      final last = find.text('Nur Offline-Karte');
       await tester.ensureVisible(last);
       await tester.pumpAndSettle();
       expect(last.hitTestable(), findsOneWidget);
@@ -264,7 +302,7 @@ void main() {
       await tester.scrollUntilVisible(toggle, 150);
       await tap(toggle);
       expect(find.textContaining('Installationskennung'), findsOneWidget);
-      expect(find.text('Mit Blitzer.de Dash koppeln'), findsOneWidget);
+      expect(find.text('Nur Offline-Karte'), findsOneWidget);
       expect(d.warnings, isFalse);
       expect(calls, isEmpty);
       await tap(find.text('Abbrechen'));

@@ -10,7 +10,7 @@ const cameraEndpoint = bool.fromEnvironment('PRIOCAR_ORIGINAL') ? 'native' : '';
 const _device = MethodChannel('priocar/device');
 const _mobileLifetime = Duration(minutes: 10);
 
-enum CameraMode { offline, direct, dash }
+enum CameraMode { offline, direct }
 
 bool _validPoint(LatLng point) =>
     point.latitude.isFinite &&

@@ -4,7 +4,7 @@ Zwei Tests prüfen unterschiedliche Teile der Anzeige. Die Karte und die Vorlage
 
 ## Oberfläche der signierten APK
 
-`tools/projection_test/run.sh --build-only` benötigt JDK 17, Android SDK 36, Build Tools 36.0.0, zip und Python 3. `ANDROID_HOME` verweist auf das SDK. Das externe Verzeichnis `DASH_DIR` enthält `keys/dash.p12` und `keys/dash.pass`. Die installierte App und die Instrumentierung brauchen dieselbe Signatur.
+`tools/projection_test/run.sh --build-only` benötigt JDK 17, Android SDK 36, Build Tools 36.0.0, zip und Python 3. `ANDROID_HOME` verweist auf das SDK. `PRIOCAR_TEST_KEYSTORE` verweist auf den lokalen Keystore mit einem Schlüssel und `PRIOCAR_TEST_PASSWORD_FILE` auf die zugehörige Passwortdatei. Bewahre beide Dateien außerhalb des Repositories auf. Die installierte App und die Instrumentierung brauchen dieselbe Signatur.
 
 `tools/projection_test/run.sh` prüft die installierte APK auf dem isolierten Android-16-Emulator `PrioSolo` am ADB-Port 15039 mit der Seriennummer `emulator-5592`. Der Test startet den App-Prozess neu, prüft die Dienste und die Fahrzeugbeschreibung und übergibt dem echten SurfaceCallback eine ImageReader-Oberfläche. Ein synthetischer Weg in Hamburg dient als Beispiel. Für die Karte muss OpenFreeMap erreichbar sein.
 

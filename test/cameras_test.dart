@@ -153,91 +153,22 @@ void main() {
     },
   );
 
-  group('Dash provider', () {
-    final now = DateTime.utc(2026, 12, 21, 12);
-    final row = <String, Object>{
-      'lat': _here.latitude,
-      'lon': _here.longitude,
-      'updated': now.millisecondsSinceEpoch,
-      'street': 'Mühlenstraße',
-      'label': 'Mobiler Blitzer',
-      'speed': 50,
-    };
-
-    test('a valid alert preserves street, speed and timestamp', () {
-      final camera = Camera.fromDash(row, now)!;
-      expect(camera.point, _here);
-      expect(camera.origin, CameraOrigin.dash);
-      expect(camera.street, 'Mühlenstraße');
-      expect(camera.label, 'Mobiler Blitzer · 50');
-      expect(
-        camera.updated?.millisecondsSinceEpoch,
-        now.millisecondsSinceEpoch,
-      );
-      final fallback = Camera.fromDash({...row, 'label': '', 'speed': 0}, now);
-      expect(fallback?.label, 'Blitzer');
-    });
-
-    test('rejects future observations and expires exactly at 15 seconds', () {
-      expect(
-        Camera.fromDash(row, now.subtract(const Duration(milliseconds: 1))),
-        isNull,
-      );
-      expect(
-        Camera.fromDash(row, now.add(const Duration(milliseconds: 14999))),
-        isNotNull,
-      );
-      expect(
-        Camera.fromDash(row, now.add(const Duration(seconds: 15))),
-        isNull,
-      );
-    });
-
-    test(
-      'rejects missing data, invalid coordinates and malformed provider fields',
-      () {
-        expect(Camera.fromDash(null, now), isNull);
-        expect(Camera.fromDash({}, now), isNull);
-        for (final invalid in [
-          {'lat': double.nan},
-          {'lon': double.infinity},
-          {'lat': -91.0},
-          {'lon': 181.0},
-          {'lat': 0.0, 'lon': 0.0},
-          {'updated': 'yesterday'},
-          {'updated': 9223372036854775807},
-          {'updated': -1},
-          {'street': 42},
-          {'label': true},
-        ]) {
-          expect(Camera.fromDash({...row, ...invalid}, now), isNull);
-        }
-      },
+  test('route matching retains direct report details at a turn', () {
+    final camera = Camera(
+      _point(150, 100),
+      'Mobil · 50 km/h',
+      origin: CameraOrigin.direct,
+      mobile: true,
+      direction: 90,
+      street: 'Am Markt',
     );
-
-    test(
-      'a nearby current alert takes priority and an expired or distant one falls back',
-      () {
-        final local = _camera(0, 75);
-        final point = _point(0, 480);
-        final live = {...row, 'lat': point.latitude, 'lon': point.longitude};
-        final dash = Camera.fromDash(live, now);
-        final hit = CameraIndex.ahead([local], _here, 0, dash: dash);
-        expect(hit?.camera, same(dash));
-        expect(hit?.meters, closeTo(480, .01));
-        final stale = Camera.fromDash(
-          live,
-          now.add(const Duration(seconds: 16)),
-        );
-        expect(
-          CameraIndex.ahead([local], _here, 0, dash: stale)?.camera,
-          same(local),
-        );
-        expect(
-          CameraIndex.ahead([local], _here, 0, dash: _camera(0, 5001))?.camera,
-          same(local),
-        );
-      },
-    );
+    final path = [_here, _point(0, 100), _point(200, 100)];
+    expect(CameraIndex.ahead([camera], _here, null), isNull);
+    expect(CameraIndex.ahead([camera], _here, 0), isNull);
+    final hit = CameraIndex.ahead([camera], _here, 0, route: path);
+    expect(hit?.camera, same(camera));
+    expect(hit?.meters, closeTo(250, .01));
+    expect(hit?.camera.direction, 90);
+    expect(hit?.camera.street, 'Am Markt');
   });
 }

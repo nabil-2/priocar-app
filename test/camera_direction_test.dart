@@ -63,14 +63,12 @@ void main() {
     },
   );
 
-  test('offline and Dash positions alone have no known direction', () {
-    final offline = CameraIndex.decode(['[[53550000,9990000,0]]', '{}']);
-    expect(offline.items.single.direction, isNull);
-    final dash = Camera.fromDash({
-      'lat': _point.latitude,
-      'lon': _point.longitude,
-      'updated': _now.millisecondsSinceEpoch,
-    }, _now);
-    expect(dash!.direction, isNull);
+  test('neither offline camera type implies a monitored direction', () {
+    final offline = CameraIndex.decode([
+      '[[53550000,9990000,0],[53550100,9990000,1]]',
+      '{}',
+    ]);
+    expect(offline.items.map((row) => row.direction), everyElement(isNull));
+    expect(offline.items.map((row) => row.label), ['Blitzer', 'Rotlicht']);
   });
 }

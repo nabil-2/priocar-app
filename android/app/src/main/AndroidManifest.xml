@@ -14,7 +14,6 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
-        <provider android:authorities="de.blitzer.dashboard.priocar"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>

@@ -101,11 +101,12 @@ Die App erkennt keine Tempolimits. Die echte Ampel hat Vorrang. Nie für Grün b
 
 **Standardmäßig aus.** In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden. Für die Planung im Stand einschalten und vor der Fahrt wieder ausschalten. [§ 23 Abs. 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html)
 
-Unter **Fahrt & Daten → Blitzer auf der Karte** eine Quelle auswählen. Bei eingeschalteter Anzeige geht das über **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
+Unter **Fahrt & Daten → Kameras → Blitzer auf der Karte** die Anzeige einschalten und die Quelle bestätigen. In der öffentlichen Version steht nur die Offline-Karte zur Verfügung. In der persönlichen Version gibt es zusätzlich **Blitzer.de direkt** und bei aktiver Anzeige **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
 
 * **Nur Offline-Karte** enthält 78.079 feste Punkte aus mehreren Regionen. Die Daten können veraltet sein, fehlen oder für eine andere Fahrtrichtung gelten.
-* **Blitzer.de direkt** ist nur in der persönlichen Android-Version mit dem separat bereitgestellten Datenmodul verfügbar. PrioCar aktualisiert selbstständig feste Standorte wöchentlich und mobile Meldungen alle fünf Minuten bei aktivem Standort in der App, in PrioCar Navi oder während der Fahrtanzeige. Weder Dash noch die Original-App müssen installiert sein. Ohne Netz bleiben gespeicherte feste Standorte verfügbar. Zehn Minuten nach dem letzten erfolgreichen Mobilabruf blendet PrioCar mobile Punkte aus. Im Direktmodus erscheinen ausschließlich Daten dieser Quelle. Auswahl, Abstand und Zeitpunkt der Anzeige berechnet PrioCar selbst.
-* **Mit Blitzer.de Dash koppeln** ist optional. Nur für diese Quelle in Dash ab Build 138 unter **Einstellungen → Allgemein → Aktuellen Blitzer mit PrioCar teilen** einschalten. Dash muss laufen und selbst eine Kamera melden. Beide Apps müssen mit demselben Schlüssel signiert sein. Die einzelne aktuelle Dash-Meldung hat Vorrang vor den Offline-Punkten. Ihr Abstand ist die Luftlinie.
+* **Blitzer.de direkt** ist nur in der persönlichen Android-Version mit dem separat bereitgestellten Datenmodul verfügbar. PrioCar aktualisiert selbstständig feste Standorte wöchentlich und mobile Meldungen alle fünf Minuten bei aktivem Standort in der App, in PrioCar Navi oder während der Fahrtanzeige. PrioCar benötigt dafür keine weitere App. Ohne Netz bleiben gespeicherte feste Standorte verfügbar. Zehn Minuten nach dem letzten erfolgreichen Mobilabruf blendet PrioCar mobile Punkte aus. Im Direktmodus erscheinen ausschließlich Daten dieser Quelle. Auswahl, Abstand und Zeitpunkt der Anzeige berechnet PrioCar selbst.
+
+Beim Update bleiben gültige Einstellungen erhalten. Ist eine zuvor gewählte Quelle nicht mehr verfügbar, schaltet PrioCar die Anzeige aus. Erst nach erneuter Auswahl werden Kameras angezeigt.
 
 ## Daten und Datenschutz
 
@@ -138,7 +139,7 @@ dart run tools/live_probe.dart 2421
 flutter run
 ```
 
-Für eine signierte APK die eigene lokale `android/key.properties` nach dem Beispiel anlegen und `flutter build apk --release` ausführen. Schlüssel und Zugangsdaten gehören nicht ins Repository. Der optionale Dash-Zugriff setzt dieselbe Signatur voraus. Der öffentliche Build enthält die Offline-Karte und die optionale Dash-Schnittstelle. Das private Datenmodul und seine Datenbanken sind hier nicht enthalten. Die Integration lässt sich mit `flutter test --dart-define=PRIOCAR_ORIGINAL=true` anhand simulierter Antworten prüfen.
+Für eine signierte APK die eigene lokale `android/key.properties` nach dem Beispiel anlegen und `flutter build apk --release` ausführen. Schlüssel und Zugangsdaten gehören nicht ins Repository. Der öffentliche Build enthält die Offline-Karte für feste Kameras. Das private Datenmodul und seine Datenbanken sind hier nicht enthalten. Die Integration lässt sich mit `flutter test --dart-define=PRIOCAR_ORIGINAL=true` anhand simulierter Antworten prüfen.
 
 Beim ersten Android-Build lädt [Gradle](android/brouter.gradle) die festgelegten BRouter-Quellen, prüft die SHA-256-Prüfsumme und bindet das Fahrprofil mit der MIT-Lizenz ein. [Entwicklerhinweise zu Offlinekarten](docs/offline.md#entwicklung)
 

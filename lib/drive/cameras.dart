@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart' show LatLng;
 
-enum CameraOrigin { offline, direct, dash }
+enum CameraOrigin { offline, direct }
 
 class Camera {
   final LatLng point;
@@ -24,43 +24,6 @@ class Camera {
     this.mobile = false,
     this.direction,
   });
-
-  static Camera? fromDash(Map<Object?, Object?>? data, DateTime now) {
-    if (data == null ||
-        data['lat'] is! double ||
-        data['lon'] is! double ||
-        data['updated'] is! int) {
-      return null;
-    }
-    final lat = data['lat'] as double, lon = data['lon'] as double;
-    if (!lat.isFinite ||
-        lat.abs() > 90 ||
-        !lon.isFinite ||
-        lon.abs() > 180 ||
-        lat == 0 && lon == 0) {
-      return null;
-    }
-    final epoch = data['updated'] as int;
-    if (epoch < 0 ||
-        epoch > now.millisecondsSinceEpoch ||
-        data['street'] != null && data['street'] is! String ||
-        data['label'] != null && data['label'] is! String) {
-      return null;
-    }
-    final stamp = DateTime.fromMillisecondsSinceEpoch(epoch);
-    if (now.isBefore(stamp) || now.difference(stamp).inSeconds >= 15) {
-      return null;
-    }
-    final speed = data['speed'];
-    final label = data['label'] == '' ? 'Blitzer' : data['label'] ?? 'Blitzer';
-    return Camera(
-      LatLng(lat, lon),
-      speed is int && speed > 0 ? '$label · $speed' : '$label',
-      street: data['street'] as String? ?? '',
-      updated: stamp,
-      origin: CameraOrigin.dash,
-    );
-  }
 }
 
 class CameraHit {
@@ -117,13 +80,8 @@ class CameraIndex {
     LatLng from,
     double? heading, {
     List<LatLng>? route,
-    Camera? dash,
   }) {
     final plane = _Plane(from);
-    if (dash != null) {
-      final d = plane.xy(dash.point).magnitude;
-      if (d < 5000) return CameraHit(dash, d);
-    }
     if (heading == null && route == null) return null;
     final angle = (heading ?? 0) * math.pi / 180;
     CameraHit? best;

@@ -2,7 +2,7 @@
 
 Die separate Test-APK prüft den Medienbrowser von PrioCar, Wiedergabe und Pause, die angezeigten Texte und das über den Content Provider gelieferte Bild. Synthetische Daten simulieren eine rote Ampel mit Kamera, eine unsichere Prognose, eine grüne Ampel ohne Kamera und eine lange Straßenbezeichnung. Bei der unsicheren Prognose prüft der Test den Titel „Grün in ca. 20 s · max. ca. 11 km/h“ und die goldene Farbe beider Werte auf dem Cover. Nach 3,25 Sekunden ohne neue Daten müssen die Anzeige leer und die vorherigen Bildadressen ungültig sein.
 
-Für den Build werden JDK 17, Android SDK 36, Build Tools 36.0.0, zip und Python 3 benötigt. `ANDROID_HOME` verweist auf das SDK. Das externe Verzeichnis `DASH_DIR` enthält `keys/dash.p12` und `keys/dash.pass`. Die installierte PrioCar-APK und die Test-APK brauchen dieselbe Signatur.
+Für den Build werden JDK 17, Android SDK 36, Build Tools 36.0.0, zip und Python 3 benötigt. `ANDROID_HOME` verweist auf das SDK. `PRIOCAR_TEST_KEYSTORE` verweist auf den lokalen Keystore mit einem Schlüssel und `PRIOCAR_TEST_PASSWORD_FILE` auf die zugehörige Passwortdatei. Bewahre beide Dateien außerhalb des Repositories auf. Die installierte PrioCar-APK und die Test-APK brauchen dieselbe Signatur.
 
 ```bash
 tools/auto_test/run.sh --build-only

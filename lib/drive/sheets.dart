@@ -347,15 +347,6 @@ class SettingsPage extends StatelessWidget {
               onPressed: () => Navigator.pop(ctx, CameraMode.offline),
               child: const Text('Nur Offline-Karte'),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Dash ergänzt die Offline-Karte um eine aktuelle Meldung. Freigabe in Dash nötig.',
-              style: TextStyle(color: ctx.muted),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, CameraMode.dash),
-              child: const Text('Mit Blitzer.de Dash koppeln'),
-            ),
           ],
         ),
         actions: [
@@ -509,12 +500,13 @@ class SettingsPage extends StatelessWidget {
                   onChanged: (v) => toggle(ctx, v),
                 ),
                 if (d.warnings) ...[
-                  ListTile(
-                    leading: Icon(Icons.sync_alt, color: ctx.accent),
-                    title: const Text('Datenquelle wechseln'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => toggle(ctx, true),
-                  ),
+                  if (d.supportsDirect)
+                    ListTile(
+                      leading: Icon(Icons.sync_alt, color: ctx.accent),
+                      title: const Text('Datenquelle wechseln'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => toggle(ctx, true),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(switch (d.cameraMode) {
@@ -522,8 +514,6 @@ class SettingsPage extends StatelessWidget {
                         'Mobile Meldungen alle 5 Minuten, feste Standorte wöchentlich. Abruf in der App, in PrioCar Navi oder mit Fahrtanzeige. Ohne aktuelle Meldungen nur feste Standorte.',
                       CameraMode.offline =>
                         'OpenStreetMap kann Lücken oder Punkte der Gegenrichtung enthalten.',
-                      CameraMode.dash =>
-                        'In Dash ab Build 138 unter Einstellungen → Allgemein „Aktuellen Blitzer mit PrioCar teilen“ aktivieren. Beide Apps müssen gleich signiert sein.',
                     }, style: TextStyle(color: ctx.muted)),
                   ),
                 ],

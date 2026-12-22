@@ -1,5 +1,14 @@
 # Prüfstand vom 22. Dezember 2026
 
+## Version 2.12.1
+
+* Alle 359 Flutter-Tests bestanden in beiden Konfigurationen (`PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`). `flutter analyze --no-pub` meldete keine Probleme.
+* Die [Starttests](../test/projection_test.dart) prüfen bestehende Einstellungen bei aktiver Fahrzeugprojektion. Fehlende, fehlerhafte und nicht mehr verfügbare Quellen setzen die Anzeige auf **Aus**, ohne eine Kameraabfrage zu starten. Gültige Einstellungen bleiben erhalten. Die [Quellentests](../test/camera_sources_test.dart) prüfen die Einwilligung, den Wechsel zur Offline-Karte und das Verwerfen verspäteter Antworten anhand simulierter Meldungen.
+* Die öffentliche Version bot auf einem Android-16-Emulator als einzige Quelle **Nur Offline-Karte** an. Nach dem Einschalten erschien keine zweite Quellenauswahl. Die [Aufnahmen der Einstellungen](design.md#feste-blitzer-auf-der-karte) stammen aus diesem Test.
+* Auf demselben Emulator wurde die signierte Version 2.12.1 (Build `21201`) über Version 2.12.0 installiert. Zuvor waren eine inzwischen entfernte Datenquelle und **Ton bei Grün** ausgewählt. Nach dem Update war die Kameraanzeige aus, der Ton blieb an. Die Signaturprüfung bestätigte dasselbe Zertifikat sowie v2 und v3.
+* Im persönlichen Build ließ sich anschließend der direkte Abruf auswählen. Mit simulierter Hamburger Position zeigte PrioCar **Fest + mobil · gerade eben**. PrioCar war die einzige nachinstallierte App. Auch der Wechsel zur Offline-Karte funktionierte. Die Vollständigkeit der Meldungen wurde dabei nicht geprüft.
+* Mit der signierten APK bestanden die Prüfungen für [Schlüsselspeicher](../tools/key_test/), [Medienanzeige](../tools/auto_test/) und [Android-Auto-Kartenfläche](../tools/projection_test/) bei 800 × 480 und 1.280 × 720 Pixeln. Für die Kameraanzeigen in diesen Tests wurden Beispieldaten verwendet. Ein Test im Fahrzeug fand nicht statt.
+
 ## Version 2.12.0
 
 * Alle 353 Flutter-Tests bestanden jeweils mit `PRIOCAR_ORIGINAL=false` und `PRIOCAR_ORIGINAL=true`. `flutter analyze --no-pub` meldete keine Probleme. Android Lint meldete 0 Fehler, 43 Warnungen und einen Hinweis.
@@ -139,11 +148,3 @@ Mit `dart run tools/live_probe.dart 2421` lässt sich der Abruf ohne Positionsda
 * Die Suche nach Hamburg Rathaus lieferte einen Treffer bei Photon. Eine berechnete OSRM-Route wurde mit gespeicherten Stützpunkten bis zum Ziel durchlaufen.
 * Die Android-Tests übergaben Google-Maps-Links mit `ACTION_SEND` bei geschlossenem und geöffnetem PrioCar. Sie prüfen die Übergabe an PrioCar. Ein automatisches Auslesen der laufenden Maps-Navigation ist nicht vorgesehen.
 * Die Kameraanzeige funktionierte bei simulierter Position an der Amsinckstraße in Hamburg und der Otto-Braun-Straße in Berlin. Der Hamburger Straßenname stammt aus dem mitgelieferten Bestand. In Berlin lieferte der Android-Geocoder einen Namen. Je nach Gerät kann er fehlen.
-
-## Android-Schnittstelle für Kameras
-
-Ein separater Offline-Emulator testete die Schnittstelle mit Blitzer.de Dash 138. Beide Apps hatten verschiedene Android-UIDs und denselben Signaturschlüssel. Testcode im Prozess von PrioCar fragte die Schnittstelle nach einer synthetischen GPS-Meldung des Dash-Warnmoduls ab.
-
-Ohne Freigabe war das Ergebnis leer. Nach Freigabe und neuer Meldung ließen sich alle sechs Felder der ausgewählten Kamera lesen. Widerruf, Vorbeifahrt, Wechsel auf eine Baustellenmeldung, GPS-Ausfall und Stoppen des Warnmoduls entfernten die Meldung. Eine andere App mit passender Signatur und abweichendem Paketnamen wurde abgewiesen.
-
-Der frühere Test prüfte die Android-Schnittstelle mit der signierten PrioCar-APK 2.0.0 (Build 20000). Auch nach einem Prozessneustart war die Freigabe ausgeschaltet. Die sichtbaren Kartenpunkte der Bildschirmaufnahmen sind aus dem Offline-Bestand. Ein vollständiger Test mit einer realen mobilen Dash-Warnung, einem physischen Telefon und echten Fahrzeugbewegungen steht aus.

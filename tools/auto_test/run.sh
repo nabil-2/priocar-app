@@ -4,7 +4,8 @@ set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}
-keys=${DASH_DIR:?Set DASH_DIR to the private signing directory}/keys
+keystore=${PRIOCAR_TEST_KEYSTORE:?Set PRIOCAR_TEST_KEYSTORE to the app signing keystore}
+password_file=${PRIOCAR_TEST_PASSWORD_FILE:?Set PRIOCAR_TEST_PASSWORD_FILE to the keystore password file}
 tools="$sdk/build-tools/36.0.0"
 jar="$sdk/platforms/android-36/android.jar"
 case "$#:$*" in
@@ -21,7 +22,7 @@ jar cf "$out/test.jar" -C "$out/classes" .
 "$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" -o "$out/test.apk"
 zip -j -q "$out/test.apk" "$out/classes.dex"
 "$tools/zipalign" 4 "$out/test.apk" "$out/runner.apk"
-"$tools/apksigner" sign --ks "$keys/dash.p12" --ks-pass "file:$keys/dash.pass" \
+"$tools/apksigner" sign --ks "$keystore" --ks-pass "file:$password_file" \
     --v4-signing-enabled false "$out/runner.apk"
 "$tools/apksigner" verify "$out/runner.apk"
 if [[ ${1:-} == --build-only ]]; then exit 0; fi

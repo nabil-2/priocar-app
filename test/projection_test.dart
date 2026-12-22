@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
@@ -116,8 +117,12 @@ class _Routes extends RouteService {
 }
 
 class _Drive extends Drive {
-  _Drive(_Routes routes)
-    : super(services: routes, places: PlaceLibrary.memory());
+  _Drive(_Routes routes, {String endpoint = cameraEndpoint})
+    : super(
+        services: routes,
+        places: PlaceLibrary.memory(),
+        feed: CameraFeed(endpoint: endpoint),
+      );
   @override
   DateTime now = DateTime.utc(2026, 12, 20, 12);
 }
@@ -179,9 +184,12 @@ void main() {
     }
   });
 
-  Future<void> start(WidgetTester tester) async {
+  Future<void> start(
+    WidgetTester tester, {
+    String endpoint = cameraEndpoint,
+  }) async {
     // Keep the in-memory place library's write queue in the widget test's zone.
-    d = _Drive(routes);
+    d = _Drive(routes, endpoint: endpoint);
     ready = Completer<bool>();
     ready.complete(true);
     await d.start();
@@ -190,17 +198,71 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  for (final (stored, endpoint) in const <(Object?, String)>[
+    ('retired-provider', 'native'),
+    ('retired-provider', ''),
+    (null, 'native'),
+    (42, 'native'),
+    ('direct', ''),
+  ]) {
+    testWidgets(
+      'saved source $stored without valid consent resets before GPS (endpoint: $endpoint)',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'warnings': true,
+          'cameraMode': ?stored,
+          'lights': false,
+          'cap': 40,
+        });
+        await start(tester, endpoint: endpoint);
+        await tester.pump(const Duration(seconds: 1));
+        expect(d.located, isTrue);
+        expect(d.projecting, isTrue);
+        expect(d.warnings, isFalse);
+        expect(d.cameraMode, CameraMode.offline);
+        expect(d.warning, isNull);
+        expect(d.nearby, isEmpty);
+        expect(d.cap, 40);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('warnings'), isFalse);
+        expect(prefs.getString('cameraMode'), 'offline');
+        expect(outputs.where((method) => method != 'awake'), isEmpty);
+        d.dispose();
+      },
+    );
+  }
+
+  for (final source in [CameraMode.offline, CameraMode.direct]) {
+    testWidgets('a valid saved ${source.name} choice survives startup', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'warnings': true,
+        'cameraMode': source.name,
+        'lights': false,
+      });
+      await start(tester, endpoint: 'native');
+      expect(d.warnings, isTrue);
+      expect(d.cameraMode, source);
+      expect(
+        outputs.where((m) => m == 'nearby'),
+        hasLength(source == CameraMode.direct ? 1 : 0),
+      );
+      d.dispose();
+    });
+  }
+
   testWidgets(
     'cold startup cannot restore a data source after the user switched it off',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'warnings': true,
-        'cameraMode': 'dash',
+        'cameraMode': 'direct',
         'lights': true,
         'cap': 40,
       });
       ready = Completer<bool>()..complete(true);
-      d = _Drive(routes);
+      d = _Drive(routes, endpoint: 'native');
       final starting = d.start();
       d.setWarnings(false);
       d.setLive(false);
@@ -211,9 +273,9 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect([d.warnings, d.live, d.cap], [false, false, 20]);
       expect(prefs.getBool('warnings'), false);
+      expect(prefs.getString('cameraMode'), 'offline');
       expect(prefs.getBool('lights'), false);
       expect(prefs.getInt('cap'), 20);
-      expect(outputs, isNot(contains('camera')));
       expect(outputs, isNot(contains('nearby')));
       d.dispose();
     },

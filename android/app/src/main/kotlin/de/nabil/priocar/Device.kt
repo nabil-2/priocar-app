@@ -31,7 +31,6 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val reader = Executors.newSingleThreadExecutor()
     private val geocoder = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "priocar/device")
-    private val authority = "de.blitzer.dashboard.priocar"
 
     init {
         PanelHub.onStop = { channel.invokeMethod("tripStopped", null) }
@@ -108,10 +107,9 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                         main.post { result.success(response.takeIf { session == cameraSession }) }
                     }
                 }
-                "camera", "street" -> (if (call.method == "camera") reader else geocoder).execute {
+                "street" -> geocoder.execute {
                     val value = try {
-                        if (call.method == "camera") camera()
-                        else street(call.argument<Double>("lat")!!, call.argument<Double>("lon")!!)
+                        street(call.argument<Double>("lat")!!, call.argument<Double>("lon")!!)
                     } catch (_: Exception) { null }
                     main.post { result.success(value) }
                 }
@@ -142,24 +140,6 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         if (owner.exported || owner.packageName != app.packageName ||
             owner.applicationInfo.uid != android.os.Process.myUid()) return null
         return app.contentResolver.call(Uri.parse("content://$name"), method, null, data)?.getString("json")
-    }
-
-    @Suppress("DEPRECATION")
-    private fun camera(): Map<String, Any>? {
-        val pm = app.packageManager
-        val owner = pm.resolveContentProvider(authority, 0) ?: return null
-        if (pm.checkSignatures(app.packageName, owner.packageName) != PackageManager.SIGNATURE_MATCH) return null
-        return app.contentResolver.query(Uri.parse("content://$authority/current"), null, null, null, null)?.use {
-            if (!it.moveToFirst()) return@use emptyMap()
-            mapOf(
-                "lat" to it.getDouble(it.getColumnIndexOrThrow("lat")),
-                "lon" to it.getDouble(it.getColumnIndexOrThrow("lon")),
-                "street" to it.getString(it.getColumnIndexOrThrow("street")).orEmpty(),
-                "speed" to it.getInt(it.getColumnIndexOrThrow("speed")),
-                "label" to it.getString(it.getColumnIndexOrThrow("label")).orEmpty(),
-                "updated" to it.getLong(it.getColumnIndexOrThrow("updated"))
-            )
-        }
     }
 
     @Suppress("DEPRECATION")
