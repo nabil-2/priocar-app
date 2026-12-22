@@ -40,6 +40,39 @@ DriveRoute route([double bend = 10]) => DriveRoute.fromOsrm({
 });
 
 void main() {
+  test('a stale final position cannot produce a comparable journey', () async {
+    final r = TripReports.memory();
+    await r.ready;
+    r.start(day, route: route());
+    r.setComparisons(true);
+    expect(r.current!.compare, isTrue);
+    r.setTraffic(TrafficLoad.normal);
+    r.observe(day, accuracy: 3, kmh: 20);
+    r.finish(at(3600), arrived: true);
+    expect(r.last!.comparable, isFalse);
+    expect(r.comparisonCount, 0);
+  });
+
+  test(
+    'a delayed load must respect opt-out and deletion during startup',
+    () async {
+      final read = Completer<String?>();
+      final r = TripReports(
+        read: (key) =>
+            key.contains('tripComparisons') ? read.future : Future.value(),
+        write: (_, _) async => true,
+        clock: () => DateTime.utc(1970, 1, 1),
+      );
+      r.setComparisons(false);
+      r.clearComparisons();
+      read.complete('{"enabled":true,"rows":[["123",0,1,true,1,100,110]]}');
+      await r.ready;
+      await r.settled;
+      expect(r.comparisons, false);
+      expect(r.comparisonCount, 0);
+    },
+  );
+
   test('an old free drive cannot consume the next manual baseline', () {
     final next = day.add(const Duration(days: 1));
     final r = TripReports.memory(clock: () => next);
@@ -287,7 +320,9 @@ void main() {
       }) {
         r.setTraffic(traffic);
         r.start(at(t), route: route(via), googleSeconds: 1729, live: live);
-        r.observe(at(t), accuracy: 3, kmh: 20, live: live);
+        for (int i = 0; i < duration; i += 20) {
+          r.observe(at(t + i), accuracy: 3, kmh: 20, live: live);
+        }
         r.finish(at(t + duration), arrived: true);
       }
 
@@ -337,11 +372,15 @@ void main() {
     await tester.tap(find.text('Übernehmen'));
     await tester.pumpAndSettle();
     expect(r.manualSeconds, 1680);
-    r.observe(
-      DateTime.now().subtract(const Duration(minutes: 25)),
-      kmh: 12,
-      accuracy: 3,
-    );
+    // A real comparison needs continuous fixes up to the confirmation.
+    final finish = DateTime.now();
+    for (int elapsed = 1500; elapsed >= 0; elapsed -= 20) {
+      r.observe(
+        finish.subtract(Duration(seconds: elapsed)),
+        kmh: elapsed == 0 ? 0 : 12,
+        accuracy: 3,
+      );
+    }
     await tester.pumpAndSettle();
     final end = find.text('Rückblick abschließen');
     await tester.scrollUntilVisible(end, -150);

@@ -13,6 +13,7 @@ import 'auto_panel.dart';
 import 'cameras.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
+import 'forecast.dart';
 import 'google_messages.dart';
 import 'green_chime.dart';
 import 'green_wave.dart';
@@ -86,7 +87,7 @@ class Drive extends ChangeNotifier {
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
-    if (!_canMatch) {
+    if (!_canMatch || !_speedKnown) {
       reports.interrupt();
       return;
     }
@@ -253,8 +254,49 @@ class Drive extends ChangeNotifier {
   }
 
   RouteProgress? progress;
-  RouteEta? get eta =>
-      _canMatch && route != null ? RouteEta.estimate(progress) : null;
+  RouteEta? get eta {
+    final active = route;
+    if (!_canMatch || active == null) return null;
+    final trip = reports.current;
+    final at = now;
+    final factors =
+        trip == null || !identical(trip.route, active) || demo || trip.detour
+        ? null
+        : reports.etaRange(active, trip.departure ?? trip.started);
+    final lane = approach?.lane;
+    final normal =
+        factors != null && lane != null && current != null && !_unstable
+        ? reports.usualWait(lane, at)
+        : null;
+    double? wait;
+    if (normal != null) {
+      final state = approachState;
+      final arrival = state.arrival;
+      if (arrival?.status == ArrivalStatus.fits) {
+        wait = 0;
+      } else if (arrival?.status == ArrivalStatus.stop) {
+        wait = arrival?.waitSeconds?.toDouble();
+      } else if (!state.queued &&
+          state.stoppedSince != null &&
+          (approach?.meters ?? 250) <= 40 &&
+          current?.last.phase == Phase.red) {
+        final h = current;
+        if (h != null) {
+          final change = forecast(h, at, correction: _correction)?.transition;
+          wait = change?.difference(at).inMilliseconds.toDouble();
+          if (wait != null) wait /= 1000;
+        }
+      }
+    }
+    return RouteEta.estimate(
+      progress,
+      factors: factors,
+      normalWait: normal,
+      expectedWait: wait,
+      lineMeters: approach?.meters,
+    );
+  }
+
   Approach? approach;
   History? history;
   List<Camera> nearby = const [];
@@ -321,6 +363,8 @@ class Drive extends ChangeNotifier {
         kmh < 15 ||
         kmh > cap ||
         !approachState.steady ||
+        _correction != null ||
+        _unstable ||
         current?.estimate(now) == null) {
       _wave.reset();
       return;
@@ -333,15 +377,37 @@ class Drive extends ChangeNotifier {
     );
   }
 
+  Duration? get _correction {
+    final lane = approach?.lane;
+    if (demo || lane == null) return null;
+    return reports.correction(lane, current, now);
+  }
+
+  bool get _unstable {
+    final lane = approach?.lane;
+    return !demo && lane != null && reports.unstable(lane, current, now);
+  }
+
   final motion = ApproachMotion();
-  ApproachState get approachState =>
-      motion.read(approach: approach, now: now, history: current);
+  ApproachState get approachState => motion.read(
+    approach: approach,
+    now: now,
+    history: current,
+    correction: _correction,
+    unstable: _unstable,
+  );
 
   PhoneEstimate get phoneEstimate {
     final at = now;
     final band = speed;
     final state = approachState;
-    final wave = band != null && state.steady && _visible && route != null
+    final wave =
+        band != null &&
+            state.steady &&
+            _visible &&
+            route != null &&
+            !_unstable &&
+            _correction == null
         ? _wave.band(
             at,
             band,
@@ -363,6 +429,8 @@ class Drive extends ChangeNotifier {
       freshFix: located && _freshFix(at),
       band: wave?.band ?? band,
       lightCount: wave?.count ?? 1,
+      correction: _correction,
+      unstable: _unstable,
       motion: state,
       unavailable: signalError
           ? 'Keine Live-Daten'
@@ -373,7 +441,7 @@ class Drive extends ChangeNotifier {
   }
 
   SpeedBand? get speed {
-    if (approachState.queued) return null;
+    if (approachState.queued || _unstable || _correction != null) return null;
     final window = current?.estimate(now);
     if (window == null || approach == null || !_freshFix(now)) {
       return null;
@@ -601,6 +669,8 @@ class Drive extends ChangeNotifier {
       cap: cap,
       freshFix: valid,
       motion: approachState,
+      correction: _correction,
+      unstable: _unstable,
     );
     final hit = warning;
     if (valid &&
@@ -957,6 +1027,8 @@ class Drive extends ChangeNotifier {
           hasSpeed: fix.hasSpeed && fix.speed.isFinite && fix.speed >= 0,
           speedAccuracy: fix.speedAccuracy,
           history: current,
+          correction: _correction,
+          unstable: _unstable,
         );
       }
       hasLocalSignal =

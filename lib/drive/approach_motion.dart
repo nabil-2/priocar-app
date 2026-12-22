@@ -74,6 +74,8 @@ class ApproachMotion {
     required bool hasSpeed,
     required double speedAccuracy,
     required History? history,
+    Duration? correction,
+    bool unstable = false,
   }) {
     if (approach == null ||
         !approach.meters.isFinite ||
@@ -118,7 +120,7 @@ class ApproachMotion {
     _trackCruise(fix);
 
     final phase = history?.events.lastOrNull?.when;
-    final next = _classify(now, history);
+    final next = unstable ? null : _classify(now, history, correction);
     if (_candidate != next?.status || _phaseAt != phase) {
       _candidate = next?.status;
       _phaseAt = phase;
@@ -180,6 +182,8 @@ class ApproachMotion {
     required Approach? approach,
     required DateTime now,
     required History? history,
+    Duration? correction,
+    bool unstable = false,
   }) {
     final fix = _fix;
     if (fix == null ||
@@ -188,8 +192,8 @@ class ApproachMotion {
         fix.difference(now).inMilliseconds > 1000) {
       return const ApproachState();
     }
-    final prediction = _phaseAt == history?.events.lastOrNull?.when
-        ? _classify(now, history)
+    final prediction = !unstable && _phaseAt == history?.events.lastOrNull?.when
+        ? _classify(now, history, correction)
         : null;
     // Never hold a positive verdict over a boundary or a changed signal.
     // Wait for consistent new fixes before leaving the borderline state.
@@ -219,7 +223,7 @@ class ApproachMotion {
     );
   }
 
-  LineArrival? _classify(DateTime now, History? history) {
+  LineArrival? _classify(DateTime now, History? history, Duration? correction) {
     if (!_steady ||
         history == null ||
         history.events.isEmpty ||
@@ -228,7 +232,7 @@ class ApproachMotion {
         _speed < 12) {
       return null;
     }
-    final fit = forecast(history, now);
+    final fit = forecast(history, now, correction: correction);
     final window = fit?.window;
     if (window == null) return null;
     final age = now.difference(_fix!).inMicroseconds / 1e6;

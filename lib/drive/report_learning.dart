@@ -404,7 +404,10 @@ class SignalLearning extends ChangeNotifier {
     final visit = _visit;
     if (visit == null) return;
     visit.observe(now, h, kmh);
-    if (a.meters > 12 || kmh < 4 || now.difference(visit.start).inSeconds < 3) {
+    if (h.last.phase != Phase.green ||
+        a.meters > 12 ||
+        kmh < 4 ||
+        now.difference(visit.start).inSeconds < 3) {
       return;
     }
     _visit = null;

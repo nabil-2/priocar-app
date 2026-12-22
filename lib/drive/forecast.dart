@@ -143,7 +143,44 @@ class _Phases {
   }
 }
 
-Forecast? forecast(History h, DateTime now) {
+/// Only a validated correction in the conservative direction can change a
+/// displayed forecast. Clip the relevant edge of each arrival window without
+/// extending an expired phase or synthesizing a signal.
+Forecast? forecast(History h, DateTime now, {Duration? correction}) {
+  final base = _forecast(h, now);
+  if (base == null ||
+      correction == null ||
+      correction == Duration.zero ||
+      base.transition == null ||
+      correction.abs() > const Duration(seconds: 6)) {
+    return base;
+  }
+  final red = h.last.phase == Phase.red;
+  if (red == correction.isNegative) return base;
+  final target = base.transition!.add(correction);
+  if (!target.isAfter(now)) return null;
+  final window = base.window;
+  GreenWindow? narrowed;
+  if (window != null) {
+    final begin = red ? window.begin.add(correction) : window.begin;
+    final end = red ? window.end : window.end.add(correction);
+    if (end.isAfter(now) && end.difference(begin).inSeconds >= 3) {
+      narrowed = GreenWindow(begin, end);
+    }
+  }
+  final green = base.greenLength;
+  return Forecast(
+    transition: target,
+    uncertain: true,
+    window: narrowed,
+    nextGreen: red ? base.nextGreen?.add(correction) : base.nextGreen,
+    greenLength: !red && green != null ? green + correction : green,
+    arrivalStart: red ? base.arrivalStart?.add(correction) : base.arrivalStart,
+    arrivalEnd: base.arrivalEnd,
+  );
+}
+
+Forecast? _forecast(History h, DateTime now) {
   if (h.events.isEmpty || !h.fresh(now)) return null;
   final red = h.last.phase == Phase.red;
   if (!red && h.last.phase != Phase.green) return null;

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/forecast.dart';
+import 'package:priobike/drive/auto_panel.dart';
+import 'package:priobike/drive/phone_estimate.dart';
 import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/reports.dart';
 import 'package:priobike/drive/reports_page.dart';
@@ -100,6 +102,77 @@ void observe(
 
 void main() {
   test(
+    'validated shifts narrow phone and car windows and keep amber distinct from red',
+    () async {
+      final t = day(9);
+      final red = cycle(t);
+      final green = cycle(t, green: true);
+      final reports = TripReports.memory(clock: () => t);
+      await reports.ready;
+      reports.learning.setEnabled(true);
+      for (int i = 0; i < 9; i++) {
+        observe(reports, i, 4);
+        observe(reports, i, -4, green: true);
+      }
+      final later = reports.correction(lane, red, t);
+      final earlier = reports.correction(lane, green, t);
+      expect(later, const Duration(seconds: 4));
+      expect(earlier, const Duration(seconds: -4));
+      final r = forecast(red, t, correction: later)!;
+      final g = forecast(green, t, correction: earlier)!;
+      expect(r.transition, t.add(const Duration(seconds: 24)));
+      expect(g.transition, t.add(const Duration(seconds: 16)));
+      expect(r.window!.begin, forecast(red, t)!.window!.begin.add(later!));
+      expect(r.window!.end, forecast(red, t)!.window!.end);
+      expect(g.window!.begin, forecast(green, t)!.window!.begin);
+      expect(g.window!.end, forecast(green, t)!.window!.end.add(earlier!));
+      expect(
+        forecast(red, t, correction: earlier)!.transition,
+        forecast(red, t)!.transition,
+      );
+      expect(
+        forecast(green, t, correction: later)!.transition,
+        forecast(green, t)!.transition,
+      );
+      expect(
+        forecast(red, t.add(const Duration(seconds: 10)), correction: later),
+        isNull,
+      );
+      final phone = estimateForPhone(
+        history: red,
+        now: t,
+        meters: 180,
+        accuracy: 3,
+        kmh: 30,
+        cap: 30,
+        freshFix: true,
+        band: null,
+        unavailable: '',
+        correction: later,
+      );
+      expect(phone.uncertain, true);
+      expect(phone.transition, r.transition);
+      Map<String, Object> car(History h, Duration? shift) => autoPanel(
+        h,
+        t,
+        meters: 100,
+        accuracy: 3,
+        kmh: 30,
+        cap: 30,
+        freshFix: true,
+        correction: shift,
+      );
+      expect(car(red, later)['seconds'], 24);
+      expect(car(green, earlier)['seconds'], car(green, null)['seconds']);
+      expect(
+        car(green, earlier)['kmh'] as int,
+        greaterThan(car(green, null)['kmh'] as int),
+      );
+      expect(car(green, earlier)['uncertain'], isTrue);
+    },
+  );
+
+  test(
     'learning needs opt-in, real GPS and a confirmed contiguous sequence',
     () async {
       final r = TripReports.memory(clock: () => day(9));
@@ -195,6 +268,26 @@ void main() {
     },
   );
 
+  test('slowing near the line on red does not count as a pass', () async {
+    final r = TripReports.memory(clock: () => day(6));
+    await r.ready;
+    r.learning.setEnabled(true);
+    for (int n = 0; n < 4; n++) {
+      final t = day(n);
+      for (int i = 0; i <= 6; i++) {
+        final now = t.add(Duration(seconds: i));
+        r.observe(
+          now,
+          accuracy: 3,
+          kmh: i <= 3 ? 9 : 0,
+          approach: Approach(lane, i < 3 ? 40 : 10),
+          history: History([SignalEvent(t, Phase.red)], now),
+        );
+      }
+      r.finish(t.add(const Duration(seconds: 7)));
+    }
+    expect(r.stopProbability(lane, day(4)), isNull);
+  });
   test(
     'stop probability includes no-stop trips, restart delay stays separate',
     () async {

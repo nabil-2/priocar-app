@@ -83,7 +83,8 @@ class TripReport {
   );
 
   final DateTime started;
-  final bool live, compare, free;
+  final bool live, free;
+  bool compare;
   final DriveRoute? route;
   final double? baseline;
   double? google;
@@ -204,6 +205,7 @@ class TripReports extends ChangeNotifier {
 
   final _journeys = <_Journey>[];
   bool _disposed = false, _enabled = false, _failed = false;
+  bool _toggled = false, _cleared = false;
   bool get comparisons => _enabled;
   bool get failed => _failed;
   int get comparisonCount => _journeys.length;
@@ -226,6 +228,7 @@ class TripReports extends ChangeNotifier {
       if (data case {'enabled': bool enabled, 'rows': List rows}) {
         final today = _day(_clock());
         for (final row in rows.reversed.take(240).toList().reversed) {
+          if (_cleared) break;
           if (row case [
             String route,
             int day,
@@ -259,7 +262,7 @@ class TripReports extends ChangeNotifier {
             ));
           }
         }
-        _enabled = enabled;
+        if (!_toggled) _enabled = enabled;
         if (_journeys.length != rows.length) _save();
       } else {
         _failed = true;
@@ -304,13 +307,20 @@ class TripReports extends ChangeNotifier {
   }
 
   void setComparisons(bool value) {
+    _toggled = true;
     _enabled = value;
-    if (!value) current?.changedMode = true;
+    final trip = current;
+    if (trip != null && trip.departure == null) {
+      trip.compare = value;
+    } else if (!value) {
+      trip?.changedMode = true;
+    }
     _save();
     _notify();
   }
 
   void clearComparisons() {
+    _cleared = true;
     _journeys.clear();
     current?.changedMode = true;
     last?.comparison = null;
@@ -550,6 +560,11 @@ class TripReports extends ChangeNotifier {
     current = null;
     _notes?.interrupt();
     _notes = null;
+    final lastFix = trip._lastFix;
+    if (lastFix != null &&
+        now.difference(lastFix) > const Duration(seconds: 30)) {
+      trip.interrupted = true;
+    }
     trip.ended = now;
     trip.arrived = arrived;
     if (trip.departure != null) {

@@ -48,6 +48,17 @@ void main() {
     }
   });
 
+  test(
+    'guidance captures just the first departure time without another request',
+    () async {
+      await session.start(destination);
+      await native('guiding', 1680);
+      await native('guiding', 1490);
+      expect(session.departureSeconds, 1680);
+      expect(outgoing.map((c) => c.method), ['start']);
+    },
+  );
+
   test('a personal nickname is not passed to the navigation SDK', () async {
     final library = PlaceLibrary.memory();
     await library.save(destination, label: 'Mein Treffpunkt');

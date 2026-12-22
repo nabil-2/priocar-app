@@ -165,6 +165,7 @@ class _SignalNotes {
                 kmh: kmh,
                 cap: cap,
                 freshFix: true,
+                correction: owner.correction(lane, h, now),
               )['seconds']
               as int?
         : null;

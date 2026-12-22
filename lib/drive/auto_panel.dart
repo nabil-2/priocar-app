@@ -18,6 +18,8 @@ Map<String, Object> autoPanel(
   required int cap,
   required bool freshFix,
   ApproachState motion = const ApproachState(),
+  Duration? correction,
+  bool unstable = false,
 }) {
   final panel = <String, Object>{};
   if (!freshFix ||
@@ -66,7 +68,18 @@ Map<String, Object> autoPanel(
   }
   if (motion.queued) return panel;
 
-  final remaining = timing.change.difference(now).inMicroseconds;
+  // A learned amber correction shortens the crossing deadline. The
+  // separate countdown to red still targets the observed red transition.
+  final adjustment =
+      correction != null &&
+          correction.isNegative != red &&
+          correction.abs() <= const Duration(seconds: 6)
+      ? correction
+      : Duration.zero;
+  final change = red ? timing.change.add(adjustment) : timing.change;
+  final greenEnd = red ? timing.greenEnd : timing.greenEnd.add(adjustment);
+  if (!now.isBefore(greenEnd)) return <String, Object>{};
+  final remaining = change.difference(now).inMicroseconds;
   if (remaining <= 0) return panel;
   const second = Duration.microsecondsPerSecond;
   // Never count extra time until red or promise green a fraction early.
@@ -76,14 +89,16 @@ Map<String, Object> autoPanel(
   // Match PanelFrame.read. A speed without a visible timer is ambiguous.
   if (seconds < 1 || seconds > 160) return panel;
   panel['seconds'] = seconds;
-  if (!strict) panel['uncertain'] = true;
+  if (!strict || unstable || adjustment != Duration.zero) {
+    panel['uncertain'] = true;
+  }
 
   final error = accuracy + 3; // Same stop-line allowance as Drive.speed.
   if (meters <= error || error > 20 || cap < 1 || cap > 70 || kmh > cap) {
     return panel;
   }
 
-  final untilEnd = timing.greenEnd.difference(now).inMicroseconds;
+  final untilEnd = greenEnd.difference(now).inMicroseconds;
   if (untilEnd <= 0 || (!red && untilEnd < 6 * second)) return panel;
   // Metres × 3.6 × 1e6 / microseconds. Use the farthest possible stop for
   // the green deadline and the nearest possible stop for the red wait.

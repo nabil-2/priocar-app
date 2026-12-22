@@ -51,6 +51,8 @@ PhoneEstimate estimateForPhone({
   required String unavailable,
   ApproachState motion = const ApproachState(),
   int lightCount = 1,
+  Duration? correction,
+  bool unstable = false,
 }) {
   if (!meters.isFinite ||
       meters <= 0 ||
@@ -104,7 +106,7 @@ PhoneEstimate estimateForPhone({
     });
   }
   final strict = history.estimate(now);
-  if (strict != null && band != null) {
+  if (strict != null && band != null && correction == null && !unstable) {
     final end = strict.end.difference(now).inSeconds;
     return PhoneEstimate(
       lightCount > 1
@@ -116,7 +118,7 @@ PhoneEstimate estimateForPhone({
       arrival: arrival,
     );
   }
-  final fit = forecast(history, now);
+  final fit = forecast(history, now, correction: correction);
   if (fit == null) return reference('Kein klares Schaltmuster');
   if (ceiling <= 0) return reference('Keine Fahrt');
   if (kmh > cap + 1) return reference('Obergrenze $cap km/h');
