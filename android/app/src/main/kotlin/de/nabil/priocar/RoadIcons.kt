@@ -11,6 +11,34 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import kotlin.math.roundToInt
 
+/** A steady flash symbol, aligned to the top right of a camera or radar. */
+internal fun Canvas.cameraFlash(cx: Float, cy: Float, height: Float, color: Int, edge: Int) {
+    save()
+    translate(cx, cy)
+    scale(height / 20f, height / 20f)
+    val flash = Path().apply {
+        moveTo(-1f, -10f)
+        lineTo(6.7f, -10f)
+        lineTo(1.4f, -2.6f)
+        lineTo(7f, -2.6f)
+        lineTo(-4.4f, 10f)
+        lineTo(-1.6f, .8f)
+        lineTo(-7f, .8f)
+        close()
+    }
+    val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = edge
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 3.8f
+        style = Paint.Style.FILL_AND_STROKE
+    }
+    drawPath(flash, pen)
+    pen.color = color
+    pen.style = Paint.Style.FILL
+    drawPath(flash, pen)
+    restore()
+}
+
 /** Screen-facing artwork shared by the phone, review drives and Android Auto. */
 class RoadIcons(context: Context) {
     private val scale = context.resources.displayMetrics.density
@@ -108,30 +136,20 @@ class RoadIcons(context: Context) {
     }
 
     private fun destination(c: Canvas) {
-        // Draw the white shell explicitly. A stroked path would either clip the
-        // lower edge or leave a gap between the needle and the selected point.
-        fun pin(inset: Float, tip: Float) = Path().apply {
-            val left = 5.5f + inset
-            val right = 48f - left
-            val top = 2f + inset
-            moveTo(24f, tip)
-            cubicTo(20.6f, 40f - inset, left, 32f - inset, left, 19.5f)
-            cubicTo(left, 7.7f + inset, 11.8f + inset, top, 24f, top)
-            cubicTo(36.2f - inset, top, right, 7.7f + inset, right, 19.5f)
-            cubicTo(right, 32f - inset, 27.4f, 40f - inset, 24f, tip)
+        // A circular crown and centre at every density. Only the lower half
+        // tapers, ending exactly at the SDK's bottom-centre anchor (24, 48).
+        val pin = Path().apply {
+            addArc(7.5f, 2f, 40.5f, 35f, 180f, 180f)
+            cubicTo(40.5f, 29.7f, 28.5f, 36f, 24.9f, 47.15f)
+            quadTo(24.6f, 48f, 24f, 48f)
+            quadTo(23.4f, 48f, 23.1f, 47.15f)
+            cubicTo(19.5f, 36f, 7.5f, 29.7f, 7.5f, 18.5f)
             close()
         }
-        c.drawPath(pin(0f, 48f), rim())
-        c.drawPath(pin(2.2f, 44.1f), gradient(0xffff515b.toInt(), 0xffce123b.toInt()))
-        // A single, high contrast pennant survives small head-unit resolutions.
-        c.drawLine(17.5f, 12.2f, 17.5f, 27.1f, stroke(Color.WHITE, 2.4f))
-        c.drawPath(Path().apply {
-            moveTo(17.5f, 11.6f)
-            cubicTo(23.8f, 8.9f, 25.3f, 15.1f, 32.4f, 11.7f)
-            lineTo(32.4f, 21.3f)
-            cubicTo(25.3f, 24.7f, 23.8f, 18.5f, 17.5f, 21.2f)
-            close()
-        }, fill(Color.WHITE))
+        c.drawPath(pin, fill(0xffea4335.toInt()).apply {
+            setShadowLayer(1.7f, 0f, .8f, 0x50201419)
+        })
+        c.drawCircle(24f, 18.5f, 6.1f, fill(0xffa50e0e.toInt()))
     }
 
     private fun warning(c: Canvas, mobile: Boolean, active: Boolean) {
@@ -145,6 +163,8 @@ class RoadIcons(context: Context) {
         val glyph = if (active) ink else accent
         c.drawRoundRect(3f, 3f, 45f, 45f, 13f, 13f, rim())
         c.drawRoundRect(5.5f, 5.5f, 42.5f, 42.5f, 10.5f, 10.5f, face)
+        c.save()
+        c.translate(-2f, 1.8f)
         if (mobile) {
             // Radar sweep. Distinct from a camera even without the orange tint.
             val sweep = stroke(glyph, 2.9f)
@@ -167,8 +187,10 @@ class RoadIcons(context: Context) {
             }, body)
             c.drawCircle(24f, 24.6f, 6.4f, face)
             c.drawCircle(24f, 24.6f, 3.9f, body)
-            c.drawCircle(32.6f, 20.1f, 1.25f, face)
         }
+        c.restore()
+        // Clear edge contrast even when the nearby marker inverts its colours.
+        c.cameraFlash(37.4f, 12.3f, 18.5f, 0xffffe566.toInt(), ink)
     }
 
     private fun signal(c: Canvas, phase: String) {

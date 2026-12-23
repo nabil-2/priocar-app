@@ -1,8 +1,8 @@
-# Karte und Navigation in PrioCar 2.21.1
+# Karte und Navigation in PrioCar 2.22.0
 
 Du kannst die Position auf der Standardkarte und der Google-Kartenvorschau mit einem [3D-Fahrzeug](vehicles.md) markieren. Bei aktiver Google-Routenführung verwendet Google sein eigenes Positionssymbol.
 
-Die [Fahransicht](design.md) zeigt den nächsten Abzweig, Reststrecke und Ankunft. Tippe auf das Ampelfeld, um die Prognose aufzuklappen. Das Ziel steht im Menü **⋮**.
+Die [Fahransicht](design.md) zeigt den nächsten Abzweig, Reststrecke und Ankunft. Die Ampelprognose bleibt in einer kompakten Zeile. Das Ziel steht im Menü **⋮**.
 
 Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Die [rote Zielmarke](design.md#kartenmarkierungen) zeigt mit ihrer Spitze auf den ausgewählten Ort. Tippe in der Vorschau auf den Ortsnamen, um die Tasten zu verbergen oder wieder einzublenden. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
 
@@ -59,7 +59,7 @@ Die Bilder der Standardkarte zeigen PrioCar 2.3.0 vom 21. Dezember 2026 im Andro
 
 1. **Standort verwenden** antippen und die genaue Position erlauben. Die freie Fahrt braucht kein Ziel. Solange die Fahrtrichtung unbekannt ist, bleibt dein Standort in der Mitte. Zum Ausprobieren im Stand gibt es unter **Fahrt & Daten** in der Gruppe **Hilfe & Datenschutz** die Option **Hamburg ausprobieren**. Das Beispiel beendet eine laufende Route und die Fahrtanzeige.
 2. Sobald eine Fahrtrichtung vorliegt, dreht die 3D-Karte die Straße nach vorn. Die Position bleibt im unteren Teil der Karte. Beim Anhalten bleibt die zuletzt bekannte Blickrichtung erhalten. Bei einer Route kann sich die Karte schon vor dem Losfahren nach dem ersten Streckenabschnitt ausrichten.
-3. **2D** zeigt die Karte von oben mit Norden am oberen Rand. **3D** neigt die Karte um 50 Grad, auch [im Stand ohne Route](#karte-im-stand). Mit zwei Fingern kannst du [den Maßstab ändern](#zoom-und-routenübersicht).
+3. **2D** zeigt die Karte von oben mit Norden am oberen Rand. **3D** stellt den letzten Blickwinkel wieder her, beim ersten Mal 50 Grad, auch [im Stand ohne Route](#karte-im-stand). Mit zwei Fingern kannst du [die Karte neigen und den Maßstab ändern](#zoom-und-routenübersicht).
 4. Zum Navigieren einen Ort suchen, in Google Maps **Teilen → PrioCar** wählen oder einen Punkt auf der Karte länger gedrückt halten. **Route starten** zeigt in PrioCar die verbleibende Strecke in Blau und oben die nächste Abbiegung. Im Hamburg-Beispiel heißt die Taste **Beispielroute starten**. Bei einer Abweichung kannst du **Neu berechnen** wählen.
 5. Zum Ändern des Ziels tippe auf die Reststrecke oder die Lupe. Über das Lesezeichen speicherst du das Ziel. Mit **×** beendest du die Route.
 
@@ -78,6 +78,12 @@ Die Standardkarte setzt Straßennamen direkt auf die in den Kartendaten hinterle
 Beide Aufnahmen zeigen PrioCar 2.21.1 mit simuliertem Standort in Hamburg bei 0 km/h und ohne Route. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zoom und Routenübersicht
+
+Wählst du einen Ort aus der Suche, über einen geteilten Link oder durch langes Drücken, fährt die Karte zum Ziel. Bei weit entfernten Orten siehst du kurz einen größeren Ausschnitt. Wählst du sofort einen anderen Ort, geht die Bewegung an der gerade sichtbaren Stelle weiter. Zum Unterbrechen kannst du die Karte mit dem Finger festhalten und verschieben.
+
+Über das Fadenkreuz kehrst du zu deinem Standort zurück. Während sich die Karte bewegt, bleibt dein Fahrzeug an seiner geografischen Position. Die Kamera übernimmt auch die Fahrtrichtung und Neigung. Bei ausgeschalteten Android-Animationen wechselt die Ansicht direkt.
+
+**Neigen** geht in der Fahransicht mit und ohne Route. Lege zwei Finger nebeneinander auf die Karte. Wische parallel nach oben, um den Blick bis auf 60 Grad zu neigen. Wische nach unten bis zur Draufsicht für **2D**. Der Winkel bleibt beim Weiterfahren erhalten. In der Fahrzeugnahansicht steuerst du weiter die Kamera um das Modell. Bei Android Auto hängt die Gestensteuerung vom Fahrzeugdisplay ab. PrioCar erhält dort Verschiebe- und Zoomgesten, aber keine einzelnen Fingerpositionen.
 
 Auf dem Handy und auf einem Android-Radio mit direkt installierter App folgt die Karte beim Zoomen weiter deiner Position. Ziehe zwei Finger auseinander oder zusammen. Der gewählte Maßstab bleibt erhalten, bis du **Zentrieren** antippst. Dann zoomt PrioCar wieder automatisch vor Abzweigungen näher heran und zeigt bei höherem Tempo mehr Strecke. Verschiebst du die Karte absichtlich, bleibt der Ausschnitt stehen. **Zentrieren** holt das Fahrzeug zurück.
 

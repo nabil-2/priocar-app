@@ -342,6 +342,40 @@ void main() {
   );
 
   testWidgets(
+    'zoom during a city flight keeps its target and waits for settled bounds',
+    (t) async {
+      await t.runAsync(
+        () => drive.places.save(const Place('Hamburg Zentrum', hamburg)),
+      );
+      await start(t);
+      await tap(t, find.text('Bereich auswählen'));
+      await visible(t, {'north': 64, 'south': -64, 'west': -150, 'east': 150});
+      await tap(t, find.text('Ort suchen'));
+      await tap(t, find.text('Hamburg Zentrum'));
+      final flight = moves.last.arguments as Map;
+      for (final step in [1, 2]) {
+        await tap(t, find.byTooltip('Vergrößern'));
+        expect(moves.last.arguments, {
+          'lat': hamburg.latitude,
+          'lon': hamburg.longitude,
+          'zoom': (flight['zoom'] as double) + step,
+        });
+      }
+      expect(requests.where((c) => c.method == 'estimate'), isEmpty);
+      expect(commands, isEmpty);
+      // A drag interrupts the animation. The next zoom follows the actual
+      // map centre after that gesture rather than the old flight target.
+      await visible(t);
+      expect(requests.where((c) => c.method == 'estimate'), hasLength(1));
+      await tap(t, find.byTooltip('Vergrößern'));
+      expect(moves.last.arguments, {'lat': 52.52, 'lon': 13.41, 'zoom': 12.0});
+      expect(find.text('Ca. 315 MB laden'), findsNothing);
+      await t.pageBack();
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'one tap downloads all tiles for the selected city and shared roads',
     (t) async {
       const city = {

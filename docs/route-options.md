@@ -23,7 +23,7 @@ Wählst du zum Beispiel **Kürzeste Strecke** und **Autobahnen** unter **Vermeid
 
 ## Eine Route auswählen
 
-Wähle auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Hat sich dein Standort seit dem Abruf um mehr als 35 m verschoben, starte den Vergleich neu. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Fahne zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg.
+Wähle auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Hat sich dein Standort seit dem Abruf um mehr als 35 m verschoben, starte den Vergleich neu. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Nadel zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg.
 
 <img src="screens/compare-routes.png" width="32%" alt="Routen über Fruchtallee oder Ludwig-Erhard-Straße mit zu wenigen Messwerten für einen Vergleich der Stopps">
 
@@ -57,7 +57,7 @@ Die Hinweise stammen aus den [Spurdaten der Route](https://project-osrm.org/docs
 
 ## Grüne Welle
 
-Bei gleichmäßigem Tempo kann das Handy auf einer Standardroute **2 Ampeln** oder **3 Ampeln** unter dem gemeinsamen Tempobereich anzeigen. Die aufgeklappte Zeile nennt das **Grüne Welle**. Bei einem Bereich von 25–30 km/h an der ersten und 27–32 km/h an der zweiten Ampel blieben rechnerisch 27–30 km/h übrig. Das Beispiel setzt ein aktuelles Tempo und eine eingestellte Obergrenze von jeweils mindestens 32 km/h voraus.
+Bei gleichmäßigem Tempo kann das Handy auf einer Standardroute **2 Ampeln** oder **3 Ampeln** unter dem gemeinsamen Tempobereich anzeigen. Bei einem Bereich von 25–30 km/h an der ersten und 27–32 km/h an der zweiten Ampel blieben rechnerisch 27–30 km/h übrig. Das Beispiel setzt ein aktuelles Tempo und eine eingestellte Obergrenze von jeweils mindestens 32 km/h voraus.
 
 Die [Berechnung](../lib/drive/green_wave.dart) beginnt bei der nächsten sicher zugeordneten Haltelinie und berücksichtigt im Vordergrund höchstens zwei weitere Linien entlang der Route bis 500 m voraus. Die gepufferten Grünfenster müssen sich bei konstantem Tempo erreichen lassen. Schon am langsamen Ende darf die letzte Ankunft einschließlich Ortungsfehler höchstens 60 Sekunden entfernt sein. Bei unklarer Zuordnung wird keine Kreuzung übersprungen.
 

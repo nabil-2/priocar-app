@@ -34,7 +34,7 @@ Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe 
 
 Die Spitze der roten Zielmarke sitzt am Ende der Beispielroute. Der [blaue Pfeil, die Ampel und die Kamera](design.md#kartenmarkierungen) verwenden dieselben Symbole wie auf dem Handy.
 
-Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.13.0 vom 22. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.22.0 vom 23. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
 

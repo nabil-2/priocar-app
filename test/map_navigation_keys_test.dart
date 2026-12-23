@@ -77,10 +77,10 @@ void main() {
     spoken.clear();
   });
 
-  Future<void> signal(WidgetTester t, String event) async {
+  Future<void> signal(WidgetTester t, String event, [Object? value]) async {
     await messenger.handlePlatformMessage(
       channel.name,
-      channel.codec.encodeMethodCall(MethodCall(event)),
+      channel.codec.encodeMethodCall(MethodCall(event, value)),
       (_) {},
     );
     await t.pump();
@@ -121,6 +121,47 @@ void main() {
     await t.pump();
     return handled;
   }
+
+  testWidgets(
+    'tilt from 2D restores the course and remembers the gesture for 3D',
+    (t) async {
+      await start(t);
+      await signal(t, 'zoom', -.75);
+      final zoom = cameras.last[2];
+      await t.tap(find.text('2D'));
+      await t.pump();
+      expect(find.text('3D'), findsOneWidget);
+      await signal(t, 'tilt', 27.5);
+      expect(find.text('2D'), findsOneWidget);
+      expect(cameras.last.skip(2).take(4), [zoom, 75.0, 27.5, true]);
+      await signal(t, 'tilt', 0);
+      expect(find.text('3D'), findsOneWidget);
+      expect(cameras.last.skip(2).take(4), [zoom, 0.0, 0.0, false]);
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(cameras.last.skip(2).take(4), [zoom, 75.0, 27.5, true]);
+      await press(t, north);
+      await press(t, follow);
+      expect(cameras.last[4], 27.5);
+    },
+  );
+
+  testWidgets(
+    'tilting a panned map updates the mode button without resuming follow',
+    (t) async {
+      await start(t);
+      await signal(t, 'gesture');
+      await signal(t, 'tilt', 0.0);
+      expect(find.text('3D'), findsOneWidget);
+      await signal(t, 'tilt', 42);
+      expect(find.text('2D'), findsOneWidget);
+      expect(find.byIcon(Icons.my_location), findsOneWidget);
+      expect(cameras, isEmpty);
+      await t.tap(find.byTooltip('Zentrieren'));
+      await t.pump();
+      expect(cameras.single.skip(3).take(3), [75.0, 42.0, true]);
+    },
+  );
 
   testWidgets(
     'dedicated keys leave explore mode and select an explicit orientation',

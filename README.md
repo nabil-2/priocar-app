@@ -1,12 +1,19 @@
 # PrioCar für Android
 
-[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2211)
+[Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md#version-2220)
 
 PrioCar zeigt auf der Karte die nächste eindeutig zuordenbare Hamburger Ampel. Zu jeder erkannten Zufahrt gibt es eine Geschwindigkeitsanzeige. Die Farbe zeigt, wie viel sich aus den letzten Schaltungen ableiten lässt. Ohne Ziel funktioniert die **freie Fahrt**. Wer eine Route wählt, erhält zusätzlich Abbiegehinweise.
 
 <img src="docs/screens/phone-navigation.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/phone-night.png" width="31%" alt="Dieselbe Route im dunklen Android-Design"> <img src="docs/screens/phone-preview.png" width="31%" alt="Rote Zielnadel am Hamburger Hauptbahnhof mit Tasten zum Starten der Route">
 
-Die Aufnahmen zeigen die Version 2.13.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Aufnahmen zeigen die Version 2.22.0 ohne API-Schlüssel auf einem Android-16-Emulator. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## Neu in 2.22.0
+
+* Wähle ein Ziel oder tippe auf das Fadenkreuz. Die Karte gleitet zur neuen Position. Bei längeren Wegen zoomt sie kurz heraus. Beim [Zurückkehren zum Standort](docs/navigation.md#zoom-und-routenübersicht) bleibt das Fahrzeug auf der Straße.
+* Auf dem Handy oder Android-Radio kannst du die Karte mit zwei Fingern stufenlos neigen. Wische nach oben für mehr Tiefe und nach unten bis zur Draufsicht. **3D** ruft den zuletzt gewählten Winkel wieder auf.
+* Die [Ampelanzeige](docs/design.md#ampel-im-detail) bleibt kompakt. Entfernung, Countdown und Tempo stehen direkt in der Zeile.
+* Auf der Karte markiert eine rote Nadel das Ziel. Ein gelber Blitz kennzeichnet die [Kamerasymbole](docs/design.md#kartenmarkierungen).
 
 ## Neu in 2.21.1
 
@@ -58,15 +65,15 @@ Die Räder drehen sich passend zur gemessenen Geschwindigkeit. Beim Bremsen kann
 
 Die [Anleitung für Offlinekarten](docs/offline.md) erklärt Größenangaben, Datenstand, Downloadgrenzen und die Nutzung in Android Auto. Hamburger Live-Ampeln und aktuelle Verkehrsmeldungen brauchen weiterhin eine Verbindung.
 
-## Fahransicht in 2.13.0
+## Fahransicht in 2.22.0
 
-Die Spitze der **roten Fahne** markiert den gewählten Ort in der Vorschau, im Routenvergleich und auf der Standardkarte. Ein blauer Pfeil zeigt deine Fahrtrichtung. Bei eingeschalteter Kameraanzeige hebt PrioCar den nächsten festen Blitzer mit einem goldenen Hintergrund hervor. [Alle Kartenzeichen bei Tag und Nacht](docs/design.md#kartenmarkierungen).
+Die Spitze der **roten Nadel** markiert den gewählten Ort in der Vorschau, im Routenvergleich und auf der Standardkarte. Ein blauer Pfeil zeigt deine Fahrtrichtung. Bei eingeschalteter Kameraanzeige hebt PrioCar den nächsten festen Blitzer mit einem goldenen Hintergrund hervor. [Alle Kartenzeichen bei Tag und Nacht](docs/design.md#kartenmarkierungen).
 
 **Ampel, Entfernung, Zeit und Tempo** stehen in einer Zeile. Die Stoppuhr zählt bei Rot bis zum geschätzten Beginn des Grünfensters, bei Grün bis zu dessen Ende. Das Wiederholungszeichen steht für das nächste Grün. Die Lampen zeigen die zuletzt gemeldete Farbe. Ohne zugeordnete Ampel entfällt die Zeile.
 
 Die Standardkarte und die Bedienelemente übernehmen das helle oder dunkle Design von Android. Tippe in der Zielvorschau auf den **Ortsnamen**, um mehr von der Karte zu sehen. Ein zweiter Tipp holt die Routentasten zurück. Unter **Ziel suchen** erscheinen gespeicherte, häufige und letzte Ziele in einer gemeinsamen Liste.
 
-Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du Ziel, Einstellungen und Kartendaten unter **⋮**. Die Reststrecke und Ankunftszeit bleiben sichtbar. Ein Tipp auf die Ampel öffnet die [Details](docs/design.md#ampel-im-detail) zur Kreuzung und zur Schätzung.
+Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du Ziel, Einstellungen und Kartendaten unter **⋮**. Die Reststrecke und Ankunftszeit bleiben sichtbar. Die [Ampelsymbole](docs/design.md#ampel-im-detail) zeigen die letzte Meldung und die Prognose an.
 
 <img src="docs/screens/phone-search.png" width="31%" alt="Zielsuche mit Zuhause und Arbeit"> <img src="docs/screens/phone-settings.png" width="31%" alt="Fahrt und Daten mit Abschnitten für Navigation und Ampeln"> <img src="docs/screens/phone-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt">
 

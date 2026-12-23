@@ -253,6 +253,8 @@ object PanelArt {
         canvas.drawCircle(start+icon*.5f, cameraY, icon*.265f, paint)
         paint.color = amber
         canvas.drawCircle(start+icon*.5f, cameraY, icon*.14f, paint)
+        canvas.cameraFlash(start + icon * .97f, cameraY - icon * .34f, icon * .66f,
+            0xffffe566.toInt(), background)
         val end = w - start
         var streetEnd = end
         val cameraSize = scale * (if (short) .41f else .28f)

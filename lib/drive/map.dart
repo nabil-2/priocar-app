@@ -453,6 +453,11 @@ class _RoadMapState extends State<RoadMap> {
         case 'zoom':
           final delta = call.arguments;
           if (delta is num && scene.zoom(delta.toDouble())) _send();
+        case 'tilt':
+          final angle = call.arguments;
+          final wasNorthUp = scene.northUp;
+          if (angle is num && scene.tilt(angle.toDouble())) _send();
+          if (wasNorthUp != scene.northUp) setState(() {});
         case 'gesture':
           if (scene.focused) {
             d.garage.dismiss();

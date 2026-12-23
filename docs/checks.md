@@ -1,4 +1,12 @@
-# Prüfstand vom 22. Dezember 2026
+# Prüfstand vom 23. Dezember 2026
+
+## Version 2.22.0
+
+* Der [Kameratest](../android/app/src/androidTest/java/de/nabil/priocar/CameraMotionTest.kt) bewegt die Standardkarte im Android-16-Emulator. Beim Zentrieren wurde die Position des Pfeils am Anfang, unterwegs und am Ende mit der Kartenprojektion verglichen. Die zulässige Abweichung betrug drei Pixel. Der Test unterbricht einen Kameraschwenk auch per Finger.
+* Zwei Finger neigten die Karte trotz leicht versetzter Bewegung von 0 auf 36 Grad und zurück bis 2D. Auch nach einer schrägen Wischbewegung blieb der gewählte Blickwinkel erhalten. Eine gesonderte Geste änderte den Zoom.
+* Der Test für die [kompakte Ampelzeile](../test/maneuver_test.dart) prüft, dass ein Tipp die Karte weder verkleinert noch eine zweite Ansicht öffnet. Die [Aufnahmen vom Handy](design.md) zeigen das Hamburg-Beispiel und simulierte Standorte mit Offline-Kameras bei Tag und Nacht.
+* Beide Flutter-Konfigurationen bestanden je 516 Tests. `flutter analyze --no-pub` fand keine Probleme. 82 Android-Tests und fünf weitere mit simulierter Autofahrt bestanden. Die zusätzlichen Kameratests liefen auf der Standardkarte. Die Google-Navigation wurde ohne Schlüssel nicht im Fahrzeug getestet.
+* Die signierte APK (Build `22200`) wurde als Update über 2.21.1 installiert. Beide APKs sind mit demselben Zertifikat signiert. Der verpackte Kartenstil stimmt mit dem Quelltext überein. Beide [Projektionstests](../tools/projection_test/) mit Golf und Richtungspfeil bestanden bei 800 × 480 und 1280 × 720 Pixeln. Die Aufnahmen zeigen die Kartenfläche im Emulator. Ein reales Fahrzeugdisplay wurde nicht getestet.
 
 ## Version 2.21.1
 

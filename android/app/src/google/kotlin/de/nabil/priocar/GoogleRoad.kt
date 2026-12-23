@@ -37,10 +37,12 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var failed = false
     private var latest: RoadFrame? = null
     private var pendingCamera: RoadCamera? = null
-    private var movingTo: RoadPoint? = null
+    private var lastCamera: RoadCamera? = null
+    private var following = false
+    private val motion = CameraMotion(host, ::move)
     private val gesturing: Boolean get() = host.gestures?.active == true
     private var positioned = false
-    private var ahead = false
+    private var paused = false
     private var padding = 0
     private var bottomPadding = 0
 
@@ -70,9 +72,12 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
                 val surface = MapView(context)
                 native = surface
                 host.addView(surface)
-                surface.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                surface.addOnLayoutChangeListener { _, _, y, _, bottom, _, oldY, _, oldBottom ->
                     guarded {
-                        map?.let { position(it); updateCar(it) }
+                        map?.let {
+                            position(resized = bottom - y != oldBottom - oldY)
+                            updateCar(it)
+                        }
                         avatar.ready()
                     }
                 }
@@ -85,6 +90,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun fail() {
         if (failed || destroyed) return
         failed = true
+        motion.cancel()
         avatar.pause()
         // The channel may still be under construction when Play services is missing.
         Handler(Looper.getMainLooper()).post { if (!destroyed) events.failure() }
@@ -111,8 +117,40 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             isMyLocationButtonEnabled = false
             isZoomControlsEnabled = false
             isCompassEnabled = false
+            // RoadTouch supplies the pitch so that a vertical two-finger
+            // drag uses the same range and direction on both renderers.
+            isTiltGesturesEnabled = false
         }
         ready.setOnMarkerClickListener { true }
+        host.interruptMotion = {
+            following = false
+            if (motion.running) guarded {
+                if (host.touching) pendingCamera = lastCamera
+                motion.cancel()
+                updateCar(ready)
+            }
+        }
+        host.releaseMotion = {
+            // A plain tap only held the camera. A drag clears the pending
+            // target and a pinch supplies a fresh target via RoadGestures.
+            if (gesturing) pendingCamera = null
+            if (pendingCamera != null) host.postOnAnimation { guarded { position() } }
+        }
+        host.readTiltPose = { if (paused || avatar.active) null else snapshot() }
+        host.previewTilt = { aim ->
+            if (!paused && !avatar.active) move(aim)
+        }
+        host.commitTilt = { degrees ->
+            if (!paused && !avatar.active) guarded {
+                // A manual tilt replaces the interrupted command. A panned
+                // map keeps its visible centre until the user recentres.
+                motion.cancel()
+                pendingCamera = null
+                following = false
+                lastCamera = lastCamera?.copy(tilt = degrees)
+                events.tilt(degrees)
+            }
+        }
         host.gestures = RoadGestures(host, events, {
             var pose: RoadGestures.Pose? = null
             guarded {
@@ -123,13 +161,17 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             pose
         }) {
             pendingCamera = null
-            movingTo = null
+            lastCamera = null
+            following = false
             avatar.gesture()
         }
         ready.setOnCameraMoveStartedListener { reason ->
             if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) guarded {
+                motion.cancel()
+                following = false
+                pendingCamera = null
+                lastCamera = null
                 host.gestures?.begin()
-                movingTo = null
                 updateCar(ready)
             }
         }
@@ -142,7 +184,6 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         ready.setOnCameraIdleListener {
             guarded {
                 host.gestures?.idle()
-                movingTo = null
                 if (!avatar.active) avatar.ready()
                 updateCar(ready)
             }
@@ -156,8 +197,10 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             avatar.accept(frame)
             // A data-only frame can arrive before getMapAsync or the first layout.
             if (avatar.active) {
+                motion.cancel()
+                following = false
                 pendingCamera = null
-                frame.camera?.let { ahead = it.ahead }
+                frame.camera?.let { lastCamera = it }
             } else if (!gesturing && frame.camera != null) {
                 pendingCamera = frame.camera
             }
@@ -166,7 +209,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     }
 
     private fun paint(ready: GoogleMap, frame: RoadFrame) {
-        position(ready)
+        position()
         avatar.ready()
         val ids = HashSet<String>(frame.pins.size)
         for (pin in frame.pins) {
@@ -223,9 +266,13 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         bottomPadding = bottom
     }
 
-    private fun orbit(aim: MapAim) = guarded {
+    private fun orbit(aim: MapAim) {
+        motion.cancel()
+        move(aim)
+    }
+
+    private fun move(aim: MapAim) = guarded {
         val ready = map ?: return@guarded
-        movingTo = null
         applyPadding(ready, aim.top.roundToInt(), aim.bottom.roundToInt())
         val position = CameraPosition.Builder().target(aim.point.coords()).zoom(aim.zoom.toFloat())
             .bearing(aim.bearing.toFloat()).tilt(aim.tilt.toFloat()).build()
@@ -233,27 +280,23 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         updateCar(ready)
     }
 
-    private fun position(ready: GoogleMap) {
+    private fun position(resized: Boolean = false) {
         val surface = native ?: return
-        if (surface.width == 0 || surface.height == 0 || gesturing || avatar.active) return
-        val command = pendingCamera
-        if (command != null) ahead = command.ahead
-        // The camera is centered in the unpadded area. Leave the logo at bottom left.
-        val top = if (ahead) (surface.height * .38f).roundToInt() else 0
-        applyPadding(ready, top, 0)
-        if (command == null) return
+        val ready = map ?: return
+        if (surface.width == 0 || surface.height == 0 || paused || host.touching || gesturing || avatar.active) return
+        // The destination panel can resize the surface just after a command.
+        // Only a forward-looking camera needs a new inset in that case.
+        val command = pendingCamera ?: lastCamera?.takeIf { resized && it.ahead } ?: return
         pendingCamera = null
-        val next = CameraPosition.Builder().target(command.target.coords())
-            .zoom(command.zoom.toFloat()).bearing(command.bearing.toFloat())
-            .tilt(command.tilt.coerceIn(0.0, 90.0).toFloat()).build()
-        val move = CameraUpdateFactory.newCameraPosition(next)
-        if (command.animate && positioned) {
-            movingTo = command.target
-            ready.animateCamera(move, 410, null)
-        } else {
-            movingTo = null
-            ready.moveCamera(move)
-        }
+        lastCamera = command
+        // Padding changes the visual centre. Animate it together with the
+        // camera so switching from follow to a pin doesn't jump on frame one.
+        val top = if (command.ahead) surface.height * .38 else 0.0
+        val next = MapAim(command.target, command.zoom, command.bearing,
+            command.tilt.coerceIn(0.0, 90.0), top, 0.0)
+        val wasFollowing = following
+        following = latest?.pins?.any { it.id == "car" && it.point == command.target } == true
+        motion.move(snapshot(), next, positioned && command.animate, wasFollowing && following)
         if (!positioned) {
             positioned = true
             ready.setOnMapLoadedCallback { if (!failed && !destroyed) events.loaded() }
@@ -277,7 +320,10 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         val camera = ready.cameraPosition
         // Keep the billboard facing the actual heading throughout map rotation.
         val angle = car.data.rotation.toFloat() - camera.bearing
-        val point = if (!gesturing && movingTo == car.data.point) camera.target else car.data.point.coords()
+        // During a long return from a preview the real car stays at its GPS
+        // point. Only short follow updates interpolate the vehicle itself.
+        val follow = motion.running && !motion.travelling && lastCamera?.target == car.data.point
+        val point = if (follow && !gesturing) camera.target else car.data.point.coords()
         if (avatar.selected) {
             val night = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             avatar.place(project(point), camera.bearing.toDouble(), camera.tilt.toDouble(),
@@ -301,10 +347,15 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     override fun start() = guarded { native?.onStart() }
     override fun resume() = guarded {
         native?.onResume()
+        paused = false
         avatar.resume()
+        position()
         map?.let(::updateCar)
     }
     override fun pause() = guarded(cleanup = true) {
+        paused = true
+        if (motion.running) pendingCamera = pendingCamera ?: lastCamera
+        motion.cancel()
         host.gestures?.reset()
         avatar.pause()
         native?.onPause()
@@ -317,6 +368,12 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
 
     override fun destroy() {
         if (destroyed) return
+        motion.cancel()
+        host.interruptMotion = null
+        host.releaseMotion = null
+        host.readTiltPose = null
+        host.previewTilt = null
+        host.commitTilt = null
         host.gestures?.reset()
         host.gestures = null
         avatar.dispose()

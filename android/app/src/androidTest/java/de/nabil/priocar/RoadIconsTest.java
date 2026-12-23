@@ -47,6 +47,13 @@ public class RoadIconsTest {
             assertEquals(dpi, pin.getDensity());
             assertEquals(Math.round(48 * dpi / 160f), height);
             assertSame(pin, icons.get("goal"));
+            int cx = width / 2, cy = Math.round(height * 18.5f / 48);
+            assertEquals(0xffa50e0e, pin.getPixel(cx, cy));
+            for (int direction : new int[]{-1, 1}) {
+                int radius = Math.round(width * 10f / 48);
+                assertEquals(0xffea4335, pin.getPixel(cx + direction * radius, cy));
+                assertEquals(0xffea4335, pin.getPixel(cx, cy + direction * radius));
+            }
             // Last scanline intersects the tip, not a circular badge or a flat base.
             int y = height - 1;
             assertTrue(Color.alpha(pin.getPixel(width / 2, y)) > 40);
@@ -67,6 +74,12 @@ public class RoadIconsTest {
         assertFalse(icons.get("camera").sameAs(icons.get("mobile")));
         assertTrue(icons.get("active").getWidth() > icons.get("camera").getWidth());
         assertTrue(icons.get("activeMobile").getWidth() > icons.get("mobile").getWidth());
+        for (String id : new String[]{"camera", "mobile", "active", "activeMobile"}) {
+            Bitmap marker = icons.get(id);
+            int flash = marker.getPixel(Math.round(marker.getWidth() * 38 / 48f),
+                Math.round(marker.getHeight() * 8 / 48f));
+            assertEquals(id, 0xffffe566, flash);
+        }
         String[] phases = {"red", "amber", "green", "prepare", "unknown"};
         int[] lamps = {1, 2, 4, 3, 0};
         for (int i = 0; i < phases.length; ++i) {

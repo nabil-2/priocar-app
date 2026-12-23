@@ -41,11 +41,16 @@ class DriveLayout extends StatelessWidget {
               child: header,
             )
           : header;
-      if (wide) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: map),
+      // Changing a landscape destination opens or closes the side panel.
+      // Keep the native map mounted as it moves between slots so the camera
+      // can travel from the visible position and retain the driver's zoom.
+      return Flex(
+        direction: wide ? Axis.horizontal : Axis.vertical,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!wide) top,
+          Expanded(key: const ValueKey('drive-map'), child: map),
+          if (wide)
             SizedBox(
               width: (box.maxWidth * .42).clamp(252.0, 420.0),
               child: Column(
@@ -54,30 +59,23 @@ class DriveLayout extends StatelessWidget {
                   Expanded(child: panel(true)),
                 ],
               ),
+            )
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                // Short screens need room for two lines of signal data above
+                // the fixed route controls, especially with larger text.
+                maxHeight:
+                    box.maxHeight *
+                    switch (box.maxHeight) {
+                      _ when !navigating => .54,
+                      < 340 => .54,
+                      < 700 => .43,
+                      _ => .34,
+                    },
+              ),
+              child: panel(false),
             ),
-          ],
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          top,
-          Expanded(child: map),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              // Short screens need room for two lines of signal data above
-              // the fixed route controls, especially with larger text.
-              maxHeight:
-                  box.maxHeight *
-                  switch (box.maxHeight) {
-                    _ when !navigating => .54,
-                    < 340 => .54,
-                    < 700 => .43,
-                    _ => .34,
-                  },
-            ),
-            child: panel(false),
-          ),
         ],
       );
     },
@@ -593,10 +591,36 @@ class CameraNotice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(
           children: [
-            Icon(
-              hit.camera.mobile ? Icons.radar : Icons.camera_alt_rounded,
-              size: 23,
-              color: context.gold,
+            SizedBox.square(
+              dimension: 27,
+              child: Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Icon(
+                      hit.camera.mobile
+                          ? Icons.radar
+                          : Icons.camera_alt_rounded,
+                      size: 23,
+                      color: context.gold,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.flash_on_rounded,
+                        size: 15,
+                        color: context.gold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(

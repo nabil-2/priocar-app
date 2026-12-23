@@ -27,7 +27,7 @@ internal data class MapAim(
 
 }
 
-private fun wrapDegrees(value: Double) = ((value + 180) % 360 + 360) % 360 - 180
+internal fun wrapDegrees(value: Double) = ((value + 180) % 360 + 360) % 360 - 180
 
 /** Keep an exit on the same side of the car even if the live heading
  * oscillates across the point opposite the selected view. */
@@ -105,6 +105,7 @@ internal class RoadAvatar(
     private var vehicleDoors = 0
     private var driver: RoadPin? = null
     private var road: RoadCamera? = null
+    private var transfer = false
     private var enabled = false
     private var disposed = false
     private enum class Mode { FOLLOW, APPROACH, CLOSE }
@@ -236,6 +237,11 @@ internal class RoadAvatar(
             firstPixel = lastPixel
         }
         start = actual
+        // Opening the orbit from a distant pan, or choosing a destination
+        // during a close-up, must not sweep across town at street-level zoom.
+        val destination = if (next == Mode.FOLLOW) road?.target else driver?.point
+        transfer = destination != null && CameraPath(actual, actual.copy(point = destination),
+            host.width.toDouble() / dp).metres > 60
         val pullAway = next == Mode.FOLLOW && mode == Mode.CLOSE && !dismissed &&
             wheels.speed in .42..3.0
         val wasManual = manual != null
@@ -247,6 +253,7 @@ internal class RoadAvatar(
         exitSeconds = if (wasManual) .82 + .44 * (turn / 180).pow(2) else .82
         fromAmount = amount
         val duration = when {
+            transfer && closing -> 1.4
             pullAway -> 1.22
             closing -> if (wheels.speed > 3.0) .45 else exitSeconds
             mode == Mode.APPROACH -> 1.35
@@ -288,7 +295,7 @@ internal class RoadAvatar(
         val animate = frameTimeNanos != null || ValueAnimator.areAnimatorsEnabled()
         // Show the first turns of the wheels as the vehicle starts to creep.
         // On rapid acceleration, invalid GPS or manual dismissal return promptly.
-        if (closing) {
+        if (closing && !transfer) {
             if (wheels.speed > 3.0) timing.expedite(frameNanos, .45)
             else if (!rolling || wheels.speed < .42) timing.expedite(frameNanos, exitSeconds)
         }
@@ -343,7 +350,11 @@ internal class RoadAvatar(
             signal?.visibility = View.INVISIBLE
         }
         val turn = returning?.towards(target.bearing)
-        val pose = if (turn == null) origin.towards(target, ease) else origin.towards(target, ease, turn)
+        val base = if (turn == null) origin.towards(target, ease) else origin.towards(target, ease, turn)
+        val pose = if (transfer && t < 1.0) {
+            val path = CameraPath(origin, target, usable().toDouble() / dp).at(ease)
+            base.copy(point = path.point, zoom = path.zoom)
+        } else base
         // The finger controls only the angles. The zoom, vehicle position
         // and padding keep completing the original move without a restart.
         move(if (angle == null) pose else pose.copy(

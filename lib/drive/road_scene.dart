@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive.dart';
 import 'drive_view.dart';
@@ -28,7 +28,7 @@ typedef _View = ({
 class RoadScene {
   final _driver = DriveView();
   bool northUp = false, follow = true, _force = true;
-  double? _manualZoom;
+  double? _manualZoom, _manualTilt;
   RouteOverview? _overview;
   RouteOverview? get overview => _overview;
   bool _fit = false;
@@ -81,6 +81,24 @@ class RoadScene {
     }
     _force = true;
     return true;
+  }
+
+  // The renderer previews the gesture and reports its final pitch. Only
+  // following needs a fresh target. A panned map keeps its native centre.
+  bool tilt(double degrees) {
+    if (!degrees.isFinite || _view == null || focused || _pin != null) {
+      return false;
+    }
+    if (_overview != null) {
+      explore();
+      return false;
+    }
+    final angle = degrees.clamp(0.0, 60.0);
+    northUp = angle == 0;
+    // Keep the last 3D angle when flattening, just like pressing 2D.
+    if (!northUp) _manualTilt = angle;
+    _force = follow;
+    return follow;
   }
 
   bool? _demo;
@@ -282,7 +300,7 @@ class RoadScene {
         : (
             point: pose?.point ?? d.here ?? hamburg,
             zoom: _manualZoom ?? pose?.zoom ?? 14.0,
-            tilt: northUp ? 0.0 : (pose?.tilt ?? 0.0),
+            tilt: northUp ? 0.0 : (_manualTilt ?? pose?.tilt ?? 0.0),
             bearing: ahead ? pose.bearing : 0.0,
             ahead: ahead,
           );
@@ -329,10 +347,9 @@ class RoadScene {
         next.bearing,
         next.tilt,
         next.ahead,
-        !changedMode &&
-            !pinChanged &&
-            _view != null &&
-            const DistanceHaversine()(_view!.point, next.point) < 1000,
+        // Only a new surface has no visible starting point. The renderer
+        // starts from the actual camera, including a previous drag or flight.
+        _view != null,
       ];
       _view = next;
       _force = false;

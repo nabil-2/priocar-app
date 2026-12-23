@@ -701,11 +701,11 @@ class _DrivingGuide extends StatelessWidget {
         children: const [
           SectionLabel('Karte bedienen'),
           Text(
-            'Tippe auf den Zielnamen, um die Routentasten ein- oder auszublenden. Das Fadenkreuz zentriert die Karte. 2D zeigt Norden oben, 3D folgt deiner Fahrtrichtung.',
+            'Tippe auf den Zielnamen, um die Routentasten ein- oder auszublenden. Das Fadenkreuz führt die Karte zurück zu deinem Standort. 2D zeigt Norden oben, 3D neigt die Karte auch im Stand.',
           ),
           SizedBox(height: 12),
           Text(
-            'Beim Zoomen folgt die Karte weiter deinem Standort. Verschieben pausiert die Verfolgung. Über das Routensymbol siehst du die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
+            'Wische mit zwei Fingern nach oben für mehr Neigung oder nach unten bis zur 2D-Ansicht. Beim Zoomen und Neigen folgt die Karte deinem Standort. Verschieben pausiert die Verfolgung. Über das Routensymbol siehst du die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
           Text(

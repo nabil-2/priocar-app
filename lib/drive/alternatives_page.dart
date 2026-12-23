@@ -412,7 +412,7 @@ class _RouteSketch extends CustomPainter {
       }
     }
     // Reserve room above every possible endpoint so switching routes never
-    // moves the sketch. The finish flag extends 27 dp above its coordinate.
+    // moves the sketch. The destination pin extends 28 dp above its coordinate.
     final area = Rect.fromLTRB(20, 34, size.width - 20, size.height - 14);
     final k = math.min(
       area.width / math.max(.00001, bounds.width),
@@ -449,50 +449,24 @@ class _RouteSketch extends CustomPainter {
 
   void _finish(Canvas canvas, Offset tip) {
     canvas.save();
+    // Match RoadIcons.destination on the live map, scaled uniformly.
     canvas.translate(tip.dx, tip.dy);
+    canvas.scale(28 / 48);
+    canvas.translate(-24, -48);
     final pin = Path()
-      ..moveTo(0, 0)
-      ..lineTo(-4.2, -5.3)
-      ..quadraticBezierTo(-11, -6, -11, -13)
-      ..lineTo(-11, -19)
-      ..quadraticBezierTo(-11, -27, -3, -27)
-      ..lineTo(3, -27)
-      ..quadraticBezierTo(11, -27, 11, -19)
-      ..lineTo(11, -13)
-      ..quadraticBezierTo(11, -6, 4.2, -5.3)
+      ..addArc(const Rect.fromLTRB(7.5, 2, 40.5, 35), math.pi, math.pi)
+      ..cubicTo(40.5, 29.7, 28.5, 36, 24.9, 47.15)
+      ..quadraticBezierTo(24.6, 48, 24, 48)
+      ..quadraticBezierTo(23.4, 48, 23.1, 47.15)
+      ..cubicTo(19.5, 36, 7.5, 29.7, 7.5, 18.5)
       ..close();
-    final rim = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = 5
-      ..color = const Color(0x40082340);
-    canvas.drawPath(pin, rim);
-    canvas.drawPath(
-      pin,
-      rim
-        ..strokeWidth = 3
-        ..color = Colors.white,
+    canvas.drawShadow(pin, const Color(0x50201419), 1.5, false);
+    canvas.drawPath(pin, Paint()..color = const Color(0xffea4335));
+    canvas.drawCircle(
+      const Offset(24, 18.5),
+      6.1,
+      Paint()..color = const Color(0xffa50e0e),
     );
-    const red = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xffff4955), Color(0xffce1640)],
-    );
-    canvas.drawPath(pin, Paint()..shader = red.createShader(pin.getBounds()));
-    canvas.drawLine(
-      const Offset(-4.5, -21.5),
-      const Offset(-4.5, -10.5),
-      rim
-        ..strokeWidth = 1.7
-        ..strokeCap = StrokeCap.round,
-    );
-    final flag = Path()
-      ..moveTo(-4.5, -21.6)
-      ..cubicTo(-1, -24, 1.6, -19.8, 5.4, -22)
-      ..lineTo(5.4, -15.1)
-      ..cubicTo(1.6, -12.9, -1, -17.1, -4.5, -14.7)
-      ..close();
-    canvas.drawPath(flag, Paint()..color = Colors.white);
     canvas.restore();
   }
 

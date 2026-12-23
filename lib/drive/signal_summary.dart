@@ -2,23 +2,15 @@ part of 'maneuver.dart';
 
 /// The lamp always represents the latest report. The timer refers to a
 /// forecast window, never to the car's travel time to the stop line.
-class SignalSummary extends StatefulWidget {
+class SignalSummary extends StatelessWidget {
   const SignalSummary(this.drive, {super.key});
   final Drive drive;
 
   @override
-  State<SignalSummary> createState() => _SignalSummaryState();
-}
-
-class _SignalSummaryState extends State<SignalSummary> {
-  int? _expandedStream;
-
-  @override
   Widget build(BuildContext context) {
-    final d = widget.drive;
+    final d = drive;
     final a = d.approach!;
-    final history = d.current;
-    final phase = history?.last.phase;
+    final phase = d.current?.last.phase;
     final status =
         phase?.de ??
         (d.signalError
@@ -29,7 +21,6 @@ class _SignalSummaryState extends State<SignalSummary> {
     final estimate = d.phoneEstimate;
     final arrival = estimate.arrival;
     final seconds = estimate.countdownSeconds;
-    final expanded = _expandedStream == a.lane.stream;
     final distance = meters(a.meters);
     final timerLabel = estimate.nextCycle
         ? 'Bis zum nächsten Grünfenster'
@@ -52,67 +43,11 @@ class _SignalSummaryState extends State<SignalSummary> {
       if (estimate.average) 'Durchschnitt einschließlich Halt',
       ?arrivalText,
     ].join(', ');
-    return Material(
-      color: Colors.transparent,
-      child: Semantics(
-        button: true,
-        expanded: expanded,
-        hint: expanded ? 'Ampeldetails ausblenden' : 'Ampeldetails einblenden',
-        child: InkWell(
-          onTap: () => setState(() {
-            _expandedStream = expanded ? null : a.lane.stream;
-          }),
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                excludeSemantics: true,
-                label: description,
-                child: _SignalRow(
-                  distance: distance,
-                  phase: phase,
-                  estimate: estimate,
-                  expanded: expanded,
-                ),
-              ),
-              if (expanded) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '$status · ${a.lane.name}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  estimate.uncertain
-                      ? 'Unsicher · ${estimate.detail}'
-                      : estimate.detail,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: estimate.uncertain
-                        ? context.gold
-                        : context.primaryText,
-                  ),
-                ),
-                if (arrivalText != null) Text(arrivalText),
-                if (history != null)
-                  Text(
-                    'Letzte Meldung vor ${d.now.difference(history.last.when).inSeconds} s · Obergrenze ${d.cap} km/h',
-                    style: TextStyle(color: context.muted, fontSize: 13),
-                  ),
-                Text(
-                  'Ampel beachten. Nie für Grün beschleunigen.',
-                  style: TextStyle(color: context.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: description,
+      child: _SignalRow(distance: distance, phase: phase, estimate: estimate),
     );
   }
 }
@@ -179,13 +114,11 @@ class _SignalRow extends StatelessWidget {
     required this.distance,
     required this.phase,
     required this.estimate,
-    required this.expanded,
   });
 
   final String distance;
   final Phase? phase;
   final PhoneEstimate estimate;
-  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -351,14 +284,6 @@ class _SignalRow extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(width: 3),
-              Icon(
-                expanded
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-                size: 20,
-                color: context.muted,
-              ),
             ],
           );
         },

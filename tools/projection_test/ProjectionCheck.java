@@ -201,7 +201,9 @@ public final class ProjectionCheck extends Instrumentation {
                     // Only the route corridor. Exclude the status panel and
                     // the red traffic lamp below the camera in the day scene.
                     if (Math.abs(x - width / 2) < width / 12) {
-                        if (y < height / 4 && near(color, 0xee304a)) goal++;
+                        // RoadIcons.destination uses a solid red shell. Sample
+                        // its fill, excluding the dark centre and soft shadow.
+                        if (y < height / 4 && near(color, 0xea4335)) goal++;
                         if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
                     }
                     int r = (color >> 16) & 255;

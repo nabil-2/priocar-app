@@ -169,7 +169,7 @@ void main() {
       );
       expect(find.text('Route 2 starten'), findsOneWidget);
       // This northbound route ends at the top of the sketch. Leave the
-      // flag inside the card and put its pointed tip on the route endpoint.
+      // pin inside the card and put its pointed tip on the route endpoint.
       final sketch = find.descendant(
         of: find.bySemanticsLabel(RegExp('Streckenverlauf von Route 2')),
         matching: find.byType(CustomPaint),
@@ -181,12 +181,13 @@ void main() {
           ..circle(color: Colors.white)
           ..circle(color: const Color(0xff146ef2))
           ..translate(y: 34)
+          ..translate(x: -24, y: -48)
           ..path(
-            includes: [const Offset(0, -.5)],
-            excludes: [const Offset(1, -.5), const Offset(0, .1)],
+            color: const Color(0xffea4335),
+            includes: [const Offset(24, 47.5)],
+            excludes: [const Offset(26, 47.5), const Offset(24, 48.1)],
           )
-          ..line(color: Colors.white)
-          ..path(color: Colors.white, includes: [const Offset(0, -18)]),
+          ..circle(x: 24, y: 18.5, radius: 6.1, color: const Color(0xffa50e0e)),
       );
     }
     expect(service.previews, 1);

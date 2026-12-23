@@ -261,11 +261,14 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         focusState(closeArea != null, show)
         // Capture the current camera before easing into the narrower orbit
         // viewport. Moving to the new padding first would jump past the badge.
-        map.viewport(if (show) checkNotNull(closeArea) else bounds, deferPosition = show)
         // A countdown-only update must not restart an in-flight camera ease.
         // Copy the entire decoded frame so speed survives camera-less deltas.
         val command = camera.takeUnless { it == lastCamera && !changed }
-        map.render(data.copy(camera = if (scaling) command?.copy(animate = false) else command,
+        map.viewport(if (show) checkNotNull(closeArea) else bounds, deferPosition = show || command != null)
+        // The first location frame can carry animate=false for its lifetime
+        // while parked. Host controls still animate on an existing surface.
+        val next = command?.copy(animate = !scaling && !controls.detached && lastCamera != null)
+        map.render(data.copy(camera = next,
             route = controls.route, focus = show,
             slowOrbit = show && (if (manual) !rolling else data.slowOrbit),
             approachingStop = closeArea != null && data.approachingStop && !dismissed,
@@ -281,7 +284,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         if (delta == 0.0) return
         val view = lastCamera ?: frame?.camera ?: return
         dismissFocus()
-        controls.zoom(view, delta)
+        controls.zoom(if (scaling) road?.interrupt(view) ?: view else view, delta)
         render(scaling)
     }
 
@@ -329,8 +332,10 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
             return
         }
         val view = lastCamera ?: return
-        val point = road?.panTarget(dx, dy) ?: return
-        controls.pan(view, point)
+        val map = road ?: return
+        val current = map.interrupt(view)
+        val point = map.panTarget(dx, dy) ?: return
+        controls.pan(current, point)
         render()
     }
 
@@ -611,6 +616,7 @@ internal class MapOverlay(context: Context) : View(context) {
         canvas.drawCircle(20.5f, y, 4f, ink)
         ink.color = amber
         canvas.drawCircle(20.5f, y, 2f, ink)
+        canvas.cameraFlash(29f, y - 6, 11.5f, 0xffffe566.toInt(), 0xff141e2c.toInt())
         canvas.line("$camera m", 68f, y, 18f, 66f, amber, true)
         val direction = when (data.compass) {
             "N" -> "Nord"

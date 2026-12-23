@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,21 +273,28 @@ void main() {
     expect(find.text('≈ 14 s'), findsOneWidget);
     expect(find.text('Grün geschätzt in 14–25 s'), findsNothing);
     expect(find.textContaining('Ampel beachten'), findsNothing);
-    expect(
-      find.bySemanticsLabel(
-        RegExp('Rot.*Bis zum Grünfenster etwa 14 Sekunden'),
-      ),
-      findsOneWidget,
+    final signal = find.bySemanticsLabel(
+      RegExp('Rot.*Bis zum Grünfenster etwa 14 Sekunden'),
     );
+    final info = tester.getSemantics(signal).getSemanticsData();
+    expect(info.label, contains('Neuer Wall / Stadthausbrücke'));
+    expect(info.label, contains('24–28 km/h'));
+    expect(info.flagsCollection.isButton, isFalse);
+    expect(info.flagsCollection.hasExpandedState, isFalse);
+    expect(info.hasAction(SemanticsAction.tap), isFalse);
+    expect(info.hint, isEmpty);
+    expect(find.byIcon(Icons.expand_more_rounded), findsNothing);
     expect(tester.getSize(find.byKey(_map)).height, greaterThan(440));
-    await tester.tap(find.text('95 m'));
-    await tester.pump();
-    expect(find.text('Rot · Neuer Wall / Stadthausbrücke'), findsOneWidget);
-    expect(find.text('Grün geschätzt in 14–25 s'), findsOneWidget);
-    expect(find.textContaining('Ampel beachten'), findsOneWidget);
-    await tester.tap(find.text('95 m'));
-    await tester.pump();
-    expect(find.textContaining('Ampel beachten'), findsNothing);
+    final bounds = tester.getRect(find.byKey(_map));
+    for (final text in ['95 m', '≈ 14 s', '≈ 24–28']) {
+      await tester.tap(find.text(text));
+      await tester.pump();
+      expect(tester.getRect(find.byKey(_map)), bounds);
+      expect(tester.getSemantics(signal).label, info.label);
+      expect(find.text('Rot · Neuer Wall / Stadthausbrücke'), findsNothing);
+      expect(find.text('Grün geschätzt in 14–25 s'), findsNothing);
+      expect(find.textContaining('Ampel beachten'), findsNothing);
+    }
     await tester.tap(find.text('Zum GPS'));
     expect(calls, ['gps']);
   });
@@ -302,7 +311,9 @@ void main() {
     expect(find.textContaining('Ampel beachten'), findsNothing);
     await tester.tap(find.text('95 m'));
     await tester.pump();
-    expect(find.textContaining('Unsicher ·'), findsOneWidget);
+    expect(find.textContaining('Unsicher ·'), findsNothing);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Unsicher')), findsOneWidget);
     expect(find.text('≈ 24–28'), findsNothing);
   });
 
@@ -329,16 +340,17 @@ void main() {
     },
   );
 
-  testWidgets('new signal hides old details without losing its countdown', (
+  testWidgets('the compact countdown follows the clock and the next signal', (
     tester,
   ) async {
     _alerts(d);
     d.demo = true;
     const size = Size(400, 780);
     await render(tester, size);
-    await tester.tap(find.text('95 m'));
-    await tester.pump();
-    expect(find.textContaining('Obergrenze'), findsOneWidget);
+    expect(find.text('≈ 14 s'), findsOneWidget);
+    d.now = d.now.add(const Duration(seconds: 1));
+    await render(tester, size);
+    expect(find.text('≈ 13 s'), findsOneWidget);
     _alerts(d, stream: 11);
     await render(tester, size);
     expect(find.textContaining('Obergrenze'), findsNothing);

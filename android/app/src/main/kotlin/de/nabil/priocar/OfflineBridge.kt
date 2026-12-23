@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -22,6 +23,10 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.log2
+import kotlin.math.max
 
 internal class OfflineBridge(app: Context, messenger: BinaryMessenger) {
     private val store = OfflineStore.get(app)
@@ -111,6 +116,8 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
     private var map: MapLibreMap? = null
     private var closed = false
     private var pending: CameraPosition? = null
+    private var flight: MapLibreMap.CancelableCallback? = null
+    private var moving = false
     private var started = false
     private var resumed = false
 
@@ -129,10 +136,7 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
             when (call.method) {
                 "bounds" -> { bounds(); result.success(null) }
                 "move" -> {
-                    val next = position(call.arguments as Map<*,*>)
-                    if (map == null) pending = next
-                    else map?.moveCamera(CameraUpdateFactory.newCameraPosition(next))
-                    view.post { bounds() }
+                    move(position(call.arguments as Map<*,*>))
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -145,9 +149,15 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
             road.setMinZoomPreference(0.0)
             road.uiSettings.isRotateGesturesEnabled = false
             road.uiSettings.isTiltGesturesEnabled = false
-            road.addOnCameraIdleListener { bounds() }
-            road.addOnCameraMoveStartedListener { if (!closed) channel.invokeMethod("moving",null) }
-            pending?.let { road.moveCamera(CameraUpdateFactory.newCameraPosition(it)) }
+            road.addOnCameraIdleListener {
+                moving = false
+                bounds()
+            }
+            road.addOnCameraMoveStartedListener {
+                moving = true
+                if (!closed) channel.invokeMethod("moving",null)
+            }
+            pending?.let { move(it) }
             val style = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
             road.setStyle(Style.Builder().fromJson(style)) { bounds() }
             bounds()
@@ -155,9 +165,41 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
         owner.lifecycle.addObserver(this)
     }
 
+    private fun move(next: CameraPosition) {
+        pending = next
+        val road = map ?: return
+        if (!resumed) return
+        val update = CameraUpdateFactory.newCameraPosition(next)
+        // A superseded flight can finish after the next search has started.
+        // Only the most recent, settled rectangle may enable a download.
+        val callback = object : MapLibreMap.CancelableCallback {
+            override fun onFinish() {
+                if (flight !== this) return
+                flight = null
+                pending = null
+                bounds()
+            }
+            override fun onCancel() = onFinish()
+        }
+        flight = callback
+        val size = max(view.width, view.height)
+        if (size == 0 || !ValueAnimator.areAnimatorsEnabled()) {
+            road.moveCamera(update, callback)
+            return
+        }
+        // MapLibre's native flight pulls back for distant places, and lets
+        // a pan or pinch take over without waiting for the animation.
+        val to = road.projection.toScreenLocation(checkNotNull(next.target))
+        val spans = hypot(to.x - view.width * .5, to.y - view.height * .5) / size
+        val steps = max(abs(next.zoom - road.cameraPosition.zoom), log2(1.0 + spans))
+        val duration = (300 + 110 * steps).toInt().coerceIn(300, 1500)
+        road.animateCamera(update, duration, callback)
+    }
+
     private fun bounds() {
         val road = map ?: return
-        if (closed || view.width == 0 || view.height == 0) return
+        if (closed || !resumed || moving || pending != null ||
+            view.width == 0 || view.height == 0) return
         val region = road.projection.visibleRegion.latLngBounds
         val camera = road.cameraPosition
         val center = camera.target ?: return
@@ -171,10 +213,20 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
         if (!started && !closed) { view.onStart(); started = true }
     }
     override fun onResume(owner: LifecycleOwner) {
-        if (!resumed && !closed) { view.onResume(); resumed = true }
+        if (!resumed && !closed) {
+            view.onResume()
+            resumed = true
+            pending?.let { move(it) } ?: bounds()
+        }
     }
     override fun onPause(owner: LifecycleOwner) {
-        if (resumed) { view.onPause(); resumed = false }
+        if (resumed) {
+            resumed = false
+            flight = null
+            moving = false
+            map?.cancelTransitions()
+            view.onPause()
+        }
     }
     override fun onStop(owner: LifecycleOwner) {
         if (started) { view.onStop(); started = false }
@@ -183,11 +235,11 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
     override fun dispose() {
         if (closed) return
         closed = true
-        map = null
         owner.lifecycle.removeObserver(this)
         channel.setMethodCallHandler(null)
         onPause(owner)
         onStop(owner)
+        map = null
         view.onDestroy()
     }
 }

@@ -1,8 +1,8 @@
 # Ankunft an der nächsten Ampel
 
-**Passt das aktuelle Tempo zum Grünfenster?** Auf dem Handy öffnet ein Tipp aufs Ampelfeld die Einschätzung und die geschätzte Zeit bis zur Haltelinie. Dafür genügt eine eindeutig erkannte Zufahrt, auch ohne aktives Navigationsziel. Die Anzeige setzt freie Fahrt bis zur Haltelinie und gleichbleibendes Tempo voraus. Die Ampel vor Ort und der Verkehr entscheiden. Für Grün nie beschleunigen.
+**Passt das aktuelle Tempo zum Grünfenster?** Das Symbol neben der Temposchätzung zeigt, ob die erwartete Ankunft ins Grünfenster fällt. Dafür genügt eine eindeutig erkannte Zufahrt, auch ohne aktives Navigationsziel. Die Anzeige setzt freie Fahrt bis zur Haltelinie und gleichbleibendes Tempo voraus. Die Ampel vor Ort und der Verkehr entscheiden. Für Grün nie beschleunigen.
 
-Bei 100 m Abstand und 30 km/h dauert es rund zwölf Sekunden bis zur Linie. Beginnt das geschätzte Grün in 20 Sekunden, zeigt das Handy etwa acht Sekunden Wartezeit an. Beginnt Gelb bereits in zehn Sekunden, kommt **Halt einplanen** infrage, auch wenn der Countdown noch 13 Sekunden bis Rot zeigt.
+Bei 100 m Abstand und 30 km/h dauert es rund zwölf Sekunden bis zur Linie. Beginnt das geschätzte Grün in 20 Sekunden, ergibt das rechnerisch etwa acht Sekunden Wartezeit. Beginnt Gelb bereits in zehn Sekunden, kommt **Halt einplanen** infrage, auch wenn der Countdown noch 13 Sekunden bis Rot zeigt.
 
 ## Farben und Zeichen
 

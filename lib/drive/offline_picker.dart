@@ -123,6 +123,11 @@ class _PickerState extends State<_AreaPicker> {
     setState(() {
       _invalidate();
       if (goal != null && !_renamed) _name = _autoName(goal);
+      // Repeated +/- taps build on the requested view, even while the
+      // camera is still flying to a newly selected city. Only onBounds
+      // can supply the actual rectangle and enable a download.
+      if (goal != null) _point = goal.point;
+      if (goal != null || zoom != null) _zoom = zoom ?? _cityZoom(_point);
     });
     final request = _revision;
     _timer = Timer(const Duration(seconds: 10), () {
@@ -134,11 +139,10 @@ class _PickerState extends State<_AreaPicker> {
       if (goal == null && zoom == null) {
         await channel.invokeMethod('bounds');
       } else {
-        final target = goal?.point ?? _point;
         await channel.invokeMethod('move', {
-          'lat': target.latitude,
-          'lon': target.longitude,
-          'zoom': zoom ?? _cityZoom(target),
+          'lat': _point.latitude,
+          'lon': _point.longitude,
+          'zoom': _zoom,
         });
       }
     } on Exception catch (e) {

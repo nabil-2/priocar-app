@@ -39,6 +39,7 @@ data class RoadFrame @JvmOverloads constructor(
 interface RoadEvents {
     fun gesture()
     fun zoom(delta: Double) {}
+    fun tilt(degrees: Double) {}
     fun choose(lat: Double, lon: Double)
     fun failure()
     fun loaded()
@@ -63,6 +64,14 @@ interface RoadSurface {
 class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     internal var gestures: RoadGestures? = null
+    internal var interruptMotion: (() -> Unit)? = null
+    internal var releaseMotion: (() -> Unit)? = null
+    internal var readTiltPose: (() -> MapAim?)? = null
+    internal var previewTilt: ((MapAim) -> Unit)? = null
+    internal var commitTilt: ((Double) -> Unit)? = null
+    private val tilt = RoadTilt(this, slop)
+    internal var touching = false
+        private set
     private var start: Long? = null
     internal var closeFocus: (() -> Boolean)? = null
     internal var dismissFocus: (() -> Unit)? = null
@@ -128,6 +137,21 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
             focusTouch(event)
             return true
         }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            touching = true
+            interruptMotion?.invoke()
+        }
+        val lifted = event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (lifted) touching = false
+        if (tilt.consume(event) {
+            val cancel = MotionEvent.obtain(event)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+        }) {
+            if (lifted) releaseMotion?.invoke()
+            return true
+        }
         gestures?.touch(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -149,11 +173,19 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
                 }
             }
         }
-        return super.dispatchTouchEvent(event)
+        val handled = super.dispatchTouchEvent(event)
+        if (!handled || lifted) {
+            touching = false
+            releaseMotion?.invoke()
+        }
+        return handled
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_SCROLL) gestures?.scroll()
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
+            interruptMotion?.invoke()
+            gestures?.scroll()
+        }
         return super.dispatchGenericMotionEvent(event)
     }
 }
@@ -203,6 +235,7 @@ private class RoadBridge(
 
     override fun gesture() = send("gesture")
     override fun zoom(delta: Double) = send("zoom", delta)
+    override fun tilt(degrees: Double) = send("tilt", degrees)
     override fun choose(lat: Double, lon: Double) = send("choose", listOf(lat, lon))
     override fun failure() { state = "failed"; send("failed") }
     override fun loaded() { state = "loaded"; send("loaded") }

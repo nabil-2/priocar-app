@@ -82,7 +82,7 @@ void main() {
   });
 
   test(
-    'cold start shows no fictitious car and snaps to a distant first fix',
+    'cold start shows no fictitious car and glides to the first distant fix',
     () {
       final initial = scene.frame(d, null)!;
       expect(_pins(initial), isEmpty);
@@ -99,7 +99,7 @@ void main() {
       d.fix(_shared.point, bearing: null, speed: 0);
       final first = scene.frame(d, null)!;
       expect(_camera(first).take(2), _coords(_shared.point));
-      expect(_camera(first).skip(3), [0.0, 50.0, false, false]);
+      expect(_camera(first).skip(3), [0.0, 50.0, false, true]);
       expect(_pin(first, 'car')[3], 'dot');
       expect(scene.frame(d, null), isNull);
     },
@@ -179,10 +179,12 @@ void main() {
 
       final replaced = scene.frame(d, _goal)!;
       expect(_camera(replaced).take(2), _coords(_end));
+      expect(_camera(replaced).last, isTrue);
       expect(_pins(replaced).where((p) => p[0] == 'goal'), hasLength(1));
       final dismissed = scene.frame(d, null)!;
       expect(scene.follow, isTrue);
       expect(_camera(dismissed).take(2), _coords(_start));
+      expect(_camera(dismissed).last, isTrue);
       expect(_pins(dismissed).single[0], 'car');
     },
   );
@@ -252,13 +254,91 @@ void main() {
   );
 
   test(
-    'full and remaining views reuse the path and resume the chosen follow zoom',
+    'absolute tilt preserves pinch zoom and heading through fixes and 2D',
+    () {
+      expect(scene.tilt(20), isFalse);
+      d.fix(_start);
+      scene.frame(d, null);
+      scene.zoom(-1.25);
+      final zoom = _camera(scene.frame(d, null)!)[2];
+      expect(scene.tilt(double.nan), isFalse);
+      expect(scene.tilt(double.infinity), isFalse);
+      expect(scene.frame(d, null), isNull);
+      expect(scene.tilt(31.75), isTrue);
+      final changed = scene.frame(d, null)!;
+      expect(changed.keys, ['camera']);
+      expect(_camera(changed).take(6), [
+        ..._coords(_start),
+        zoom,
+        90.0,
+        31.75,
+        true,
+      ]);
+      expect(scene.frame(d, null), isNull);
+      d.fix(_mid, speed: 72);
+      expect(_camera(scene.frame(d, null)!).take(6), [
+        ..._coords(_mid),
+        zoom,
+        90.0,
+        31.75,
+        true,
+      ]);
+      expect(scene.tilt(0), isTrue);
+      expect(scene.northUp, isTrue);
+      expect(_camera(scene.frame(d, null)!).skip(2).take(4), [
+        zoom,
+        0.0,
+        0.0,
+        false,
+      ]);
+      scene.recenter(toggle: true);
+      expect(_camera(scene.frame(d, null)!).skip(2).take(4), [
+        zoom,
+        90.0,
+        31.75,
+        true,
+      ]);
+      scene.recenter(resetZoom: true);
+      expect(_camera(scene.frame(d, null)!)[4], 31.75);
+      expect(scene.tilt(80), isTrue);
+      expect(_camera(scene.frame(d, null)!)[4], 60);
+    },
+  );
+
+  test('tilt can leave 2D at rest and does not invent a heading', () {
+    d.fix(_start, bearing: null, speed: 0);
+    scene.frame(d, null);
+    scene.recenter(toggle: true);
+    scene.frame(d, null);
+    expect(scene.tilt(24.5), isTrue);
+    expect(scene.northUp, isFalse);
+    expect(_camera(scene.frame(d, null)!).skip(3).take(3), [0, 24.5, false]);
+    d.fix(_mid);
+    expect(_camera(scene.frame(d, null)!).skip(3).take(3), [90, 24.5, true]);
+  });
+
+  test('a preview keeps its own pitch until dismissed', () {
+    d.fix(_start);
+    scene.frame(d, null);
+    scene.tilt(27);
+    scene.frame(d, null);
+    scene.frame(d, _goal);
+    expect(scene.tilt(0), isFalse);
+    expect(scene.tilt(51), isFalse);
+    expect(scene.follow, isFalse);
+    expect(scene.frame(d, _goal), isNull);
+    expect(_camera(scene.frame(d, null)!)[4], 27);
+  });
+
+  test(
+    'full and remaining views reuse the path and resume the chosen follow zoom and tilt',
     () {
       d.fix(_mid);
       d.navigateToGoal();
       expect(scene.viewport(320, 180, 24, 36, 66), isFalse);
       scene.frame(d, null);
       scene.zoom(-2);
+      scene.tilt(33.25);
       final manual = _camera(scene.frame(d, null)!)[2];
       List<Object> fitted(Iterable<LatLng> points) {
         final fit = fitRouteOverview(
@@ -293,6 +373,9 @@ void main() {
       expect(_camera(rest).take(6), fitted(d.progress!.remaining));
       expect(_camera(rest)[2], greaterThan(_camera(full)[2] as double));
       expect(scene.frame(d, null), isNull);
+      expect(scene.tilt(7.5), isFalse);
+      expect(scene.viewport(640, 280, 24, 36, 66), isFalse);
+      expect(scene.frame(d, null), isNull);
 
       scene.showOverview(RouteOverview.full);
       expect(scene.frame(d, null)!['tail'], [-1, null, null]);
@@ -305,7 +388,7 @@ void main() {
         ..._coords(_after),
         manual,
         90.0,
-        50.0,
+        33.25,
         true,
       ]);
       expect(resumed.containsKey('path'), isFalse);
@@ -591,7 +674,7 @@ void main() {
       expect(scene.follow, isTrue);
       expect(_camera(demo).take(2), _coords(hamburg));
       expect(_camera(demo)[3], closeTo(104.28, 1e-8));
-      expect(_camera(demo).last, isFalse);
+      expect(_camera(demo).last, isTrue);
       d.demo = false;
       d.here = null;
       final lost = scene.frame(d, null)!;

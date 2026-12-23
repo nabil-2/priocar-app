@@ -1,4 +1,4 @@
-# PrioCar 2.21.0 auf dem Handy
+# PrioCar 2.22.0 auf dem Handy
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen, die Lackierung ändern und die Nahansicht konfigurieren](vehicles.md). Auf dem Handy und auf Android-Radios mit direkt installierter App bleiben die Einstellungen auch bei Bewegung bedienbar. **Als Fahrer nimm Änderungen vor der Fahrt oder bei sicher abgestelltem Fahrzeug vor.** In [Android Auto](android-auto.md) gelten die Vorgaben des Fahrzeugs und des Systems.
 
@@ -6,9 +6,9 @@ Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-M
 
 ![Rote Zielmarke, Standort, Fahrtrichtung, feste und mobile Kameras und fünf Ampelzustände auf hellem und dunklem Grund](screens/markers.png)
 
-* **Ziel** – Die Spitze unter der weißen Fahne zeigt auf die gewählten Koordinaten. Auch beim Drehen und Neigen der Karte bleibt die Spitze am Ziel. Im [Routenvergleich](route-options.md) zeigt sie das Ende der Strecke.
+* **Ziel** – Die Spitze der roten Nadel zeigt auf die gewählten Koordinaten. Auch beim Drehen und Neigen der Karte bleibt die Spitze am Ziel. Im [Routenvergleich](route-options.md) zeigt sie das Ende der Strecke.
 * **Standort** – Der blaue Punkt wird zum Richtungspfeil, sobald die Fahrtrichtung feststeht.
-* **Kameras** – Die Kamera steht für einen festen Standort, das orange Radarsymbol für eine mobile Meldung, sofern die Quelle sie liefert. Das größere Symbol mit farbigem Hintergrund gehört zur aktuellen Warnung. Die mitgelieferte Offline-Karte enthält feste Standorte.
+* **Kameras** – Am gelben Blitz erkennst du eine Kamera. Das Kamerasymbol steht für einen festen Standort, das orange Radarsymbol für eine mobile Meldung, sofern die Quelle sie liefert. Das größere Symbol mit farbigem Hintergrund gehört zur aktuellen Warnung. Die mitgelieferte Offline-Karte enthält feste Standorte.
 * **Ampel** – Von links nach rechts siehst du Rot, Rot-Gelb, Grün, Gelb und eine Ampel ohne aktuelle Farbinformation.
 
 Die Übersicht zeigt die Originalsymbole der App auf zwei Hintergründen. Die Standardkarte auf dem Handy und die [Karte in Android Auto](android-auto.md) verwenden dieselben Symbole. Bei aktiver Google-Routenführung zeichnet das Google Navigation SDK die eigene Position und das Ziel.
@@ -23,15 +23,15 @@ Die Standardkarte und die Bedienelemente übernehmen das Design des Handys. Beim
 
 ## Ampel im Detail
 
-| Auf einen Blick | Nach einem Tipp auf das Ampelfeld |
-|---|---|
-| ![Ampelsymbol, Entfernung, geschätzte Zeit und Tempo](screens/phone-navigation.png) | ![Details zur Kreuzung und zum geschätzten Zeitfenster](screens/phone-details.png) |
+<img src="screens/phone-comparison.png" width="32%" alt="Grüne Ampel in 70 Metern mit grauem Vergleichstempo von 30 km/h ohne Countdown">
+
+Die Zeile bleibt auch beim Antippen kompakt. Die Karte behält ihre Größe. Die gleichen Symbole erscheinen in der freien Fahrt und auf einer Route.
 
 * **Ampel und Meter** zeigen die letzte Meldung und die Entfernung zur Haltelinie. Leuchtet die obere Lampe, wurde Rot gemeldet. Die untere Lampe steht für Grün. Eine durchgestrichene Wolke steht für fehlende aktuelle Daten.
 * **Stoppuhr und Sekunden** zeigen bei Rot, wann das Grünfenster voraussichtlich beginnt, und bei Grün, wie lange es noch nutzbar ist. Bei einer Schätzung für den nächsten Umlauf ersetzt ein goldenes Wiederholungszeichen die Stoppuhr. Ohne Zeitprognose verschwindet die Uhr.
 * **km/h** rechts ist eine Schätzung. Ein goldenes Warndreieck bedeutet erhöhte Unsicherheit. **Ø** rechnet einen möglichen Halt mit ein. Der graue Vergleichswert hat keinen Bezug zu einem Grünfenster. Das runde Feld auf der Karte zeigt das gemessene Tempo.
 
-Ein Tipp auf die Zeile zeigt die Kreuzung, den Rechenhinweis und bei verfügbaren Daten das Alter der Meldung sowie die Ankunft bei gleichbleibendem Tempo. Erneut tippen schließt die Details. [So entsteht die Schätzung](forecast.md)
+Ein Haken, zwei gegenläufige Pfeile oder das Pausenzeichen zeigen die [erwartete Ankunft bei gleichbleibendem Tempo](arrival.md). [So entsteht die Schätzung](forecast.md).
 
 **Achte auf die Ampel vor Ort. Beschleunige nie, um noch Grün zu erreichen.**
 
@@ -45,7 +45,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 ## Fahren mit und ohne Ziel
 
-<img src="screens/phone-free.png" width="32%" alt="Freie Fahrt auf der Willy-Brandt-Straße"> <img src="screens/phone-red.png" width="32%" alt="Rote Ampel mit geschätzten elf Sekunden bis Grün"> <img src="screens/phone-uncertain.png" width="32%" alt="Unsichere Einschätzung mit Durchschnitt einschließlich Halt">
+<img src="screens/phone-free.png" width="32%" alt="Freie Fahrt auf der Willy-Brandt-Straße"> <img src="screens/phone-red.png" width="32%" alt="Rote Ampel mit geschätzten 24 Sekunden bis Grün"> <img src="screens/phone-uncertain.png" width="32%" alt="Unsichere Einschätzung mit Durchschnitt einschließlich Halt">
 
 **Ohne Ziel** bleibt die Suche auf der Karte. Das runde Feld links unten zeigt dein aktuelles Tempo. Das Ampelfeld darunter bezieht sich auf die nächste erkannte Zufahrt.
 
@@ -88,7 +88,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 [Blitzer und Ampel in der Winsener Straße](screens/camera-signals.png) · [Blitzer an der Otto-Braun-Straße in Berlin](screens/camera-berlin.png)
 
-Die Kamerabeispiele zeigen simulierte Standorte in Hamburg und Berlin mit der Offline-Karte von PrioCar 2.13.0.
+Die Kamerabeispiele zeigen simulierte Standorte. Die Aufnahmen der Amsinckstraße bei Tag und Nacht stammen aus PrioCar 2.22.0. Die Beispiele aus der Winsener Straße und aus Berlin stammen aus 2.13.0.
 
 <img src="screens/camera-consent.png" width="32%" alt="Hinweise und Bestätigung der Offline-Karte"> <img src="screens/camera-settings.png" width="32%" alt="Blitzer auf der Karte mit aktivierter Offline-Quelle">
 
@@ -98,7 +98,7 @@ Die öffentliche Version 2.12.1 zeigt beim Einschalten die Hinweise zur Datenque
 
 Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Beide Speicheroptionen sind anfangs aus. [Lerndaten](reports.md#lernen-an-kreuzungen) bleiben ab 2.21.0 lokal, bis du sie löschst. Für [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) gelten weiterhin höchstens 240 Einträge und 180 Tage.
 
-Die Fahransichten zeigen Version 2.13.0 auf einem Android-16-Emulator. Die Ansicht zum lokalen Lernen stammt aus Version 2.10.0. Die neue Routenübersicht und die heutige Speicherregel für Lerndaten sind darauf noch nicht zu sehen. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Beispiele für die Ampelanzeige und Zielvorschau stammen aus Version 2.22.0 auf einem Android-16-Emulator. Ältere Menüansichten zeigen Version 2.13.0. Die Ansicht zum lokalen Lernen stammt aus Version 2.10.0 und zeigt noch die frühere Speicherregel. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zielvorschau im Vergleich
 
