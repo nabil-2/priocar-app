@@ -92,6 +92,7 @@ class ApproachMotion {
     bool vehicleSpeed = false,
     required History? history,
     Duration? correction,
+    double? extraWait,
     bool unstable = false,
   }) {
     if (approach == null ||
@@ -138,7 +139,9 @@ class ApproachMotion {
     _trackCruise(fix);
 
     final phase = history?.events.lastOrNull?.when;
-    final next = unstable ? null : _classify(now, history, correction);
+    final next = unstable
+        ? null
+        : _classify(now, history, correction, extraWait);
     if (_candidate != next?.status || _phaseAt != phase) {
       _candidate = next?.status;
       _phaseAt = phase;
@@ -203,6 +206,7 @@ class ApproachMotion {
     required DateTime now,
     required History? history,
     Duration? correction,
+    double? extraWait,
     bool unstable = false,
   }) {
     final fix = _fix;
@@ -213,7 +217,7 @@ class ApproachMotion {
       return const ApproachState();
     }
     final prediction = !unstable && _phaseAt == history?.events.lastOrNull?.when
-        ? _classify(now, history, correction)
+        ? _classify(now, history, correction, extraWait)
         : null;
     // Never hold a positive verdict over a boundary or a changed signal.
     // Wait for consistent new fixes before leaving the borderline state.
@@ -243,7 +247,12 @@ class ApproachMotion {
     );
   }
 
-  LineArrival? _classify(DateTime now, History? history, Duration? correction) {
+  LineArrival? _classify(
+    DateTime now,
+    History? history,
+    Duration? correction,
+    double? extraWait,
+  ) {
     if (!_steady ||
         history == null ||
         history.events.isEmpty ||
@@ -265,16 +274,26 @@ class ApproachMotion {
     final start = window.begin.difference(now).inMicroseconds / 1e6;
     final end = window.end.difference(now).inMicroseconds / 1e6;
     if (end <= 0) return null;
-    final status = first > start && last < end
+    var status = first > start && last < end
         ? ArrivalStatus.fits
         : last < start || first > end
         ? ArrivalStatus.stop
         : ArrivalStatus.borderline;
     final change = fit?.transition;
-    final wait =
-        history.last.phase == Phase.red && last < start && change != null
-        ? (change.difference(now).inMicroseconds / 1e6 - seconds).round()
-        : null;
+    int? wait;
+    if (history.last.phase == Phase.red && change != null) {
+      // The forecast, line-crossing comparison and speed limits still
+      // refer to the real stop line. A possible queue can only qualify a
+      // fit as uncertain, never turn a predicted stop into a green light.
+      final delay = extraWait != null && extraWait.isFinite
+          ? extraWait.clamp(0.0, 20.0)
+          : 0.0;
+      final release = change.difference(now).inMicroseconds / 1e6 + delay;
+      if (delay > 0 && status == ArrivalStatus.fits && first <= release) {
+        status = ArrivalStatus.borderline;
+      }
+      if (last < start) wait = (release - seconds).round();
+    }
     return LineArrival(
       seconds,
       first,

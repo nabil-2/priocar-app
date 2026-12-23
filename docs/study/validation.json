@@ -1,0 +1,56 @@
+{
+  "cutoff": "2026-12-23T04:45:00+00:00",
+  "training": 138929,
+  "validation": 51031,
+  "spatial": {
+    "observed": 60057,
+    "changed": 1015,
+    "junctions": 74,
+    "before": 16.205418719211824,
+    "after": 15.454679802955665,
+    "overallBefore": 3.203390112726243,
+    "overallAfter": 3.1907021662753716,
+    "gain95": [
+      0.5322876381074898,
+      0.9821305741425295
+    ],
+    "improved": 704,
+    "worse": 302,
+    "optimisticBefore": 733,
+    "optimisticAfter": 451
+  },
+  "future": {
+    "observed": 55493,
+    "changed": 1332,
+    "junctions": 219,
+    "before": 10.683183183183184,
+    "after": 9.725225225225225,
+    "overallBefore": 2.6702016470545833,
+    "overallAfter": 2.647207755933181,
+    "gain95": [
+      0.8060376491720692,
+      1.1026422658605148
+    ],
+    "improved": 999,
+    "worse": 326,
+    "optimisticBefore": 1023,
+    "optimisticAfter": 648
+  },
+  "both": {
+    "observed": 11417,
+    "changed": 268,
+    "junctions": 45,
+    "before": 11.0,
+    "after": 10.32089552238806,
+    "overallBefore": 2.4050100726986074,
+    "overallAfter": 2.389068932293948,
+    "gain95": [
+      0.3589572192513369,
+      0.9520095238095237
+    ],
+    "improved": 184,
+    "worse": 83,
+    "optimisticBefore": 189,
+    "optimisticAfter": 100
+  }
+}

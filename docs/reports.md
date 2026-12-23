@@ -53,7 +53,9 @@ Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.
 
 ## Lernen an Kreuzungen
 
-<img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen mit Sicherung und Import der Beobachtungen.">
+<img src="screens/learning-start.png" width="32%" alt="Lokales Lernen vor der ersten Fahrt"> <img src="screens/phone-learning.png" width="32%" alt="Vier Halte mit durchschnittlich 20 m Abstand und 5,8 Sekunden bis zum Anfahren">
+
+PrioCar 2.23.0 im Android-16-Emulator. Die Werte am Kleinen Burstah sind eine simulierte Beispielsicherung. Deine Liste startet leer. Das [Hamburger Startmodell](hamburg-study.md) ist bereits in der App enthalten.
 
 **Ab 2.21.0 bleiben Lerndaten auf diesem Gerät, bis du sie löschst.** Beim Update übernimmt PrioCar die noch vorhandenen Werte und die Einstellung einmalig in eine lokale [SQLite-Datenbank](../android/app/src/main/kotlin/de/nabil/priocar/LearningStore.kt). Die automatische Übernahme kann bereits gelöschte Werte nicht wiederherstellen.
 
@@ -63,17 +65,26 @@ Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfache
 
 Für die [Berechnung](../lib/drive/report_learning.dart) zählen je Gruppe die jüngsten 18 passenden Tageswerte des aktuellen Schaltplans oder alle passenden Werte, falls es weniger sind. Die neueste Beobachtung hat volles Gewicht. Ein 30 Tage älterer Wert zählt halb, ein 60 Tage älterer zu einem Viertel. Eine längere Pause allein ändert die Schätzung nicht. Das gilt auch für die Wahrscheinlichkeit eines Halts und die übliche Wartezeit.
 
-1. Nach vier passenden Tagen ermittelt PrioCar aus den vorangegangenen Fehlern einen gewichteten Median. Die Korrektur startet abgeschwächt und bleibt auf sechs Sekunden begrenzt.
-2. Der Vorschlag läuft zunächst nur zum Vergleich mit. Frühestens nach vier weiteren bestätigten Tagen kommt eine Korrektur infrage. Die gewichtete mittlere absolute Abweichung muss für dieselben neuen Prognosen um mehr als eine Viertelsekunde sinken. Zu früh erwartetes Grün und zu spät erwartetes Gelb dürfen jeweils nicht häufiger werden.
-3. Die Korrektur kann Grün nur später und Gelb nur früher ansetzen. Bei großer Streuung oder einer Verschlechterung hat die Live-Schätzung Vorrang. Nach einem erkannten Wechsel des Schaltplans muss sich die Korrektur neu bewähren. Die früheren Messungen bleiben im Archiv. Beim Ausfall der Live-Meldung gibt es keine persönliche Ersatzprognose. Die Ampel vor Ort entscheidet.
+### Wie PrioCar die Zeit korrigiert
 
-Für die Haltestatistik muss die Zuordnung spätestens 35 m vor der Linie beginnen und bis auf 12 m reichen. Ein Halt zählt ab zwei Sekunden unter 2 km/h bis zur Weiterfahrt mit mindestens 4 km/h. Der Abstand zwischen Grün und Anfahren wird gesondert berechnet. Ab vier vollständigen Tageswerten stehen der Anteil mit Halt und die mittlere Wartezeit einschließlich Fahrten ohne Halt zur Verfügung. Weder der Grund für einen Stopp noch die Länge einer möglichen Schlange ist damit bekannt.
+1. Aus frischen Meldungen berechnet die App zuerst die normale Prognose. In Hamburg erkennt ein [trainiertes Modell](../lib/drive/timing_model.dart) wiederkehrende Abweichungen. Bei hinreichend deutlichem Muster kann es sofort eine oder drei Sekunden korrigieren.
+2. Schon nach dem ersten passenden Tag macht die [persönliche Berechnung](../lib/drive/timing_learning.dart) einen abgeschwächten Vorschlag für spätere Vergleiche. Eine widersprechende Erfahrung kann die Startkorrektur unterdrücken. Nach drei sehr ähnlichen Tageswerten mit zwei erfolgreichen Proben kann die persönliche Schätzung eine bestehende Korrektur abschwächen.
+3. Ohne Bestätigung durch das Startmodell sind weiterhin mindestens acht passende Tageswerte nötig. Mindestens vier spätere Wechsel müssen den vorab festgehaltenen Vorschlag geprüft haben. Mehr als die Hälfte müssen sich verbessern, im gewichteten Mittel um mehr als eine Viertelsekunde. Bei einer Verschlechterung am letzten Tag bleibt die eigene Korrektur aus. Die dargestellten Fehler vergleichen die ursprüngliche Prognose und den persönlichen Vorschlag, auch wenn dieser erst im Hintergrund geprüft wurde.
+4. Eine Korrektur darf Grün nur später und Gelb nur früher ansetzen. Sie bleibt auf sechs Sekunden begrenzt. Die App addiert die Modelle nicht. Bei großer Streuung oder einem erkannten Planwechsel setzt sie die Anpassung aus. Ohne frische Schaltmeldung ersetzt das Modell keine echte Ampel.
 
-Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer und Haltewerte. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung. Die Frist von 180 Tagen betrifft nur die [Vergleichsfahrten](#zeitvergleiche-und-datenschutz).
+### Wie weit vor der Linie hast du gehalten?
+
+Die App muss die Zufahrt spätestens 35 m vor der Linie erkennen und die Weiterfahrt bei Grün bis auf 12 m verfolgen. Für einen Abstand braucht sie mindestens drei verschiedene zuverlässige GPS-Messungen über mindestens zwei Sekunden unter 2 km/h bei Rot. Die gemeldete Genauigkeit darf höchstens 10 m betragen. PrioCar nimmt den Median am ersten bestätigten Halt. Ein später eintreffendes Grün kann die schon beobachtete Weiterfahrt bestätigen. Bei mehrdeutiger Richtung, schlechten Messungen und im Hamburg-Beispiel entfällt der Eintrag.
+
+Der Abstand ist keine gemessene Zahl wartender Autos. Hältst du bereits, hat dein aktueller Abstand Vorrang. Beim nächsten Anfahren an dieselbe Kreuzung in derselben Richtung und im gleichen Zeitfenster bekommt der erste persönliche Messwert höchstens ein Viertel Gewicht für die zusätzliche Wartezeit. Eine mögliche Warteschlange kann eine Ankunft im Grünfenster als unsicher markieren. Die gemessene Ampelfarbe und der Standort der Haltelinie bleiben unverändert.
+
+Unter stabilen Bedingungen berücksichtigt die Standardnavigation schon beim ersten Halt die Zeit bis zur Weiterfahrt in der Ankunftszeit. Die App zieht die vom Routenplaner bereits angesetzte Zeit durch die Kreuzung ab. Der Zuschlag bleibt auf 60 Sekunden begrenzt. Ab vier vollständigen Tageswerten gibt es außerdem eine persönliche Haltwahrscheinlichkeit und eine mittlere Wartezeit einschließlich Fahrten ohne Halt.
+
+Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer, Haltewerte und gemessene Abstände zur Linie. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung. Die Frist von 180 Tagen betrifft nur die [Vergleichsfahrten](#zeitvergleiche-und-datenschutz).
 
 ## Lerndaten sichern und übertragen
 
-Öffne **Fahrt & Daten → Lernen auf diesem Gerät → Sicherung & Import**. Wähle **Exportieren** und im Android-Dateidialog einen privaten Speicherort. Die Datei `PrioCar-Lerndaten-JJJJ-MM-TT.json` enthält die gespeicherten Tageswerte. Einstellungen, Ziele, Routen und Vergleichsfahrten bleiben außen vor. **Die Datei ist unverschlüsselt.** Aus Kreuzungen und Besuchstagen können sich Wege ableiten lassen. Bei einem Cloud-Speicher erhält der gewählte Dienst die Datei.
+Öffne **Fahrt & Daten → Lernen auf diesem Gerät → Sicherung & Import**. Wähle **Exportieren** und im Android-Dateidialog einen privaten Speicherort. Die Datei `PrioCar-Lerndaten-JJJJ-MM-TT.json` enthält die gespeicherten Tageswerte. Das mitgelieferte Modell, Einstellungen, Ziele, Routen und Vergleichsfahrten bleiben außen vor. Ältere Sicherungen bleiben lesbar. Verwende für Sicherungen mit Halteabständen mindestens Version 2.23.0. **Die Datei ist unverschlüsselt.** Aus Kreuzungen und Besuchstagen können sich Wege ableiten lassen. Bei einem Cloud-Speicher erhält der gewählte Dienst die Datei.
 
 Auf dem Zielgerät wählst du **Importieren** und öffnest die Datei. PrioCar ergänzt fehlende Werte auch für frühere Tage. Bei Überschneidungen behält es den zuerst gespeicherten Messwert. Die Einstellung für lokales Lernen bleibt erhalten. Der [Import](../lib/drive/learning_backup.dart) prüft die gesamte Datei, bevor er Werte übernimmt. Für Export und Import gilt eine Grenze von 16 MiB.
 

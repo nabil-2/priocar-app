@@ -95,10 +95,10 @@ class LearningPage extends StatelessWidget {
                           ),
                           _Block([
                             const Text(
-                              'PrioCar prüft Ampelprognosen und schätzt, wie oft du an einer Zufahrt hältst. Bei der ersten Einrichtung ist das Lernen eingeschaltet.',
+                              'PrioCar prüft die Schaltzeiten und lernt, wie weit du bei Rot vor der Haltelinie stehst. So lässt sich die Wartezeit besser schätzen.',
                             ),
                             const _Note(
-                              'PrioCar speichert Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler und Haltezeiten lokal, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
+                              'PrioCar speichert Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler, Haltezeiten und Abstände lokal, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
                             ),
                             if (!learning.enabled && items.isNotEmpty)
                               Text(
@@ -108,16 +108,16 @@ class LearningPage extends StatelessWidget {
                           ], top: 0),
                           const _Details('Wie lernt PrioCar?', [
                             Text(
-                              'Nur echte Fahrten mit Live-Ampeln und eindeutiger Zufahrt zählen. Das Hamburg-Beispiel bleibt außen vor.',
+                              'Das Hamburger Startmodell nutzt gemeldete Ampelwechsel und simulierte Warteschlangen. Nur deine Fahrten mit Live-Ampeln zählen in der Liste und in der Sicherung.',
                             ),
                             _Note(
-                              'Je Zufahrt und Zeitfenster zählt jeder Tag einmal. Neuere Messungen wiegen stärker. Ändert sich der Schaltplan, muss sich die Korrektur erneut bewähren.',
+                              'Der erste bestätigte Halt liefert einen Richtwert für die nächste Fahrt. Je Richtung und Zeitfenster zählt jeder Tag einmal. Neuere Messungen wiegen stärker. Ändert sich der Schaltplan, muss sich die Korrektur erneut bewähren.',
                             ),
                             _Note(
                               'Sie darf Grün später und Gelb früher ansetzen. Die gemeldete Farbe bleibt unverändert.',
                             ),
                             _Note(
-                              'Der Vergleich zeigt für dieselben bestätigten Prognosen die mittlere Abweichung mit und ohne Korrektur.',
+                              'Der Vergleich prüft auch Vorschläge, die noch im Hintergrund laufen. Er zeigt die mittlere Abweichung für dieselben Ampelwechsel.',
                             ),
                           ]),
                         ],
@@ -219,6 +219,10 @@ class LearningPage extends StatelessWidget {
                         if (item.passed > 0)
                           Text(
                             'Halt bei ${item.stops} von ${item.passed} Zufahrten',
+                          ),
+                        if (item.distanceStops > 0)
+                          Text(
+                            'Ø ${item.stopMeters!.round()} m vor der Haltelinie · ${item.distanceStops} ${item.distanceStops == 1 ? 'Messung' : 'Messungen'}',
                           ),
                         if (item.restart != null)
                           Text(

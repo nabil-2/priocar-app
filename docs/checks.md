@@ -1,5 +1,14 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.23.0
+
+* Beide Flutter-Konfigurationen bestanden je 664 Tests. Die statische Prüfung meldete keine Probleme. 99 Android-Gerätetests im Android-16-Emulator bestanden, darunter sechs für den lokalen Datenspeicher. Eine simulierte JSON-Sicherung mit 14 Werten wurde über die Android-Dateiauswahl importiert und in der Lernansicht kontrolliert.
+* Die [Fahrtests](../test/queue_drive_test.dart) verwenden den GPS-Eingang der App mit simulierten Positionen. Sie prüfen freies Fahren und Zielführung. Die [Aufzeichnung](../test/queue_learning_test.dart) verwirft unter anderem wiederholte GPS-Werte, große Abweichungen und unvollständige Überfahrten. Ein verspätet gemeldetes Grün kann eine zuvor beobachtete Weiterfahrt bestätigen.
+* Die [Hamburger Auswertung](hamburg-study.md) trennt den Zeitpunkt des Signalwechsels und das spätere Anfahren aus einer Schlange. Von 55.493 zeitlich zurückgehaltenen Schätzungen änderten sich in der kompilierten Dart-Wiedergabe 1.332. Anzahl und Fehler entsprachen dem Modelltest. [Zwei konkrete Schaltungen](../test/hamburg_seed_test.dart) prüfen eine Verbesserung und eine Verschlechterung ohne persönliche Vorgeschichte.
+* Acht weitere Tests bestanden für die Flotte, die Zeitplanung und das Zusammenführen der Messungen. Der Probelauf des Kalenderauftrags erfasste 231 Datenströme und simulierte 338.225 Zufahrten. Die Stichprobe überschneidet sich zeitlich mit anderen Daten und wird separat behandelt. Die Ergebnisse sind kein Fahrversuch im echten Verkehr.
+* Die Website bestand die Browserprüfung bei 390 und 1440 Pixeln Breite einschließlich aller 68 Bilder, Touch-Bedienung und der Fahrzeugvorschau ohne Browser-Dekompression.
+* Die signierte APK (Build `22300`) wurde über 2.22.1 installiert. Beim Beenden der Debug-App vor der Installation stürzte der Grafikprozess des Emulators ab. Nach einem Neustart liefen Update und beide Projektionstests mit Golf und Richtungspfeil bei 800 × 480 und 1280 × 720 Pixeln durch. App-Code für alle drei Prozessorarchitekturen, Signatur, 16-KiB-Ausrichtung und Prüfsumme wurden kontrolliert. Der private Download war bytegleich.
+
 ## Version 2.22.1
 
 * Beide Flutter-Konfigurationen bestanden je 648 Tests. `flutter analyze --no-pub` meldete keine Probleme. Der Android-16-Emulator bestand 131 Gerätetests und vier zusätzliche Tests zu Kamerafahrten, Neigung, Zentrierung und Routenauswahl. Fünf Tests mit simuliertem Android-Auto-Host und Hamburger Positionsdaten bestanden einschließlich Start ohne vorherige Handyansicht und erneuter Verbindung.

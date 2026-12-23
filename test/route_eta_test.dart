@@ -52,6 +52,41 @@ DriveRoute _route({bool missing = false}) => DriveRoute.fromOsrm({
 
 void main() {
   test(
+    'cold red stop credits the exact approach profile and only adds excess',
+    () {
+      final route = _route();
+      final path = route.progress(const LatLng(53.005, 10));
+      RouteEta eta(double seconds, {double line = 35}) => RouteEta.estimate(
+        path,
+        lineMeters: line,
+        stopped: (route: route, seconds: seconds),
+      )!;
+      // The local step has 180 s / 1100 m. The existing budget for the 35 m
+      // approach and 20 m crossing is 9 s. The rest of the route stays intact.
+      expect(eta(30).remaining, closeTo(171, .01));
+      expect(eta(30).turn, closeTo(111, .01));
+      expect(eta(30).low, isNull);
+      expect(eta(30).high, isNull);
+      expect(eta(4).remaining, closeTo(150, .01));
+      expect(eta(130).remaining, closeTo(210, .01));
+      expect(eta(double.nan).remaining, closeTo(150, .01));
+      expect(eta(30, line: 81).remaining, closeTo(150, .01));
+      expect(eta(30).remaining, closeTo(171, .01));
+      expect(path.remainingSeconds, closeTo(150, .01));
+      // A personal baseline and a cold estimate are never stacked.
+      final personal = RouteEta.estimate(
+        path,
+        factors: (low: 1, high: 1),
+        lineMeters: 35,
+        normalWait: 15,
+        expectedWait: 20,
+        stopped: (route: route, seconds: 30),
+      );
+      expect(personal!.remaining, closeTo(155, .01));
+    },
+  );
+
+  test(
     'two equal distances with different road speeds do not split the time in half',
     () {
       final route = _route();

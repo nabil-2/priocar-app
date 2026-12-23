@@ -135,6 +135,7 @@ class Drive extends ChangeNotifier {
     final previous = reports.current;
     reports.observe(
       at,
+      fix: _fix,
       approach: approach,
       history: current,
       kmh: kmh,
@@ -696,28 +697,42 @@ class Drive extends ChangeNotifier {
         trip == null || !identical(trip.route, active) || demo || trip.detour
         ? null
         : reports.etaRange(active, trip.departure ?? trip.started);
-    final lane = approach?.lane;
-    final normal =
-        factors != null && lane != null && current != null && !_unstable
-        ? reports.usualWait(lane, at)
-        : null;
-    double? wait;
-    if (normal != null) {
+    final lane = approach?.lane, h = current;
+    double? normal, wait, release;
+    if (!demo &&
+        reports.learning.enabled &&
+        lane != null &&
+        h != null &&
+        !_unstable) {
+      if (factors != null) normal = reports.usualWait(lane, at);
       final state = approachState;
       final arrival = state.arrival;
-      if (arrival?.status == ArrivalStatus.fits) {
+      if (normal != null && arrival?.status == ArrivalStatus.fits) {
         wait = 0;
-      } else if (arrival?.status == ArrivalStatus.stop) {
+      } else if (normal != null && arrival?.status == ArrivalStatus.stop) {
         wait = arrival?.waitSeconds?.toDouble();
       } else if (!state.queued &&
           state.stoppedSince != null &&
-          (approach?.meters ?? 250) <= 40 &&
-          current?.last.phase == Phase.red) {
-        final h = current;
-        if (h != null) {
-          final change = forecast(h, at, correction: _correction)?.transition;
-          wait = change?.difference(at).inMilliseconds.toDouble();
-          if (wait != null) wait /= 1000;
+          state.fix != null &&
+          h.last.phase == Phase.red) {
+        final stopped = state.fix!.difference(state.stoppedSince!);
+        final delay = accuracy <= 10 && stopped >= const Duration(seconds: 2)
+            ? _extraWait(stopped: true)
+            : null;
+        final fit = forecast(h, at, correction: _correction);
+        final change = fit?.transition;
+        if (change != null && change.isAfter(at)) {
+          final red = change.difference(at).inMilliseconds / 1000;
+          if (normal != null &&
+              ((approach?.meters ?? 250) <= 40 || delay != null)) {
+            wait = red + (delay ?? 0);
+          } else if (delay != null &&
+              fit?.window != null &&
+              h.estimate(at) != null) {
+            // A stable clock and a measured standstill suffice even before
+            // this driver has any comparable route or junction history.
+            release = red + delay;
+          }
         }
       }
     }
@@ -727,6 +742,7 @@ class Drive extends ChangeNotifier {
       normalWait: normal,
       expectedWait: wait,
       lineMeters: approach?.meters,
+      stopped: release == null ? null : (route: active, seconds: release),
     );
   }
 
@@ -883,12 +899,26 @@ class Drive extends ChangeNotifier {
     return !demo && lane != null && reports.unstable(lane, current, now);
   }
 
+  double? _extraWait({bool stopped = false}) {
+    final a = approach;
+    if (demo ||
+        a == null ||
+        !_speedKnown ||
+        _unsafeStop ||
+        current?.last.phase != Phase.red ||
+        (!stopped && kmh < 12)) {
+      return null;
+    }
+    return reports.queueEstimate(a, now, kmh: kmh, stopped: stopped)?.extra;
+  }
+
   final motion = ApproachMotion();
   ApproachState get approachState => motion.read(
     approach: approach,
     now: now,
     history: current,
     correction: _correction,
+    extraWait: _extraWait(),
     unstable: _unstable,
   );
 
@@ -1685,6 +1715,7 @@ class Drive extends ChangeNotifier {
           speedAccuracy: fix.speedAccuracy,
           history: current,
           correction: _correction,
+          extraWait: _extraWait(),
           unstable: _unstable,
         );
       }

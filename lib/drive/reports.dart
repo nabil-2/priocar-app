@@ -11,9 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auto_panel.dart';
 import 'forecast.dart';
+import 'initial_learning.dart';
 import 'lanes.dart';
+import 'queue_delay.dart';
 import 'route.dart';
 import 'signals.dart';
+import 'timing_learning.dart';
 
 part 'report_signals.dart';
 part 'report_learning.dart';
@@ -485,6 +488,7 @@ class TripReports extends ChangeNotifier {
 
   void observe(
     DateTime now, {
+    DateTime? fix,
     Approach? approach,
     History? history,
     double kmh = 0,
@@ -534,6 +538,7 @@ class TripReports extends ChangeNotifier {
     } else if (trip.departure != null) {
       _notes?.observe(
         now,
+        fix ?? now,
         approach,
         history,
         kmh,
@@ -592,8 +597,8 @@ class TripReports extends ChangeNotifier {
 
   Duration? correction(Lane lane, History? h, DateTime now) {
     final p = learning._probe(lane, h, now);
-    if (p == null || !p.apply || p.trial == null) return null;
-    return Duration(milliseconds: (p.trial! * 1000).round());
+    final ms = p?.adjustment;
+    return ms == null ? null : Duration(milliseconds: ms);
   }
 
   bool unstable(Lane lane, History? h, DateTime now) =>
@@ -602,6 +607,30 @@ class TripReports extends ChangeNotifier {
       learning._stops(lane, when)?.probability;
   double? usualWait(Lane lane, DateTime when) =>
       learning._stops(lane, when)?.wait;
+
+  QueueDelay? queueEstimate(
+    Approach approach,
+    DateTime when, {
+    required double kmh,
+    required bool stopped,
+  }) {
+    if (!learning.enabled || approach.usesIndicator) return null;
+    final lane = approach.lane;
+    final key = (move: _movement(lane, when), kind: _Kind.distance, lead: 0);
+    final samples = learning._rows[key] ?? const <_Sample>[];
+    if (!stopped && samples.isEmpty) return null;
+    final today = _day(when);
+    return queueDelay(
+      stops: [
+        for (final s in samples)
+          if (s.day <= today) (day: s.day, meters: s.value, restart: s.trial),
+      ],
+      prior: queuePrior(lane, when),
+      meters: approach.meters,
+      kmh: kmh,
+      stopped: stopped,
+    );
+  }
 
   @override
   void dispose() {

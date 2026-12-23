@@ -15,6 +15,7 @@ class RouteEta {
     double? normalWait,
     double? expectedWait,
     double? lineMeters,
+    ({DriveRoute route, double seconds})? stopped,
   }) {
     final raw = path?.remainingSeconds;
     if (path == null ||
@@ -34,25 +35,26 @@ class RouteEta {
         factors.low >= .5 &&
         factors.low <= factors.high &&
         factors.high <= 2;
-    final change =
+    final calibrated =
         reliable &&
-            expectedWait != null &&
-            expectedWait.isFinite &&
-            expectedWait >= 0 &&
-            normalWait != null &&
-            normalWait.isFinite &&
-            normalWait >= 0 &&
-            lineMeters != null &&
-            lineMeters > 0 &&
-            lineMeters < path.meters
+        expectedWait != null &&
+        expectedWait.isFinite &&
+        expectedWait >= 0 &&
+        normalWait != null &&
+        normalWait.isFinite &&
+        normalWait >= 0 &&
+        lineMeters != null &&
+        lineMeters > 0 &&
+        lineMeters < path.meters;
+    final change = calibrated
         ? (expectedWait - normalWait)
               .clamp(-math.min(60, raw * .3), 90.0)
               .toDouble()
-        : 0.0;
+        : _releaseFloor(path, stopped, lineMeters, reliable ? factors.high : 1);
     double adjusted(double base) => math.max(0, base + change);
     final target = reliable
         ? adjusted(raw * (factors.low + factors.high) / 2)
-        : raw;
+        : adjusted(raw);
     final turn = path.turnSeconds;
     final next = turn == null || !turn.isFinite || turn < 0
         ? null
@@ -68,6 +70,36 @@ class RouteEta {
       reliable ? adjusted(raw * factors.low) : null,
       reliable ? adjusted(raw * factors.high) : null,
     );
+  }
+
+  // On a first encounter we do not know how much wait is already in the
+  // router's duration. Credit the entire time budget through the intersection
+  // (line plus 20 m) before adding any excess. Keep the remaining road profile
+  // intact. A light never shortens a cold-start ETA.
+  static double _releaseFloor(
+    RouteProgress path,
+    ({DriveRoute route, double seconds})? stopped,
+    double? lineMeters,
+    double factor,
+  ) {
+    if (stopped == null ||
+        !stopped.seconds.isFinite ||
+        stopped.seconds <= 0 ||
+        lineMeters == null ||
+        !lineMeters.isFinite ||
+        lineMeters < 2 ||
+        lineMeters > 80 ||
+        lineMeters >= path.meters) {
+      return 0;
+    }
+    final route = stopped.route;
+    final here = route.totalMeters - path.meters;
+    if (!here.isFinite || here < 0) return 0;
+    final start = route.secondsAt(here);
+    final end = route.secondsAt(here + lineMeters + 20);
+    if (start == null || end == null || end < start) return 0;
+    final budget = (end - start) * factor;
+    return (stopped.seconds - budget).clamp(0.0, 60.0);
   }
 
   /// Minute labels follow the phone's time zone, including at midnight.

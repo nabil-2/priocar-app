@@ -216,7 +216,7 @@ void main() {
   );
 
   test(
-    'no correction until four subsequent validation days, no spill across movements or stale data',
+    'independent correction still needs validation, no spill across movements or stale data',
     () async {
       final r = TripReports.memory(clock: () => day(10));
       await r.ready;
@@ -228,9 +228,9 @@ void main() {
       final now = day(8), h = cycle(day(8));
       final summary = r.learning.junctions.single;
       expect(summary.visits, 8);
-      expect(summary.tested, 4);
+      expect(summary.tested, 7);
       expect(summary.before, 4);
-      expect(summary.after, lessThan(2));
+      expect(summary.after, closeTo(17.5 / 7, .001));
       expect(r.correction(lane, h, now), const Duration(seconds: 4));
       expect(r.correction(catalog.lanes[2], h, now), isNull);
       expect(r.correction(catalog.lanes[3], h, now), isNull);

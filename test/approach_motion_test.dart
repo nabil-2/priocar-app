@@ -46,7 +46,8 @@ History _cycle(int elapsed) {
 class _Trip {
   final motion = ApproachMotion();
   final History? history;
-  _Trip([this.history]);
+  final double? extraWait;
+  _Trip([this.history, this.extraWait]);
 
   ApproachState fix(
     num t,
@@ -66,8 +67,14 @@ class _Trip {
       hasSpeed: hasSpeed,
       speedAccuracy: .2,
       history: history,
+      extraWait: extraWait,
     );
-    return motion.read(approach: a, now: _at(t), history: history);
+    return motion.read(
+      approach: a,
+      now: _at(t),
+      history: history,
+      extraWait: extraWait,
+    );
   }
 
   ApproachState steady() {
@@ -103,6 +110,21 @@ Map<String, Object> _panel(History h, ApproachState state) => autoPanel(
 );
 
 void main() {
+  test('a learned queue changes red waiting time, never the light itself', () {
+    final red = _cycle(70);
+    final normal = _Trip(red).steady();
+    final queued = _Trip(red, 5).steady();
+    expect(queued.arrival?.seconds, normal.arrival?.seconds);
+    expect(queued.arrival?.waitSeconds, 13);
+    expect(_panel(red, queued)['seconds'], _panel(red, normal)['seconds']);
+    expect(_panel(red, queued)['kmh'], _panel(red, normal)['kmh']);
+    expect(
+      _Trip(_cycle(85), 8).steady().arrival?.status,
+      ArrivalStatus.borderline,
+    );
+    expect(_Trip(_cycle(20), 8).steady().arrival?.status, ArrivalStatus.fits);
+    expect(_Trip(red, -5).steady().arrival?.waitSeconds, 8);
+  });
   test('steady driving can be confirmed up to 100 km/h', () {
     for (final speed in [71.0, 87.0, 100.0, 101.0]) {
       final trip = _Trip(_cycle(20));

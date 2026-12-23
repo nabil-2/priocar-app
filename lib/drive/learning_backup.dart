@@ -50,7 +50,7 @@ List<List<Object?>> _decodeBackup((String, int) input) {
           sample.cycle != null) {
         throw const FormatException();
       }
-    } else if ((sample.trial ?? 0).abs() > 6) {
+    } else if (bucket.kind != _Kind.distance && (sample.trial ?? 0).abs() > 6) {
       throw const FormatException();
     }
     rows.add(List<Object?>.of(row));

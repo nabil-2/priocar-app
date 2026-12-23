@@ -1,0 +1,866 @@
+{
+  "seed": 20261223,
+  "replicas": 8,
+  "cyclesPerStream": 64,
+  "phaseInputSha256": "f554811d30aa2100dc6a495fc05482b0458720932a0a0bc64aca6fc88e78273e",
+  "streams": 747,
+  "junctions": 491,
+  "pairs": 47726,
+  "syntheticCars": 6082415,
+  "policies": {
+    "noAdvice": {
+      "crossed": 5665554,
+      "stopped": 3023070,
+      "reacted": 0,
+      "observedRestarts": 2952642,
+      "averageWaitAmongRestarts": 21.036
+    },
+    "baseline": {
+      "crossed": 5666653,
+      "stopped": 2975204,
+      "reacted": 484347,
+      "observedRestarts": 2904907,
+      "averageWaitAmongRestarts": 20.978
+    },
+    "corrected": {
+      "crossed": 5666653,
+      "stopped": 2975197,
+      "reacted": 484328,
+      "observedRestarts": 2904900,
+      "averageWaitAmongRestarts": 20.978
+    }
+  },
+  "simulatedSamples": 127492,
+  "fitted": {
+    "intercept": 1.46,
+    "perMeter": 0.217,
+    "brake": 0.388
+  },
+  "scoredPrior": {
+    "intercept": 1.46,
+    "perMeter": 0.217,
+    "brake": 0.388
+  },
+  "train": {
+    "junctions": 280,
+    "samples": 225440,
+    "scores": {
+      "moving": {
+        "n": 38882,
+        "baseline": {
+          "mae": 4.5345,
+          "p90": 11.1012,
+          "meanError": 3.7824
+        },
+        "adjusted": {
+          "mae": 3.6321,
+          "p90": 8.5739,
+          "meanError": 1.4225
+        }
+      },
+      "moving1": {
+        "n": 2615,
+        "baseline": {
+          "mae": 4.1847,
+          "p90": 10.2832,
+          "meanError": 3.535
+        },
+        "adjusted": {
+          "mae": 3.6104,
+          "p90": 9.0788,
+          "meanError": 2.5447
+        }
+      },
+      "moving2to4": {
+        "n": 6111,
+        "baseline": {
+          "mae": 4.3814,
+          "p90": 10.6166,
+          "meanError": 3.5642
+        },
+        "adjusted": {
+          "mae": 3.5306,
+          "p90": 8.4815,
+          "meanError": 1.7082
+        }
+      },
+      "moving5plus": {
+        "n": 27191,
+        "baseline": {
+          "mae": 4.643,
+          "p90": 11.4052,
+          "meanError": 3.8831
+        },
+        "adjusted": {
+          "mae": 3.599,
+          "p90": 8.3771,
+          "meanError": 1.0209
+        }
+      },
+      "movingReturning": {
+        "n": 35917,
+        "baseline": {
+          "mae": 4.5651,
+          "p90": 11.1861,
+          "meanError": 3.8035
+        },
+        "adjusted": {
+          "mae": 3.5882,
+          "p90": 8.4412,
+          "meanError": 1.2488
+        }
+      },
+      "movingReturning-busy": {
+        "n": 9136,
+        "baseline": {
+          "mae": 6.3977,
+          "p90": 14.4499,
+          "meanError": 5.7883
+        },
+        "adjusted": {
+          "mae": 4.6841,
+          "p90": 10.3617,
+          "meanError": 1.7181
+        }
+      },
+      "movingReturning-noisyGps": {
+        "n": 7231,
+        "baseline": {
+          "mae": 3.7895,
+          "p90": 9.3057,
+          "meanError": 2.9443
+        },
+        "adjusted": {
+          "mae": 3.1198,
+          "p90": 7.4477,
+          "meanError": 1.105
+        }
+      },
+      "movingReturning-normal": {
+        "n": 9810,
+        "baseline": {
+          "mae": 3.7166,
+          "p90": 9.2239,
+          "meanError": 2.8359
+        },
+        "adjusted": {
+          "mae": 3.0981,
+          "p90": 7.234,
+          "meanError": 0.8629
+        }
+      },
+      "movingReturning-slowReaction": {
+        "n": 9740,
+        "baseline": {
+          "mae": 4.2765,
+          "p90": 10.3349,
+          "meanError": 3.5542
+        },
+        "adjusted": {
+          "mae": 3.4015,
+          "p90": 8.1045,
+          "meanError": 1.304
+        }
+      },
+      "movingRounded": {
+        "n": 35917,
+        "baseline": {
+          "mae": 4.5696,
+          "p90": 11.25,
+          "meanError": 3.7965
+        },
+        "adjusted": {
+          "mae": 3.5967,
+          "p90": 8.5,
+          "meanError": 1.2479
+        }
+      },
+      "stopped": {
+        "n": 53290,
+        "baseline": {
+          "mae": 6.306,
+          "p90": 12.0,
+          "meanError": 5.4058
+        },
+        "adjusted": {
+          "mae": 2.2371,
+          "p90": 4.9592,
+          "meanError": -0.1965
+        }
+      },
+      "stopped-busy": {
+        "n": 14360,
+        "baseline": {
+          "mae": 7.6056,
+          "p90": 14.0,
+          "meanError": 6.7849
+        },
+        "adjusted": {
+          "mae": 2.2676,
+          "p90": 4.9586,
+          "meanError": -0.1606
+        }
+      },
+      "stopped-noisyGps": {
+        "n": 9122,
+        "baseline": {
+          "mae": 5.5952,
+          "p90": 10.25,
+          "meanError": 4.6785
+        },
+        "adjusted": {
+          "mae": 2.1959,
+          "p90": 4.9648,
+          "meanError": -0.3085
+        }
+      },
+      "stopped-normal": {
+        "n": 15044,
+        "baseline": {
+          "mae": 5.6277,
+          "p90": 10.25,
+          "meanError": 4.6484
+        },
+        "adjusted": {
+          "mae": 2.1634,
+          "p90": 4.9289,
+          "meanError": -0.3223
+        }
+      },
+      "stopped-slowReaction": {
+        "n": 14764,
+        "baseline": {
+          "mae": 6.1722,
+          "p90": 11.5,
+          "meanError": 5.2855
+        },
+        "adjusted": {
+          "mae": 2.3078,
+          "p90": 4.9852,
+          "meanError": -0.0339
+        }
+      },
+      "stoppedFirst": {
+        "n": 3709,
+        "baseline": {
+          "mae": 5.9561,
+          "p90": 11.0,
+          "meanError": 5.3225
+        },
+        "adjusted": {
+          "mae": 1.9565,
+          "p90": 4.0445,
+          "meanError": -0.0392
+        }
+      },
+      "stoppedPriorOnly": {
+        "n": 53290,
+        "baseline": {
+          "mae": 6.306,
+          "p90": 12.0,
+          "meanError": 5.4058
+        },
+        "adjusted": {
+          "mae": 2.2487,
+          "p90": 4.9541,
+          "meanError": -0.0854
+        }
+      },
+      "stoppedReturning": {
+        "n": 49581,
+        "baseline": {
+          "mae": 6.3321,
+          "p90": 12.0,
+          "meanError": 5.412
+        },
+        "adjusted": {
+          "mae": 2.258,
+          "p90": 5.0165,
+          "meanError": -0.2082
+        }
+      },
+      "greenFit": {
+        "predicted": 13250,
+        "interrupted": 7560,
+        "downgraded": 1138,
+        "interruptedDowngraded": 1064
+      }
+    }
+  },
+  "validation": {
+    "junctions": 110,
+    "samples": 79104,
+    "scores": {
+      "moving": {
+        "n": 14934,
+        "baseline": {
+          "mae": 4.795,
+          "p90": 11.5208,
+          "meanError": 4.2438
+        },
+        "adjusted": {
+          "mae": 3.6995,
+          "p90": 8.7734,
+          "meanError": 1.6454
+        }
+      },
+      "moving1": {
+        "n": 924,
+        "baseline": {
+          "mae": 4.323,
+          "p90": 10.8849,
+          "meanError": 3.8106
+        },
+        "adjusted": {
+          "mae": 3.6574,
+          "p90": 9.5432,
+          "meanError": 2.7106
+        }
+      },
+      "moving2to4": {
+        "n": 2274,
+        "baseline": {
+          "mae": 4.7379,
+          "p90": 11.093,
+          "meanError": 4.1454
+        },
+        "adjusted": {
+          "mae": 3.65,
+          "p90": 8.8536,
+          "meanError": 2.0129
+        }
+      },
+      "moving5plus": {
+        "n": 10711,
+        "baseline": {
+          "mae": 4.8874,
+          "p90": 11.7353,
+          "meanError": 4.3656
+        },
+        "adjusted": {
+          "mae": 3.6483,
+          "p90": 8.5162,
+          "meanError": 1.2905
+        }
+      },
+      "movingReturning": {
+        "n": 13909,
+        "baseline": {
+          "mae": 4.8254,
+          "p90": 11.5927,
+          "meanError": 4.2927
+        },
+        "adjusted": {
+          "mae": 3.6492,
+          "p90": 8.6188,
+          "meanError": 1.5029
+        }
+      },
+      "movingReturning-busy": {
+        "n": 3612,
+        "baseline": {
+          "mae": 6.7335,
+          "p90": 14.8811,
+          "meanError": 6.349
+        },
+        "adjusted": {
+          "mae": 4.7538,
+          "p90": 10.5727,
+          "meanError": 2.008
+        }
+      },
+      "movingReturning-noisyGps": {
+        "n": 2786,
+        "baseline": {
+          "mae": 3.916,
+          "p90": 9.5744,
+          "meanError": 3.2902
+        },
+        "adjusted": {
+          "mae": 3.2187,
+          "p90": 7.5692,
+          "meanError": 1.3641
+        }
+      },
+      "movingReturning-normal": {
+        "n": 3723,
+        "baseline": {
+          "mae": 4.0552,
+          "p90": 9.8458,
+          "meanError": 3.4154
+        },
+        "adjusted": {
+          "mae": 3.2436,
+          "p90": 7.8276,
+          "meanError": 1.1716
+        }
+      },
+      "movingReturning-slowReaction": {
+        "n": 3788,
+        "baseline": {
+          "mae": 4.432,
+          "p90": 10.6415,
+          "meanError": 3.9314
+        },
+        "adjusted": {
+          "mae": 3.3112,
+          "p90": 8.0818,
+          "meanError": 1.4491
+        }
+      },
+      "movingRounded": {
+        "n": 13909,
+        "baseline": {
+          "mae": 4.833,
+          "p90": 11.5,
+          "meanError": 4.2903
+        },
+        "adjusted": {
+          "mae": 3.6616,
+          "p90": 8.75,
+          "meanError": 1.5035
+        }
+      },
+      "stopped": {
+        "n": 18500,
+        "baseline": {
+          "mae": 6.5409,
+          "p90": 12.25,
+          "meanError": 5.856
+        },
+        "adjusted": {
+          "mae": 2.1675,
+          "p90": 4.7615,
+          "meanError": 0.0209
+        }
+      },
+      "stopped-busy": {
+        "n": 5088,
+        "baseline": {
+          "mae": 7.8892,
+          "p90": 14.5,
+          "meanError": 7.3095
+        },
+        "adjusted": {
+          "mae": 2.15,
+          "p90": 4.6433,
+          "meanError": 0.0297
+        }
+      },
+      "stopped-noisyGps": {
+        "n": 3082,
+        "baseline": {
+          "mae": 5.8413,
+          "p90": 10.75,
+          "meanError": 5.0929
+        },
+        "adjusted": {
+          "mae": 2.2036,
+          "p90": 4.908,
+          "meanError": -0.0946
+        }
+      },
+      "stopped-normal": {
+        "n": 5119,
+        "baseline": {
+          "mae": 5.9445,
+          "p90": 11.0,
+          "meanError": 5.1254
+        },
+        "adjusted": {
+          "mae": 2.1416,
+          "p90": 4.7647,
+          "meanError": -0.0935
+        }
+      },
+      "stopped-slowReaction": {
+        "n": 5211,
+        "baseline": {
+          "mae": 6.2239,
+          "p90": 11.5,
+          "meanError": 5.6057
+        },
+        "adjusted": {
+          "mae": 2.1887,
+          "p90": 4.811,
+          "meanError": 0.1931
+        }
+      },
+      "stoppedFirst": {
+        "n": 1212,
+        "baseline": {
+          "mae": 5.9282,
+          "p90": 11.5,
+          "meanError": 5.5512
+        },
+        "adjusted": {
+          "mae": 1.6951,
+          "p90": 3.135,
+          "meanError": 0.1844
+        }
+      },
+      "stoppedPriorOnly": {
+        "n": 18500,
+        "baseline": {
+          "mae": 6.5409,
+          "p90": 12.25,
+          "meanError": 5.856
+        },
+        "adjusted": {
+          "mae": 2.171,
+          "p90": 4.7756,
+          "meanError": 0.1607
+        }
+      },
+      "stoppedReturning": {
+        "n": 17288,
+        "baseline": {
+          "mae": 6.5838,
+          "p90": 12.25,
+          "meanError": 5.8773
+        },
+        "adjusted": {
+          "mae": 2.2006,
+          "p90": 4.8515,
+          "meanError": 0.0095
+        }
+      },
+      "greenFit": {
+        "predicted": 4993,
+        "interrupted": 3005,
+        "downgraded": 521,
+        "interruptedDowngraded": 485
+      }
+    }
+  },
+  "test": {
+    "junctions": 101,
+    "samples": 77264,
+    "scores": {
+      "moving": {
+        "n": 15554,
+        "baseline": {
+          "mae": 4.2197,
+          "p90": 10.4539,
+          "meanError": 3.7163
+        },
+        "adjusted": {
+          "mae": 3.3187,
+          "p90": 8.0066,
+          "meanError": 1.4401
+        }
+      },
+      "moving1": {
+        "n": 1135,
+        "baseline": {
+          "mae": 3.645,
+          "p90": 9.2332,
+          "meanError": 3.1764
+        },
+        "adjusted": {
+          "mae": 3.0641,
+          "p90": 8.1819,
+          "meanError": 2.2471
+        }
+      },
+      "moving2to4": {
+        "n": 2634,
+        "baseline": {
+          "mae": 3.847,
+          "p90": 9.5697,
+          "meanError": 3.3527
+        },
+        "adjusted": {
+          "mae": 3.0437,
+          "p90": 7.3286,
+          "meanError": 1.5909
+        }
+      },
+      "moving5plus": {
+        "n": 10646,
+        "baseline": {
+          "mae": 4.4226,
+          "p90": 10.8832,
+          "meanError": 3.9254
+        },
+        "adjusted": {
+          "mae": 3.367,
+          "p90": 7.983,
+          "meanError": 1.1348
+        }
+      },
+      "movingReturning": {
+        "n": 14415,
+        "baseline": {
+          "mae": 4.2562,
+          "p90": 10.5163,
+          "meanError": 3.7618
+        },
+        "adjusted": {
+          "mae": 3.2841,
+          "p90": 7.915,
+          "meanError": 1.3057
+        }
+      },
+      "movingReturning-busy": {
+        "n": 3648,
+        "baseline": {
+          "mae": 6.0301,
+          "p90": 14.0398,
+          "meanError": 5.681
+        },
+        "adjusted": {
+          "mae": 4.385,
+          "p90": 9.7226,
+          "meanError": 1.7448
+        }
+      },
+      "movingReturning-noisyGps": {
+        "n": 2929,
+        "baseline": {
+          "mae": 3.4763,
+          "p90": 8.6272,
+          "meanError": 2.9395
+        },
+        "adjusted": {
+          "mae": 2.7861,
+          "p90": 6.7154,
+          "meanError": 1.0948
+        }
+      },
+      "movingReturning-normal": {
+        "n": 3950,
+        "baseline": {
+          "mae": 3.2149,
+          "p90": 8.0269,
+          "meanError": 2.6061
+        },
+        "adjusted": {
+          "mae": 2.6677,
+          "p90": 6.3708,
+          "meanError": 0.8946
+        }
+      },
+      "movingReturning-slowReaction": {
+        "n": 3888,
+        "baseline": {
+          "mae": 4.2374,
+          "p90": 10.3802,
+          "meanError": 3.7546
+        },
+        "adjusted": {
+          "mae": 3.2525,
+          "p90": 8.0139,
+          "meanError": 1.4703
+        }
+      },
+      "movingRounded": {
+        "n": 14415,
+        "baseline": {
+          "mae": 4.2629,
+          "p90": 10.5,
+          "meanError": 3.7541
+        },
+        "adjusted": {
+          "mae": 3.2941,
+          "p90": 8.0,
+          "meanError": 1.3049
+        }
+      },
+      "stopped": {
+        "n": 19509,
+        "baseline": {
+          "mae": 5.9231,
+          "p90": 11.25,
+          "meanError": 5.4222
+        },
+        "adjusted": {
+          "mae": 1.7317,
+          "p90": 3.4085,
+          "meanError": -0.1611
+        }
+      },
+      "stopped-busy": {
+        "n": 5229,
+        "baseline": {
+          "mae": 7.1259,
+          "p90": 13.25,
+          "meanError": 6.7556
+        },
+        "adjusted": {
+          "mae": 1.705,
+          "p90": 3.3064,
+          "meanError": -0.1798
+        }
+      },
+      "stopped-noisyGps": {
+        "n": 3368,
+        "baseline": {
+          "mae": 5.224,
+          "p90": 9.75,
+          "meanError": 4.724
+        },
+        "adjusted": {
+          "mae": 1.6668,
+          "p90": 3.33,
+          "meanError": -0.2398
+        }
+      },
+      "stopped-normal": {
+        "n": 5483,
+        "baseline": {
+          "mae": 5.215,
+          "p90": 9.5,
+          "meanError": 4.6241
+        },
+        "adjusted": {
+          "mae": 1.7073,
+          "p90": 3.2895,
+          "meanError": -0.2318
+        }
+      },
+      "stopped-slowReaction": {
+        "n": 5429,
+        "baseline": {
+          "mae": 5.9133,
+          "p90": 11.0,
+          "meanError": 5.3772
+        },
+        "adjusted": {
+          "mae": 1.8223,
+          "p90": 3.6028,
+          "meanError": -0.023
+        }
+      },
+      "stoppedFirst": {
+        "n": 1331,
+        "baseline": {
+          "mae": 5.8026,
+          "p90": 10.75,
+          "meanError": 5.1497
+        },
+        "adjusted": {
+          "mae": 1.6691,
+          "p90": 2.8776,
+          "meanError": -0.173
+        }
+      },
+      "stoppedPriorOnly": {
+        "n": 19509,
+        "baseline": {
+          "mae": 5.9231,
+          "p90": 11.25,
+          "meanError": 5.4222
+        },
+        "adjusted": {
+          "mae": 1.7473,
+          "p90": 3.4864,
+          "meanError": -0.0377
+        }
+      },
+      "stoppedReturning": {
+        "n": 18178,
+        "baseline": {
+          "mae": 5.9319,
+          "p90": 11.25,
+          "meanError": 5.4422
+        },
+        "adjusted": {
+          "mae": 1.7363,
+          "p90": 3.4581,
+          "meanError": -0.1602
+        }
+      },
+      "greenFit": {
+        "predicted": 6055,
+        "interrupted": 3237,
+        "downgraded": 497,
+        "interruptedDowngraded": 464
+      }
+    },
+    "pairedGain95": {
+      "moving1": {
+        "junctions": 86,
+        "low": 0.492,
+        "high": 0.6703
+      },
+      "movingReturning": {
+        "junctions": 91,
+        "low": 0.8559,
+        "high": 1.0742
+      },
+      "stopped": {
+        "junctions": 100,
+        "low": 3.9667,
+        "high": 4.4176
+      }
+    }
+  },
+  "compareOnValidation": {
+    "1.0": {
+      "n": 13909,
+      "baseline": {
+        "mae": 4.8254,
+        "p90": 11.5927,
+        "meanError": 4.2927
+      },
+      "adjusted": {
+        "mae": 3.6906,
+        "p90": 8.3328,
+        "meanError": 0.7325
+      }
+    },
+    "2.0": {
+      "n": 13909,
+      "baseline": {
+        "mae": 4.8254,
+        "p90": 11.5927,
+        "meanError": 4.2927
+      },
+      "adjusted": {
+        "mae": 3.648,
+        "p90": 8.4694,
+        "meanError": 1.1787
+      }
+    },
+    "3.0": {
+      "n": 13909,
+      "baseline": {
+        "mae": 4.8254,
+        "p90": 11.5927,
+        "meanError": 4.2927
+      },
+      "adjusted": {
+        "mae": 3.6492,
+        "p90": 8.6188,
+        "meanError": 1.5029
+      }
+    },
+    "6.0": {
+      "n": 13909,
+      "baseline": {
+        "mae": 4.8254,
+        "p90": 11.5927,
+        "meanError": 4.2927
+      },
+      "adjusted": {
+        "mae": 3.7291,
+        "p90": 9.1274,
+        "meanError": 2.1335
+      }
+    },
+    "12.0": {
+      "n": 13909,
+      "baseline": {
+        "mae": 4.8254,
+        "p90": 11.5927,
+        "meanError": 4.2927
+      },
+      "adjusted": {
+        "mae": 3.9135,
+        "p90": 9.7571,
+        "meanError": 2.7801
+      }
+    }
+  }
+}

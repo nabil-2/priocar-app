@@ -281,3 +281,56 @@ PhaseTiming? recoveredTiming(History h) {
     greenEnd: at((red ? clock.low : 0) + green.low),
   );
 }
+
+/// Predictors use only completed, contiguous phases in the live history.
+/// Deltas are expressed towards the conservative edge (later green, earlier
+/// amber). Missing features have a separate, out-of-range value.
+List<double> timingFeatures(History h, Forecast fit) {
+  final past = _Phases(h);
+  final onset = h.last.when;
+  final red = h.last.phase == Phase.red;
+  final seconds = _seconds(fit.transition!, onset);
+  final sign = red ? 1 : -1;
+  double delta(double v) => ((v - seconds) * sign).clamp(-300.0, 300.0);
+  const none = -500.0;
+  final phases = red ? past.waits : past.greens;
+  final sample = _Sample.of(phases);
+  final period = _Sample.of(past.periods);
+  final offset = past.lastGreen == null
+      ? null
+      : _seconds(onset, past.lastGreen!);
+  double recent(List<double> a, int n) =>
+      a.length < n ? none : delta(a[a.length - n]);
+  final green = _Sample.of(past.greens);
+  final previous = _Sample.of(red ? past.greens : past.waits);
+  return [
+    red ? 1 : 0,
+    seconds,
+    fit.uncertain ? 1 : 0,
+    for (var i = 1; i <= 5; i++) recent(phases, i),
+    sample == null ? none : delta(sample.mid),
+    sample == null ? none : sample.high - sample.low,
+    sample?.deviation ?? none,
+    period?.mid ?? none,
+    period == null ? none : period.high - period.low,
+    period?.deviation ?? none,
+    if (red && period != null && offset != null)
+      delta(period.mid - offset)
+    else
+      none,
+    if (red && period != null && offset != null)
+      delta(period.values.last - offset)
+    else
+      none,
+    previous == null ? none : previous.values.last - previous.mid,
+    previous == null ? none : previous.high - previous.low,
+    if (red && green != null && period != null)
+      delta(period.mid - green.mid - 3)
+    else
+      none,
+    if (!red && period != null && previous != null)
+      delta(period.mid - previous.values.last - 3)
+    else
+      none,
+  ];
+}

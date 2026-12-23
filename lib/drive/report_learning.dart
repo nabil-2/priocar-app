@@ -17,10 +17,13 @@ _Movement _movement(Lane lane, DateTime time) => (
   slot: _slot(time),
 );
 
-enum _Kind { green, amber, stop }
+// Append only. The index is persisted in SQLite and JSON. For distance,
+// value is metres back from the stop line, trial is the optional time from
+// green to rolling at that stop. These cannot be inferred from older rows.
+enum _Kind { green, amber, stop, distance }
 
 typedef _Bucket = ({_Movement move, _Kind kind, int lead});
-typedef _Sample = ({int day, double value, double? trial, int? cycle});
+typedef _Sample = TimingDay;
 typedef _Probe = ({
   _Bucket key,
   int day,
@@ -29,57 +32,9 @@ typedef _Probe = ({
   DateTime? raw,
   double? trial,
   bool unstable,
-  bool apply,
+  int? adjustment,
   int revision,
 });
-
-/// Evidence for the candidate is always out of sample. Each "trial" is
-/// frozen with the information available before its target transition.
-class _Evidence {
-  _Evidence(List<_Sample> samples, _Kind kind) {
-    var total = 0.0;
-    for (final s in samples) {
-      final proposed = s.trial;
-      if (proposed == null) continue;
-      final corrected = s.value - proposed;
-      tested++;
-      final weight = _weight(s, samples.last.day);
-      total += weight;
-      before += weight * s.value.abs();
-      after += weight * corrected.abs();
-      bool premature(double error) =>
-          kind == _Kind.green ? error > 0 : error < 0;
-      if (premature(s.value)) dangerousBefore++;
-      if (premature(corrected)) dangerousAfter++;
-    }
-    if (tested > 0) {
-      if (total > 0) {
-        before /= total;
-        after /= total;
-      }
-    }
-  }
-  int tested = 0, dangerousBefore = 0, dangerousAfter = 0;
-  double before = 0, after = 0;
-  bool get improves =>
-      tested >= 4 && after + .25 < before && dangerousAfter <= dangerousBefore;
-}
-
-// Anchor weights to the newest sample, not the current date. Time away
-// from a junction alone must not erase the correction or underflow a sum.
-double _weight(_Sample sample, int newest) =>
-    math.pow(.5, (newest - sample.day) / 30).toDouble();
-
-double _weightedMedian(List<_Sample> samples) {
-  final ranked = [...samples]..sort((a, b) => a.value.compareTo(b.value));
-  double weight(_Sample row) => _weight(row, samples.last.day);
-  var half = ranked.fold<double>(0, (total, row) => total + weight(row)) / 2;
-  for (final row in ranked) {
-    half -= weight(row);
-    if (half <= 0) return row.value;
-  }
-  return ranked.last.value;
-}
 
 int? _cycle(History h) {
   final starts = h.events.reversed
@@ -105,14 +60,20 @@ class JunctionLearning {
       unavailable = 0,
       passed = 0,
       stops = 0,
-      restarts = 0;
-  double _original = 0, _candidate = 0, _restart = 0;
+      restarts = 0,
+      distanceStops = 0;
+  double _original = 0, _candidate = 0, _restart = 0, _distance = 0;
   double? get before => tested == 0 ? null : _original / tested;
   double? get after => tested == 0 ? null : _candidate / tested;
   double? get restart => restarts == 0 ? null : _restart / restarts;
+  double? get stopMeters =>
+      distanceStops == 0 ? null : _distance / distanceStops;
   void _add(_Bucket key, _Sample s) {
     _days.add((key.move, s.day));
-    if (key.kind == _Kind.stop) {
+    if (key.kind == _Kind.distance) {
+      distanceStops++;
+      _distance += s.value;
+    } else if (key.kind == _Kind.stop) {
       passed++;
       if (s.value > 0) stops++;
       if (s.trial != null) {
@@ -183,6 +144,12 @@ class SignalLearning extends ChangeNotifier {
           trial != null &&
               (trial is! num || !trial.isFinite || trial.abs() > 300) ||
           cycle != null && (cycle is! int || cycle <= 0 || cycle > 300) ||
+          kind == _Kind.distance.index &&
+              (lead != 0 ||
+                  value < .5 ||
+                  value > 250 ||
+                  trial is num && (trial < 0 || trial > 60) ||
+                  cycle != null) ||
           [
             junction,
             group,
@@ -367,8 +334,10 @@ class SignalLearning extends ChangeNotifier {
     if (rows.length > 18) rows.removeAt(0);
     // Two consecutive large residuals in the same direction suggest a
     // change even when cycle lengths themselves are too variable to compare.
-    if (key.kind != _Kind.stop && key.lead >= 0 && rows.length >= 6) {
-      final previous = _weightedMedian(rows.sublist(0, rows.length - 2));
+    if ((key.kind == _Kind.green || key.kind == _Kind.amber) &&
+        key.lead >= 0 &&
+        rows.length >= 6) {
+      final previous = timingMedian(rows.sublist(0, rows.length - 2));
       final a = rows[rows.length - 2].value - previous,
           b = sample.value - previous;
       if (a.abs() >= 6 && b.abs() >= 6 && a.sign == b.sign) {
@@ -385,7 +354,8 @@ class SignalLearning extends ChangeNotifier {
         h.last.phase != Phase.green && h.last.phase != Phase.red) {
       return null;
     }
-    final raw = forecast(h, now)?.transition;
+    final base = forecast(h, now);
+    final raw = base?.transition;
     final kind = h.last.phase == Phase.red ? _Kind.green : _Kind.amber;
     final key = (
       move: _movement(lane, now),
@@ -396,38 +366,25 @@ class SignalLearning extends ChangeNotifier {
     final samples = (_rows[key] ?? const <_Sample>[])
         .where((s) => s.day < day)
         .toList();
-    double? trial;
-    bool unstable = false, apply = false;
-    if (raw != null && samples.length >= 4 && !_differentPlan(samples, cycle)) {
-      final median = _weightedMedian(samples);
-      var outliers = 0.0, total = 0.0;
-      for (final s in samples) {
-        final w = _weight(s, samples.last.day);
-        total += w;
-        if ((s.value - median).abs() > 4) outliers += w;
-      }
-      unstable = outliers * 3 >= total;
-      // Only delay predicted green and only advance predicted amber. Never
-      // widen a green interval or postpone the deadline for crossing a line.
-      if (!unstable && (kind == _Kind.green ? median >= 1 : median <= -1)) {
-        trial = (median * math.min(1.0, samples.length / 8)).clamp(-6.0, 6.0);
-        final valid = _Evidence(samples, kind);
-        final last = samples.last;
-        final worse =
-            last.trial != null &&
-            (last.value - last.trial!).abs() > last.value.abs();
-        apply = valid.improves && !worse;
-      }
-    }
+    final validPlan = !_differentPlan(samples, cycle);
+    final decision = personalTiming(
+      validPlan && raw != null ? samples : const [],
+      red: kind == _Kind.green,
+    );
+    // No blending across a plan change. Early personal candidates must
+    // also agree with the live pattern before they can affect the display.
+    final blocked = !validPlan || decision.unstable || raw == null;
+    final initial = blocked ? null : initialTiming(lane, h, base);
+    final adjustment = selectTiming(decision, samples, initial?.inMilliseconds);
     return (
       key: key,
       day: day,
       cycle: cycle,
       made: now,
       raw: raw,
-      trial: trial,
-      unstable: unstable,
-      apply: apply,
+      trial: decision.trial,
+      unstable: decision.unstable,
+      adjustment: adjustment,
       revision: _revision,
     );
   }
@@ -441,10 +398,20 @@ class SignalLearning extends ChangeNotifier {
     _record(p.key, (day: p.day, value: error, trial: p.trial, cycle: p.cycle));
   }
 
-  void _position(DateTime now, Approach? a, History? h, double kmh) {
+  _RedPass? _position(
+    DateTime now,
+    DateTime fix,
+    Approach? a,
+    History? h,
+    double kmh,
+    double accuracy,
+  ) {
     if (!_on ||
         a == null ||
-        a.meters <= 0 ||
+        a.usesIndicator ||
+        now.difference(fix) > const Duration(milliseconds: 2200) ||
+        fix.difference(now) > const Duration(seconds: 1) ||
+        a.meters < .5 ||
         a.meters > 250 ||
         !a.meters.isFinite ||
         h == null ||
@@ -456,31 +423,66 @@ class SignalLearning extends ChangeNotifier {
           Phase.prepare,
         }.contains(h.last.phase)) {
       _visit = null;
-      return;
+      return null;
     }
-    final key = _movement(a.lane, now);
+    final key = _movement(a.lane, fix);
     final old = _visit;
+    // Signal updates can reach the trip recorder several times per GPS
+    // sample. They cannot extend a stop or confirm a second measurement.
+    if (old != null && old.move == key && old.last == fix) return null;
     if (old == null ||
         old.move != key ||
-        now.difference(old.last) > const Duration(seconds: 3) ||
-        now.isBefore(old.last)) {
-      _visit = a.meters >= 35 ? _StopVisit(key, now) : null;
+        fix.difference(old.last) > const Duration(seconds: 3) ||
+        fix.isBefore(old.last)) {
+      _visit = a.meters >= 35 ? _StopVisit(key, fix) : null;
     }
     final visit = _visit;
-    if (visit == null) return;
-    visit.observe(now, h, kmh);
-    if (h.last.phase != Phase.green ||
+    if (visit == null) return null;
+    visit.observe(fix, h, kmh, a.meters, accuracy);
+    if (h.last.when.isAfter(fix) ||
         a.meters > 12 ||
         kmh < 4 ||
-        now.difference(visit.start).inSeconds < 3) {
-      return;
+        fix.difference(visit.start).inSeconds < 3 ||
+        visit.wait > 300 ||
+        visit.stopped != null) {
+      return null;
+    }
+    final pass = (
+      at: fix,
+      move: key,
+      wait: visit.wait,
+      restart: visit.restart,
+      first: visit.firstStop,
+      revision: _revision,
+    );
+    if (h.last.phase != Phase.green) {
+      return pass.first?.released == null ? null : pass;
     }
     _visit = null;
-    if (visit.wait > 300 || visit.stopped != null) return;
+    _confirmPass(pass, h);
+    return null;
+  }
+
+  void _confirmPass(_RedPass pass, History h, {bool deferred = false}) {
+    if (!_on || _revision != pass.revision) return;
+    final day = _day(pass.at);
+    final stop = pass.first?.confirmed(h, pass.at);
+    if (deferred && stop == null) return;
     _record(
-      (move: key, kind: _Kind.stop, lead: 0),
-      (day: _day(now), value: visit.wait, trial: visit.restart, cycle: null),
+      (move: pass.move, kind: _Kind.stop, lead: 0),
+      (
+        day: day,
+        value: pass.wait,
+        trial: pass.restart ?? stop?.restart,
+        cycle: null,
+      ),
     );
+    if (stop != null) {
+      _record(
+        (move: pass.move, kind: _Kind.distance, lead: 0),
+        (day: day, value: stop.meters, trial: stop.restart, cycle: null),
+      );
+    }
   }
 
   ({double probability, double wait})? _stops(Lane lane, DateTime when) {
@@ -493,7 +495,7 @@ class SignalLearning extends ChangeNotifier {
     if (samples.length < 4) return null;
     var stops = 0.0, wait = 0.0, total = 0.0;
     for (final s in samples) {
-      final w = _weight(s, samples.last.day);
+      final w = timingWeight(s, samples.last.day);
       total += w;
       if (s.value > 0) stops += w;
       wait += w * s.value;
@@ -501,6 +503,15 @@ class SignalLearning extends ChangeNotifier {
     return (probability: stops / total, wait: wait / total);
   }
 }
+
+typedef _RedPass = ({
+  DateTime at,
+  _Movement move,
+  double wait,
+  double? restart,
+  _RedStop? first,
+  int revision,
+});
 
 class _StopVisit {
   _StopVisit(this.move, this.start) : last = start;
@@ -510,23 +521,104 @@ class _StopVisit {
   DateTime? stopped, red;
   double wait = 0;
   double? restart;
+  _RedStop? firstStop;
+  double? _movingRange;
 
-  void observe(DateTime now, History h, double kmh) {
+  void observe(
+    DateTime now,
+    History h,
+    double kmh,
+    double meters,
+    double accuracy,
+  ) {
     last = now;
+    if (kmh >= 4 && accuracy <= 12) _movingRange ??= meters;
     if (kmh < 2) stopped ??= now;
     if (stopped == null) return;
-    if (h.last.phase == Phase.red) red = h.last.when;
+    if (h.last.phase == Phase.red && !h.last.when.isAfter(now)) {
+      red = h.last.when;
+      if (kmh < 2 &&
+          accuracy <= 10 &&
+          _movingRange != null &&
+          _movingRange! - meters >= math.max(4, accuracy)) {
+        firstStop ??= _RedStop(red!);
+        firstStop!.sample(now, meters);
+      }
+    }
     if (kmh < 4) return;
     final duration = now.difference(stopped!);
     if (duration.inSeconds >= 2) {
       wait += duration.inMilliseconds / 1000;
+      firstStop?.released ??= now;
       if (red != null &&
           h.last.phase == Phase.green &&
           h.last.when.isAfter(red!) &&
+          !h.last.when.isAfter(now) &&
           !h.last.when.isBefore(stopped!)) {
         restart = now.difference(h.last.when).inMilliseconds / 1000;
       }
+    } else if (firstStop?.released == null) {
+      firstStop = null;
     }
     red = stopped = null;
+  }
+}
+
+// Keep a short sample of the first standstill only. A second halt after
+// rolling forward is already inside the queue. Raw fixes never leave memory.
+class _RedStop {
+  _RedStop(this.red);
+  final DateTime red;
+  DateTime? released;
+  final _points = <(DateTime, double)>[];
+
+  void sample(DateTime fix, double meters) {
+    if (released != null || _points.length >= 30) return;
+    if (_points.isNotEmpty &&
+        fix.difference(_points.last.$1) < const Duration(milliseconds: 200)) {
+      return;
+    }
+    _points.add((fix, meters));
+  }
+
+  ({double meters, double? restart})? confirmed(History h, DateTime pass) {
+    final rolling = released;
+    final events = h.events;
+    if (rolling == null || events.length < 2) return null;
+    // Validate against the eventual transition timestamps. A delayed
+    // green report can otherwise turn a stop *after* green into red data.
+    var index = events.lastIndexWhere((e) => !e.when.isAfter(pass));
+    if (index < 1 || events[index].phase != Phase.green) return null;
+    final green = events[index--].when;
+    if (events[index].phase == Phase.prepare) {
+      if (green.difference(events[index].when) > const Duration(seconds: 3)) {
+        return null;
+      }
+      index--;
+    }
+    if (index < 0 ||
+        events[index].phase != Phase.red ||
+        !events[index].when.isAtSameMomentAs(red) ||
+        green.difference(red) > const Duration(seconds: 123)) {
+      return null;
+    }
+    final stable = _points.where((p) => p.$1.isBefore(green)).toList();
+    if (stable.length < 3 ||
+        stable.last.$1.difference(stable.first.$1) <
+            const Duration(seconds: 2)) {
+      return null;
+    }
+    final ranges = stable.map((p) => p.$2).toList()..sort();
+    final meters =
+        (ranges[(ranges.length - 1) ~/ 2] + ranges[ranges.length ~/ 2]) / 2;
+    if (ranges.where((m) => (m - meters).abs() <= 5).length * 4 <
+        ranges.length * 3) {
+      return null;
+    }
+    final seconds = rolling.difference(green).inMilliseconds / 1000;
+    return (
+      meters: meters,
+      restart: seconds >= 0 && seconds <= 60 ? seconds : null,
+    );
   }
 }

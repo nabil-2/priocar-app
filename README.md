@@ -8,6 +8,11 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.23.0
+
+* **[Halt vor der Ampel](docs/reports.md#lernen-an-kreuzungen)** erfasst bei zuverlässigem GPS, wie weit du bei Rot vor der Linie stehst und wann du wieder anfährst. Schon ein bestätigter Halt kann beim nächsten Mal die Wartezeit korrigieren.
+* Das **[Hamburger Startmodell](docs/hamburg-study.md)** nutzt gemeldete Schaltzeiten und simulierte Warteschlangen. Es funktioniert ohne Download. Persönliche Einträge bleiben davon getrennt. Auch ein rechnerisch erreichbares Grün kann bei einer Warteschlange unsicher sein.
+
 ## Neu in 2.22.1
 
 * **[Route planen](docs/planner.md)** nimmt bis zu acht Zwischenstopps und ein Endziel auf. Ziehe die Orte in die gewünschte Reihenfolge. Unterwegs kannst du Stopps bearbeiten, überspringen und [Routen vergleichen](docs/planner.md#routen-vergleichen).

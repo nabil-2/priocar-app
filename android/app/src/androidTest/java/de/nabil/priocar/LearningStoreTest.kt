@@ -136,6 +136,27 @@ class LearningStoreTest {
         }
     }
 
+    @Test fun redStopDistancesRoundTripWithoutChangingLegacyBuckets() = fixture { db ->
+        val passage = row(10).toMutableList().apply { set(5, 2); set(6, 0) }
+        val stop = passage.toMutableList().apply { set(5, 3); set(8, 41.5); set(9, 8.5) }
+        val old = row(8)
+        db().use { store ->
+            assertEquals(true, store.request("open", options(passage)))
+            assertNull(store.request("append", listOf(stop)))
+            assertEquals(1, store.request("merge", listOf(stop, old)))
+            for ((column, value) in listOf(6 to 1, 8 to 0, 8 to 251, 9 to -1, 9 to 61, 10 to 99)) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    store.request("append", listOf(stop.toMutableList().apply { set(column, value) }))
+                }
+            }
+        }
+        db().use { store ->
+            assertEquals(listOf(old, passage, stop), store.readPage().map { it.drop(1) })
+            assertNull(store.request("clear", "fixture"))
+            assertTrue(store.readPage().isEmpty())
+        }
+    }
+
     @Test fun bucketIdentityNullFieldsAndMalformedBatches() = fixture { db ->
         db().use { store ->
             val sample = row(10).toMutableList().apply { set(9, -1.5); set(10, 72) }

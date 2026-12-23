@@ -151,6 +151,15 @@ internal class LearningStore(context: Context, name: String = "junction-learning
         }
         fun bounded(i: Int, range: LongRange) = integer(row[i])?.let { it in range } == true
         fun seconds(i: Int) = (row[i] as? Number)?.toDouble()?.let { it in -300.0..300.0 } == true
+        // A red-stop distance has its own daily bucket in the existing
+        // table. Its optional second value is the observed start-up delay.
+        if (integer(row[5]) == 3L) {
+            val distance = (row[8] as? Number)?.toDouble() ?: return false
+            val restart = (row[9] as? Number)?.toDouble()
+            return bounded(4, 0L..23L) && integer(row[6]) == 0L &&
+                integer(row[7]) != null && distance in 0.5..250.0 &&
+                (row[9] == null || restart != null && restart in 0.0..60.0) && row[10] == null
+        }
         return bounded(4, 0L..23L) && bounded(5, 0L..2L) && bounded(6, -1L..2L) &&
             integer(row[7]) != null && seconds(8) && (row[9] == null || seconds(9)) &&
             (row[10] == null || bounded(10, 1L..300L))

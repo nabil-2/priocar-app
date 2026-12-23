@@ -43,6 +43,7 @@ class _Watch {
   final SignalEvent origin;
   final shots = <_ForecastKey, _Prediction>{};
   final probes = <int, _Probe>{};
+  _RedPass? nearLine;
   DateTime? arrival, left, nextRead;
   int reads = 0;
 }
@@ -84,6 +85,7 @@ class _SignalNotes {
 
   void observe(
     DateTime now,
+    DateTime fix,
     Approach? a,
     History? h,
     double kmh,
@@ -95,7 +97,18 @@ class _SignalNotes {
     DateTime? phoneChange,
   ) {
     final lane = a?.lane;
-    owner.learning._position(now, a, h, kmh);
+    final pass = owner.learning._position(now, fix, a, h, kmh, accuracy);
+    // Cars close to the line can leave before Hamburg delivers green.
+    // Reuse the pending transition check. Motion alone cannot confirm it.
+    if (pass != null && pass.first != null) {
+      final trigger = (
+        pass.move.junction,
+        pass.move.group,
+        Phase.red,
+        pass.first!.red.microsecondsSinceEpoch,
+      );
+      _pending[trigger]?.nearLine = pass;
+    }
     final usable = h != null && h.fresh(now);
     for (final item in _pending.entries.toList()) {
       final w = item.value;
@@ -236,6 +249,11 @@ class _SignalNotes {
       final prepared = advance(Phase.prepare, max: 120);
       if (!advance(Phase.green, max: prepared ? 3 : 120)) return;
       green = events[i].when;
+      final near = w.nearLine;
+      if (near != null) {
+        owner.learning._confirmPass(near, h, deferred: true);
+        w.nearLine = null;
+      }
     }
     if (advance(Phase.amber)) {
       amber = events[i].when;

@@ -70,7 +70,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 ## Einstellungen und Rückblick
 
-<img src="screens/phone-settings.png" width="32%" alt="Navigation und Ampeln in den Einstellungen"> <img src="screens/phone-report.png" width="32%" alt="Fahrtrückblick vor der ersten echten Fahrt"> <img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen im ausgeschalteten Zustand">
+<img src="screens/phone-settings.png" width="32%" alt="Navigation und Ampeln in den Einstellungen"> <img src="screens/phone-report.png" width="32%" alt="Fahrtrückblick vor der ersten echten Fahrt"> <img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen mit vier simulierten Halten am Kleinen Burstah">
 
 Öffne **Fahrt & Daten** über das Reglersymbol in der Suche oder während einer Standardroute über **⋮**.
 
@@ -113,7 +113,7 @@ Ein gemeldeter Standort der Gegenrichtung bleibt auf der Karte sichtbar. Bei ein
 
 Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Bei der ersten Einrichtung ist [lokales Lernen](reports.md#lernen-an-kreuzungen) eingeschaltet. Die Werte bleiben bis zum Löschen auf dem Gerät. Du kannst sie [sichern und importieren](reports.md#lerndaten-sichern-und-übertragen). [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) speichert PrioCar erst auf Wunsch, höchstens 240 Einträge für jeweils bis zu 180 Tage.
 
-Die Ampelanzeige stammt aus Version 2.22.0. Suche, Zielvorschau, Einstellungen und lokales Lernen zeigen Version 2.22.1 im Android-16-Emulator. Ältere Menüansichten zeigen Version 2.13.0. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Ampelanzeige stammt aus Version 2.22.0. Suche, Zielvorschau und Einstellungen zeigen Version 2.22.1 im Android-16-Emulator. Die Ansicht für lokales Lernen aus 2.23.0 zeigt simulierte Messungen. Ältere Menüansichten zeigen Version 2.13.0. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zielvorschau im Vergleich
 
