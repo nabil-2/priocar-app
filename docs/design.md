@@ -9,10 +9,14 @@ Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-M
 * **Ziel** – Die Spitze der roten Nadel zeigt auf die gewählten Koordinaten. Auch beim Drehen und Neigen der Karte bleibt die Spitze am Ziel. Im [Routenvergleich](planner.md#routen-vergleichen) bleibt das Ziel auch beim Wechsel der Variante markiert.
 * **Gespeicherte Orte und Zwischenstopps** – Haus und Aktentasche markieren Zuhause und Arbeit. Blaue Nadeln zeigen die Reihenfolge der [Zwischenstopps](planner.md).
 * **Standort** – Der blaue Punkt wird zum Richtungspfeil, sobald die Fahrtrichtung feststeht.
-* **Kameras** – Am gelben Blitz erkennst du eine Kamera. Das Kamerasymbol steht für einen festen Standort, das orange Radarsymbol für eine mobile Meldung, sofern die Quelle sie liefert. Das größere Symbol mit farbigem Hintergrund gehört zur aktuellen Warnung. In der [Routenvorschau](planner.md#kameras-entlang-der-route) siehst du auch Standorte an Nebenstraßen. Die mitgelieferte Offline-Karte enthält feste Standorte.
+* **Kameras** – Die Spitze des roten Dreiecks mit weißem Stern zeigt auf den Standort. Das Zeichen hebt und senkt sich einmal in zwei Sekunden. Die aktuelle Warnung ist größer. Bei mobilen Meldungen ist der Rotton etwas heller. Wenn Android-Animationen ausgeschaltet sind, bleiben die Markierungen an Ort und Stelle. In der Entfernungszeile und auf der Medienkarte bewegt sich das Symbol nie. In der [Routenvorschau](planner.md#kameras-entlang-der-route) siehst du auch Standorte an Nebenstraßen. Die mitgelieferte Offline-Karte enthält feste Standorte.
 * **Ampel** – Von links nach rechts siehst du Rot, Rot-Gelb, Grün, Gelb und eine Ampel ohne aktuelle Farbinformation.
 
 Die Übersicht zeigt die Originalsymbole der App auf zwei Hintergründen. Die Standardkarte auf dem Handy und die [Karte in Android Auto](android-auto.md) verwenden dieselben Symbole. Bei aktiver Google-Routenführung zeichnet das Google Navigation SDK die eigene Position und das Ziel.
+
+<img src="screens/camera-route-day.webp" width="49%" alt="Rote Dreiecke am Jungfernstieg und am Ballindamm bei Tag"> <img src="screens/camera-route-night.webp" width="49%" alt="Dieselbe Beispielroute bei Nacht mit drei Blitzern und einer Zielnadel">
+
+Beispielroute an der Binnenalster im Android-16-Emulator. Die Blitzer sind für diesen Vergleich frei platziert. Die größere Markierung links zeigt die aktuelle Warnung. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Tag und Nacht
 
@@ -101,7 +105,7 @@ Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioC
 
 [Blitzer und Ampel in der Winsener Straße](screens/camera-signals.png) · [Blitzer an der Otto-Braun-Straße in Berlin](screens/camera-berlin.png)
 
-Die Kamerabeispiele zeigen simulierte Standorte. Die Aufnahmen der Amsinckstraße bei Tag und Nacht stammen aus PrioCar 2.22.0. Die Beispiele aus der Winsener Straße und aus Berlin stammen aus 2.13.0.
+Alle vier Aufnahmen zeigen PrioCar 2.27.0 mit simulierten Standorten und der Offline-Karte. In der Winsener Straße liegt der Blitzer 49 Meter voraus, die Ampel 131 Meter.
 
 <img src="screens/camera-consent.png" width="32%" alt="Hinweise und Bestätigung der Offline-Karte"> <img src="screens/camera-settings.png" width="32%" alt="Blitzer auf der Karte mit aktivierter Offline-Quelle">
 

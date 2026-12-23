@@ -8,6 +8,14 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.27.0
+
+Ein [rotes Dreieck mit weißem Blitzstern](docs/design.md#kartenmarkierungen) zeigt auf den Blitzer. Es bewegt sich sanft auf und ab. Die aktuelle Warnung ist größer als die übrigen Markierungen. Neben der Entfernungsangabe bleibt das Symbol ruhig.
+
+<img src="docs/screens/camera-day.png" width="31%" alt="Rotes Dreieck an der Amsinckstraße am Tag"> <img src="docs/screens/camera-night.png" width="31%" alt="Derselbe Blitzer bei Nacht"> <img src="docs/screens/camera-signals.png" width="31%" alt="Ein Blitzer und eine Ampel an der Winsener Straße">
+
+Android-16-Emulator mit simuliertem Standort und festen Kameras aus der Offline-Karte. [Karte in Android Auto](docs/android-auto.md#vollbild-mit-priocar-navi) · [Prüfungen](docs/checks.md#version-2270)
+
 ## Neu in 2.26.0
 
 **[Hamburg in 3D](docs/hamburg-3d.md)** wächst um 426 Orte. Die Karte zeigt jetzt [520 Orte in allen 104 Stadtteilen](docs/hamburg-3d.md#alle-orte), vom Bergedorfer Schloss über den Energiebunker in Wilhelmsburg bis zum Leuchtturm auf Neuwerk.
@@ -56,7 +64,7 @@ Die erste Version von **Hamburg in 3D** zeigte [94 Wahrzeichen](docs/hamburg-3d.
 * Wähle ein Ziel oder tippe auf das Fadenkreuz. Die Karte gleitet zur neuen Position. Bei längeren Wegen zoomt sie kurz heraus. Beim [Zurückkehren zum Standort](docs/navigation.md#zoom-und-routenübersicht) bleibt das Fahrzeug auf der Straße.
 * Auf dem Handy oder Android-Radio kannst du die Karte mit zwei Fingern stufenlos neigen. Wische nach oben für mehr Tiefe und nach unten bis zur Draufsicht. **3D** ruft den zuletzt gewählten Winkel wieder auf.
 * Die [Ampelanzeige](docs/design.md#ampel-im-detail) bleibt kompakt. Entfernung, Countdown und Tempo stehen direkt in der Zeile.
-* Auf der Karte markiert eine rote Nadel das Ziel. Ein gelber Blitz kennzeichnet die [Kamerasymbole](docs/design.md#kartenmarkierungen).
+* Auf der Karte markiert eine rote Nadel das Ziel. [Blitzer](docs/design.md#kartenmarkierungen) erkennst du am roten Dreieck mit weißem Stern.
 
 ## Neu in 2.21.1
 

@@ -1,5 +1,14 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.27.0
+
+* [RoadIconsTest](../android/app/src/androidTest/java/de/nabil/priocar/RoadIconsTest.java) prüft unter anderem die Form des Dreiecks, den weißen Stern mit rotem Rand, die Verankerung an der Spitze und die kleinere Zeichnung auf der Medienkarte.
+* [CameraPinsTest](../android/app/src/androidTest/java/de/nabil/priocar/CameraPinsTest.kt) misst die Bewegung in den tatsächlich gezeichneten Kartenbildern. Während der Messung stehen Karte und GPS still. Bei Tag und Nacht blieben die Zielnadeln ruhig, während sich die Dreiecke in mehreren Zwischenschritten hoben und senkten. Das funktionierte auch bei 50° Neigung, 94° Drehung und ausgeschaltetem Leistungsmodus.
+* Für diesen Test auf einem Android-16-Emulator mit aktivierten Animationen und Kartenzugriff `-e cameraPins true` setzen. Mit `-e cameraGallery true` entstehen zusätzlich [Kartenaufnahmen](design.md#kartenmarkierungen) und einzelne Symbole unter `cache/camera-pins/`. Die Positionen der Blitzer und die Route sind simuliert.
+* Bei ausgeschalteten Android-Animationen blieb die Markierung in 13 aufeinanderfolgenden Aufnahmen an der Amsinckstraße an derselben Stelle. Bei eingeschalteten Animationen zeigte die viersekündige Aufnahme im Hochformat zwei Bewegungen mit knapp sechs Pixeln Hub auf 720 × 1600 Pixeln.
+* Die 182 Tests der Android-Kernserie sowie die Tests für Kartenwechsel und Scheinwerfer an Fassaden bestanden. Alle 707 Flutter-Tests bestanden in beiden Konfigurationen. Die statische Analyse meldete keine Probleme. Google Maps und die Google-Routenführung wurden mitkompiliert. Für einen Gerätetest lag kein Google-Schlüssel vor.
+* Die signierte APK mit Buildnummer `22700` ließ sich über 2.26.0 installieren. Die [Projektionstests](../tools/projection_test/) mit Pfeil und Golf 6 R bestanden bei 800 × 480 und 1280 × 720 Pixeln. Der [Medientest](../tools/auto_test/) prüfte die Bilder für Widget und Medienkarte. Diese Tests nutzten den Emulator. Ein Test am Fahrzeug steht aus.
+
 ## Version 2.26.0
 
 * Alle [520 Stationen](hamburg-3d.md#alle-orte) liegen in ihrem ausgewiesenen Stadtteil und Bezirk. Von den 426 Ergänzungen liegen 333 außerhalb von Hamburg-Mitte. Die Geometriedaten der ursprünglichen 94 Modelle stimmen bytegenau mit 2.25.0 überein. Die zehn [Tests für Quellen und Modelle](../tools/landmarks/README.md) prüfen unter anderem die 706 Gebäude-IDs der Vermessung, die 3D-Daten, die Überdeckung in zwei Zoomstufen und die Freiräume für Kartenschrift.

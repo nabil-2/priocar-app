@@ -12,31 +12,65 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.roundToInt
 
-/** A steady flash symbol, aligned to the top right of a camera or radar. */
-internal fun Canvas.cameraFlash(cx: Float, cy: Float, height: Float, color: Int, edge: Int) {
-    save()
-    translate(cx, cy)
-    scale(height / 20f, height / 20f)
-    val flash = Path().apply {
-        moveTo(-1f, -10f)
-        lineTo(6.7f, -10f)
-        lineTo(1.4f, -2.6f)
-        lineTo(7f, -2.6f)
-        lineTo(-4.4f, 10f)
-        lineTo(-1.6f, .8f)
-        lineTo(-7f, .8f)
+/** One vector drawing for the map pins, media artwork and projected badge. */
+private object CameraMarker {
+    private const val ROOT_THREE = 1.7320508f
+
+    // Insetting an equilateral triangle by d shortens its altitude by 3d.
+    // Soften the upper corners only. The lower vertex stays exactly at (24,48).
+    private fun triangle(inset: Float, trim: Float) = Path().apply {
+        val half = 22.5f - ROOT_THREE * inset
+        val tip = 48f - 2f * inset
+        val top = tip - ROOT_THREE * half
+        val left = 24f - half
+        val right = 24f + half
+        moveTo(24f, tip)
+        lineTo(left + trim, top + ROOT_THREE * trim)
+        quadTo(left, top, left + 2f * trim, top)
+        lineTo(right - 2f * trim, top)
+        quadTo(right, top, right - trim, top + ROOT_THREE * trim)
         close()
     }
-    val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = edge
-        strokeJoin = Paint.Join.ROUND
-        strokeWidth = 3.8f
-        style = Paint.Style.FILL_AND_STROKE
+
+    private val outline = triangle(0f, 1.9f)
+    private val face = triangle(1.76f, .93f)
+    private val sparkle = Path().apply {
+        moveTo(39.5f, 2.2f)
+        cubicTo(40.4f, 6.95f, 41.7f, 8.3f, 46.1f, 9.3f)
+        cubicTo(41.7f, 10.3f, 40.4f, 11.65f, 39.5f, 16.4f)
+        cubicTo(38.6f, 11.65f, 37.3f, 10.3f, 32.9f, 9.3f)
+        cubicTo(37.3f, 8.3f, 38.6f, 6.95f, 39.5f, 2.2f)
+        close()
     }
-    drawPath(flash, pen)
-    pen.color = color
-    pen.style = Paint.Style.FILL
-    drawPath(flash, pen)
+    private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val rim = Paint(white).apply { setShadowLayer(1.35f, 0f, .55f, 0x5015202e) }
+
+    private class Red(argb: Int) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb }
+        val edge = Paint(fill).apply {
+            style = Paint.Style.FILL_AND_STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = 3.2f
+        }
+    }
+
+    private val fixed = Red(0xffe52234.toInt())
+    private val temporary = Red(0xfff1372b.toInt())
+
+    fun draw(canvas: Canvas, mobile: Boolean) {
+        val red = if (mobile) temporary else fixed
+        canvas.drawPath(outline, rim)
+        canvas.drawPath(face, red.fill)
+        canvas.drawPath(sparkle, red.edge)
+        canvas.drawPath(sparkle, white)
+    }
+}
+
+internal fun Canvas.cameraMarker(left: Float, top: Float, size: Float) {
+    save()
+    translate(left, top)
+    scale(size / 48f, size / 48f)
+    CameraMarker.draw(this, mobile = false)
     restore()
 }
 
@@ -45,7 +79,6 @@ class RoadIcons(context: Context) {
     private val scale = context.resources.displayMetrics.density
     private val dpi = context.resources.displayMetrics.densityDpi
     private val cache = mutableMapOf<String, Bitmap>()
-    private val ink = 0xff161b29.toInt()
     private val blue = 0xff136aff.toInt()
 
     @Synchronized
@@ -62,17 +95,14 @@ class RoadIcons(context: Context) {
         val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         image.density = dpi
         val canvas = Canvas(image)
-        // Place pins touch (24,48). Other icons pivot around (24,24).
+        // Place and camera pins touch (24,48). Other icons pivot around (24,24).
         canvas.scale(size / 48f, size / 48f)
         when (icon) {
             "car" -> pointer(canvas)
             "dot" -> location(canvas)
             "goal", "home", "work" -> place(canvas, icon)
-            "camera", "mobile", "active", "activeMobile" -> warning(
-                canvas,
-                mobile = icon == "mobile" || icon == "activeMobile",
-                active = icon == "active" || icon == "activeMobile"
-            )
+            "camera", "active" -> CameraMarker.draw(canvas, mobile = false)
+            "mobile", "activeMobile" -> CameraMarker.draw(canvas, mobile = true)
             else -> if (icon.isStopIcon()) place(canvas, icon) else signal(canvas, icon)
         }
         image
@@ -188,47 +218,6 @@ class RoadIcons(context: Context) {
                 c.drawText(icon.last().toString(), 24f, 18.5f - (digit.ascent() + digit.descent()) / 2f, digit)
             }
         }
-    }
-
-    private fun warning(c: Canvas, mobile: Boolean, active: Boolean) {
-        // Ink on amber for the closest match, amber on ink for context.
-        val accent = if (mobile) 0xffff9148.toInt() else 0xffffbf3e.toInt()
-        val face = if (active) {
-            gradient(if (mobile) 0xffffb16b.toInt() else 0xffffdb71.toInt(), accent)
-        } else {
-            gradient(0xff303949.toInt(), ink)
-        }
-        val glyph = if (active) ink else accent
-        c.drawRoundRect(3f, 3f, 45f, 45f, 13f, 13f, rim())
-        c.drawRoundRect(5.5f, 5.5f, 42.5f, 42.5f, 10.5f, 10.5f, face)
-        c.save()
-        c.translate(-2f, 1.8f)
-        if (mobile) {
-            // Radar sweep. Distinct from a camera even without the orange tint.
-            val sweep = stroke(glyph, 2.9f)
-            c.drawArc(11.9f, 11.9f, 36.1f, 36.1f, -23f, 306f, false, sweep)
-            c.drawArc(17.4f, 17.4f, 30.6f, 30.6f, -10f, 280f, false, stroke(glyph, 2.4f))
-            c.drawLine(24f, 24f, 33.3f, 14.7f, sweep)
-            c.drawCircle(24f, 24f, 3f, fill(glyph))
-            c.drawCircle(30.5f, 29.5f, 2.1f, fill(glyph))
-        } else {
-            val body = fill(glyph)
-            c.drawRoundRect(11.5f, 16.3f, 36.5f, 33.8f, 4.2f, 4.2f, body)
-            c.drawPath(Path().apply {
-                moveTo(16.2f, 17f)
-                lineTo(18.9f, 13.4f)
-                quadTo(19.4f, 12.7f, 20.6f, 12.7f)
-                lineTo(27.4f, 12.7f)
-                quadTo(28.6f, 12.7f, 29.1f, 13.4f)
-                lineTo(31.8f, 17f)
-                close()
-            }, body)
-            c.drawCircle(24f, 24.6f, 6.4f, face)
-            c.drawCircle(24f, 24.6f, 3.9f, body)
-        }
-        c.restore()
-        // Clear edge contrast even when the nearby marker inverts its colours.
-        c.cameraFlash(37.4f, 12.3f, 18.5f, 0xffffe566.toInt(), ink)
     }
 
     private fun signal(c: Canvas, phase: String) {

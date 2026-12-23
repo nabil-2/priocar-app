@@ -25,7 +25,11 @@ internal fun String.isStopIcon() = length == 4 && startsWith("via") && this[3] i
 data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val level: Int, val rotation: Double) {
     internal val savedPlace get() = icon == "home" || icon == "work"
     internal val routePlace get() = icon == "goal" || icon.isStopIcon()
-    val anchor: RoadAnchor get() = if (savedPlace || routePlace) RoadAnchor.BOTTOM else RoadAnchor.CENTER
+    internal val isCamera get() = when (icon) {
+        "camera", "mobile", "active", "activeMobile" -> true
+        else -> false
+    }
+    val anchor: RoadAnchor get() = if (savedPlace || routePlace || isCamera) RoadAnchor.BOTTOM else RoadAnchor.CENTER
 }
 data class RoadCamera(
     val target: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,

@@ -206,7 +206,9 @@ public final class ProjectionCheck extends Instrumentation {
                         // RoadIcons.destination uses a solid red shell. Sample
                         // its fill, excluding the dark centre and soft shadow.
                         if (y < height / 4 && near(color, 0xea4335)) goal++;
-                        if (y > height / 4 && y < height / 2 && near(color, 0xffcc51)) camera++;
+                        // The triangle ends at the warning location. Its red
+                        // differs from both the goal and the traffic signal.
+                        if (y > height / 5 && y < height / 2 && near(color, 0xe52234)) camera++;
                     }
                     int r = (color >> 16) & 255;
                     int g = (color >> 8) & 255, b = color & 255;

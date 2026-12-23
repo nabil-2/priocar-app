@@ -246,15 +246,8 @@ object PanelArt {
         val scale = min(bottom, w * .40f)
         val icon = scale * (if (short) .45f else .256f)
         val start = margin * 1.35f
-        paint.color = amber
-        canvas.drawRoundRect(start, cameraY - icon*.34f, start + icon, cameraY + icon*.37f, icon*.13f, icon*.13f, paint)
-        canvas.drawRoundRect(start+icon*.25f, cameraY-icon*.47f, start+icon*.75f, cameraY, icon*.06f, icon*.06f, paint)
-        paint.color = background
-        canvas.drawCircle(start+icon*.5f, cameraY, icon*.265f, paint)
-        paint.color = amber
-        canvas.drawCircle(start+icon*.5f, cameraY, icon*.14f, paint)
-        canvas.cameraFlash(start + icon * .97f, cameraY - icon * .34f, icon * .66f,
-            0xffffe566.toInt(), background)
+        val marker = icon * 1.16f
+        canvas.cameraMarker(start, cameraY - marker * .46f, marker)
         val end = w - start
         var streetEnd = end
         val cameraSize = scale * (if (short) .41f else .28f)

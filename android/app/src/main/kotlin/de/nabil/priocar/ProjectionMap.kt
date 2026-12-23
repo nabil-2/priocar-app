@@ -678,14 +678,7 @@ internal class MapOverlay(context: Context) : View(context) {
             canvas.drawRect(10f, h, w - 10, h + 1, ink)
         }
         val y = h + cameraRow / 2
-        ink.color = amber
-        canvas.drawRoundRect(11f, y - 6, 30f, y + 7, 3f, 3f, ink)
-        canvas.drawRect(16f, y - 8, 25f, y - 5, ink)
-        ink.color = 0xff141e2c.toInt()
-        canvas.drawCircle(20.5f, y, 4f, ink)
-        ink.color = amber
-        canvas.drawCircle(20.5f, y, 2f, ink)
-        canvas.cameraFlash(29f, y - 6, 11.5f, 0xffffe566.toInt(), 0xff141e2c.toInt())
+        canvas.cameraMarker(8f, y - 11f, 24f)
         canvas.line("$camera m", 68f, y, 18f, 66f, amber, true)
         val direction = when (data.compass) {
             "N" -> "Nord"

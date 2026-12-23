@@ -17,7 +17,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.layers.SymbolLayer
@@ -134,6 +136,15 @@ class NativeRoad(
         }
     }
     private var pins = emptyList<RoadPin>()
+    private var cameraLocations = emptyList<LatLng>()
+    private var cameraSymbols: SymbolLayer? = null
+    private var nextVisibilityCheck = 0L
+    private var liftScale = 1f
+    // A paint translation moves every warning together without rebuilding
+    // bitmaps, relaying out symbols or changing the route or GPS coordinates.
+    private val cameraBob = CameraBob { lift ->
+        cameraSymbols?.setProperties(iconTranslate(arrayOf(0f, -lift * liftScale)))
+    }
     private val images = mutableSetOf<String>()
     private var start = RouteLine("approach")
     private var rest = RouteLine("rest")
@@ -189,6 +200,7 @@ class NativeRoad(
                 // camera request. Keep the current flight and update its insets.
                 if (!avatar.active) camera?.let { position(it.copy(animate = true)) }
                 avatar.ready()
+                refreshCameraMotion()
                 placeOverlays()
             }
         }
@@ -247,10 +259,15 @@ class NativeRoad(
             }
             road.addOnCameraMoveListener {
                 host.gestures?.moving()
+                // Following GPS can keep the map moving without an idle event.
+                if (cameraLocations.isNotEmpty() && SystemClock.uptimeMillis() >= nextVisibilityCheck) {
+                    refreshCameraMotion()
+                }
                 placeOverlays()
             }
             road.addOnCameraIdleListener {
                 host.gestures?.idle()
+                refreshCameraMotion()
                 refreshTraffic()
                 placeOverlays()
             }
@@ -269,6 +286,9 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        cameraSymbols = null
+        cameraBob.update(false)
+        cameraLocations = emptyList()
         contours?.close()
         contours = null
         host.removeCallbacks(trafficUpdate)
@@ -302,10 +322,17 @@ class NativeRoad(
             pins = emptyList()
             images.clear()
             loaded.addSource(GeoJsonSource("pins", emptyFeatures()))
-            loaded.addLayer(SymbolLayer("pins","pins").withProperties(
-                iconImage(get("symbol")), iconAnchor(get("anchor")), iconAllowOverlap(true),
-                iconIgnorePlacement(true), symbolSortKey(get("priority")),
-                iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
+            fun symbols(id: String, warnings: Boolean) = SymbolLayer(id, "pins")
+                .withFilter(eq(get("warning"), warnings)).withProperties(
+                    iconImage(get("symbol")), iconAnchor(get("anchor")), iconAllowOverlap(true),
+                    iconIgnorePlacement(true), symbolSortKey(get("priority")),
+                    iconPitchAlignment("viewport"), iconRotationAlignment("viewport"))
+            cameraSymbols = symbols("camera-pins", true).apply {
+                setProperties(iconTranslateAnchor("viewport"))
+                setIconTranslateTransition(TransitionOptions(0, 0))
+                loaded.addLayer(this)
+            }
+            loaded.addLayer(symbols("pins", false))
             if (terrain) {
                 contours = TerrainContours(road, loaded)
                 relief.install(loaded)
@@ -491,18 +518,35 @@ class NativeRoad(
         start.update(style, path.take(2))
         rest.update(style, path.routeRest())
         val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
-        if (markers != pins) {
+        val pinsChanged = markers != pins
+        if (pinsChanged) {
             pins = markers
+            cameraLocations = pins.mapNotNull { if (it.isCamera) LatLng(it.point.lat, it.point.lon) else null }
             val data = pins.map { pin ->
                 if (images.add(pin.icon)) style.addImage(pin.icon, icons.get(pin.icon))
                 Feature.fromGeometry(pin.point.point()).apply {
                     addStringProperty("symbol", pin.icon)
                     addStringProperty("anchor", pin.anchor.alignment)
+                    addBooleanProperty("warning", pin.isCamera)
                     addNumberProperty("priority", pin.level)
                 }
             }
             style.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(FeatureCollection.fromFeatures(data))
         }
+        if (pinsChanged || detailedMotion != frame.performanceMode) refreshCameraMotion()
+    }
+
+    private var detailedMotion = true
+    private fun refreshCameraMotion() {
+        nextVisibilityCheck = SystemClock.uptimeMillis() + 250L
+        detailedMotion = latest?.performanceMode != false
+        val road = map
+        val visible = if (!destroyed && !paused && road != null && cameraSymbols != null &&
+            cameraLocations.isNotEmpty() && surface.width > 0 && surface.height > 0) {
+            val bounds = road.projection.visibleRegion.latLngBounds
+            cameraLocations.any { bounds.contains(it) }
+        } else false
+        cameraBob.update(visible, detailedMotion)
     }
 
     private fun updateOverlays(frame: RoadFrame) {
@@ -536,6 +580,9 @@ class NativeRoad(
         else lampPoint?.let(light::place)
         val pin = driver
         val current = road.cameraPosition
+        // MapLibre projects the translation through the pitched map even
+        // for upright icons. Bound the compensation near the foreground.
+        liftScale = (1.0 / kotlin.math.cos(Math.toRadians(current.tilt))).coerceAtMost(1.6).toFloat()
         streetLabels?.update(buildings3d, current.tilt, current.target?.latitude ?: 0.0)
         if (pin == null) {
             headlights?.clear()
@@ -570,6 +617,7 @@ class NativeRoad(
         paused = false
         surface.onResume()
         avatar.resume()
+        refreshCameraMotion()
         refreshTraffic()
         if (resumeCommand && !avatar.active) camera?.let { position(it.copy(animate = true)) }
         resumeCommand = false
@@ -577,6 +625,7 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        cameraBob.update(false)
         host.removeCallbacks(trafficUpdate)
         host.removeCallbacks(turnFrame)
         turning = false
@@ -591,6 +640,8 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        cameraSymbols = null
+        cameraBob.destroy()
         contours?.close()
         contours = null
         relief.enable(false)

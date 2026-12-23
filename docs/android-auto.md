@@ -32,9 +32,9 @@ Bei **Benachrichtigungen gesperrt** auf **In Android freigeben** tippen. Prüfe 
 
 <img src="screens/projection-800x480.png" width="49%" alt="Helle Karte mit roter Ampel und Countdown auf einer 800 mal 480 Pixel großen Zeichenfläche"> <img src="screens/projection-1280x720.png" width="49%" alt="Nachtkarte mit grüner Ampel und Tempoangabe auf der größeren Zeichenfläche">
 
-Die Spitze der roten Zielmarke sitzt am Ende der Beispielroute. Der [blaue Pfeil, die Ampel und die Kamera](design.md#kartenmarkierungen) verwenden dieselben Symbole wie auf dem Handy.
+Die Spitze der roten Zielmarke sitzt am Ende der Beispielroute. Der [blaue Pfeil, die Ampel und die Kamera](design.md#kartenmarkierungen) verwenden dieselben Symbole wie auf dem Handy. Das rote Dreieck mit dem weißen Stern schwebt über dem Blitzer. Neben der Entfernungsangabe bleibt es ruhig.
 
-Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.22.0 vom 23. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Diese Aufnahmen zeigen die Kartenfläche von PrioCar 2.27.0 vom 23. Dezember 2026 im Android-16-Emulator. Standort, Route, Ampel und Kamera sind Testdaten. Die [Bedienelemente, Abbiegehinweise und Ankunftszeit](https://developer.android.com/training/cars/apps/navigation) ergänzt der Android-Auto-Host. Dessen Leiste, Bildschirmaufteilung und Darstellung im Fahrzeug sind hier nicht abgebildet. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachansage bleibt vollständig. Auf kleinen Kartenflächen haben Zeit, Tempo und Entfernung Vorrang vor den zusätzlichen Zeilen zur Ankunft und zum Straßennamen. Die Kartenquellen stehen in der unteren Ecke.
 
@@ -94,7 +94,7 @@ Während einer Sitzung können Standort und die gewählten Datenquellen bei gesp
 
 <img src="screens/panel-red.png" width="38%" alt="Rote Ampel, 18 Sekunden bis Grün und höchstens 32 km/h, Kamera in 240 Metern Richtung Nordost"> <img src="screens/panel-green.png" width="38%" alt="Grüne Ampel, 14 Sekunden bis Rot und mindestens 23 km/h">
 
-Die Bilder von Medienkarte und Widget zeigen PrioCar 2.2.0 vom 21. Dezember 2026 mit Beispieldaten. Die folgenden breiten Bilder verwenden dieselbe Zeichenfunktion wie das Widget. Wie viel davon im Fahrzeug sichtbar bleibt, bestimmt Android Auto.
+Die Bilder von Medienkarte und Widget zeigen PrioCar 2.27.0 vom 23. Dezember 2026 mit Beispieldaten. Die folgenden breiten Bilder verwenden dieselbe Zeichenfunktion wie das Widget. Wie viel davon im Fahrzeug sichtbar bleibt, bestimmt Android Auto.
 
 <img src="screens/widget-red.png" width="49%" alt="Breites Widget mit Zeit, Tempo und Kamerahinweis"> <img src="screens/widget-green.png" width="49%" alt="Breites Widget ohne Kamerahinweis">
 

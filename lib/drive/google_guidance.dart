@@ -41,6 +41,7 @@ class GoogleSession {
     bool terrain = false,
     bool traffic = false,
     bool buildings3d = true,
+    bool performanceMode = true,
   }) async {
     if (_disposed || _requested) return;
     _requested = true;
@@ -74,6 +75,7 @@ class GoogleSession {
         if (terrain) 'terrain': true,
         if (traffic) 'traffic': true,
         if (!buildings3d) 'buildings3d': false,
+        if (!performanceMode) 'performanceMode': false,
       });
       if (accepted != true) _end('unavailable');
     } on Exception {
@@ -177,6 +179,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
         terrain: widget.drive.terrain,
         traffic: widget.drive.traffic,
         buildings3d: widget.drive.buildings3d,
+        performanceMode: widget.drive.performanceMode,
       ),
     );
     _pins();

@@ -5,21 +5,17 @@ import android.content.res.Configuration
 import android.graphics.PointF
 import android.os.Handler
 import android.os.Looper
-import android.util.LruCache
 import android.view.View
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
-import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MapColorScheme
-import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.Polyline
 import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.RoundCap
@@ -84,8 +80,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private var padding = 0
     private var bottomPadding = 0
 
-    private val icons = RoadIcons(context)
-    private val descriptors = LruCache<String, BitmapDescriptor>(64)
+    private val icons = GooglePinIcons(context) { map }
     private class Pin(var data: RoadPin, val marker: Marker) {
         var renderedPoint: LatLng? = null
         var renderedRotation = Float.NaN
@@ -133,6 +128,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun fail() {
         if (failed || destroyed) return
         failed = true
+        icons.pause()
         motion.cancel()
         avatar.pause()
         // The channel may still be under construction when Play services is missing.
@@ -267,18 +263,12 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             ids.add(pin.id)
             val current = markers[pin.id]
             if (current == null) {
-                val options = MarkerOptions().position(pin.point.coords()).flat(false)
-                    .anchor(.5f, pin.anchor.y)
-                    .icon(icon(pin.icon)).zIndex(pin.level.toFloat()).rotation(pin.rotation.toFloat())
-                val marker = ready.addMarker(options) ?: continue
+                val marker = icons.add(ready, pin) ?: continue
                 markers[pin.id] = Pin(pin, marker)
             } else if (current.data != pin) {
                 val old = current.data
                 val marker = current.marker
-                if (old.icon != pin.icon) {
-                    marker.setIcon(icon(pin.icon))
-                    marker.setAnchor(.5f, pin.anchor.y)
-                }
+                icons.changed(marker, old, pin)
                 if (old.level != pin.level) marker.zIndex = pin.level.toFloat()
                 if (pin.id != "car") {
                     if (old.point != pin.point) marker.position = pin.point.coords()
@@ -291,10 +281,12 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         while (entries.hasNext()) {
             val entry = entries.next()
             if (entry.key !in ids) {
+                icons.forget(entry.key)
                 entry.value.marker.remove()
                 entries.remove()
             }
         }
+        icons.update(frame.performanceMode)
         updateCar(ready)
     }
 
@@ -442,19 +434,19 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     }
 
     private fun RoadPoint.coords() = LatLng(lat, lon)
-    private fun icon(name: String): BitmapDescriptor = descriptors.get(name)
-        ?: BitmapDescriptorFactory.fromBitmap(icons.get(name)).also { descriptors.put(name, it) }
 
     override fun start() = guarded { native?.onStart() }
     override fun resume() = guarded {
         native?.onResume()
         paused = false
+        icons.resume()
         avatar.resume()
         position()
         map?.let(::updateCar)
     }
     override fun pause() = guarded(cleanup = true) {
         paused = true
+        icons.pause()
         if (motion.running) pendingCamera = pendingCamera ?: lastCamera
         motion.cancel()
         host.gestures?.reset()
@@ -463,12 +455,13 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     }
     override fun stop() = guarded(cleanup = true) { native?.onStop() }
     override fun lowMemory() {
-        descriptors.evictAll()
+        icons.trim()
         guarded { native?.onLowMemory() }
     }
 
     override fun destroy() {
         if (destroyed) return
+        icons.destroy()
         motion.cancel()
         host.interruptMotion = null
         host.releaseMotion = null
@@ -487,7 +480,6 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         choices.clear()
         approach.clear()
         primary.clear()
-        descriptors.evictAll()
         native = null
         host.removeAllViews()
     }

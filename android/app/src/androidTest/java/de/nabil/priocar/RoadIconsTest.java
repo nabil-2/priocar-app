@@ -13,6 +13,9 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -22,6 +25,10 @@ public class RoadIconsTest {
         "goal", "dot", "car", "camera", "active", "mobile", "activeMobile",
         "red", "prepare", "green", "amber", "unknown", "home", "work", "via1", "via8"
     };
+
+    private static final List<String> CAMERAS = Arrays.asList(
+        "camera", "mobile", "active", "activeMobile"
+    );
 
     private RoadIcons icons(int dpi) {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -33,10 +40,10 @@ public class RoadIconsTest {
     @Test public void placePinsUseTipEvenIfIdIsReused() {
         for (String icon : KEYS) {
             RoadPin pin = new RoadPin("same-id", new RoadPoint(53.55, 10), icon, 1, 0);
-            boolean goal = icon.equals("goal") || icon.equals("home") ||
-                icon.equals("work") || icon.startsWith("via");
-            assertEquals(icon, goal ? 1f : .5f, pin.getAnchor().getY(), 0);
-            assertEquals(icon, goal ? "bottom" : "center", pin.getAnchor().getAlignment());
+            boolean pointed = icon.equals("goal") || icon.equals("home") ||
+                icon.equals("work") || icon.startsWith("via") || CAMERAS.contains(icon);
+            assertEquals(icon, pointed ? 1f : .5f, pin.getAnchor().getY(), 0);
+            assertEquals(icon, pointed ? "bottom" : "center", pin.getAnchor().getAlignment());
         }
     }
 
@@ -87,19 +94,96 @@ public class RoadIconsTest {
         }
     }
 
-    @Test public void warningStatesAndSimultaneousLampsStayDistinct() {
+    private static boolean red(int pixel) {
+        return Color.alpha(pixel) > 110 && Color.red(pixel) > 175 &&
+            Color.green(pixel) < 130 && Color.blue(pixel) < 140;
+    }
+
+    @Test public void cameraPinsHaveASolidEquilateralFaceAndBottomTip() {
+        for (int dpi : new int[]{160, 240, 420, 480}) {
+            RoadIcons icons = icons(dpi);
+            for (String id : CAMERAS) {
+                String label = id + " at " + dpi;
+                Bitmap marker = icons.get(id);
+                int size = marker.getWidth();
+                boolean mobile = id.equals("mobile") || id.equals("activeMobile");
+                int dp = id.startsWith("active") ? 42 : 34;
+                assertEquals(label, dpi, marker.getDensity());
+                assertEquals(label, Math.round(dp * dpi / 160f), size);
+                assertEquals(label, size, marker.getHeight());
+                int fill = mobile ? 0xfff1372b : 0xffe52234;
+                // Below the sparkle, each horizontal slice is solid red.
+                // Its width equals twice the distance to the red tip / sqrt(3).
+                for (float row : new float[]{.41f, .55f, .72f}) {
+                    int y = Math.round(size * row);
+                    int left = size, right = -1;
+                    for (int x = 0; x < size; x++) {
+                        if (red(marker.getPixel(x, y))) {
+                            left = Math.min(left, x);
+                            right = x;
+                        }
+                    }
+                    double expected = 2 * (size * (44.48 / 48) - y - .5) / Math.sqrt(3);
+                    assertEquals(label, expected, right - left + 1, 2.0);
+                    assertEquals(label, size - 1, left + right, 1.0);
+                    for (int x = left + 2; x <= right - 2; x++) {
+                        assertEquals(label, fill, marker.getPixel(x, y));
+                    }
+                }
+                assertTrue(label, Color.alpha(marker.getPixel(size / 2, size - 1)) > 20);
+                for (int x = 0; x < size; x++) {
+                    if (Math.abs(x + .5 - size / 2.0) > size * .10) {
+                        assertTrue(label, Color.alpha(marker.getPixel(x, size - 1)) < 32);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void sparkleIsWhiteWithARedEdgeAboveTheRightCorner() {
+        for (int dpi : new int[]{160, 240, 420, 480}) {
+            RoadIcons icons = icons(dpi);
+            for (String id : CAMERAS) {
+                Bitmap marker = icons.get(id);
+                int size = marker.getWidth();
+                int x = (int) (size * 39.5f / 48f), y = (int) (size * 9.3f / 48f);
+                assertEquals(id, Color.WHITE, marker.getPixel(x, y));
+                int edge = 0;
+                for (int j = 0; j < size * .14; j++) {
+                    for (int i = 0; i < size; i++) {
+                        int pixel = marker.getPixel(i, j);
+                        if (i < size * .62) assertFalse(id, red(pixel));
+                        else if (red(pixel)) edge++;
+                    }
+                }
+                assertTrue(id, edge > size * size / 500);
+            }
+        }
+    }
+
+    @Test public void mediaAndWidgetArtworkUseTheSameRedCameraMarker() {
+        PanelFrame camera = PanelFrame.Companion.read(Collections.singletonMap("metres", 500));
+        for (int[] size : new int[][]{{280, 120}, {480, 480}, {640, 240}, {640, 384}}) {
+            Bitmap panel = PanelArt.draw(camera, size[0], size[1]);
+            int redPixels = 0, whitePixels = 0;
+            for (int y = size[1] * 3 / 5; y < size[1]; y++) {
+                for (int x = 0; x < size[0] / 5; x++) {
+                    int pixel = panel.getPixel(x, y);
+                    if (pixel == 0xffe52234) redPixels++;
+                    if (Color.red(pixel) > 220 && Color.green(pixel) > 220 &&
+                        Color.blue(pixel) > 220) whitePixels++;
+                }
+            }
+            assertTrue(redPixels > 20);
+            assertTrue(whitePixels > 0);
+        }
+    }
+
+    @Test public void cachedWarningsAndSimultaneousLampsStayDistinct() {
         RoadIcons icons = icons(320);
         for (String key : KEYS) assertSame(key, icons.get(key), icons.get(key));
         assertFalse(icons.get("active").sameAs(icons.get("activeMobile")));
         assertFalse(icons.get("camera").sameAs(icons.get("mobile")));
-        assertTrue(icons.get("active").getWidth() > icons.get("camera").getWidth());
-        assertTrue(icons.get("activeMobile").getWidth() > icons.get("mobile").getWidth());
-        for (String id : new String[]{"camera", "mobile", "active", "activeMobile"}) {
-            Bitmap marker = icons.get(id);
-            int flash = marker.getPixel(Math.round(marker.getWidth() * 38 / 48f),
-                Math.round(marker.getHeight() * 8 / 48f));
-            assertEquals(id, 0xffffe566, flash);
-        }
         String[] phases = {"red", "amber", "green", "prepare", "unknown"};
         int[] lamps = {1, 2, 4, 3, 0};
         for (int i = 0; i < phases.length; ++i) {

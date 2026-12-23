@@ -12,10 +12,7 @@ import android.widget.FrameLayout
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.Marker
-import com.google.android.gms.maps.model.MarkerOptions
 import java.util.concurrent.Future
 import com.google.android.libraries.navigation.NavigationApi
 import com.google.android.libraries.navigation.NavigationView
@@ -76,7 +73,8 @@ internal class GuidanceView(
     private var terminal = false
     private var started = false
     private var resumed = false
-    private val icons = RoadIcons(owner)
+    private val icons = GooglePinIcons(owner) { map }
+    private var performanceMode = true
     private val markers = mutableMapOf<String, Pair<RoadPin, Marker>>()
     private var pins = emptyList<RoadPin>()
     private val changed = Navigator.RouteChangedListener {
@@ -105,6 +103,7 @@ internal class GuidanceView(
                     result.success(options != null)
                     if (options != null) {
                         requested = true
+                        performanceMode = args["performanceMode"] != false
                         val title = (args["title"] as? String).orEmpty().take(128)
                         val layers = GoogleLayers(args["satellite"] == true, args["terrain"] == true,
                             args["traffic"] == true, args["buildings3d"] != false)
@@ -245,6 +244,7 @@ internal class GuidanceView(
         while (iter.hasNext()) {
             val m = iter.next()
             if (m.key !in ids) {
+                icons.forget(m.key)
                 m.value.second.remove()
                 iter.remove()
             }
@@ -252,14 +252,15 @@ internal class GuidanceView(
         for (pin in pins) {
             val previous = markers[pin.id]
             if (previous?.first == pin) continue
-            previous?.second?.remove()
-            val m = ready.addMarker(MarkerOptions()
-                .position(LatLng(pin.point.lat, pin.point.lon)).flat(false)
-                .anchor(.5f, pin.anchor.y)
-                .icon(BitmapDescriptorFactory.fromBitmap(icons.get(pin.icon)))
-                .zIndex(pin.level.toFloat())) ?: continue
+            if (previous != null) {
+                icons.forget(pin.id)
+                previous.second.remove()
+                markers.remove(pin.id)
+            }
+            val m = icons.add(ready, pin) ?: continue
             markers[pin.id] = pin to m
         }
+        icons.update(performanceMode)
     }
 
     private inline fun safely(block: () -> Unit) {
@@ -279,6 +280,7 @@ internal class GuidanceView(
         if (terminal) return
         terminal = true
         guiding = false
+        icons.destroy()
         main.removeCallbacksAndMessages(null)
         runCatching { request?.cancel(true) }
         request = null
@@ -295,7 +297,7 @@ internal class GuidanceView(
     }
 
     fun configuration(config: Configuration) = safely { screen?.onConfigurationChanged(config) }
-    fun trim(level: Int) = safely { screen?.onTrimMemory(level) }
+    fun trim(level: Int) = safely { icons.trim(); screen?.onTrimMemory(level) }
     fun save(state: Bundle) = safely {
         // Never recreate a billable destination request on process restore.
         val ui = Bundle()
@@ -308,10 +310,10 @@ internal class GuidanceView(
         if (!started) { screen?.onStart(); started = true }
     }
     override fun onResume(owner: LifecycleOwner) = safely {
-        if (!resumed) { screen?.onResume(); resumed = true }
+        if (!resumed) { screen?.onResume(); resumed = true; icons.resume() }
     }
     override fun onPause(owner: LifecycleOwner) {
-        if (resumed) { runCatching { screen?.onPause() }; resumed = false }
+        if (resumed) { icons.pause(); runCatching { screen?.onPause() }; resumed = false }
     }
     override fun onStop(owner: LifecycleOwner) {
         if (started) { runCatching { screen?.onStop() }; started = false }
