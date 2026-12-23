@@ -28,6 +28,14 @@ Die Zeit von Rot bis Grün lag in diesem Beispiel trotzdem wiederholt zwischen 3
 
 Bei einer passenden Zufahrt fragt PrioCar regulär alle vier Sekunden bis zu 24 Messungen ab. Nach wiederholten Fehlern wächst der Abstand auf bis zu zwölf Sekunden. Das Programm schließt bei verspäteten älteren Einträgen die davorliegende Geschichte aus. Es verbindet keine Messungen über diese Lücke hinweg. Ein fehlgeschlagener Abruf löscht die Schätzung. Auch ohne Fehler verfällt der letzte Abruf nach neun Sekunden. Für den eigentlichen Phasenwechsel gelten zusätzliche Altersgrenzen.
 
+## Wann sieht PrioCar einen Wechsel?
+
+Bei der aktiven Zufahrt kann ein Wechsel kurz nach einer Abfrage fast vier weitere Sekunden auf die nächste Abfrage warten. Hinzu kommen Übertragung und Verarbeitung. Die Fahrtanzeige auf dem Handy und die Medienkarte erhalten lokal alle 500 ms eine Aktualisierung. Der Countdown läuft zwischen zwei Abfragen auf Basis der schon bekannten Schaltungen weiter. Der [Ton bei Grün](../lib/drive/green_chime.dart) setzt eine bestätigte Grünmeldung voraus, die noch keine drei Sekunden alt ist. Ein verspäteter Wechsel kann daher ohne Ton bleiben.
+
+In den 41.023 unten beschriebenen Meldungen betrug die Differenz zwischen `phenomenonTime` und `resultTime` im Median 1,61 Sekunden. Bei fünf Prozent lag sie über rund 5,18 Sekunden. Das sind Zeitstempel im Datensatz. Sie messen weder die Übertragung zum Handy noch die tatsächliche Schaltung vor Ort.
+
+Ein separater Test mit dem [Hamburger MQTT-Dienst](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf#page=6) am 23. Dezember 2026 empfing an der Willy-Brandt-Straße am Kleinen Burstah zwei Grünmeldungen 1,71 und 1,74 Sekunden nach der gemeldeten Schaltung. Eine Rotmeldung traf erst nach 5,47 Sekunden ein. Die Stichprobe zeigt die mögliche Verzögerung an dieser einzelnen Zufahrt. Die App in Version 2.22.0 verwendet für die Ampelabfrage HTTP.
+
 ## Vergleich mit gespeicherten Meldungen aus Hamburg
 
 Der [Replay-Test](../tools/forecast_replay.dart) nutzt 41.023 verschiedene Beobachtungen aus 29 Datenströmen. Er spielt sie chronologisch ab. Jede Prognose sieht nur die bis dahin eingetroffenen Werte. Spätere Änderungen dienen zur Bewertung. Die Stichprobe enthält die Beispielampel und 28 weitere Signalgruppen. Die Abrufe vom 21. und 22. Dezember enthalten vereinzelt ältere Beobachtungen. Die Auswertung diente auch der Entwicklung des Verfahrens.
