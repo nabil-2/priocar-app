@@ -20,7 +20,7 @@ import static org.junit.Assert.*;
 public class RoadIconsTest {
     private static final String[] KEYS = {
         "goal", "dot", "car", "camera", "active", "mobile", "activeMobile",
-        "red", "prepare", "green", "amber", "unknown"
+        "red", "prepare", "green", "amber", "unknown", "home", "work", "via1", "via8"
     };
 
     private RoadIcons icons(int dpi) {
@@ -30,12 +30,32 @@ public class RoadIconsTest {
         return new RoadIcons(app.createConfigurationContext(config));
     }
 
-    @Test public void onlyDestinationUsesTipEvenIfIdIsReused() {
+    @Test public void placePinsUseTipEvenIfIdIsReused() {
         for (String icon : KEYS) {
             RoadPin pin = new RoadPin("same-id", new RoadPoint(53.55, 10), icon, 1, 0);
-            boolean goal = icon.equals("goal");
+            boolean goal = icon.equals("goal") || icon.equals("home") ||
+                icon.equals("work") || icon.startsWith("via");
             assertEquals(icon, goal ? 1f : .5f, pin.getAnchor().getY(), 0);
             assertEquals(icon, goal ? "bottom" : "center", pin.getAnchor().getAlignment());
+        }
+    }
+
+    @Test public void savedPlacesAndNumberedStopsHaveDistinctReadableGlyphs() {
+        for (int dpi : new int[]{160, 240, 420}) {
+            RoadIcons icons = icons(dpi);
+            assertFalse(icons.get("home").sameAs(icons.get("work")));
+            for (int i = 1; i <= 8; i++) {
+                Bitmap stop = icons.get("via" + i);
+                for (int j = 1; j < i; j++) assertFalse(stop.sameAs(icons.get("via" + j)));
+                int size = stop.getHeight(), white = 0;
+                for (int y = size / 6; y < size * 3 / 5; y++) {
+                    for (int x = size / 3; x < size * 2 / 3; x++) {
+                        if (Color.red(stop.getPixel(x, y)) > 200) white++;
+                    }
+                }
+                assertTrue("Missing digit " + i + " at " + dpi, white > size * size / 70);
+                assertTrue(Color.alpha(stop.getPixel(size / 2, size - 1)) > 40);
+            }
         }
     }
 

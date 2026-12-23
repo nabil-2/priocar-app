@@ -1,5 +1,9 @@
 package de.nabil.priocar
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -15,6 +19,78 @@ class ProjectionCameraTest {
     private val next = RoadCamera(here, 16.3, 83.0, 48.0, ahead = true, animate = true)
 
     private fun ProjectionCamera.frame(fix: RoadCamera = next) = camera(fix, 560f, 304f)
+
+    @Test fun postedLimitUsesKmhAndRejectsBadOrMismatchedValues() {
+        fun limit(kmh: Any?, mph: Any? = null) =
+            ProjectionLimit.read(mapOf("roadLimitKmh" to kmh, "roadLimitMph" to mph))
+        assertEquals(ProjectionLimit(1), limit(1))
+        assertEquals(ProjectionLimit(300), limit(300L))
+        assertEquals(ProjectionLimit(48), limit(48, 30L))
+        assertEquals(ProjectionLimit(298), limit(298, 185))
+        for (invalid in listOf(null, 0, -1, 301, Long.MAX_VALUE, "50", 30.5)) {
+            assertNull(limit(invalid))
+        }
+        for (invalid in listOf(0, -1, 186, "30", 30.5, 50)) assertNull(limit(48, invalid))
+        assertNull(limit(null, 30))
+        assertNull(ProjectionLimit.read(mapOf("kmh" to 35, "speedMps" to 14.0)))
+    }
+
+    @Test fun signClearsIndependentlyAndLeavesCompactWarningsAndViewportUntouched() {
+        val harness = InstrumentationRegistry.getInstrumentation()
+        harness.runOnMainSync {
+            val context = harness.targetContext.createConfigurationContext(Configuration().apply { densityDpi = 160 })
+            val overlay = MapOverlay(context)
+            overlay.layout(0, 0, 320, 220)
+            val safe = Rect(65, 17, 275, 193)
+            overlay.insets(safe)
+            val live = PanelFrame("red", 116, "max", 25, 1200, "Testweg", 45.0)
+            val bitmap = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
+            try {
+                for (panel in listOf(null, live)) {
+                    fun draw(limit: ProjectionLimit?): IntArray {
+                        overlay.status(true, panel, panel != null, limit)
+                        bitmap.eraseColor(0)
+                        overlay.draw(Canvas(bitmap))
+                        return IntArray(320 * 220).also { bitmap.getPixels(it, 0, 320, 0, 0, 320, 220) }
+                    }
+                    val plain = draw(null)
+                    val viewport = overlay.viewport()
+                    val highway = draw(ProjectionLimit(120))
+                    val urban = draw(ProjectionLimit(30))
+                    assertEquals(viewport, overlay.viewport())
+                    val changed = highway.indices.filter { highway[it] != plain[it] || urban[it] != plain[it] }
+                    assertTrue(changed.size > 1100)
+                    assertTrue(changed.all {
+                        val x = it % 320
+                        val y = it / 320
+                        safe.contains(x, y) && x < safe.left + 55 &&
+                            y > safe.top + 85 && y < viewport.bottom
+                    })
+                    assertFalse(highway.contentEquals(urban))
+                    assertArrayEquals(plain, draw(null))
+                    draw(ProjectionLimit(30))
+                    overlay.failed(true)
+                    val failed = draw(ProjectionLimit(30))
+                    assertArrayEquals(failed, draw(null))
+                    overlay.failed(false)
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test fun reviewKeepsPlacesAndNumberedStopsWithoutLiveWarnings() {
+        fun pin(icon: String) = RoadPin(icon, here, icon, 1, 0.0)
+        val road = RoadFrame(first, listOf("home", "work", "via1", "via8", "light", "camera").map(::pin),
+            listOf(start, here, goal))
+        val review = ReviewDrive()
+        val firstFrame = review.simulate(road, mapOf("remaining" to 1800))!!
+        val nextFrame = review.simulate(firstFrame.first, firstFrame.second)!!
+        for (frame in listOf(firstFrame.first, nextFrame.first)) {
+            assertEquals(listOf("home", "work", "via1", "via8", "goal", "car"), frame.pins.map { it.id })
+        }
+    }
 
     @Test fun changingZoomKeepsTheNextFixAndDoesNotFreezeTheBearingOrTilt() {
         val controls = ProjectionCamera()

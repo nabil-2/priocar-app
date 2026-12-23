@@ -71,7 +71,7 @@ data class PanelFrame(
             val seconds = (data["seconds"] as? Number)?.toInt()
                 ?.takeIf { queue == null && bound != null && it in 1..160 }
             val speed = (data["kmh"] as? Number)?.toInt()?.takeIf {
-                seconds != null && data["bound"] == bound && it in 1..70
+                seconds != null && data["bound"] == bound && it in 1..100
             }
             val metres = (data["metres"] as? Number)?.toInt()?.takeIf { it in 0..1800 }
             val street = (data["street"] as? String)?.trim()?.take(140)?.takeIf { metres != null && it.isNotBlank() }

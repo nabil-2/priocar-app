@@ -1,0 +1,401 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/cameras.dart';
+import 'package:priobike/drive/itinerary_page.dart';
+import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/sheets.dart';
+
+import 'preview_platform.dart';
+
+const _origin = LatLng(53.5, 10);
+const _first = Place('Museum', LatLng(53.51, 10));
+const _goal = Place('Hafen', LatLng(53.52, 10));
+const _extra = Place('Theater', LatLng(53.53, 10));
+
+class _Service extends RouteService {
+  final requests = <List<Place>>[];
+  Completer<void>? wait;
+  bool fail = false;
+
+  @override
+  Future<({DriveRoute route, List<double> arrivals})> itinerary(
+    LatLng here,
+    List<Place> stops,
+  ) async {
+    requests.add(stops);
+    await wait?.future;
+    if (fail) throw const RouteException('Keine durchgehende Route.');
+    final route = DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'duration': stops.length * 120,
+          'distance': stops.length * 1000,
+          'geometry': {
+            'coordinates': [
+              [here.longitude, here.latitude],
+              for (final stop in stops)
+                [stop.point.longitude, stop.point.latitude],
+            ],
+          },
+        },
+      ],
+    });
+    return (
+      route: route,
+      arrivals: [
+        for (var i = 1; i <= stops.length; i++)
+          i * route.totalMeters / stops.length,
+      ],
+    );
+  }
+}
+
+class _Drive extends Drive {
+  _Drive(_Service service)
+    : super(services: service, places: PlaceLibrary.memory()) {
+    here = _origin;
+    accuracy = 4;
+  }
+  @override
+  bool get located => here != null;
+
+  @override
+  bool get warnings => cameraIndex != null || camerasFailed;
+
+  @override
+  CameraIndex? cameraIndex;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final platform = PreviewPlatform();
+  final channels = platform.channels;
+  final frames = platform.frames;
+  setUp(platform.install);
+  tearDown(platform.remove);
+  late _Drive d;
+  late _Service service;
+  PlannedTrip? accepted;
+
+  Future<void> tap(WidgetTester t, Finder target) async {
+    await Scrollable.ensureVisible(t.element(target), alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(target);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> open(
+    WidgetTester t,
+    List<Place> stops, {
+    bool gps = true,
+    Future<PlannedTrip?> Function(BuildContext, List<Place>)? compare,
+  }) async {
+    service = _Service();
+    d = _Drive(service);
+    if (!gps) d.here = null;
+    accepted = null;
+    addTearDown(d.dispose);
+    await d.places.save(_first);
+    await d.places.save(_goal);
+    await d.places.save(_extra);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: driveTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              child: const Text('Open'),
+              onPressed: () async {
+                accepted = await Navigator.push<PlannedTrip>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ItineraryPage(d, stops, onCompare: compare),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tap(t, find.text('Open'));
+  }
+
+  testWidgets(
+    'empty itinerary accepts a destination and permits drag reordering',
+    (t) async {
+      await open(t, const []);
+      expect(find.text('Ziel wählen'), findsOneWidget);
+      await tap(t, find.text('Route ansehen'));
+      expect(service.requests, isEmpty);
+      await tap(t, find.text('Ziel wählen'));
+      await tap(t, find.text(_first.name));
+      await tap(t, find.text('Ziel anhängen'));
+      await tap(t, find.text(_goal.name));
+      final first = find.byIcon(Icons.drag_handle).first;
+      final last = find.byIcon(Icons.drag_handle).last;
+      final delta = t.getCenter(last) - t.getCenter(first);
+      final drag = await t.startGesture(t.getCenter(first));
+      await t.pump();
+      // Move through the insertion threshold between adjacent rows.
+      for (var n = 0; n < 8; n++) {
+        await drag.moveBy(delta / 8);
+        await t.pump(const Duration(milliseconds: 32));
+      }
+      await t.pumpAndSettle();
+      await drag.up();
+      await t.pumpAndSettle();
+      await tap(t, find.text('Route ansehen'));
+      expect(service.requests.single.map((p) => p.name), ['Hafen', 'Museum']);
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops.last.name, _first.name);
+    },
+  );
+
+  testWidgets(
+    'insert, append, preview exact road geometry and start with no second route request',
+    (t) async {
+      await open(t, const [_goal]);
+      expect(find.text('Aktueller Standort'), findsOneWidget);
+      expect(
+        find.textContaining('Start und alle Ziele an OSRM'),
+        findsOneWidget,
+      );
+      await tap(t, find.text('Zwischenstopp hinzufügen'));
+      await tap(t, find.text(_first.name));
+      await tap(t, find.text('Ziel anhängen'));
+      await tap(t, find.text(_extra.name));
+      expect(service.requests, isEmpty);
+      await tap(t, find.text('Route ansehen'));
+      expect(t.getSize(find.byType(AndroidView)), const Size(800, 600));
+      expect(frames.first['alternatives'], isEmpty);
+      await tap(t, find.byTooltip('Details anzeigen'));
+      expect(find.byTooltip('Details ausblenden'), findsOneWidget);
+      expect(find.text('6 Min. · 3,0 km'), findsOneWidget);
+      expect(find.text('2 Min. · 1,0 km'), findsNWidgets(3));
+      expect(d.destination, isNull);
+      expect(d.route, isNull);
+      expect(d.places.recent, isEmpty);
+      expect(service.requests.single.map((p) => p.name), [
+        'Museum',
+        'Hafen',
+        'Theater',
+      ]);
+      final frame = frames.first;
+      expect(frame['path'], isA<Float64List>());
+      expect(frame['path'], [53.5, 10, 53.51, 10, 53.52, 10, 53.53, 10]);
+      expect((frame['pins'] as List).map((p) => p[3]), [
+        'dot',
+        'via1',
+        'via2',
+        'goal',
+      ]);
+      await tap(t, find.byTooltip('Details ausblenden'));
+      await tap(t, find.byTooltip('Gesamte Route'));
+      expect(frames.last['camera'].last, isTrue);
+      expect(frames.last.containsKey('path'), isFalse);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(accepted, isNull);
+      await tap(t, find.text('Route ansehen'));
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops.map((p) => p.name), [
+        'Museum',
+        'Hafen',
+        'Theater',
+      ]);
+      expect(accepted!.route.totalMeters, 3000);
+      expect(accepted!.origin, _origin);
+      expect(service.requests, hasLength(1));
+      expect(d.places.recent, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'accessible move, replace and remove only change the pending plan',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      await tap(t, find.byTooltip('Stopp 1 bearbeiten'));
+      await tap(t, find.text('Nach unten'));
+      expect(
+        t.getTopLeft(find.text(_goal.name)).dy,
+        lessThan(t.getTopLeft(find.text(_first.name)).dy),
+      );
+      await tap(t, find.text(_first.name));
+      await tap(t, find.text(_extra.name));
+      await tap(t, find.byTooltip('Stopp 1 bearbeiten'));
+      await tap(t, find.text('Entfernen'));
+      expect(find.text(_goal.name), findsNothing);
+      expect(find.text(_extra.name), findsOneWidget);
+      await tap(t, find.byTooltip('Routenoptionen'));
+      await tap(t, find.text('Mautstraßen'));
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.textContaining('Maut meiden'), findsOneWidget);
+      expect(
+        find.textContaining('Start und alle Ziele an Valhalla'),
+        findsOneWidget,
+      );
+      await tap(t, find.text('Route ansehen'));
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops.single.name, _extra.name);
+      expect(accepted!.preferences.avoidTolls, isTrue);
+      expect(d.destination, isNull);
+    },
+  );
+
+  testWidgets('map selection is explicit and updates the intended stop', (
+    t,
+  ) async {
+    await open(t, const [_goal]);
+    await tap(t, find.byTooltip('Zwischenstopp hinzufügen auf der Karte'));
+    expect(find.text('Punkt gedrückt halten'), findsOneWidget);
+    await platform.send('choose', [53.51, 10.0]);
+    await t.pumpAndSettle();
+    await tap(t, find.text('Punkt übernehmen'));
+    expect(find.text('Kartenpunkt'), findsOneWidget);
+    expect(service.requests, isEmpty);
+    await tap(t, find.text('Route ansehen'));
+    await tap(t, find.text('Starten'));
+    expect(accepted!.stops.map((p) => p.point), [_first.point, _goal.point]);
+  });
+
+  testWidgets(
+    'new GPS position invalidates a preview and stale starts stay in editor',
+    (t) async {
+      await open(t, const [_first, _goal], gps: false);
+      final preview = find.byWidgetPredicate((w) => w is FilledButton);
+      expect(t.widget<FilledButton>(preview).onPressed, isNull);
+      d.here = _origin;
+      d.notifyListeners();
+      await t.pump();
+      await tap(t, find.text('Route ansehen'));
+      d.here = const LatLng(53.501, 10);
+      d.notifyListeners();
+      await t.pump();
+      expect(find.text('Starten'), findsNothing);
+      await tap(t, find.text('Zurück zur Planung'));
+      expect(find.textContaining('Bitte neu planen.'), findsOneWidget);
+      expect(accepted, isNull);
+      await tap(t, find.text('Route ansehen'));
+      await tap(t, find.text('Starten'));
+      expect(accepted!.origin, d.here);
+      expect(service.requests, hasLength(2));
+    },
+  );
+
+  testWidgets(
+    'failed routing leaves the editor intact, exiting cancels presentation',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      service.fail = true;
+      await tap(t, find.text('Route ansehen'));
+      expect(find.text('Keine durchgehende Route.'), findsOneWidget);
+      expect(find.text('Hafen'), findsOneWidget);
+      service.fail = false;
+      service.wait = Completer<void>();
+      await t.tap(find.text('Route ansehen'));
+      await t.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      service.wait!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Open'), findsOneWidget);
+      expect(accepted, isNull);
+      expect(channels, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'nine visits including repeats retain unique keys and cannot grow further',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 530));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      t.platformDispatcher.textScaleFactorTestValue = 1.55;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(t, List.generate(9, (i) => i.isEven ? _first : _goal));
+      await t.scrollUntilVisible(find.textContaining('Maximal 9 Ziele'), 250);
+      expect(find.text('Ziel anhängen'), findsNothing);
+      expect(find.text('Zwischenstopp hinzufügen'), findsNothing);
+      await tap(t, find.byTooltip('Stopp 9 bearbeiten'));
+      await tap(t, find.text('Entfernen'));
+      expect(find.text('Ziel anhängen'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'late camera pins and source changes preserve the viewport and stop icons',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      await tap(t, find.text('Route ansehen'));
+      await platform.send('loaded');
+      await platform.send('gesture');
+      d.camerasFailed = true;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(find.text('Offline-Kameras nicht verfügbar'), findsOneWidget);
+      d.camerasFailed = false;
+      d.cameraIndex = CameraIndex([
+        const Camera(LatLng(53.505, 10), 'Blitzer'),
+        Camera(_first.point, 'Duplicate of stop'),
+        Camera(_goal.point, 'Duplicate of goal'),
+        const Camera(LatLng(53.516, 10), 'Blitzer'),
+        const Camera(LatLng(53.517, 10.02), 'Outside'),
+      ]);
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(find.text('Offline-Kameras nicht verfügbar'), findsNothing);
+      final pins = frames.last['pins'] as List;
+      expect(pins.map((p) => p.first).toSet().length, pins.length);
+      expect(
+        pins.map((p) => p[3]),
+        unorderedEquals(['dot', 'camera', 'camera', 'via1', 'goal']),
+      );
+      expect(frames.skip(1).every((f) => f.keys.single == 'pins'), isTrue);
+      d.cameraIndex = null;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect((frames.last['pins'] as List).map((p) => p[3]), [
+        'dot',
+        'via1',
+        'goal',
+      ]);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      final count = frames.length;
+      d.cameraIndex = CameraIndex([]);
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(frames.length, count);
+    },
+  );
+
+  testWidgets(
+    'comparison returns the selected ordered plan without loading a preview',
+    (t) async {
+      PlannedTrip? compared;
+      await open(
+        t,
+        const [_first, _goal],
+        compare: (_, stops) async {
+          expect(stops, [_first, _goal]);
+          return compared = await d.planTrip(stops);
+        },
+      );
+      await tap(t, find.text('Routen vergleichen'));
+      expect(accepted, isNotNull);
+      expect(accepted, same(compared));
+      expect(service.requests, hasLength(1));
+      expect(channels, isEmpty);
+    },
+  );
+}

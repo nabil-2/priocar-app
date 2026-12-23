@@ -100,7 +100,8 @@ internal class ReviewDrive(
         val (east, north) = vector(here, position(travelled + 8.0))
         val bearing = (Math.toDegrees(atan2(east, north)) + 360.0) % 360.0
         val camera = RoadCamera(here, 17.2, bearing, 50.0, ahead = true, animate = !first)
-        val pins = listOfNotNull(destination, RoadPin("car", here, "car", 5, bearing))
+        val pins = road.pins.filter { it.savedPlace || it.icon.isStopIcon() } +
+            listOfNotNull(destination, RoadPin("car", here, "car", 5, bearing))
         // Capture the segment for this frame so subsequent ticks cannot change it.
         val head = segment
         val remaining = object : AbstractList<RoadPoint>() {

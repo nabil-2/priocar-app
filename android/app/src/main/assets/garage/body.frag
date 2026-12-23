@@ -42,6 +42,13 @@ vec4 roadLight(vec2 p, float shade) {
     float wash = exp(-.25*sq(x)) * exp(-.9*sq(front-.7));
     float beam = dipped()*(smoothstep(.01,.32,front)*(.39*cone+.72*pool)
         + .18*wash*smoothstep(-.25,.25,-p.y-.78));
+    // The night pair has a narrower, longer throw between the low beams.
+    // Use vehicle space so the centre follows the nose through a turn.
+    float hi = night*dipped()*smoothstep(.15,.94,front)
+        * (1.-smoothstep(2.1,7.8,front));
+    float highAxis = .54/(1.+.38*front);
+    beam += hi*(.35*exp(-1.16*sq((x-highAxis)/(.33+.24*front)))
+        + .11*exp(-.74*sq(x/(.61+.28*front))));
     // Two faint elongated reflections below and behind the tail lenses.
     float brake = vehicleLights.z;
     float tail = (.29*dipped()+.56*brake)*smoothstep(.01,.18,back) *
@@ -62,7 +69,7 @@ vec4 glint() {
     float facing = smoothstep(.02,.84,vWorld.y);
     float amber = indicator();
     float base = mix(.29*dipped()+.65*vehicleLights.z, dipped(), front);
-    float amount = facing * max(.84*amber,base);
+    float amount = facing * max(.84*amber,base) * (1.+.14*night*front);
     vec3 tint = mix(vec3(1.,.075,.028),vec3(.69,.85,1.),front);
     tint = mix(tint,vec3(1.,.47,.03),amber);
     vec2 p = vPosition.xy;

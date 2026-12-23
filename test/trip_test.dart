@@ -12,7 +12,7 @@ import 'package:priobike/drive/trip_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Gps extends GeolocatorPlatform {
-  final stream = StreamController<Position>();
+  final stream = StreamController<Position>.broadcast();
   Duration? interval;
   LocationAccuracyStatus precision = LocationAccuracyStatus.precise;
   @override
@@ -37,7 +37,7 @@ class _Trip extends Drive {
 
 class _StatusTrip extends _Trip {
   @override
-  bool speedKnown = true;
+  double? currentSpeedKmh = 18;
   @override
   bool usingVehicleSpeed = false;
 }
@@ -141,7 +141,7 @@ void main() {
     'vehicle status polls only when visible and expanded, including live fallback',
     (t) async {
       d.dispose();
-      final drive = _StatusTrip()..kmh = 18;
+      final drive = _StatusTrip();
       d = drive;
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       var reads = 0;
@@ -167,6 +167,21 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Keine Fahrzeugdaten verfügbar.'), findsOneWidget);
+      status = {'speedSource': 'USB', 'speedAge': 90};
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('18 km/h · GPS'), findsOneWidget);
+      expect(find.text('Alternative Tempoquelle'), findsOneWidget);
+      expect(find.text('Keine Fahrzeugdaten verfügbar.'), findsNothing);
+      drive.currentSpeedKmh = null;
+      drive.notifyListeners();
+      await t.pump();
+      expect(find.text('Tempo nicht verfügbar'), findsOneWidget);
+      expect(
+        find.text('Fahrzeugtempo verfügbar. Warte auf GPS.'),
+        findsOneWidget,
+      );
+      drive.currentSpeedKmh = 18;
       drive.usingVehicleSpeed = true;
       for (final source in [
         'Android Auto',
@@ -265,6 +280,26 @@ void main() {
     },
   );
 
+  testWidgets('a slower GPS request preserves the running trip and panel', (
+    tester,
+  ) async {
+    expect(await d.startTrip(), isTrue);
+    await tester.pump();
+    expect(gps.interval, const Duration(milliseconds: 250));
+    d.setPerformanceMode(false);
+    await tester.pump();
+    expect(gps.stream.hasListener, isTrue);
+    expect(gps.interval, const Duration(milliseconds: 500));
+    expect(d.tripActive, isTrue);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(updates, hasLength(2));
+    d.setPerformanceMode(true);
+    await tester.pump();
+    expect(gps.interval, const Duration(milliseconds: 250));
+    expect(d.tripActive, isTrue);
+    d.stopTrip(native: true);
+  });
+
   testWidgets(
     '500 ms heartbeat survives a hidden activity and stops with the trip',
     (tester) async {
@@ -273,7 +308,7 @@ void main() {
       expect(await d.startTrip(), isTrue);
       await tester.pump();
       expect(updates, hasLength(1));
-      expect(gps.interval, const Duration(milliseconds: 500));
+      expect(gps.interval, const Duration(milliseconds: 250));
       d.active(false);
       await tester.pump(const Duration(milliseconds: 499));
       expect(updates, hasLength(1));

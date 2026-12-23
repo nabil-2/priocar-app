@@ -63,6 +63,7 @@ class _Projection {
   void _detach() {
     if (attached && !drive._vehicle._linked) drive._vehicle.disconnected();
     _session++;
+    _cancelOffers();
     _revision++;
     _timer?.cancel();
     _timer = null;
@@ -141,10 +142,7 @@ class _Projection {
     },
   };
 
-  Future<List<Map<String, Object>>> _search(
-    Object? query, {
-    required bool online,
-  }) async {
+  Future<List<Map<String, Object>>> _search(Object? query, String mode) async {
     final id = ++_queryId;
     final session = _session;
     bool current() =>
@@ -155,11 +153,17 @@ class _Projection {
         id == _queryId;
     if (!current() || query is! String) return const [];
     final text = query.trim();
-    if (online && text.isEmpty) return const [];
+    if (mode == 'search' && text.isEmpty) return const [];
     final library = drive.places;
     var remote = const <Place>[];
     try {
-      if (online) {
+      if (mode == 'autocomplete' && canSuggestPlace(text)) {
+        remote = await drive.services.suggest(
+          text,
+          _fresh ? drive.here : null,
+          isCurrent: current,
+        );
+      } else if (mode == 'search') {
         remote = await drive.services.search(text, _fresh ? drive.here : null);
       }
     } catch (_) {
@@ -169,7 +173,7 @@ class _Projection {
     await library.ready;
     if (!current()) return const [];
     final memory = <Map<String, Object>>[];
-    if (text.isEmpty && !online) {
+    if (text.isEmpty && mode == 'suggest') {
       final resume = drive.resumeGoal;
       if (resume != null) {
         memory.add({
@@ -208,7 +212,7 @@ class _Projection {
       ].take(5).toList();
     }
 
-    // Keep room for at least two distinct search hits on explicit submit.
+    // Keep local rows first, with room for two distinct geocoder hits.
     final hits = <Place>[];
     for (final p in remote) {
       if (!_validPlace(p) ||
@@ -231,6 +235,99 @@ class _Projection {
     ];
   }
 
+  int _offerEpoch = 0, _nextOffer = 0;
+  final _offers = <int, PlannedTrip>{};
+  int? _offeredRoute, _offeredVisit;
+  bool _activeOffer = false;
+
+  void _cancelOffers() {
+    _offerEpoch++;
+    _offers.clear();
+  }
+
+  Future<Object?> _chooseRoute(MethodCall call) async {
+    const changed = 'Die Route hat sich geändert. Bitte erneut vergleichen.';
+    final args = call.arguments;
+    if (args is! Map || !attached || !_fresh || _google || drive.working) {
+      return 'Route derzeit nicht verfügbar.';
+    }
+    final session = _session,
+        routeId = drive._routeId,
+        visited = drive.visitedStops;
+    final active = args['routeId'] != null;
+    if (active && (args['routeId'] != routeId || drive.destination == null)) {
+      return changed;
+    }
+    final raw = args['goal'];
+    final goal = active ? drive.destination : _destination(raw);
+    if (goal == null) return changed;
+    final stops = active
+        ? drive.remainingStops
+        : [
+            if (raw is Map && raw['journey'] == 'resume')
+              ...drive.places.unfinishedVia,
+            goal,
+          ];
+    if (call.method == 'routeOptions') {
+      _cancelOffers();
+      final ticket = _offerEpoch;
+      try {
+        final routes = await drive.compareRoutes(drive.here!, stops);
+        if (!attached ||
+            session != _session ||
+            ticket != _offerEpoch ||
+            routeId != drive._routeId ||
+            visited != drive.visitedStops ||
+            !_fresh ||
+            _google ||
+            drive.working) {
+          return changed;
+        }
+        _offeredRoute = routeId;
+        _offeredVisit = visited;
+        _activeOffer = active;
+        final result = <Map<String, Object>>[];
+        for (final route in routes) {
+          final id = ++_nextOffer;
+          _offers[id] = drive.planForChoice(route)!;
+          result.add({
+            'id': id,
+            'title': 'Route ${result.length + 1}',
+            'metres': route.totalMeters,
+            if (route.seconds != null) 'seconds': route.seconds!,
+            if (route.via.isNotEmpty) 'via': route.via,
+          });
+        }
+        if (result.isEmpty) return 'Keine Route gefunden.';
+        return result;
+      } on RouteException catch (e) {
+        return e.message;
+      } catch (_) {
+        return 'Routen derzeit nicht verfügbar.';
+      }
+    }
+    final plan = _offers[args['id']];
+    _cancelOffers();
+    if (plan == null ||
+        _offeredRoute != routeId ||
+        visited != _offeredVisit ||
+        active != _activeOffer ||
+        stops.length != plan.stops.length ||
+        stops.indexed.any((s) => s.$2.point != plan.stops[s.$1].point) ||
+        !drive.canStartPlan(plan)) {
+      return changed;
+    }
+    final result = await drive._navigate(
+      goal,
+      fromCar: true,
+      plan: plan,
+      chosen: plan.route,
+      countStart: !active,
+    );
+    if (attached && session == _session) refresh();
+    return result;
+  }
+
   Future<Object?> _handle(MethodCall call) async {
     switch (call.method) {
       case 'attach':
@@ -243,18 +340,30 @@ class _Projection {
         return null;
       case 'cancelRequest':
         // The centre screen may close while the cluster is still attached.
+        _queryId++;
         if (attached && drive._routingFromCar) {
           drive._cancelRequest();
           drive._emit();
           refresh();
         }
         return null;
+      case 'cancelSearch':
+        _queryId++;
+        return null;
       case 'suggest':
+      case 'autocomplete':
       case 'search':
-        return _search(call.arguments, online: call.method == 'search');
+        return _search(call.arguments, call.method);
+      case 'cancelRouteOptions':
+        _cancelOffers();
+        return null;
+      case 'routeOptions':
+      case 'selectRoute':
+        return _chooseRoute(call);
       case 'route':
       case 'reroute':
       case 'stop':
+        _queryId++;
         if (!attached) return 'Android Auto ist nicht verbunden.';
         if (drive.demo) return 'Hamburg-Beispiel auf dem Handy beenden.';
         if (_google) return 'Google-Navigation auf dem Handy beenden.';
@@ -270,7 +379,17 @@ class _Projection {
             : _destination(call.arguments);
         if (goal == null) return 'Kein gültiges Ziel.';
         final session = _session;
-        final result = await drive._navigate(goal, fromCar: true);
+        final saved =
+            call.arguments is Map && call.arguments['journey'] == 'resume'
+            ? drive.places.unfinishedVia
+            : const <Place>[];
+        final result = call.method == 'reroute' && drive.viaPoints.isNotEmpty
+            ? await drive.rerouteStops(fromCar: true)
+            : await drive._navigate(
+                goal,
+                fromCar: true,
+                via: saved.isEmpty ? null : [...saved, goal],
+              );
         if (attached && session == _session) refresh();
         return result;
       default:
@@ -405,7 +524,9 @@ class _Projection {
       if (parkedOnly && pins is List) {
         road['pins'] = [
           for (final p in pins)
-            if (p[0] == 'car' || p[0] == 'goal') p,
+            if (const {'car', 'goal', 'home', 'work'}.contains(p[0]) ||
+                (p[0] as String).startsWith('via'))
+              p,
         ];
       }
       if (road.containsKey('path') && drive.route != null) {
@@ -428,6 +549,7 @@ class _Projection {
     }
     return {
       'road': road,
+      if (fresh && !google) 'roadLimitKmh': ?drive.roadLimitKmh,
       'canFocus': fresh && !google && drive.garage.canProjectPreview,
       'panel': fresh ? drive.panel : const <String, Object>{},
       'located': located,

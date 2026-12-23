@@ -56,10 +56,12 @@ class CameraMotionTest {
     private var pans = 0
     private val tilts = mutableListOf<Double>()
     private val zooms = mutableListOf<Double>()
+    private val choices = mutableListOf<Int>()
     private val events = object : RoadEvents {
         override fun gesture() { pans++ }
         override fun tilt(degrees: Double) { tilts += degrees }
         override fun zoom(delta: Double) { zooms += delta }
+        override fun alternative(index: Int) { choices += index }
         override fun choose(lat: Double, lon: Double) { error("Unexpected long press") }
         override fun failure() { failed.set(true) }
         override fun loaded() { loaded.set(true) }
@@ -276,6 +278,56 @@ class CameraMotionTest {
             replaceDestination()
             recenter()
             interrupt()
+        }
+    }
+
+    // Opt in with -e routeAlternatives true to exercise the real MapLibre
+    // feature query, stroke ordering and native single-tap recognizer.
+    @Test fun previewTapsOnlySelectVisibleAlternatives() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("routeAlternatives") == "true")
+        val view = start.copy(zoom = 17.0, bearing = 0.0, tilt = 0.0)
+        val p = view.target
+        val origin = p.copy(lon = p.lon - .003)
+        val split = p.copy(lon = p.lon - .0015)
+        val shared = p.copy(lon = p.lon - .00225)
+        val destination = p.copy(lon = p.lon + .002)
+        val north = p.copy(lat = p.lat + .0006)
+        val south = p.copy(lat = p.lat - .0006)
+        fun branch(waypoint: RoadPoint) = listOf(origin, split, waypoint, destination)
+        fun pixel(point: RoadPoint) = map.projection.toScreenLocation(LatLng(point.lat, point.lon))
+        fun tap(point: RoadPoint, expected: List<Int>) {
+            main {
+                val location = pixel(point)
+                val down = now()
+                for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val event = MotionEvent.obtain(down, now(), action, location.x, location.y, 0)
+                    try { check(road.view.dispatchTouchEvent(event)) } finally { event.recycle() }
+                }
+            }
+            val settled = now() + 550
+            await("tap on $point") { now() >= settled && choices == expected }
+            main { check(pans == 0 && zooms.isEmpty() && tilts.isEmpty()) }
+        }
+        withDisplay(view) {
+            val frame = RoadFrame(null, emptyList(), branch(p),
+                alternatives = listOf(branch(north), branch(south)))
+            main { road.render(frame) }
+            await("preview strokes", 30000) {
+                it.at(view) && map.queryRenderedFeatures(pixel(south), "alternatives").isNotEmpty() &&
+                    map.queryRenderedFeatures(pixel(shared), "next-border").isNotEmpty()
+            }
+            tap(shared, emptyList())
+            tap(p, emptyList())
+            tap(south, listOf(1))
+            main { road.render(frame.copy(route = branch(south),
+                alternatives = listOf(branch(p), branch(north)))) }
+            await("new route order") {
+                map.queryRenderedFeatures(pixel(p), "alternatives").isNotEmpty() &&
+                    map.queryRenderedFeatures(pixel(south), "route-border").isNotEmpty()
+            }
+            tap(p, listOf(1, 0))
+            main { road.render(frame.copy(alternatives = emptyList())) }
+            tap(north, listOf(1, 0))
         }
     }
 

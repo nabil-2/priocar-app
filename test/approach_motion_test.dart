@@ -103,6 +103,19 @@ Map<String, Object> _panel(History h, ApproachState state) => autoPanel(
 );
 
 void main() {
+  test('steady driving can be confirmed up to 100 km/h', () {
+    for (final speed in [71.0, 87.0, 100.0, 101.0]) {
+      final trip = _Trip(_cycle(20));
+      for (var t = -4; t < 0; t++) {
+        trip.fix(t, 100 - t * speed / 3.6, speed);
+        trip.motion.checkSpeed(speed);
+      }
+      final observed = trip.fix(0, 100, speed);
+      expect(observed.steady, speed <= 100);
+      expect(observed.arrival != null, speed <= 100);
+    }
+  });
+
   test(
     'vehicle speed replaces missing GPS speed accuracy but never advances a fix',
     () {

@@ -443,6 +443,8 @@ internal object OfflineTiles {
     // Android Auto MapView. Otherwise native code skips HTTP entirely in airplane mode.
     fun prepareMap(context: Context) {
         if (ready) return
+        TerrainGrid.prepare(context.applicationContext)
+        PhotoRoofs.prepare(context.applicationContext)
         val client = OkHttpClient.Builder().addInterceptor { serve(it, context.applicationContext) }
             .build()
         client.dispatcher.maxRequestsPerHost = if (BuildConfig.OPENFREEMAP_BULK) 2 else 3
@@ -464,6 +466,22 @@ internal object OfflineTiles {
     private fun serve(chain: Interceptor.Chain, context: Context): Response {
         val request = chain.request()
         val url = request.url
+        if (url.host == TomTomFlow.HOST) return TomTomFlow.serve(chain, context)
+        if (url.isHttps && url.host == "s3.amazonaws.com" &&
+            url.encodedPath.startsWith("/elevation-tiles-prod/terrarium/")) {
+            val response = chain.proceed(request.newBuilder().header("User-Agent", APP).build())
+            if (response.isSuccessful) {
+                runCatching { TerrainGrid.capture(url.toString(), response.peekBody(512_000L).bytes()) }
+            }
+            return response
+        }
+        if (url.isHttps && url.host == "geodienste.hamburg.de" && url.encodedPath == "/wms_dop_zeitreihe_unbelaubt") {
+            val response = chain.proceed(request.newBuilder().header("User-Agent", APP).build())
+            if (response.isSuccessful && response.header("Content-Type")?.startsWith("image/") == true) {
+                runCatching { PhotoRoofs.capture(url.toString(), response.peekBody(2_000_000L).bytes()) }
+            }
+            return response
+        }
         if (!url.isHttps || url.host != HOST) return chain.proceed(request)
         val online = request.newBuilder().header("User-Agent", APP).build()
         val areas = regions

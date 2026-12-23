@@ -1,7 +1,7 @@
 name: priobike
 description: PrioCar driving map and observed traffic lights
 publish_to: none
-version: 2.22.0+22200
+version: 2.22.1+22201
 
 environment:
   sdk: ^3.9.0
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   latlong2: ^0.9.1
   http: ^1.5.0
+  mqtt_client: ^10.14.0
   geolocator: ^14.0.2
   shared_preferences: ^2.5.3
   url_launcher: ^6.3.2

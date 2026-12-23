@@ -19,7 +19,7 @@ PrioCar Navi zeigt das Zeichen und den kurzen Hinweis am Ampelfeld. In der Fahrt
 
 ## Stockender Verkehr
 
-Erkennt PrioCar vor derselben Haltelinie zweimal ein kurzes Anfahren mit anschließendem Halt, erscheint **Stockender Verkehr**. Das Handy zeigt das gemessene Tempo grau als Vergleichswert. Die Entfernung und die zuletzt gemeldete Farbe bleiben bei ausreichender Datenqualität sichtbar. Die Tönung und der Ton setzen aus.
+Erkennt PrioCar vor derselben Haltelinie zweimal ein kurzes Anfahren mit anschließendem Halt, erscheint **Stockender Verkehr**. Liegt ein gültiger Messwert vor, zeigt das Handy dein Tempo grau als Vergleichswert. Die Entfernung und die zuletzt gemeldete Farbe bleiben bei ausreichender Datenqualität sichtbar. Die Tönung und der Ton setzen aus.
 
 Die [Bewegungserkennung](../lib/drive/approach_motion.dart) prüft dafür Geschwindigkeit und Fortschritt zur Linie. Ein einzelner GPS-Sprung genügt nicht. Zwischen den beiden Halten nach dem Anfahren dürfen höchstens 75 Sekunden liegen. Nach sechs Sekunden gleichmäßiger Weiterfahrt kann die App die Ankunft wieder einschätzen. Bei einem Wechsel der Zufahrt oder einer GPS-Lücke verwirft sie das Bewegungsmuster. Es bleibt im Arbeitsspeicher. Eine Schlangenlänge lässt sich daraus nicht bestimmen.
 
@@ -30,5 +30,5 @@ Die [Bewegungserkennung](../lib/drive/approach_motion.dart) prüft dafür Geschw
 - Das Fahrzeug muss bei Rot mindestens zwei Sekunden vor derselben eindeutig zugeordneten Ampel stehen. Die Linie darf höchstens 60 m entfernt sein.
 - Der [Ton](../lib/drive/green_chime.dart) erfordert einen neuen gemeldeten Grünbeginn vor weniger als drei Sekunden und eine Standortmessung, die auch danach noch Stillstand zeigt. Der Countdown löst keinen Ton aus.
 - Bei der ersten Meldung Grün, veralteten Daten, unklarer Zuordnung, stockendem Verkehr und im Hamburg-Beispiel bleibt es still. Ein neuer Ton erfordert einen weiteren Halt bei Rot. Handy und Android Auto nutzen dieselbe Erkennung.
-- Die Abfrage erfolgt üblicherweise etwa alle vier Sekunden. Dadurch kann auch bei funktionierender Verbindung ein Wechsel zu spät eintreffen. Der Ton wird dann ausgelassen.
+- Für die aktuelle Zufahrt empfängt PrioCar [Schaltmeldungen](forecast.md#wann-sieht-priocar-einen-wechsel) direkt und fragt zusätzlich alle 500 ms nach. Trifft die Meldung zu spät ein oder fehlen verlässliche Tempodaten, bleibt der Ton aus.
 - Der [kurze Hinweiston](../android/app/src/main/kotlin/de/nabil/priocar/GreenTone.kt) folgt der Benachrichtigungslautstärke des Handys. Im Lautlos- oder Vibrationsmodus, bei „Nicht stören“ und während eines Telefonats bleibt er aus. Welcher Lautsprecher den Ton wiedergibt, hängt von Android und dem verbundenen Fahrzeug ab.

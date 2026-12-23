@@ -1,6 +1,9 @@
 package de.nabil.priocar
 
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import java.util.concurrent.Executors
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.*
 import org.maplibre.android.style.layers.FillExtrusionLayer
@@ -11,65 +14,160 @@ import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.*
 import kotlin.math.*
 
-/** Optional night-only detail. Orbiting the camera does not move the headlights. */
-internal class FacadeGlow(private val style: Style) {
-    private var source: GeoJsonSource? = null
-    private var last: RoadPin? = null
-    private var model = ""
-    private var retry = 0L
-    private var attempts = 0
-    private var failed = false
+/** Vehicle heading is geographic, independent of the orbit camera. Interpolate
+ * from the visible heading when GPS reports the next part of a turn. */
+internal class VehicleHeading {
+    private var start = 0.0
+    private var goal = Double.NaN
+    private var began = 0L
+    private var duration = 0L
 
-    fun update(frame: RoadFrame?, pin: RoadPin?, close: Boolean) {
-        if (failed) return
-        if (!close || frame == null || !frame.focus || pin == null ||
-            !dipped(frame.vehicleLights)) {
-            if (last != null) runCatching { source?.setGeoJson(empty()) }
-            last = null
-            retry = 0L
+    fun turn(target: Double, now: Long, animate: Boolean) {
+        if (target == goal && animate) return
+        val current = if (goal.isFinite() && animate) at(now) else target
+        val arc = wrapDegrees(target - current)
+        goal = target
+        start = target - arc
+        began = now
+        duration = if (abs(arc) < .15) 0L else (72 + abs(arc) * 2.8).toLong().coerceAtMost(240)
+    }
+
+    fun moving(now: Long) = now - began < duration
+    fun at(now: Long): Double {
+        if (!moving(now) || duration == 0L) return goal
+        val t = ((now - began).toDouble() / duration).coerceIn(0.0, 1.0)
+        return start + (goal - start) * t * t * (3 - 2 * t)
+    }
+}
+
+/** Only MapLibre operations run on the UI thread. The two displays share one
+ * worker, each with at most one active cast and a single latest pending pose. */
+internal class FacadeGlow(private val style: Style) {
+    private data class Beam(val point: RoadPoint, val heading: Double, val size: VehicleCamera.Dimensions)
+    private var source: GeoJsonSource? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private var requested: Beam? = null
+    private var previous: Beam? = null
+    private var origin: RoadPoint? = null
+    private var buildings = emptyList<Feature>()
+    private var readAt = 0L
+    private var next = 0L
+    private var interval = 0L
+    private var attempts = 0
+    private var generation = 0
+    private var pending = false
+    private var running = false
+    private var disposed = false
+    private val redraw = Runnable {
+        pending = false
+        draw()
+    }
+
+    fun update(frame: RoadFrame?, pin: RoadPin) {
+        if (disposed) return
+        val size = frame?.avatar?.let { VehicleCamera.sizes[it] }
+        if (frame == null || size == null || !frame.buildings3d ||
+            !safe(pin.point) || !pin.rotation.isFinite() || !dipped(frame.vehicleLights)) {
+            clear()
             return
         }
-        val now = SystemClock.uptimeMillis()
-        if (now < retry) return
-        val same = pin == last && model == frame.avatar
-        if (same && attempts >= 3) return
-        attempts = if (same) attempts + 1 else 1
-        retry = now + 650
-        last = pin
-        model = frame.avatar
-        runCatching {
-            val size = VehicleCamera.sizes[model] ?: return@runCatching
-            val p = pin.point
-            if (!safe(p) || !pin.rotation.isFinite()) {
-                source?.setGeoJson(empty())
-                return@runCatching
-            }
-            val streets = style.getSourceAs<VectorSource>("streets") ?: return@runCatching
-            // Only already loaded building tiles. A couple of retries allow for
-            // the high-zoom tiles arriving after the start of the animation.
-            // The native distance expression can drop even the closest building
-            // on overzoomed vector tiles. Check footprint bounds in metres below.
-            val buildings = streets.querySourceFeatures(arrayOf("building"), null)
-            val patches = cast(p, pin.rotation, size, buildings)
-            if (patches.isEmpty()) {
-                source?.setGeoJson(empty())
-                return@runCatching
-            }
-            attempts = 3
-            val layer = source ?: GeoJsonSource("headlight-wash", empty(),
-                GeoJsonOptions().withMaxZoom(22).withTolerance(0f)).also { src ->
-                style.addSource(src)
-                style.addLayerAbove(FillExtrusionLayer("headlight-wash", "headlight-wash")
-                    .withProperties(fillExtrusionBase(get("base")), fillExtrusionHeight(get("top")),
-                        fillExtrusionColor(toColor(get("tint"))), fillExtrusionOpacity(.60f),
-                        fillExtrusionVerticalGradient(false)), "buildings")
-                source = src
-            }
-            layer.setGeoJson(FeatureCollection.fromFeatures(patches))
-        }.onFailure {
-            failed = true
-            runCatching { source?.setGeoJson(empty()) }
+        interval = if (frame.performanceMode) 55L else 100L
+        val beam = Beam(pin.point, pin.rotation, size)
+        if (requested == beam) return
+        requested = beam
+        if (attempts > 0 && pending) {
+            ui.removeCallbacks(redraw)
+            pending = false
+            next = 0L
         }
+        attempts = 0
+        enqueue()
+    }
+
+    private fun enqueue() {
+        if (pending || running || requested == null || disposed) return
+        pending = true
+        ui.postAtTime(redraw, max(next, SystemClock.uptimeMillis()))
+    }
+
+    fun clear() {
+        if (requested == null) return
+        generation++
+        ui.removeCallbacks(redraw)
+        pending = false
+        previous = null
+        requested = null
+        buildings = emptyList()
+        origin = null
+        next = 0L
+        runCatching { source?.setGeoJson(empty()) }
+    }
+
+    fun dispose() {
+        disposed = true
+        generation++
+        requested = null
+        ui.removeCallbacks(redraw)
+        buildings = emptyList()
+        source = null
+    }
+
+    private fun draw() {
+        val beam = requested ?: return
+        val now = SystemClock.uptimeMillis()
+        val p = beam.point
+        val cached = origin
+        val moved = cached == null || abs(cached.lat - p.lat) > .00022 ||
+            abs(cached.lon - p.lon) * cos(Math.toRadians(p.lat)) > .00022
+        // Query the loaded tiles only, never on every bearing or camera update.
+        if (moved || attempts > 0 || now - readAt >= 1500 || (buildings.isEmpty() && now - readAt >= 300)) {
+            val streets = style.getSourceAs<VectorSource>("streets") ?: return
+            buildings = runCatching { streets.querySourceFeatures(arrayOf("building"), null) }
+                .getOrDefault(emptyList())
+            readAt = now
+            origin = p
+        }
+        val stamp = generation
+        val tiles = buildings
+        next = now + interval
+        previous = beam
+        running = true
+        worker.execute {
+            val patches = runCatching { cast(p, beam.heading, beam.size, tiles, highBeam = true) }
+                .getOrDefault(emptyList())
+            ui.post {
+                running = false
+                val current = requested ?: return@post
+                if (stamp == generation && abs(wrapDegrees(current.heading - beam.heading)) < 20 &&
+                    abs(current.point.lat - p.lat) < .00008 &&
+                    abs(current.point.lon - p.lon) * cos(Math.toRadians(p.lat)) < .00008) {
+                    runCatching { display(patches) }.onFailure { clear() }
+                }
+                if (previous != current) enqueue()
+                else if (patches.isEmpty() && ++attempts < 3) {
+                    // New vector tiles may arrive after the initial stationary pose.
+                    next = SystemClock.uptimeMillis() + 450
+                    enqueue()
+                }
+            }
+        }
+    }
+
+    private fun display(patches: List<Feature>) {
+        if (patches.isEmpty()) {
+            source?.setGeoJson(empty())
+            return
+        }
+        val layer = source ?: GeoJsonSource("headlight-wash", empty(),
+            GeoJsonOptions().withMaxZoom(22).withTolerance(0f)).also { src ->
+            style.addSource(src)
+            style.addLayerAbove(FillExtrusionLayer("headlight-wash", "headlight-wash")
+                .withProperties(fillExtrusionBase(get("base")), fillExtrusionHeight(get("top")),
+                    fillExtrusionColor(toColor(get("tint"))), fillExtrusionOpacity(.86f),
+                    fillExtrusionVerticalGradient(false)), "buildings")
+            source = src
+        }
+        layer.setGeoJson(FeatureCollection.fromFeatures(patches))
     }
 
     private fun empty() = FeatureCollection.fromFeatures(emptyArray<Feature>())
@@ -85,23 +183,38 @@ internal class FacadeGlow(private val style: Style) {
         val length get() = hypot(x, y)
     }
 
-    private data class Wall(val a: V, val axis: V, val normal: V, val length: Double, val height: Double) {
-        fun blocks(lamp: V, ray: V): Boolean {
+    private data class Wall(val a: V, val axis: V, val normal: V, val length: Double,
+                            val base: Double, val height: Double) {
+        fun shadow(lamp: V, ray: V, lampHeight: Double): ClosedFloatingPointRange<Double>? {
             val divisor = ray.cross(axis)
-            if (abs(divisor) < 1e-6) return false
+            if (abs(divisor) < 1e-6) return null
             val offset = a - lamp
             val t = offset.cross(axis) / divisor
-            return t in .001..0.999 && offset.cross(ray) / divisor in 0.0..length
+            if (t !in .001..0.999 || offset.cross(ray) / divisor !in 0.0..length) return null
+            // Project the occluder's vertical interval onto the receiving wall.
+            // This preserves the beam beneath an overhang and above a low wall.
+            return (lampHeight + (base - lampHeight) / t)..(lampHeight + (height - lampHeight) / t)
         }
     }
 
+    private data class Ray(val dipped: Double, val high: Double,
+                           val shadows: List<ClosedFloatingPointRange<Double>>)
+
     companion object {
+        private val worker = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "PrioCar facade lighting").apply { isDaemon = true }
+        }
         // A measured lights-off report overrides the visual nighttime default.
         internal fun dipped(mask: Int) = mask in 0..31 && (mask and 16 == 0 || mask and 8 != 0)
         private fun safe(p: RoadPoint) = abs(p.lat) < 85 && abs(p.lon) < 179.99
 
+        private fun Feature.metres(name: String): Double? {
+            val n = getProperty(name)?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
+            return n?.takeIf { it.isNumber }?.asDouble?.takeIf { it.isFinite() }
+        }
+
         internal fun cast(origin: RoadPoint, bearing: Double, size: VehicleCamera.Dimensions,
-                          buildings: List<Feature>): List<Feature> {
+                          buildings: List<Feature>, highBeam: Boolean = false): List<Feature> {
             if (!safe(origin) || !bearing.isFinite() || buildings.size > 8000) return emptyList()
             val east = 111320 * cos(Math.toRadians(origin.lat))
             val s = sin(Math.toRadians(bearing))
@@ -114,8 +227,11 @@ internal class FacadeGlow(private val style: Style) {
             fun geo(v: V) = Point.fromLngLat(origin.lon + (v.x * c + v.y * s) / east,
                 origin.lat + (v.y * c - v.x * s) / 111320)
             val nose = size.length * .46
-            val reach = size.length * 2.8
-            val lamps = listOf(V(-.7, nose), V(.7, nose))
+            val near = size.length * 2.8
+            val reach = if (highBeam) 48.0 else near
+            val maxHeight = if (highBeam) 5.2 else 1.8
+            val offset = size.bodyWidth * .38
+            val lamps = listOf(V(-offset, nose), V(offset, nose))
             val walls = linkedSetOf<Wall>()
             val dx = (reach + 2) / east
             val dy = (reach + 2) / 111320
@@ -123,9 +239,11 @@ internal class FacadeGlow(private val style: Style) {
             var budget = 3000
             for (building in buildings) {
                 if (building.hasProperty("hide_3d")) continue
-                // Match road-style.json's compressed, capped extrusion heights.
-                val height = min(14.0, .42 * (building.getNumberProperty("render_height")?.toDouble() ?: 8.0))
-                if (!height.isFinite() || height < .12) continue
+                // OpenMapTiles gives absolute roof and base heights. A skybridge
+                // above the uppermost beam neither glows nor blocks the light.
+                val base = max(0.0, building.metres("render_min_height") ?: 0.0)
+                if (base >= maxHeight) continue
+                val height = building.metres("render_height")?.takeIf { it > base } ?: (base + 8.0)
                 val polygons = when (val geometry = building.geometry()) {
                     is Polygon -> listOf(geometry.coordinates())
                     is MultiPolygon -> geometry.coordinates()
@@ -156,54 +274,82 @@ internal class FacadeGlow(private val style: Style) {
                         val axis = d * (1 / length)
                         val nearest = a + axis * (-a.dot(axis)).coerceIn(0.0, length)
                         if (nearest.length > reach + 2) continue
-                        walls.add(Wall(a, axis, V(axis.y, -axis.x) * winding, length, height))
-                        if (walls.size > 96) return emptyList()
+                        walls.add(Wall(a, axis, V(axis.y, -axis.x) * winding, length, base, height))
+                        if (walls.size > 320) return emptyList()
                     }
                 }
             }
             val result = mutableListOf<Feature>()
-            for (wall in walls) {
+            for (wall in walls.sortedBy { abs(it.normal.dot(it.a)) }) {
+                if (lamps.all { (it - wall.a).dot(wall.normal) <= 0 }) continue
                 val centre = -wall.a.dot(wall.axis)
                 var at = max(0.0, centre - reach - 2)
                 val end = min(wall.length, centre + reach + 2)
                 while (at < end) {
                     val start = wall.a + wall.axis * at
-                    at = min(end, at + .24)
+                    at = min(end, at + max(.155, start.y * .033))
                     val finish = wall.a + wall.axis * at
                     val p = (start + finish) * .5
                     if (p.y !in nose + .12..reach || abs(p.x) > 1.2 + .31 * (p.y - nose)) continue
-                    var intensity = 0.0
+                    val lampHeight = size.midHeight - (p.y - nose) * .012
+                    val upper = size.midHeight + (p.y - nose) * .017
+                    val rays = ArrayList<Ray>(2)
                     for (lamp in lamps) {
                         val ray = p - lamp
                         val cone = 1 - (ray.x / (.40 + ray.y * .31)).pow(2)
+                        val inner = 1 - (ray.x / (.47 + ray.y * .19)).pow(2)
                         val incidence = -ray.dot(wall.normal) / ray.length
-                        if (cone <= 0 || incidence <= .06 ||
-                            walls.any { it !== wall && it.blocks(lamp, ray) }) continue
-                        intensity += cone * cone * sqrt(incidence)
+                        if (incidence <= .025 || (cone <= 0 && inner <= 0)) continue
+                        val low = if (p.y < near && cone > 0) cone * cone * sqrt(incidence) else 0.0
+                        val high = if (highBeam && inner > 0) inner * inner * sqrt(incidence) else 0.0
+                        if (low + high < .02) continue
+                        val shadows = mutableListOf<ClosedFloatingPointRange<Double>>()
+                        for (other in walls) {
+                            if (other === wall) continue
+                            val shadow = other.shadow(lamp, ray, size.midHeight) ?: continue
+                            if (shadow.endInclusive < wall.base || shadow.start > maxHeight) continue
+                            shadows += shadow
+                            if (shadow.start <= wall.base && shadow.endInclusive >= maxHeight) break
+                        }
+                        rays += Ray(low, high, shadows)
                     }
-                    intensity = min(1.0, intensity) * (1 - (p.y / reach).pow(2))
-                    if (intensity < .06) continue
+                    if (rays.isEmpty()) continue
+                    val nearFalloff = max(0.0, 1 - (p.y / near).pow(2))
+                    val farFalloff = (1 - (p.y / reach).pow(2)) / (1 + (p.y / 36).pow(2))
                     // Offset the front by centimetres to avoid coplanar faces.
-                    val out = wall.normal * .045
+                    val out = wall.normal * .05
                     val a = geo(start + out)
                     val shape = Polygon.fromLngLats(listOf(listOf(a, geo(finish + out),
                         geo(finish - out), geo(start - out), a)))
-                    val lampHeight = size.midHeight - (p.y - nose) * .012
-                    for (band in 0..14) {
-                        val low = band * .12
-                        val high = min(wall.height - .04, low + .12)
-                        if (high <= low) break
-                        val power = intensity * exp(-((low + .06 - lampHeight) / .51).pow(2))
+                    val step = if (highBeam) max(.12, p.y * .012) else .12
+                    val spread = .55 + .045 * (p.y - nose)
+                    for (band in 0 until ceil(maxHeight / step).toInt()) {
+                        val low = max(band * step, wall.base)
+                        val high = min(min(wall.height - .04, maxHeight), (band + 1) * step)
+                        if (low >= wall.height) break
+                        if (high <= low) continue
+                        val z = (low + high) * .5
+                        var intensity = 0.0
+                        var longRange = 0.0
+                        for (ray in rays) {
+                            if (ray.shadows.any { z in it }) continue
+                            intensity += ray.dipped
+                            longRange += ray.high
+                        }
+                        if (intensity + longRange < .025) continue
+                        val dipped = min(1.0, intensity) * nearFalloff * exp(-((z - lampHeight) / .51).pow(2))
+                        val highPower = min(1.0, longRange) * farFalloff * exp(-((z - upper) / spread).pow(2))
+                        val power = 1 - (1 - dipped) * (1 - highPower)
                         if (power < .025) continue
                         // Ease into the dark wall tint at the edges of each beam.
-                        val rgb = ((26 + 210 * power).toInt() shl 16) or
-                            ((32 + 193 * power).toInt() shl 8) or (49 + 180 * power.pow(.78)).toInt()
+                        val rgb = ((57 + 198 * power).toInt() shl 16) or
+                            ((73 + 178 * power).toInt() shl 8) or (92 + 151 * power.pow(.84)).toInt()
                         result += Feature.fromGeometry(shape).apply {
                             addNumberProperty("base", low)
                             addNumberProperty("top", high)
                             addStringProperty("tint", "#" + rgb.toString(16))
                         }
-                        if (result.size >= 640) return result
+                        if (result.size >= 960) return result
                     }
                 }
             }

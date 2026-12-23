@@ -64,8 +64,25 @@ class _Gps extends GeolocatorPlatform {
 class _Routes extends RouteService {
   int searches = 0, requests = 0;
   final queries = <String>[];
+  final suggestions = <(String, LatLng?)>[];
+  bool Function()? canSend;
   Completer<List<Place>>? pendingSearch;
   Completer<void>? wait;
+  @override
+  Future<List<Place>> suggest(
+    String query,
+    LatLng? near, {
+    required bool Function() isCurrent,
+  }) async {
+    canSend = isCurrent;
+    suggestions.add((query, near));
+    if (pendingSearch != null) return pendingSearch!.future;
+    return const [
+      Place('Markt', _goal),
+      Place('Marktplatz', LatLng(53.6, 10.02)),
+    ];
+  }
+
   @override
   Future<List<Place>> search(String query, LatLng? near) async {
     searches++;
@@ -555,6 +572,97 @@ void main() {
     }
   });
 
+  for (final endpoint in ['', 'native']) {
+    testWidgets(
+      'fresh camera settings load only the bundled data (endpoint: $endpoint)',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        rootBundle.evict('assets/drive/cameras.json');
+        rootBundle.evict('assets/drive/streets.json');
+        await start(tester, endpoint: endpoint);
+        expect(d.warnings, isTrue);
+        expect(d.cameraMode, CameraMode.offline);
+        // The suite blocks assets. Reaching that error confirms an actual
+        // bundled load was attempted without fallback to the online feed.
+        expect(d.camerasFailed, isTrue);
+        expect(outputs, isNot(contains('nearby')));
+        d.setWarnings(false);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('warnings'), isFalse);
+        expect(prefs.getString('cameraMode'), 'offline');
+        d.dispose();
+      },
+    );
+  }
+
+  for (final (stored, expected) in const <(Object, int)>[
+    (20, 20),
+    (37, 37),
+    (84, 84),
+    (100, 100),
+    (19, 30),
+    (101, 30),
+    ('invalid', 30),
+  ]) {
+    testWidgets('a stored speed cap of $stored restores as $expected km/h', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'cap': stored});
+      await start(tester);
+      expect(d.cap, expected);
+      d.setCap(93);
+      d.setCap(101);
+      d.setCap(19);
+      final prefs = await SharedPreferences.getInstance();
+      expect(d.cap, 93);
+      expect(prefs.getInt('cap'), 93);
+      d.dispose();
+    });
+  }
+
+  for (final (chosen, source) in const <(Object?, String?)>[
+    (false, null),
+    (false, 'offline'),
+    (false, 'direct'),
+    (null, 'direct'),
+    (null, 'offline'),
+    ('bad value', null),
+  ]) {
+    testWidgets(
+      'the camera default cannot supersede warnings=$chosen, source=$source',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'warnings': ?chosen,
+          'cameraMode': ?source,
+        });
+        await start(tester, endpoint: 'native');
+        expect(d.warnings, isFalse);
+        expect(d.camerasFailed, isFalse);
+        expect(outputs, isNot(contains('nearby')));
+        d.dispose();
+      },
+    );
+  }
+
+  testWidgets('a first-run opt-out wins while preferences are loading', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    ready = Completer<bool>()..complete(true);
+    d = _Drive(routes, endpoint: 'native');
+    final starting = d.start();
+    d.setWarnings(false);
+    await starting;
+    gps.emit(d.now);
+    await tester.pump(const Duration(milliseconds: 500));
+    final prefs = await SharedPreferences.getInstance();
+    expect(d.warnings, isFalse);
+    expect(prefs.getBool('warnings'), isFalse);
+    expect(d.camerasFailed, isFalse);
+    expect(outputs, isNot(contains('nearby')));
+    d.dispose();
+  });
+
   for (final (stored, endpoint) in const <(Object?, String)>[
     ('retired-provider', 'native'),
     ('retired-provider', ''),
@@ -920,6 +1028,61 @@ void main() {
     expect(await send('suggest', ''), isEmpty);
     d.dispose();
   });
+
+  testWidgets(
+    'car completions merge local places and never send links or coordinates',
+    (tester) async {
+      await start(tester);
+      await d.places.save(const Place('Markt', _goal));
+      for (final query in [
+        '',
+        'M',
+        '53.55,9.99',
+        '53.55,',
+        'geo:53.55,9.99',
+        'https://maps.app.goo.gl/private',
+        'maps.google.com/?q=Hamburg',
+      ]) {
+        await send('autocomplete', query);
+      }
+      expect(routes.suggestions, isEmpty);
+      final local = await send('suggest', 'Ma') as List;
+      expect(local.single['source'], 'Gespeichert');
+      final rows = await send('autocomplete', ' Ma ') as List;
+      expect(routes.suggestions, [('Ma', _start)]);
+      expect(rows.first, local.single);
+      expect(rows.last['name'], 'Marktplatz');
+      expect(rows, hasLength(2));
+      expect(routes.queries, isEmpty);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'editing, leaving or submitting invalidates queued car completions',
+    (tester) async {
+      await start(tester);
+      for (final action in [
+        'suggest',
+        'cancelSearch',
+        'cancelRequest',
+        'search',
+        'detach',
+      ]) {
+        final pending = routes.pendingSearch = Completer<List<Place>>();
+        final old = send('autocomplete', 'Haf');
+        await tester.pump();
+        expect(routes.canSend!(), isTrue);
+        routes.pendingSearch = null;
+        await send(action, 'Hafen');
+        expect(routes.canSend!(), isFalse, reason: action);
+        pending.complete(const [Place('Spät', _goal)]);
+        expect(await old, isEmpty);
+      }
+      expect(routes.queries, ['Hafen']);
+      d.dispose();
+    },
+  );
 
   testWidgets(
     'explicit lookup merges distinct valid hits and keeps locals offline',

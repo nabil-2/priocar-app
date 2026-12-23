@@ -91,7 +91,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
                 current = next
                 worker?.request(next)
             }
-            if (powers != target) postDelayed(this, 32L)
+            if (powers != target) postOnAnimation(this)
         }
     }
 
@@ -123,7 +123,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 
     fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean,
              perspective: Float = .105f, distance: Float = 0f, vehicleLights: Int = 0,
-             vehiclePaint: Int = 0, vehicleDoors: Int = 0) {
+             vehiclePaint: Int = 0, vehicleDoors: Int = 0, performanceMode: Boolean = true) {
         if (disposed || failed == id) return
         if (!x.isFinite() || !y.isFinite() || !yaw.isFinite() || !tilt.isFinite() ||
             !diameter.isFinite() || diameter <= 0f || id !in AvatarMesh.models) {
@@ -139,14 +139,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         val extent = if (night) (1250f / diameter).coerceIn(1.75f, 3.8f) else 1f
         size = diameter * extent
         locate()
-        val resolution = when {
-            size <= 220f -> 256
-            // Even on an 800 × 480 display the parked close-up needs
-            // enough samples for glass edges, pillars and wheel spokes.
-            size <= 320f || (night && size <= 465f) -> 512
-            night && size > 1130f -> 1536
-            else -> 1024
-        }
+        val resolution = AvatarRaster.pixels(size, night, performanceMode)
         // Avoid redrawing for the last fractions of a degree while following a straight road.
         // The worker can skip a superseded request. Even A → B → A must
         // signal readiness again if B never made it to the display.
@@ -177,7 +170,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
                 if (ready && ValueAnimator.areAnimatorsEnabled() && previous.powers != target) {
                     from = previous.powers
                     started = SystemClock.uptimeMillis()
-                    postDelayed(fade, 32L)
+                    postOnAnimation(fade)
                     next = next.copy(powers = from)
                 }
             } else if (previous.powers != target) {

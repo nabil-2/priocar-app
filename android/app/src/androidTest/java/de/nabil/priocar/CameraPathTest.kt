@@ -10,6 +10,31 @@ import org.junit.runner.RunWith
 class CameraPathTest {
     private val here = MapAim(RoadPoint(53.55, 10.0), 17.0, 350.0, 50.0, 120.0, 0.0)
 
+    @Test fun followDurationTracksEachDisplayWithoutAddingLagAtFourHertz() {
+        val phone = FollowTiming()
+        val car = FollowTiming()
+        for (i in 0L..10L) {
+            assertEquals(220L, phone.duration(i * 250L))
+            assertEquals(if (i == 0L) 220L else 440L, car.duration(i * 500L))
+        }
+        assertEquals(220L, car.duration(5250L))
+        assertEquals(88L, phone.duration(2600L))
+    }
+
+    @Test fun followTimingIgnoresBatchesAndResetsAfterAnInterruption() {
+        val timing = FollowTiming()
+        timing.duration(0)
+        assertEquals(220L, timing.duration(250))
+        assertEquals(220L, timing.duration(260))
+        assertEquals(220L, timing.duration(500))
+        assertTrue(timing.duration(1000) in 221L..439L)
+        assertEquals(440L, timing.duration(2000))
+        assertEquals(220L, timing.duration(5000))
+        assertEquals(48L, timing.duration(5050))
+        timing.reset()
+        assertEquals(220L, timing.duration(5150))
+    }
+
     @Test fun smallGPSMovesKeepStreetScaleAndLargeMovesPullBack() {
         val near = CameraPath(here, here.copy(point = RoadPoint(53.55002, 10.00005)), 400.0)
         val far = CameraPath(here, here.copy(point = RoadPoint(53.55, 10.03)), 400.0)

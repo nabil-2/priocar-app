@@ -153,6 +153,22 @@ void main() {
     },
   );
 
+  test('opposing reports use the road at the camera, including on a bend', () {
+    final back = Camera(_point(0, 40), 'Gegenrichtung', direction: 179);
+    final ahead = Camera(_point(0, 110), 'Voraus', direction: 359);
+    expect(CameraIndex.ahead([back, ahead], _here, 1)?.camera, ahead);
+    final bend = [_here, _point(0, 90), _point(150, 90)];
+    final west = Camera(_point(40, 90), 'West', direction: 270);
+    final east = Camera(_point(70, 90), 'Ost', direction: 90);
+    final hit = CameraIndex.ahead([back, west, east], _here, 0, route: bend);
+    expect(hit?.camera, east);
+    expect(hit?.meters, closeTo(160, .1));
+    expect(CameraIndex.ahead([back, west], _here, 0, route: bend), isNull);
+    final unknown = _camera(5, 65);
+    expect(CameraIndex.ahead([unknown], _here, 0)?.camera, unknown);
+    expect(CameraIndex([back, ahead]).nearby(_here), [back, ahead]);
+  });
+
   test('route matching retains direct report details at a turn', () {
     final camera = Camera(
       _point(150, 100),

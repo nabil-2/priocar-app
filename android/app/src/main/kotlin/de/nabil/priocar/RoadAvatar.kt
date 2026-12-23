@@ -64,11 +64,12 @@ internal class AvatarTiming {
         duration = (seconds * 1e9).roundToLong()
     }
 
-    fun due(now: Long, wheelsOnly: Boolean): Boolean {
-        // Allow both 59.94 and 60 Hz. At higher refresh rates use a uniform
-        // cadence (45 Hz on 90 Hz, 60 Hz on 120 Hz).
-        val interval = if (wheelsOnly) 32_000_000L else 16_000_000L
-        if (previous != Long.MIN_VALUE && now - previous < interval) return false
+    fun due(now: Long, performanceMode: Boolean = true): Boolean {
+        // Full detail follows each distinct vsync. A 32 ms floor in the
+        // lighter profile accepts every 2nd/3rd/4th vsync at 60/90/120 Hz,
+        // with tolerance for display clock rounding. Always use elapsed time.
+        if (now <= previous) return false
+        if (!performanceMode && previous != Long.MIN_VALUE && now - previous < 32_000_000L) return false
         previous = now
         return true
     }
@@ -103,6 +104,7 @@ internal class RoadAvatar(
     private var vehicleLights = 0
     private var vehiclePaint = 0
     private var vehicleDoors = 0
+    private var performanceMode = true
     private var driver: RoadPin? = null
     private var road: RoadCamera? = null
     private var transfer = false
@@ -122,6 +124,7 @@ internal class RoadAvatar(
     private var exitSeconds = .82
     private val viewport = Rect()
     private val wheels = WheelTravel()
+    private var sampledDistance = 0f
     private var dismissed = false
     private var top = 0f
     private var bottom = 0f
@@ -195,6 +198,8 @@ internal class RoadAvatar(
      * Always retain the latest navigation pose for the return to following. */
     fun accept(frame: RoadFrame, projected: Boolean = false) {
         this.projected = projected
+        val profileChanged = performanceMode != frame.performanceMode
+        performanceMode = frame.performanceMode
         frame.camera?.let { road = it }
         driver = frame.pins.firstOrNull { it.id == "car" }
         id = frame.avatar.takeIf { it in AvatarMesh.models } ?: "arrow"
@@ -206,7 +211,10 @@ internal class RoadAvatar(
         top = frame.focusTop * dp
         bottom = frame.focusBottom * dp
         val speed = if (selected) frame.speedMps else 0.0
-        wheels.sample(time(), speed)
+        val now = time()
+        val wasRolling = wheels.rolling(now)
+        wheels.sample(now, speed)
+        if (profileChanged || !wasRolling || !wheels.rolling(now)) sampledDistance = wheels.distance(now)
         slowRequested = frame.slowOrbit
         requested = when {
             !selected -> Mode.FOLLOW
@@ -216,7 +224,7 @@ internal class RoadAvatar(
         }
         if (requested == Mode.FOLLOW) dismissed = false
         reconcile()
-        if (wheels.rolling(time())) schedule()
+        if (wheels.rolling(now)) schedule()
     }
 
     fun gesture() {
@@ -283,14 +291,18 @@ internal class RoadAvatar(
         if (origin == null) {
             // On a normal map the icon is small. Only update the wheel pose,
             // without moving the map camera or forcing a new GPS calculation.
-            if (rolling && timing.due(frameNanos, wheelsOnly = true)) model?.roll(wheels.distance(now))
+            if (rolling && timing.due(frameNanos, performanceMode)) {
+                sampledDistance = wheels.distance(now)
+                model?.roll(sampledDistance)
+            }
             if (rolling) schedule()
             return
         }
-        if (!timing.due(frameNanos, wheelsOnly = false)) {
+        if (!timing.due(frameNanos, performanceMode)) {
             schedule()
             return
         }
+        sampledDistance = wheels.distance(now)
         val elapsed = timing.elapsed(frameNanos)
         val animate = frameTimeNanos != null || ValueAnimator.areAnimatorsEnabled()
         // Show the first turns of the wheels as the vehicle starts to creep.
@@ -386,7 +398,8 @@ internal class RoadAvatar(
 
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */
-    fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0, google: Boolean = false) {
+    fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0,
+              google: Boolean = false, heading: Double? = null) {
         val car = driver
         if (!enabled || disposed || !selected || car == null || !host.isAttachedToWindow) {
             hideModel()
@@ -428,8 +441,11 @@ internal class RoadAvatar(
         val centre = dimensions.midHeight / dimensions.length
         val rise = projected * centre * sin(pitch) / (1 + 2 * centre * cos(pitch) * perspective)
         val anchor = max(amount, 1f - normal / diameter)
-        view.pose(id, pixel.x, pixel.y - (rise * anchor).toFloat(), diameter, (car.rotation - bearing).toFloat(),
-            tilt.toFloat(), night, perspective, wheels.distance(time()), vehicleLights, vehiclePaint, vehicleDoors)
+        // The map may reproject every vsync. Keep the screen position live
+        // without bypassing the lower wheel cadence during GPS following.
+        val distance = if (performanceMode) wheels.distance(time()) else sampledDistance
+        view.pose(id, pixel.x, pixel.y - (rise * anchor).toFloat(), diameter, ((heading ?: car.rotation) - bearing).toFloat(),
+            tilt.toFloat(), night, perspective, distance, vehicleLights, vehiclePaint, vehicleDoors, performanceMode)
     }
 
     /** True when a single live focus signal replaces the small map icon. */

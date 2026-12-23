@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/forecast.dart';
@@ -192,10 +193,12 @@ void main() {
   );
 
   test(
-    'learning needs opt-in, real GPS and a confirmed contiguous sequence',
+    'learning defaults on, respects opt-out and requires real confirmed GPS',
     () async {
       final r = TripReports.memory(clock: () => day(9));
       await r.ready;
+      expect(r.learning.enabled, isTrue);
+      r.learning.setEnabled(false);
       observe(r, 0, 4);
       expect(r.learning.junctions, isEmpty);
       r.learning.setEnabled(true);
@@ -541,11 +544,79 @@ void main() {
       expect(find.textContaining('bis du sie löschst'), findsOneWidget);
       expect(find.textContaining('90 Tage'), findsNothing);
       expect(find.textContaining('Lernen ist aus'), findsOneWidget);
+      expect(find.textContaining('unverschlüsselt'), findsOneWidget);
+      for (final label in ['Exportieren', 'Importieren']) {
+        final action = find.text(label);
+        await tester.scrollUntilVisible(action, 180);
+        await tester.pumpAndSettle();
+        expect(action.hitTestable(), findsOneWidget);
+        final button = tester.widget<OutlinedButton>(
+          find.ancestor(of: action, matching: find.bySubtype<OutlinedButton>()),
+        );
+        expect(button.onPressed, isNotNull);
+      }
       await tester.scrollUntilVisible(find.text('Mit Korrektur'), 180);
       await tester.pumpAndSettle();
       expect(find.text('Live'), findsOneWidget);
       expect(r.learning.enabled, isFalse);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'file picker locks conflicting edits, handles cancellation and hides private errors',
+    (tester) async {
+      tester.view.physicalSize = const Size(640, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const channel = MethodChannel('priocar/learning-files');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final file = Completer<String?>();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'read');
+        if (!file.isCompleted) return file.future;
+        throw PlatformException(code: 'file_io', message: '/private/path.json');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final r = TripReports.memory(clock: () => day(6));
+      await r.ready;
+      observe(r, 1, 4);
+      r.learning.setEnabled(false);
+      await tester.pumpWidget(MaterialApp(home: LearningPage(r)));
+      final action = find.text('Importieren');
+      await tester.tap(action);
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+        isNull,
+      );
+      for (final label in [
+        'Importieren',
+        'Exportieren',
+        'Alle Lerndaten löschen',
+        'Kreuzung vergessen',
+      ]) {
+        final button = tester.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        );
+        expect(button.onPressed, isNull, reason: label);
+      }
+      file.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Import fehlgeschlagen'), findsOneWidget);
+      expect(find.textContaining('/private'), findsNothing);
+      expect(r.learning.enabled, isFalse);
+      expect(r.learning.junctions, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      r.dispose();
     },
   );
 
@@ -570,6 +641,11 @@ void main() {
       tester.widget<Text>(retention).style?.color,
       theme.colorScheme.onSurfaceVariant,
     );
+    expect(r.learning.enabled, isTrue);
+    expect(find.textContaining('ersten Messwerte'), findsOneWidget);
+    await tester.tap(find.text('Lernen auf diesem Gerät'));
+    await tester.pumpAndSettle();
+    expect(r.learning.enabled, isFalse);
     expect(find.textContaining('ersten Messwerte'), findsNothing);
     await tester.tap(find.text('Lernen auf diesem Gerät'));
     await tester.pumpAndSettle();

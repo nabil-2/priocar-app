@@ -92,6 +92,106 @@ void main() {
       expect(wave.band.label, '28–30');
     },
   );
+  test(
+    'live lookahead only observes the two relevant lanes and cannot rewind',
+    () async {
+      final sockets = <int, StreamController<Map<String, dynamic>>>{};
+      final loads = <int, Completer<History>>{};
+      final monitor = WaveMonitor(
+        (id) => (loads[id] = Completer()).future,
+        () {},
+        subscribe: (id) => (sockets[id] = StreamController(sync: true)).stream,
+        clock: () => now,
+      );
+      final lines = s.alongRoute(path);
+      final head = Approach(lines.first.lane!, 80);
+      final route = Object();
+      final routeWithMore = [
+        ...lines,
+        (lane: catalog([lane(5, 5, 400)]).lanes.single, meters: 400.0),
+      ];
+      monitor.update(now, route, head, routeWithMore);
+      expect(sockets.keys, [3, 4]);
+      expect(loads.keys, [3, 4]);
+      for (final load in loads.values) {
+        load.complete(green());
+      }
+      await Future<void>.delayed(Duration.zero);
+      int? count() =>
+          monitor.band(now, const SpeedBand(20, 30), 3, 30, 30)?.count;
+      expect(count(), 3);
+      monitor.update(
+        now.add(const Duration(seconds: 4)),
+        route,
+        head,
+        routeWithMore,
+      );
+      final amber = {
+        'phenomenonTime': now
+            .subtract(const Duration(seconds: 1))
+            .toIso8601String(),
+        'resultTime': now.toIso8601String(),
+        'result': 2,
+      };
+      sockets[4]!.add(amber);
+      expect(count(), 2);
+      for (final load in loads.values) {
+        load.complete(green());
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(count(), 2);
+      monitor.update(
+        now.add(const Duration(seconds: 5)),
+        route,
+        head,
+        lines.take(2).toList(),
+      );
+      expect(sockets[4]!.hasListener, isFalse);
+      expect(sockets[3]!.hasListener, isTrue);
+      monitor.reset();
+      expect(sockets[3]!.hasListener, isFalse);
+      for (final socket in sockets.values) {
+        await socket.close();
+      }
+    },
+  );
+
+  test(
+    'restoring the same path does not treat discarded valid signals as failures',
+    () async {
+      final reads = <int>[];
+      final monitor = WaveMonitor((id) async {
+        reads.add(id);
+        if (id == 4) throw StateError('offline');
+        return green();
+      }, () {});
+      final pathLights = s.alongRoute(path);
+      final first = Approach(pathLights.first.lane!, 80);
+      final route = Object();
+      monitor.update(now, route, first, pathLights);
+      await Future<void>.delayed(Duration.zero);
+      monitor.reset();
+      monitor.update(now, route, first, pathLights);
+      expect(reads, [3, 4]);
+      monitor.update(
+        now.add(const Duration(seconds: 1)),
+        route,
+        first,
+        pathLights,
+      );
+      expect(reads, [3, 4, 3]);
+      await Future<void>.delayed(Duration.zero);
+      monitor.update(
+        now.add(const Duration(seconds: 12)),
+        route,
+        first,
+        pathLights,
+      );
+      expect(reads, [3, 4, 3, 3, 4]);
+      monitor.reset();
+    },
+  );
+
   test('late polls do not survive a change of route or a gap', () async {
     final samples = <int, Completer<History>>{};
     final monitor = WaveMonitor(

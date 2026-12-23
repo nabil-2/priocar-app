@@ -82,6 +82,90 @@ void main() {
   });
 
   test(
+    'phone and projection propagate layers independently from the route',
+    () async {
+      d.fix(_start);
+      const channel = MethodChannel('priocar/traffic');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => true);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await d.trafficKey('status');
+      d.setTraffic(true);
+      for (final phone in [true, false]) {
+        final scene = RoadScene();
+        d.setBaseMap(BaseMap.terrain);
+        final f = scene.frame(d, null, phone: phone)!;
+        expect(f['terrain'], true);
+        expect(f['satellite'], false);
+        expect(f['tomTom'], true);
+        expect(f['traffic'], true);
+        d.setBaseMap(BaseMap.satellite);
+        final next = scene.frame(d, null, phone: phone)!;
+        expect(next['satellite'], true);
+        expect(next['terrain'], false);
+        expect(next.containsKey('path'), false);
+        d.offlineMode = true;
+        final offline = scene.frame(d, null, phone: phone)!;
+        expect(offline['traffic'], false);
+        expect(offline['satellite'], false);
+        d.offlineMode = false;
+      }
+    },
+  );
+
+  test(
+    'full building heights are independent of graphics mode and sent as deltas',
+    () {
+      d.fix(_start);
+      for (final phone in [true, false]) {
+        final scene = RoadScene();
+        expect(scene.frame(d, null, phone: phone)!['buildings3d'], isTrue);
+        d.setPerformanceMode(false);
+        expect(scene.frame(d, null, phone: phone)?['buildings3d'], isNull);
+        d.setBuildings3d(false);
+        expect(scene.frame(d, null, phone: phone)!['buildings3d'], isFalse);
+        scene.reset();
+        expect(scene.frame(d, null, phone: phone)!['buildings3d'], isFalse);
+        d.setBuildings3d(true);
+      }
+    },
+  );
+
+  test(
+    'both displays keep the chosen graphics profile across delta frames',
+    () {
+      d.fix(_start);
+      for (final phone in [true, false]) {
+        final display = RoadScene();
+        expect(
+          display.frame(d, null, phone: phone)!['performanceMode'],
+          isTrue,
+        );
+        d.setPerformanceMode(false);
+        expect(
+          display.frame(d, null, phone: phone)!['performanceMode'],
+          isFalse,
+        );
+        expect(
+          display.frame(d, null, phone: phone)?['performanceMode'],
+          isNull,
+        );
+        display.reset();
+        expect(
+          display.frame(d, null, phone: phone)!['performanceMode'],
+          isFalse,
+        );
+        d.setPerformanceMode(true);
+        expect(
+          display.frame(d, null, phone: phone)!['performanceMode'],
+          isTrue,
+        );
+      }
+    },
+  );
+
+  test(
     'cold start shows no fictitious car and glides to the first distant fix',
     () {
       final initial = scene.frame(d, null)!;
@@ -549,6 +633,12 @@ void main() {
       expect(
         reload.keys,
         unorderedEquals([
+          'performanceMode',
+          'buildings3d',
+          'satellite',
+          'terrain',
+          'traffic',
+          'tomTom',
           'camera',
           'tail',
           'pins',
@@ -562,6 +652,7 @@ void main() {
           'approachingStop',
         ]),
       );
+      expect(reload['performanceMode'], d.performanceMode);
       expect(reload['avatar'], 'arrow');
       expect(reload['focus'], isFalse);
       expect(reload['speedMps'], 0.0);

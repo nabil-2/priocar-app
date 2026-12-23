@@ -23,6 +23,21 @@ public class PanelMotionTest {
         return data;
     }
 
+    @Test public void extendedSpeedRangeIsAcceptedOnlyWithTheCorrectBound() {
+        Map<String,Object> data = sample();
+        for (int kmh : new int[] {71, 83, 100}) {
+            data.put("kmh", kmh);
+            assertEquals(Integer.valueOf(kmh), PanelFrame.Companion.read(data).getSpeed());
+        }
+        data.put("kmh", 101);
+        assertNull(PanelFrame.Companion.read(data).getSpeed());
+        data.put("kmh", 100);
+        data.put("signal", "green");
+        assertNull(PanelFrame.Companion.read(data).getSpeed());
+        data.put("bound", "min");
+        assertEquals(Integer.valueOf(100), PanelFrame.Companion.read(data).getSpeed());
+    }
+
     @Test public void tintOnlyChangesTheSignalAreaOfMediaAndWidgetArtwork() {
         for (int[] size : new int[][] {{480,480}, {640,240}}) {
             int w = size[0], h = size[1];

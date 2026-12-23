@@ -41,4 +41,31 @@ class RoadStyleTest {
             assertEquals(0.0, paint.optJSONArray("text-translate")?.getDouble(i) ?: 0.0, 0.0)
         }
     }
+
+    @Test fun roadsAndLabelsSitAboveFullHeightBuildings() {
+        val order = layers.keys.toList()
+        val buildings = layers.getValue("buildings")
+        val paint = buildings.getJSONObject("paint")
+        val top = paint.getJSONArray("fill-extrusion-height").toString()
+        assertTrue(top.contains("render_height"))
+        assertFalse(top.contains("\"min\""))
+        assertFalse(top.contains("\"*\""))
+        assertTrue(paint.getJSONArray("fill-extrusion-base").toString().contains("render_min_height"))
+        assertEquals("none", layers.getValue("footprints").getJSONObject("layout").getString("visibility"))
+        for (layer in listOf("street", "route-border", "route", "next", "road-names")) {
+            assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
+        }
+    }
+
+    @Test fun buildingsDefaultOnAndPersistInIndependentPhoneAndProjectionDeltas() {
+        val phone = RoadFrames()
+        val car = RoadFrames()
+        assertTrue(phone.decode(emptyMap<String, Any>()).buildings3d)
+        assertFalse(phone.decode(mapOf("buildings3d" to false)).buildings3d)
+        assertTrue(car.decode(mapOf("performanceMode" to false), true).buildings3d)
+        assertFalse(car.decode(mapOf("buildings3d" to false), true).buildings3d)
+        assertFalse(car.decode(emptyMap<String, Any>(), true).copy(focus = true).buildings3d)
+        assertFalse(phone.decode(mapOf("performanceMode" to true)).buildings3d)
+        assertTrue(phone.decode(mapOf("buildings3d" to true)).buildings3d)
+    }
 }

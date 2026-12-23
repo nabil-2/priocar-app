@@ -1,0 +1,142 @@
+part of 'drive.dart';
+
+/// The preview and the navigation session use exactly the same road geometry.
+/// Arrival offsets are cumulative (including the destination).
+class PlannedTrip {
+  const PlannedTrip({
+    required this.route,
+    required this.arrivals,
+    required this.stops,
+    required this.origin,
+    required this.preferences,
+    this.demo = false,
+  });
+  final DriveRoute route;
+  final List<double> arrivals;
+  final List<Place> stops;
+  final LatLng origin;
+  final RoutePreferences preferences;
+  final bool demo;
+}
+
+class _StopProgress {
+  _StopProgress(this.plan);
+  final PlannedTrip plan;
+  int index = 0;
+  bool get pending => index < plan.stops.length - 1;
+  double? meters(RouteProgress? p) => !pending || p == null || p.offRoute
+      ? null
+      : (plan.arrivals[index] - plan.route.totalMeters + p.meters)
+            .clamp(0, double.infinity)
+            .toDouble();
+
+  /// Keep the stop visible on arrival. Clear it once we have driven past it,
+  /// including after a GPS interruption. Never advance on an off-route fix.
+  bool advance(RouteProgress? p) {
+    if (!pending || p == null || p.offRoute) return false;
+    final along = plan.route.totalMeters - p.meters;
+    final before = index;
+    while (pending) {
+      final next = plan.arrivals[index + 1] - plan.arrivals[index];
+      if (along < plan.arrivals[index] + (next / 2).clamp(0, 15)) break;
+      index++;
+    }
+    return before != index;
+  }
+}
+
+extension TripPlanning on Drive {
+  List<Place> get remainingStops {
+    final path = _stops;
+    if (path == null) return [?destination];
+    return path.plan.stops.sublist(path.index);
+  }
+
+  List<Place> get viaPoints {
+    final path = _stops;
+    if (path == null || !path.pending) return const [];
+    return path.plan.stops.sublist(path.index, path.plan.stops.length - 1);
+  }
+
+  int get visitedStops => _stops?.index ?? 0;
+  double? get toNextStop => _stops?.meters(progress);
+
+  /// Bind each geometry to the exact origin, waypoint offsets and settings
+  /// shown in the comparison. A second screen cannot overwrite an offer.
+  PlannedTrip? planForChoice(DriveRoute choice) => _choices[choice];
+
+  Future<List<DriveRoute>> compareRoutes(
+    LatLng origin,
+    List<Place> stops,
+  ) async {
+    final ordered = List<Place>.unmodifiable(stops);
+    final options = routePreferences;
+    final simulated = demo;
+    final candidates = await services.tripChoices(origin, ordered);
+    if (_disposed ||
+        simulated != demo ||
+        routePreferences.bits != options.bits) {
+      throw const RouteException(
+        'Routenoptionen geändert. Bitte neu vergleichen.',
+      );
+    }
+    for (final c in candidates) {
+      _choices[c.route] = PlannedTrip(
+        route: c.route,
+        arrivals: c.arrivals,
+        origin: origin,
+        preferences: options,
+        demo: simulated,
+        stops: ordered,
+      );
+    }
+    return [for (final c in candidates) c.route];
+  }
+
+  bool canStartPlan(PlannedTrip plan) =>
+      readyForRoute &&
+      !working &&
+      !_googleGuidance &&
+      plan.stops.isNotEmpty &&
+      plan.stops.length <= 9 &&
+      plan.arrivals.length == plan.stops.length &&
+      plan.demo == demo &&
+      routePreferences.bits == plan.preferences.bits &&
+      here != null &&
+      (CameraIndex.distance(plan.origin, here!) <= 35 ||
+          route != null && plan.route.passes(here!)) &&
+      (!offlineMode || plan.route.offline);
+
+  Future<String?> startPlan(PlannedTrip plan) async {
+    if (!canStartPlan(plan)) {
+      return 'Standort oder Optionen geändert. Bitte neu planen.';
+    }
+    return _navigate(
+      plan.stops.last,
+      fromCar: false,
+      chosen: plan.route,
+      plan: plan,
+    );
+  }
+
+  Future<String?> rerouteStops({bool skip = false, bool fromCar = false}) {
+    final stops = remainingStops;
+    if (stops.isEmpty || working) return Future.value('Keine aktive Route.');
+    if (skip && stops.length > 1) stops.removeAt(0);
+    return _navigate(
+      stops.last,
+      fromCar: fromCar,
+      countStart: false,
+      via: stops,
+    );
+  }
+
+  void _advanceStops() {
+    if (_stops?.advance(progress) != true) return;
+    if (!demo && _vehicle.hasJourney) {
+      unawaited(
+        places.unfinished(destination, via: viaPoints, onlyIfCurrent: true),
+      );
+    }
+  }
+}

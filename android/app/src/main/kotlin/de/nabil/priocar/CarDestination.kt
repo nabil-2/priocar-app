@@ -2,10 +2,14 @@ package de.nabil.priocar
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.*
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 
 internal data class CarDestination @JvmOverloads constructor(
     val name: String, val lat: Double? = null, val lon: Double? = null, val saved: Boolean = false, val journey: String? = null
@@ -20,6 +24,9 @@ internal data class CarDestination @JvmOverloads constructor(
 
     companion object {
         private val coordinates = Regex("""^([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)(?:\s*\(([^()]*)\))?$""")
+        // A geo intent may itself contain a share URL as its q parameter.
+        // This screen only geocodes addresses and accepts direct coordinates.
+        private val link = Regex("""(?i)://|(?:^|\s)(?:geo:|loc:|google\.navigation:|maps\.|(?:www\.)?google\.\S+/maps|goo\.gl/maps)""")
 
         fun from(intent: Intent): CarDestination? {
             if (intent.action != CarContext.ACTION_NAVIGATE && intent.action != "android.intent.action.NAVIGATE")
@@ -39,7 +46,8 @@ internal data class CarDestination @JvmOverloads constructor(
         fun parse(text: String): CarDestination? {
             val value = text.trim().replace(Regex("""\s+"""), " ").take(192)
             if (value.isEmpty()) return null
-            val m = coordinates.matchEntire(value) ?: return CarDestination(value)
+            val m = coordinates.matchEntire(value)
+                ?: return if (link.containsMatchIn(value)) null else CarDestination(value)
             val lat = m.groupValues[1].toDoubleOrNull() ?: return null
             val lon = m.groupValues[2].toDoubleOrNull() ?: return null
             if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
@@ -48,12 +56,17 @@ internal data class CarDestination @JvmOverloads constructor(
     }
 }
 
-internal interface CarSearchHost {
-    fun findPlaces(query: String, online: Boolean, result: (Any?) -> Unit)
-    fun route(place: CarDestination?): Boolean
+internal enum class CarLookup(val method: String) {
+    LOCAL("suggest"), LIVE("autocomplete"), SUBMIT("search")
 }
 
-/** Use the local library while editing. Submitted addresses use the selected geocoder. */
+internal interface CarSearchHost {
+    fun findPlaces(query: String, mode: CarLookup, result: (Any?) -> Unit)
+    fun cancelSearch()
+    fun selectDestination(place: CarDestination)
+}
+
+/** Show saved places immediately and keep them available while suggestions load. */
 internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, private val initial: CarDestination?) :
     Screen(ctx), SearchTemplate.SearchCallback {
     private data class Match(
@@ -65,10 +78,43 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
     private var query = initial?.name.orEmpty()
     private var matches = listOf<Match>()
     private var generation = 0
+    private var request = 0
+    private var reading = false
     private var submitted = false
     private var loading = false
+    private val main = Handler(Looper.getMainLooper())
+    private val suggest = Runnable {
+        if (current && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            fetch(CarLookup.LIVE)
+        }
+    }
     private val current get() = lifecycle.currentState != Lifecycle.State.DESTROYED &&
         screenManager.top === this
+
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            private var returning = false
+            override fun onStart(owner: LifecycleOwner) {
+                // Back from the route menu must restore clickable search rows.
+                // Delegates from the previous visit were retired on stop.
+                if (returning) invalidate()
+                returning = false
+            }
+            override fun onStop(owner: LifecycleOwner) {
+                returning = true
+                cancel()
+            }
+            override fun onDestroy(owner: LifecycleOwner) = cancel()
+        })
+    }
+
+    private fun cancel() {
+        main.removeCallbacks(suggest)
+        generation++
+        if (reading) drive.cancelSearch()
+        reading = false
+        loading = false
+    }
 
     fun begin() {
         if (initial == null) lookup("", online = false) else submit(initial)
@@ -88,7 +134,7 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
         if (destination != null) submit(destination)
         else {
             // Reject out-of-range coordinates and any outstanding replies.
-            generation++
+            cancel()
             query = searchText
             submitted = true
             loading = false
@@ -99,7 +145,7 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
 
     private fun submit(destination: CarDestination) {
         if (destination.lat == null) return lookup(destination.name, online = true)
-        generation++
+        cancel()
         query = destination.name
         submitted = true
         loading = false
@@ -108,15 +154,31 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
     }
 
     private fun lookup(text: String, online: Boolean) {
+        cancel()
         query = text
         submitted = online
         matches = emptyList()
         loading = online
-        val ticket = ++generation
         invalidate()
-        drive.findPlaces(text.take(192), online) { result ->
-            if (ticket != generation || !current) return@findPlaces
+        fetch(if (online) CarLookup.SUBMIT else CarLookup.LOCAL)
+        // Never send a supplied coordinate's private label to a geocoder.
+        // Dart also checks partial coordinates and links before any request.
+        if (!online && text.trim().length >= 2 && text.length <= 192 &&
+            !(initial?.lat != null && initial.name == text.trim()) &&
+            CarDestination.parse(text)?.let { it.lat == null } == true) {
+            main.postDelayed(suggest, 280L)
+        }
+    }
+
+    private fun fetch(mode: CarLookup) {
+        val ticket = generation
+        val id = ++request
+        reading = true
+        drive.findPlaces(query.take(192), mode) { result ->
+            if (ticket != generation || id != request || !current) return@findPlaces
+            reading = false
             loading = false
+            if (mode == CarLookup.LIVE && result !is List<*>) return@findPlaces
             matches = (result as? List<*>)?.mapNotNull { item ->
                 val row = item as? Map<*, *> ?: return@mapNotNull null
                 val name = (row["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
@@ -139,19 +201,18 @@ internal class CarSearch(ctx: CarContext, private val drive: CarSearchHost, priv
         if (loading) return template.setLoading(true).build()
         val rows = ItemList.Builder().setNoItemsMessage(when {
             submitted -> "Kein Treffer · Suche erneut versuchen"
-            query.isNotBlank() -> "Für die Suche bestätigen"
+            query.isNotBlank() -> "Weitere Buchstaben eingeben oder Suche bestätigen"
             else -> "Ort oder Adresse eingeben"
         })
         val ticket = generation
         for (match in matches) {
             val row = Row.Builder().setTitle(match.title.take(140))
             if (match.title != match.goal.name) row.addText(match.goal.name.take(140))
-            row.addText(listOfNotNull(match.source, "Route starten").joinToString(" · "))
+            row.addText(listOfNotNull(match.source, "Ziel auswählen").joinToString(" · "))
             rows.addItem(row.setOnClickListener {
-                if (ticket == generation && current && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-                    drive.route(match.goal)) {
-                    generation++
-                    screenManager.popToRoot()
+                if (ticket == generation && current && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    cancel()
+                    drive.selectDestination(match.goal)
                 }
             }.build())
         }

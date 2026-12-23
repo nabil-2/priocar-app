@@ -7,6 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.nio.charset.CharacterCodingException
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
@@ -89,6 +90,49 @@ class LearningStoreTest {
             assertEquals(row(1, "x'?"), store.readPage(last).single().drop(1))
             assertNull(store.request("clear", "other"))
             assertEquals(1, store.readPage().size)
+        }
+    }
+
+    @Test fun learningDocumentsUseStrictUtf8AndCountBytesEvenForUnknownLength() {
+        val document = LearningDocument(limit = 6)
+        val text = "ößü"
+        val bytes = document.encode(text)
+        assertEquals(6, bytes.size)
+        assertEquals(text, document.read(bytes.inputStream()))
+        assertThrows(LearningDocument.TooLarge::class.java) { document.encode(text + "x") }
+        assertThrows(LearningDocument.TooLarge::class.java) {
+            document.read((bytes + 0.toByte()).inputStream())
+        }
+        assertThrows(CharacterCodingException::class.java) {
+            document.read(bytes.copyOf(5).inputStream())
+        }
+    }
+
+    @Test fun mergePreservesExistingRowsAndSettingsAndCountsOnlyNewSamples() = fixture { db ->
+        val existing = row(10)
+        val fresh = row(11).toMutableList().apply { set(9, -1.5); set(10, 72) }
+        val batch = listOf(row(10, value = 99.0), fresh, row(11), row(12), row(4))
+        db().use { store ->
+            assertEquals(false, store.request("open", options(existing, enabled = false)))
+            assertEquals(3, store.request("merge", batch))
+            assertEquals(0, store.request("merge", batch))
+            assertEquals(0, store.request("merge", emptyList<Any>()))
+            assertThrows(IllegalArgumentException::class.java) {
+                store.request("merge", listOf(row(13), row(14, value = Double.NaN)))
+            }
+            // Only a pre-existing row trips the trigger. Failure comes
+            // after DELETE, while the combined history is being reordered.
+            store.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_merge BEFORE INSERT ON samples
+                WHEN NEW.day=10 BEGIN SELECT RAISE(ABORT, 'fixture'); END
+            """.trimIndent())
+            assertThrows(SQLiteException::class.java) {
+                store.request("merge", listOf(row(13), row(14)))
+            }
+        }
+        db().use { store ->
+            assertEquals(false, store.request("open", options()))
+            assertEquals(listOf(row(4), existing, fresh, row(12)), store.readPage().map { it.drop(1) })
         }
     }
 

@@ -1,0 +1,57 @@
+# Route planen und unterwegs ändern
+
+Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Die Route beginnt an deinem aktuellen Standort. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+
+<p><img src="screens/trip-stops.png" width="245" alt="Landungsbrücken vor dem Hauptbahnhof als Stopp einfügen"> <img src="screens/trip-options.png" width="245" alt="Blaue Route mit nummeriertem Stopp, Ziel und Kamerapin"></p>
+
+Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der Verkehrsfluss lässt sich in der Vorschau am Ampelsymbol ein- und ausblenden.
+
+## Stopps festlegen
+
+1. Öffne **Ziel wählen** oder tippe auf das Kartensymbol. Halte einen Ort auf der Karte gedrückt und tippe auf **Punkt übernehmen**.
+2. **Zwischenstopp hinzufügen** fügt einen Ort vor dem Endziel ein. **Ziel anhängen** macht den neuen Ort zum Endziel. Möglich sind acht Zwischenstopps plus Endziel.
+3. Ziehe die Orte am Griff in die gewünschte Reihenfolge. Über **⋮** kannst du Orte verschieben, auf der Karte ersetzen oder entfernen. Ein Tipp auf den Namen öffnet die Suche.
+4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die Fahrzeit enthält keine Pausen an den Stopps.
+5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf.
+
+Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
+
+## Routen vergleichen
+
+Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.
+
+* Tippe auf eine **graue Linie**, wo die Wege auseinanderlaufen, oder unten auf die Fahrzeit. Die gewählte Strecke erscheint blau. Bei vielen Vorschlägen lässt sich die Zeile seitlich verschieben.
+* Verschiebe oder vergrößere die Karte. **Gesamte Route** zeigt wieder alle Wege. Ziehe das untere Feld für Entfernungen, Straßen und gegebenenfalls [geschätzte Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp) nach oben.
+* Erst die Starttaste, etwa **Route 2 starten**, ersetzt die laufende Navigation.
+
+PrioCar kann die Abschnitte einzeln anfragen. Jede Alternative ändert einen Abschnitt und behält die Reihenfolge der Stopps. Manchmal gibt es nur einen Weg. Die Zeiten der Standardroute berücksichtigen keinen Live-Verkehr.
+
+<img src="screens/compare-routes.png" width="285" alt="Zwei Wege zum Hamburger Flughafen mit aktueller Verkehrslage und Kameramarkierungen">
+
+Im Beispiel liegt die längere Strecke über Barmbek bei 21 Minuten. Der Weg über Eppendorf dauert laut OSRM eine Minute weniger. Android-Emulator mit simuliertem Startpunkt, Verkehrsfarben nach Daten der Freien und Hansestadt Hamburg, BVM, bearbeitet · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).
+
+## Unterwegs
+
+Unter **⋮ → Stopp hinzufügen** oder **Stopps bearbeiten** siehst du die offenen Ziele. **Nächsten Stopp überspringen** berechnet den Weg zu den übrigen Zielen neu. **In Google Maps starten** übergibt die [verbleibenden Ziele](navigation.md#in-google-maps-fahren) an Google.
+
+**Routen aktualisieren** berechnet den Vergleich vom neuen Standort. Vor dem Start ist das bei mehr als 35 m Abstand zur ursprünglichen Position nötig. Bei laufender Navigation bleibt der Vorschlag wählbar, solange du höchstens 15 m vom neuen Verlauf entfernt bist. PrioCar prüft die ersten 2 km, höchstens bis zum ersten offenen Stopp.
+
+Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps bis zu 24 Stunden auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
+
+## Android Auto
+
+[PrioCar Navi](android-auto.md#im-stand-einrichten-und-losfahren) übernimmt die am Handy gestartete Standardroute mit ihren Stopps. Öffne im Auto **Routen vergleichen** nach der Zielwahl oder während der Navigation unter **Routen**. Die Liste zeigt bis zu drei Vorschläge mit Strecke und gegebenenfalls Fahrzeit und Straßennamen. **Ein Tipp startet den gewählten Weg direkt.** Mit Zurück bleibt die bisherige Strecke aktiv. Die Reihenfolge der Stopps änderst du am Handy.
+
+## Kameras entlang der Route
+
+Bei aktiver Kameraquelle zeigen Vorschau und [Routenübersicht](navigation.md#zoom-und-routenübersicht) bekannte Standorte bis **350 m beiderseits** der angezeigten Wege. Dazu gehören Nebenstraßen und die Gegenrichtung. Die nächste Warnung prüft die App getrennt anhand von Strecke oder Fahrtrichtung.
+
+Die [Offline-Quelle](../README.md#kameras) enthält feste Kameras. Beim Direktabruf aktualisiert PrioCar die Daten am tatsächlichen Standort. Die Auswahl entlang der Strecke erfolgt auf dem Gerät. Mobile Punkte verschwinden zehn Minuten nach dem letzten erfolgreichen Mobilabruf. Die Abdeckung kann lückenhaft sein. [Hinweise zur Nutzung in Deutschland](../README.md#kameras)
+
+## Tempolimits
+
+Das rot umrandete Schild zeigt bei freier Fahrt und während der Navigation das bekannte Limit in **km/h** auf dem Handy und in PrioCar Navi. In der Routenübersicht und auf der Medienkarte entfällt es. Ein niedrigeres Limit begrenzt die [Temposchätzung für Ampeln](forecast.md). Schilder vor Ort haben Vorrang.
+
+* Für die [Zuordnung zur Straße](../lib/drive/road_limits.dart) gleicht PrioCar die GPS-Position auf dem Gerät mit OpenStreetMap ab. Die gemeldete Unsicherheit darf höchstens 16 m betragen. Wenn vorhanden, fließt auch die Fahrtrichtung ein. Bei unklarer Zuordnung oder erkannten bedingten Limits entfällt das Schild. Baustellen und wechselnde Beschränkungen können in den Daten fehlen.
+* Unter **Fahrt & Daten → Grafik & GPS → Tempolimits** kannst du den anfangs aktiven Abruf abschalten. Valhalla bei FOSSGIS erhält auf **0,001°** gerundete Punkte der Umgebung und gegebenenfalls vorausliegender Straßen. Daraus lassen sich Standort und Richtung abschätzen. Diese Abfrage enthält weder gemessenes Tempo noch Zielnamen. Die Daten bleiben bis zu 15 Minuten im Arbeitsspeicher. Offline entfallen neue Abfragen.
+* Das **eigene Tempo** stammt bevorzugt aus einer aktuellen, ausreichend genauen GPS-Messung, ersatzweise aus einer frischen [Fahrzeugmessung](vehicle-inputs.md#tempoquelle). Ohne Messung bleibt es unbekannt.

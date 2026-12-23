@@ -1,0 +1,539 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show Factory, listEquals;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+
+import 'design.dart';
+import 'drive.dart';
+import 'map.dart' show GoogleSurface, showMapCredits, meters;
+import 'route.dart';
+import 'route_cameras.dart';
+import 'route_overview.dart';
+
+/// Separate from the in-trip map. Neither a pan nor a route comparison should
+/// affect navigation or the camera on a connected car display.
+class RoutePreview extends StatefulWidget {
+  const RoutePreview({
+    super.key,
+    required this.drive,
+    required this.routes,
+    required this.origin,
+    required this.stops,
+    required this.compact,
+    required this.details,
+    required this.startLabel,
+    required this.onStart,
+    this.selected = 0,
+    this.onSelected,
+    this.refresh = false,
+  });
+  final Drive drive;
+  final List<DriveRoute> routes;
+  final LatLng origin;
+  final List<Place> stops;
+  final int selected;
+  final ValueChanged<int>? onSelected;
+  final Widget compact;
+  final List<Widget> details;
+  final String startLabel;
+  final VoidCallback? onStart;
+  final bool refresh;
+
+  @override
+  State<RoutePreview> createState() => _RoutePreviewState();
+}
+
+class _RoutePreviewState extends State<RoutePreview> {
+  late RouteCameras _cameras;
+  late List<List<Object>> _steps;
+  final _sheet = DraggableScrollableController();
+  MethodChannel? _map;
+  Timer? _timeout;
+  bool _failed = false;
+  bool? _night;
+  int _revision = 0;
+  Size? _size;
+  double _panelWidth = 0, _collapsed = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _observe();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final night = context.night;
+    if (night == _night) return;
+    _night = night;
+    final map = _map;
+    if (map != null && !widget.drive.googleMap) {
+      unawaited(_send(map, 'appearance', night));
+    }
+  }
+
+  void _observe() {
+    _cameras = RouteCameras(widget.drive, widget.routes)..addListener(_pins);
+    _steps = _directions();
+  }
+
+  // The guidance cursor also contains silent intermediate waypoints and
+  // road name changes. Only show actual maneuvers in the directions list.
+  List<List<Object>> _directions() => [
+    for (final step in widget.routes[widget.selected].projectionSteps)
+      if ((step[1] as String).isNotEmpty) step,
+  ];
+
+  @override
+  void didUpdateWidget(RoutePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(widget.routes, oldWidget.routes) ||
+        widget.drive != oldWidget.drive) {
+      _cameras.dispose();
+      _observe();
+      _render(fit: true, lines: true, pins: true);
+    } else if (widget.selected != oldWidget.selected) {
+      _steps = _directions();
+      _render(lines: true);
+    }
+  }
+
+  void _pins() => _render(pins: true);
+
+  void _attach(int id) {
+    if (!mounted) return;
+    _detach();
+    final map = _map = MethodChannel('priocar/road/$id');
+    _timeout = Timer(const Duration(seconds: 18), () => _fail(map));
+    map.setMethodCallHandler((call) async {
+      if (_map != map || !mounted) return;
+      if (call.method == 'loaded') _timeout?.cancel();
+      if (call.method == 'failed') _fail(map);
+      if (call.method == 'alternative' && call.arguments is int) {
+        final index = call.arguments as int;
+        // The native list contains only the muted lines, in source order.
+        final selected = index < widget.selected ? index : index + 1;
+        if (selected >= 0 && selected < widget.routes.length) {
+          widget.onSelected?.call(selected);
+        }
+      }
+    });
+    _render(initial: true);
+  }
+
+  void _fail(MethodChannel? map) {
+    if (!mounted || _map != map) return;
+    _detach();
+    setState(() => _failed = true);
+  }
+
+  void _detach() {
+    _timeout?.cancel();
+    _map?.setMethodCallHandler(null);
+    _map = null;
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    _sheet.dispose();
+    _cameras.dispose();
+    super.dispose();
+  }
+
+  Float64List _line(DriveRoute route) {
+    final points = route.points;
+    final coords = Float64List(points.length * 2);
+    for (var i = 0; i < points.length; i++) {
+      coords[i * 2] = points[i].latitude;
+      coords[i * 2 + 1] = points[i].longitude;
+    }
+    return coords;
+  }
+
+  List<List<Object>> _markers() {
+    List<Object> pin(String id, LatLng p, String icon, int level) => [
+      id,
+      p.latitude,
+      p.longitude,
+      icon,
+      level,
+      0.0,
+    ];
+    final stops = widget.stops;
+    final used = {widget.origin, for (final stop in stops) stop.point};
+    return [
+      for (final c in _cameras.items)
+        if (used.add(c.point))
+          pin(
+            'cam${c.point.latitude},${c.point.longitude}',
+            c.point,
+            c.mobile ? 'mobile' : 'camera',
+            1,
+          ),
+      pin('car', widget.origin, 'dot', 5),
+      for (var i = 1; i < stops.length; i++)
+        pin('via$i', stops[i - 1].point, 'via$i', 3),
+      pin('goal', stops.last.point, 'goal', 4),
+    ];
+  }
+
+  // Send only the changed layers. In particular late camera data and
+  // selecting a grey line must not reset a manually positioned viewport.
+  Future<void> _render({
+    bool initial = false,
+    bool fit = false,
+    bool lines = false,
+    bool pins = false,
+    bool layers = false,
+  }) async {
+    final map = _map;
+    final size = _size;
+    if (!mounted || map == null || size == null) return;
+    final frame = <String, Object>{};
+    if (initial || layers) {
+      frame['performanceMode'] = widget.drive.performanceMode;
+      frame['buildings3d'] = widget.drive.buildings3d;
+      frame['satellite'] = widget.drive.showSatellite;
+      frame['terrain'] = widget.drive.showTerrain;
+      frame['traffic'] = widget.drive.showTraffic;
+      frame['tomTom'] = widget.drive.tomTom;
+    }
+    if (initial || fit) {
+      final view = fitRouteOverview(
+        widget.routes.expand((r) => r.points).followedBy([
+          widget.origin,
+          for (final stop in widget.stops) stop.point,
+        ]),
+        width: size.width,
+        height: size.height,
+        top: 66,
+        left: _panelWidth,
+        bottom: _panelWidth > 0 ? 36 : _collapsed + 36,
+      );
+      frame['camera'] = <Object>[
+        view.point.latitude,
+        view.point.longitude,
+        view.zoom,
+        0.0,
+        0.0,
+        false,
+        !initial,
+      ];
+    }
+    if (initial || lines) {
+      frame['path'] = _line(widget.routes[widget.selected]);
+      frame['alternatives'] = [
+        for (final (i, route) in widget.routes.indexed)
+          if (i != widget.selected) _line(route),
+      ];
+    }
+    if (initial || pins) frame['pins'] = _markers();
+    await _send(map, 'render', frame);
+  }
+
+  Future<void> _send(MethodChannel map, String method, Object value) async {
+    try {
+      await map.invokeMethod<void>(method, value);
+    } on PlatformException {
+      _fail(map);
+    } on MissingPluginException {
+      _fail(map);
+    }
+  }
+
+  Widget _surface() {
+    if (_failed) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: () => setState(() {
+            _failed = false;
+            _revision++;
+          }),
+          icon: const Icon(Icons.refresh),
+          label: const Text('Karte neu laden'),
+        ),
+      );
+    }
+    if (widget.drive.googleMap) {
+      return GoogleSurface(
+        key: ValueKey(_revision),
+        type: 'priocar/road',
+        ready: _attach,
+        failed: () => _fail(_map),
+      );
+    }
+    return AndroidView(
+      key: ValueKey(_revision),
+      viewType: 'priocar/road',
+      creationParamsCodec: const StandardMessageCodec(),
+      creationParams: {'night': context.night},
+      gestureRecognizers: {
+        Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+      },
+      onPlatformViewCreated: _attach,
+    );
+  }
+
+  Widget _header() => Material(
+    color: context.surface,
+    elevation: 3,
+    borderRadius: BorderRadius.circular(28),
+    child: Row(
+      children: [
+        const BackButton(),
+        Expanded(
+          child: Text(
+            widget.stops.last.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        if (!widget.drive.offlineMode)
+          IconButton(
+            tooltip: widget.drive.traffic
+                ? 'Verkehr ausblenden'
+                : 'Verkehr anzeigen',
+            isSelected: widget.drive.traffic,
+            selectedIcon: Icon(Icons.traffic, color: context.accent),
+            icon: const Icon(Icons.traffic_outlined),
+            onPressed: () {
+              widget.drive.setTraffic(!widget.drive.traffic);
+              setState(() {});
+              _render(layers: true);
+            },
+          ),
+        IconButton(
+          tooltip: 'Gesamte Route',
+          icon: const Icon(Icons.fit_screen),
+          onPressed: () => _render(fit: true),
+        ),
+      ],
+    ),
+  );
+
+  Widget _status() => ListenableBuilder(
+    listenable: _cameras,
+    builder: (context, _) {
+      final note =
+          _cameras.status ??
+          (_cameras.busy ? 'Blitzer werden geladen …' : null);
+      if (note == null) return const SizedBox.shrink();
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: context.surface,
+          elevation: 1,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            child: Text(
+              note,
+              style: Theme.of(context).textTheme.bodySmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _turn(int i) {
+    final step = _steps[i];
+    final instruction = step[1] as String;
+    final street = step[2] as String;
+    return ListTile(
+      title: Text(instruction),
+      subtitle: street.isEmpty || instruction.contains(street)
+          ? null
+          : Text(street),
+      trailing: Text(meters((step[0] as num).toDouble())),
+    );
+  }
+
+  Widget _card(double height) {
+    final min = _collapsed / height;
+    final max = _panelWidth > 0 ? .80 : .90;
+    const footer = 64.0;
+    return DraggableScrollableSheet(
+      expand: false,
+      controller: _sheet,
+      minChildSize: min,
+      initialChildSize: min,
+      maxChildSize: max,
+      snap: true,
+      builder: (context, scroll) => Material(
+        color: context.surface,
+        elevation: 8,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView.builder(
+                controller: scroll,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount:
+                    1 +
+                    widget.details.length +
+                    (_steps.isEmpty ? 0 : _steps.length + 1),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return SizedBox(
+                      height: (_collapsed - footer).clamp(0, 100),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 4,
+                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            decoration: BoxDecoration(
+                              color: context.muted.withValues(alpha: .55),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Expanded(child: widget.compact),
+                                ListenableBuilder(
+                                  listenable: _sheet,
+                                  builder: (context, _) {
+                                    final open =
+                                        _sheet.isAttached &&
+                                        _sheet.size > (min + max) / 2;
+                                    return IconButton(
+                                      tooltip: open
+                                          ? 'Details ausblenden'
+                                          : 'Details anzeigen',
+                                      icon: Icon(
+                                        open
+                                            ? Icons.expand_more
+                                            : Icons.expand_less,
+                                      ),
+                                      onPressed: () => _sheet.animateTo(
+                                        open ? min : max,
+                                        duration: const Duration(
+                                          milliseconds: 300,
+                                        ),
+                                        curve: Curves.easeInOut,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  if (index <= widget.details.length) {
+                    return widget.details[index - 1];
+                  }
+                  final turn = index - widget.details.length - 2;
+                  return turn < 0
+                      ? ListTile(
+                          title: Text(
+                            'Wegbeschreibung',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          subtitle: const Text('Entfernung ab Start'),
+                        )
+                      : _turn(turn);
+                },
+              ),
+            ),
+            SizedBox(
+              height: footer,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: FilledButton.icon(
+                  onPressed: widget.onStart,
+                  icon: Icon(
+                    widget.refresh ? Icons.refresh : Icons.navigation_rounded,
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(widget.startLabel, maxLines: 1),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxHeight < 120 || box.maxWidth < 100) {
+            return const SizedBox.shrink();
+          }
+          _panelWidth = box.maxWidth >= 630 && box.maxWidth > box.maxHeight
+              ? (box.maxWidth * .42).clamp(300, 410)
+              : 0;
+          _collapsed = (box.maxHeight * .72).clamp(0, 156);
+          if (_size != box.biggest) {
+            _size = box.biggest;
+            if (_map != null) {
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _render(fit: true),
+              );
+            }
+          }
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _surface(),
+              Positioned(top: 10, left: 12, right: 12, child: _header()),
+              Positioned(
+                top: 64,
+                left: 12,
+                right: 12,
+                child: IgnorePointer(child: _status()),
+              ),
+              if (!widget.drive.googleMap)
+                Positioned(
+                  bottom: _panelWidth > 0 ? 0 : _collapsed,
+                  left: _panelWidth + 6,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: context.panel.withValues(alpha: .93),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => showMapCredits(context),
+                    child: Text(
+                      widget.drive.layerCredit ??
+                          '© OpenMapTiles · © OpenStreetMap',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: SizedBox(
+                  width: _panelWidth > 0 ? _panelWidth : double.infinity,
+                  child: _card(box.maxHeight),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}

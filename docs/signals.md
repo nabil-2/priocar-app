@@ -1,8 +1,8 @@
 # Wo zeigt PrioCar Ampelphasen?
 
-Stand 22. Dezember 2026
+Katalogstand 22. Dezember 2026
 
-PrioCar bezieht Live-Meldungen aus [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6). Der [Katalog](../assets/drive/hamburg.json) enthält **522 Kreuzungen**. Die Meldungen können sich um mehrere Sekunden verzögern oder ausfallen. Das nächste Grünfenster schätzt PrioCar selbst.
+PrioCar bezieht Live-Meldungen aus [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6). Der [Katalog](../assets/drive/hamburg.json) enthält **522 Kreuzungen**. Die Meldungen können sich um mehrere Sekunden verzögern oder ausfallen. Das nächste Grünfenster schätzt PrioCar selbst. Bei der Fahrt nutzt die App für die aktuelle Zufahrt die [laufenden Schaltmeldungen und eine zusätzliche Abfrage alle 500 ms](forecast.md#wann-sieht-priocar-einen-wechsel). Der Hamburger Dienst erhält dabei die Kennung der jeweiligen Signalgruppe.
 
 Öffne über das Reglersymbol in der Suchleiste **Fahrt & Daten**. Tippe unter **Ampeln** auf **Abdeckung prüfen**. Wähle eine Stadt oder suche nach einem Straßennamen. Tippe auf die Kreuzung und dann bei der gewünschten Signalgruppe auf **Abrufen**. Jede Abfrage zeigt eine Momentaufnahme. Die Suche selbst läuft offline.
 

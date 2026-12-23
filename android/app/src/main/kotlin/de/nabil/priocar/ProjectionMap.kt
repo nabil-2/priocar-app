@@ -26,6 +26,25 @@ import kotlin.math.log2
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Keep the mapped road limit in the same unit as the phone and signal panel. */
+internal data class ProjectionLimit(val kmh: Int) {
+    companion object {
+        fun read(data: Map<*, *>): ProjectionLimit? {
+            fun integer(value: Any?, max: Int): Int? = when (value) {
+                is Int -> value.takeIf { it in 1..max }
+                is Long -> value.takeIf { it in 1L..max.toLong() }?.toInt()
+                else -> null
+            }
+            val kmh = integer(data["roadLimitKmh"], 300) ?: return null
+            data["roadLimitMph"]?.let {
+                val original = integer(it, 185) ?: return null
+                if ((original * 1.609344).roundToInt() != kmh) return null
+            }
+            return ProjectionLimit(kmh)
+        }
+    }
+}
+
 /** One main-thread projection per car session. The host owns the template and
  * its buttons. Only map content is rendered into the supplied surface. */
 internal class ProjectionMap(private val context: Context) : SurfaceCallback {
@@ -42,6 +61,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     private var dpi = 160
     private var frame: RoadFrame? = null
     private var panel: PanelFrame? = null
+    private var roadLimit: ProjectionLimit? = null
     private var night = false
     private val controls = ProjectionCamera()
     private val drag = ProjectionDrag()
@@ -109,6 +129,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     private val clearPanel = Runnable {
         panel = null
+        roadLimit = null
         render()
     }
     private val clearPosition = Runnable { update(null, null, night) }
@@ -189,7 +210,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
 
     @JvmOverloads
     fun update(frame: RoadFrame?, panel: PanelFrame?, night: Boolean, canFocus: Boolean = false,
-               fullRoute: List<RoadPoint> = emptyList()) {
+               fullRoute: List<RoadPoint> = emptyList(), roadLimit: ProjectionLimit? = null) {
         if (closed) return
         main.removeCallbacks(expireFocus)
         if (frame?.focus != true) dismissed = false
@@ -204,7 +225,8 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         this.night = night
         this.frame = frame?.takeIf { it.camera != null }
         this.panel = panel?.takeIf { this.frame != null }
-        if (this.panel != null) main.postDelayed(clearPanel, 2200)
+        this.roadLimit = roadLimit?.takeIf { this.frame != null }
+        if (this.panel != null || this.roadLimit != null) main.postDelayed(clearPanel, 2200)
         if (this.frame != null) main.postDelayed(clearPosition, 7000)
         else {
             cancelPan()
@@ -224,7 +246,13 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         val data = frame
         val input = data?.camera
         val layer = overlay ?: return
-        layer.status(input != null, panel, night)
+        // A limit belongs to the current road, never to the whole route.
+        layer.mapCredit = listOfNotNull(
+            "EOX · Copernicus · LGV HH".takeIf { data?.satellite == true },
+            "Mapzen".takeIf { data?.terrain == true },
+            (if (data?.tomTom == true) "© TomTom" else "Verkehr").takeIf { data?.traffic == true }
+        ).joinToString(" · ")
+        layer.status(input != null, panel, night, roadLimit.takeUnless { controls.overview })
         layout(layer)
         if (input == null) {
             // Do not leave an invisible orbit or old position running.
@@ -390,6 +418,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         main.removeCallbacks(clearPanel)
         main.removeCallbacks(clearPosition)
         panel = null
+        roadLimit = null
         frame = null
         controls.routes(emptyList(), emptyList())
         detach()
@@ -409,6 +438,7 @@ internal class MapOverlay(context: Context) : View(context) {
     private var failure = false
     private var night = false
     private var panel: PanelFrame? = null
+    private var roadLimit: ProjectionLimit? = null
 
     fun insets(area: Rect) {
         if (area == safe) return
@@ -421,12 +451,15 @@ internal class MapOverlay(context: Context) : View(context) {
         invalidate()
     }
 
-    fun status(located: Boolean, panel: PanelFrame?, night: Boolean): Boolean {
-        if (this.located == located && this.panel == panel && this.night == night) return false
+    @JvmOverloads
+    fun status(located: Boolean, panel: PanelFrame?, night: Boolean, roadLimit: ProjectionLimit? = null): Boolean {
+        if (this.located == located && this.panel == panel && this.night == night &&
+            this.roadLimit == roadLimit) return false
         val changed = hasBadge() != hasBadge(panel)
         this.located = located
         this.night = night
         this.panel = panel
+        this.roadLimit = roadLimit
         invalidate()
         return changed
     }
@@ -436,7 +469,16 @@ internal class MapOverlay(context: Context) : View(context) {
 
     private val unit get() = min(dp, min(safe.width() / 210f, safe.height() / 176f))
     private fun compact(w: Float, h: Float) = h < 190f || w < 430f && h < 350f
-    private fun creditHeight(w: Float) = if (w < 270f) 32f else 19f
+    var mapCredit: String = ""
+        set(value) {
+            if (value != field) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private fun creditHeight(w: Float) = (if (w < 270f) 32f else 19f) +
+        (if (mapCredit.isEmpty()) 0f else 13f)
 
     /** Keep both the enlarged signal and the car outside host chrome, the
      * badge and the attribution. Reserve the *largest* badge so the layout
@@ -513,17 +555,44 @@ internal class MapOverlay(context: Context) : View(context) {
             canvas.line("Karte nicht verfügbar", w / 2, h / 2, 17f, half * 2 - 14, Color.WHITE)
         }
         credit(canvas, w, h)
-        if (!failure) panel?.let { badge(canvas, it, w, compact(w, h)) }
+        if (!failure) {
+            val small = compact(w, h)
+            roadLimit?.let { limitSign(canvas, it, h - creditHeight(w), small) }
+            panel?.let { badge(canvas, it, w, small) }
+        }
         canvas.restore()
     }
 
+    // Keep the sign above the credit line at lower left. Even in the
+    // smallest host pane (210 × 176) its top clears the compact warning.
+    private fun limitSign(canvas: Canvas, limit: ProjectionLimit, bottom: Float, small: Boolean) {
+        val radius = if (small) 22f else 26f
+        val x = radius + if (small) 6f else 10f
+        val y = bottom - x
+        ink.color = 0x40000000
+        canvas.drawCircle(x, y + 1.5f, radius + 1f, ink)
+        val face = if (night) 0xffe6eaf0.toInt() else Color.WHITE
+        ink.color = face
+        canvas.drawCircle(x, y, radius, ink)
+        ink.color = 0xffd91f35.toInt()
+        canvas.drawCircle(x, y, radius * .95f, ink)
+        ink.color = face
+        canvas.drawCircle(x, y, radius * .77f, ink)
+        val black = 0xff131720.toInt()
+        canvas.line(limit.kmh.toString(), x, y - radius * .19f, radius * .85f, radius * 1.20f, black, true)
+        canvas.line("km/h", x, y + radius * .36f, radius * .44f, radius * 1.04f, black, true)
+    }
+
     private fun credit(canvas: Canvas, w: Float, h: Float) {
-        val split = creditHeight(w) > 20f
+        val split = w < 270f
         val length = if (split) 148f else 260f
         val center = w - length / 2 - 4
         val color = if (night) light else 0xff243545.toInt()
         ink.color = if (night) 0xe6152433.toInt() else 0xe6ffffff.toInt()
         canvas.drawRoundRect(w - length - 4, h - creditHeight(w), w - 4, h - 2, 4f, 4f, ink)
+        if (mapCredit.isNotEmpty()) {
+            canvas.line(mapCredit, center, h - creditHeight(w) + 9f, 11f, length - 8, color)
+        }
         if (split) {
             canvas.line("© OpenMapTiles.org", center, h - 23f, 11f, length - 8, color)
             canvas.line("© OpenStreetMap (ODbL)", center, h - 10f, 11f, length - 8, color)

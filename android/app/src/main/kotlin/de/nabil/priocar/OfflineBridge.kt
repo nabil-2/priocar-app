@@ -159,7 +159,12 @@ private class OfflinePicker(context: Context, private val owner: LifecycleOwner,
             }
             pending?.let { move(it) }
             val style = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
-            road.setStyle(Style.Builder().fromJson(style)) { bounds() }
+            road.setStyle(Style.Builder().fromJson(style)) { loaded ->
+                // This is the flat area selector. Navigation over downloaded
+                // tiles uses the regular NativeRoad and the driver's preference.
+                loaded.showBuildings3d(false)
+                bounds()
+            }
             bounds()
         }
         owner.lifecycle.addObserver(this)

@@ -20,8 +20,12 @@ enum class RoadAnchor(val y: Float, val alignment: String) {
     CENTER(.5f, "center"), BOTTOM(1f, "bottom")
 }
 
+internal fun String.isStopIcon() = length == 4 && startsWith("via") && this[3] in '1'..'8'
+
 data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val level: Int, val rotation: Double) {
-    val anchor: RoadAnchor get() = if (icon == "goal") RoadAnchor.BOTTOM else RoadAnchor.CENTER
+    internal val savedPlace get() = icon == "home" || icon == "work"
+    internal val routePlace get() = icon == "goal" || icon.isStopIcon()
+    val anchor: RoadAnchor get() = if (savedPlace || routePlace) RoadAnchor.BOTTOM else RoadAnchor.CENTER
 }
 data class RoadCamera(
     val target: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,
@@ -33,13 +37,21 @@ data class RoadFrame @JvmOverloads constructor(
     val focusTop: Float = 0f, val focusBottom: Float = 0f,
     val speedMps: Double = 0.0, val approachingStop: Boolean = false,
     val slowOrbit: Boolean = false, val vehicleLights: Int = 0,
-    val vehiclePaint: Int = 0, val vehicleDoors: Int = 0
+    val vehiclePaint: Int = 0, val vehicleDoors: Int = 0,
+    val performanceMode: Boolean = true,
+    val alternatives: List<List<RoadPoint>> = emptyList(),
+    val buildings3d: Boolean = true,
+    val satellite: Boolean = false,
+    val terrain: Boolean = false,
+    val traffic: Boolean = false,
+    val tomTom: Boolean = false
 )
 
 interface RoadEvents {
     fun gesture()
     fun zoom(delta: Double) {}
     fun tilt(degrees: Double) {}
+    fun alternative(index: Int) {}
     fun choose(lat: Double, lon: Double)
     fun failure()
     fun loaded()
@@ -236,6 +248,7 @@ private class RoadBridge(
     override fun gesture() = send("gesture")
     override fun zoom(delta: Double) = send("zoom", delta)
     override fun tilt(degrees: Double) = send("tilt", degrees)
+    override fun alternative(index: Int) = send("alternative", index)
     override fun choose(lat: Double, lon: Double) = send("choose", listOf(lat, lon))
     override fun failure() { state = "failed"; send("failed") }
     override fun loaded() { state = "loaded"; send("loaded") }
@@ -278,8 +291,15 @@ internal class RoadFrames {
     private var vehicleLights = 0
     private var vehiclePaint = 0
     private var vehicleDoors = 0
+    private var performanceMode = true
+    private var buildings3d = true
+    private var satellite = false
+    private var terrain = false
+    private var traffic = false
+    private var tomTom = false
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
+    private var alternatives = emptyList<List<RoadPoint>>()
     val fullRoute: List<RoadPoint> get() = geometry
     private var remaining = emptyList<RoadPoint>()
 
@@ -298,6 +318,10 @@ internal class RoadFrames {
             geometry = List(coords.size / 2) { RoadPoint(coords[2*it], coords[2*it + 1]) }
             remaining = geometry
         }
+        if ("alternatives" in data) {
+            // Preserve the channel index even if one of the paths is invalid.
+            alternatives = (data["alternatives"] as? List<*>)?.map(::alternativePath).orEmpty()
+        }
         (data["tail"] as? List<*>)?.let { tail ->
             val count = tail[0] as Int
             remaining = when {
@@ -307,6 +331,12 @@ internal class RoadFrames {
             }
         }
         if (camera != null) lastCamera = camera
+        (data["performanceMode"] as? Boolean)?.let { performanceMode = it }
+        (data["buildings3d"] as? Boolean)?.let { buildings3d = it }
+        (data["satellite"] as? Boolean)?.let { satellite = it }
+        (data["terrain"] as? Boolean)?.let { terrain = it }
+        (data["traffic"] as? Boolean)?.let { traffic = it }
+        (data["tomTom"] as? Boolean)?.let { tomTom = it }
         (data["avatar"] as? String)?.let {
             if (avatar != it) {
                 vehiclePaint = 0
@@ -346,7 +376,20 @@ internal class RoadFrames {
         return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
             avatar, focus, focusTop, focusBottom, speedMps, approachingStop,
             vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors,
-            slowOrbit = slowOrbit)
+            slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,
+            buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
+            tomTom = tomTom)
+    }
+
+    private fun alternativePath(value: Any?): List<RoadPoint> {
+        val coords = value as? DoubleArray ?: return emptyList()
+        if (coords.size < 4 || coords.size % 2 != 0) return emptyList()
+        return List(coords.size / 2) {
+            val lat = coords[2 * it]
+            val lon = coords[2 * it + 1]
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return emptyList()
+            RoadPoint(lat, lon)
+        }
     }
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)

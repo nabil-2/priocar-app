@@ -1,6 +1,7 @@
 package de.nabil.priocar
 
 import android.animation.ValueAnimator
+import android.os.SystemClock
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.*
@@ -50,8 +51,37 @@ internal class CameraPath(val start: MapAim, val end: MapAim, extentDp: Double) 
     }
 }
 
+/** Each display observes its own fix cadence. Finish most follow moves a
+ * frame or two before the next fix, without extrapolating the GPS point. */
+internal class FollowTiming {
+    private var previous: Long? = null
+    private var interval = 0.0
+
+    fun reset() {
+        previous = null
+        interval = 0.0
+    }
+
+    fun duration(now: Long): Long {
+        val gap = previous?.let { now - it }
+        // A batch or a layout update is not a new receiver cadence.
+        if (gap == null || gap !in 0L..49L) {
+            previous = now
+            interval = when {
+                gap == null || gap < 0 || gap > 1500 -> 0.0
+                // Follow immediately when the receiver starts reporting faster.
+                interval == 0.0 || gap < interval -> gap.toDouble()
+                else -> interval + .35 * (gap - interval)
+            }
+        }
+        if (interval == 0.0) return 220L
+        return (interval * .88).roundToLong().coerceIn(48L, 440L)
+    }
+}
+
 /** One camera writer per map, always starting at the pose actually on screen. */
 internal class CameraMotion(private val host: View, private val apply: (MapAim) -> Unit) {
+    private val cadence = FollowTiming()
     private var animator: ValueAnimator? = null
     private var target: MapAim? = null
     val running get() = animator != null
@@ -59,6 +89,11 @@ internal class CameraMotion(private val host: View, private val apply: (MapAim) 
         private set
 
     fun cancel() {
+        cadence.reset()
+        stopAnimator()
+    }
+
+    private fun stopAnimator() {
         val old = animator
         animator = null
         target = null
@@ -83,17 +118,22 @@ internal class CameraMotion(private val host: View, private val apply: (MapAim) 
         // New fixes during recentering can refine the destination. Preserve the
         // arrival deadline instead of starting another full flight on each fix.
         val remaining = if (continuing && old != null) old.duration - old.currentPlayTime else null
-        cancel()
+        stopAnimator()
         if (from == to) {
             apply(to)
             return
         }
         val follow = tracking && !continuing && path.smallStep
+        if (!follow) cadence.reset()
         travelling = !follow
         target = to
         val next = ValueAnimator.ofFloat(0f, 1f)
         animator = next
-        next.duration = remaining?.coerceAtLeast(160L) ?: if (follow) 410L else path.durationMs
+        next.duration = when {
+            remaining != null -> remaining.coerceAtLeast(160L)
+            follow -> cadence.duration(SystemClock.uptimeMillis())
+            else -> path.durationMs
+        }
         next.interpolator = LinearInterpolator()
         next.addUpdateListener { frame ->
             if (animator !== frame) return@addUpdateListener

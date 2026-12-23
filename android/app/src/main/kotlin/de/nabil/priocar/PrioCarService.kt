@@ -82,6 +82,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     private var stoppedId: Long? = null
     private var requestId = 0L
     private var choice: CarRangeChoice? = null
+    private var options: CarRouteOptions? = null
     private var reviewPending = false
     private var reviewFrame: Pair<RoadFrame, Map<*, *>>? = null
     private val expiry = Runnable {
@@ -109,6 +110,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         if (closed) return
         closed = true
         choice?.cancel()
+        options?.cancel()
         speed.close()
         requestId++
         queued = null
@@ -210,8 +212,12 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         // outlive the warning data. A route can outlive both.
         if (road != null && (!active || !fresh)) {
             road = road.copy(
-                pins = road.pins.filter { it.id == "car" || (it.id == "goal" && active) ||
-                    (fresh && it.id != "goal") },
+                pins = road.pins.filter {
+                    when {
+                        it.routePlace -> active
+                        else -> it.id == "car" || it.savedPlace || fresh
+                    }
+                },
                 route = if (active) road.route else emptyList()
             )
         }
@@ -235,12 +241,13 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         if (active && !busy && replay != null) {
             val source = reviewFrame ?: if (road != null && info != null) road to info else null
             if (source != null) {
-                // Review owns its geometry, but a garage change must still
-                // reach the display without restarting the simulated drive.
+                // Review owns its geometry. Apply vehicle and rendering
+                // changes without restarting the simulated drive.
                 val previous = source.first
-                val look = if (road != null && (road.avatar != previous.avatar ||
-                    road.vehiclePaint != previous.vehiclePaint)) {
-                    previous.copy(avatar = road.avatar, vehiclePaint = road.vehiclePaint)
+                val look = if (road != null && road !== previous) {
+                    previous.copy(avatar = road.avatar, vehiclePaint = road.vehiclePaint,
+                        performanceMode = road.performanceMode,
+                        pins = road.pins.filter { it.savedPlace } + previous.pins.filter { it.routePlace })
                 } else previous
                 val simulated = replay.simulate(look, source.second)
                 if (simulated == null) {
@@ -261,7 +268,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         // The channel sends the complete polyline only when a route changes.
         // On the following ticks the normal road frame contains its live tail.
         val whole = if (next != null && !next.offRoute) frames.fullRoute else emptyList()
-        map.update(road, panel, carContext.isDarkMode, canPreview, whole)
+        // A simulated car on a review route is not at the live fix.
+        val limit = if (fresh && replay == null && !reviewPending) ProjectionLimit.read(data) else null
+        map.update(road, panel, carContext.isDarkMode, canPreview, whole, limit)
         val metresLeft = (info?.get("remaining") as? Number)?.toDouble()
         if (next != null && !next.offRoute && metresLeft != null && metresLeft in 0.0..12.0 &&
             next.kind == androidx.car.app.navigation.model.Maneuver.TYPE_DESTINATION) {
@@ -292,6 +301,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
 
     private fun present(next: CarTurn?, message: String?, busy: Boolean, usable: Boolean,
                         active: Boolean, force: Boolean = false) {
+        if (force || !usable || busy || active != routeActive) options?.cancel()
         val changed = force || next != turn || status != message || working != busy || ready != usable ||
             active != routeActive
         routeActive = active
@@ -336,12 +346,70 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         search.begin()
     }
 
-    override fun findPlaces(query: String, online: Boolean, result: (Any?) -> Unit) {
+    override fun findPlaces(query: String, mode: CarLookup, result: (Any?) -> Unit) {
         if (closed) return
-        runtime.request(this, if (online) "search" else "suggest", query, result)
+        runtime.request(this, mode.method, query, result)
     }
 
-    override fun route(place: CarDestination?): Boolean {
+    override fun cancelSearch() {
+        if (!closed) runtime.request(this, "cancelSearch")
+    }
+
+    override fun selectDestination(place: CarDestination) {
+        if (reviewMode) {
+            if (route(place)) screenManager.popToRoot()
+        } else showOptions(place)
+    }
+
+    private fun showOptions(place: CarDestination? = null) {
+        if (closed || options != null) return
+        if (!ready || routing || stopping) {
+            toast(if (working || routing) "Route wird bereits berechnet" else "Standort noch nicht verfügbar")
+            return
+        }
+        val id = routeId
+        val ticket = requestId
+        val active = routeActive
+        val args = when {
+            place != null -> mapOf("goal" to place.args())
+            active && id != null -> mapOf("routeId" to id)
+            else -> return
+        }
+        fun valid() = !closed && ready && !routing && !stopping && ticket == requestId &&
+            active == routeActive && id == routeId
+        map.dismissFocus()
+        val menu = CarRouteOptions(carContext, place?.name, { reply ->
+            if (valid()) runtime.request(this, "routeOptions", args, reply)
+            else options?.cancel()
+        }) { selected ->
+            options = null
+            val accepted = selected != null && valid()
+            val offer = selected?.id
+            if (!closed && (!accepted || offer == null)) runtime.request(this, "cancelRouteOptions")
+            if (accepted) {
+                screenManager.popToRoot()
+                when {
+                    offer != null -> {
+                        runtime.request(this, "selectRoute", args + ("id" to offer)) { error ->
+                            if (!closed && ticket == requestId && error is String) toast(error)
+                        }
+                    }
+                    place != null -> route(place)
+                    else -> showSearch()
+                }
+            }
+        }
+        options = menu
+        runCatching {
+            screenManager.push(menu)
+            check(screenManager.top === menu)
+        }.onFailure {
+            menu.cancel()
+            toast("Routenauswahl nicht verfügbar")
+        }
+    }
+
+    fun route(place: CarDestination?): Boolean {
         if (closed || !ready || routing || stopping) {
             if (!closed) toast(if (working || routing) "Route wird bereits berechnet" else "Standort noch nicht verfügbar")
             return false
@@ -450,7 +518,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             else if (routeActive) actions.addAction(button("Route beenden") { stop() })
         }
         if (ready) {
-            actions.addAction(button("Ziel suchen") { showSearch() })
+            if (current != null && !current.offRoute && routeId != null && simulation == null) {
+                actions.addAction(button("Routen") { showOptions() })
+            } else actions.addAction(button("Ziel suchen") { showSearch() })
             // Up to four main actions. Rerouting always takes precedence.
             if (map.canOrbit && current?.offRoute != true) actions.addAction(vehicleAction())
             template.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN)

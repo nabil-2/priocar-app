@@ -1,0 +1,71 @@
+# Kartenansicht und Verkehrslage
+
+Öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
+
+## Ohne Google-Schlüssel
+
+Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Karte in [PrioCar Navi](android-auto.md). Die Medienkarte zeigt keine Karte. Alle drei Ansichten verwenden Straßen, Namen und Gebäude aus [OpenStreetMap](https://www.openstreetmap.org/copyright) über [OpenFreeMap](https://openfreemap.org/) und [OpenMapTiles](https://openmaptiles.org/).
+
+| Ansicht | Was du siehst |
+|---|---|
+| **Standard** | Die Straßenkarte im hellen oder dunklen Design. Das ist auch die Ansicht für [Offlinekarten](offline.md). |
+| **Satellit** | Ein weltweites Mosaik aus Satellitenaufnahmen mit Straßen und Namen. In Hamburg erscheinen beim Hineinzoomen höher aufgelöste Luftbilder. Das Aufnahmejahr kann vom heutigen Straßenverlauf abweichen. |
+| **Gelände** | Licht und Schatten zeigen Hügel und Täler. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
+
+**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. Die Höhe ist teilweise geschätzt. In Hamburg übernimmt PrioCar bei nahen Gebäuden die [Farben der Dachflächen](../android/app/src/libre/kotlin/de/nabil/priocar/PhotoRoofs.kt) aus bereits geladenen Luftbildern. Dafür fallen keine zusätzlichen Bildabrufe an. Die Fassaden bleiben vereinfacht. Fehlen Bilder oder geeignete Gebäudeumrisse, bleiben die üblichen Kartenfarben erhalten.
+
+Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Die Darstellung glättet starke Höhenunterschiede und läuft zum Bildrand aus. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
+
+<p><img src="screens/terrain-alps.png" width="480" alt="Blick von Norden über den Eibsee zur Zugspitze"> <img src="screens/aerial-hamburg.png" width="480" alt="Die Dachfarben des Hamburger Rathauses aus den Luftbildern des LGV"></p>
+
+Beide Ausschnitte stammen aus dem Android-Emulator. Höhen von Mapzen mit Copernicus EU-DEM, Luftbilder Hamburg DOP 2026 vom LGV, [Datenlizenz Deutschland 2.0](https://www.govdata.de/dl-de/by-2-0). EOxCloudless [https://cloudless.eox.at](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2025) · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+## Verkehrslage
+
+Schalte **Fahrt & Daten → Grafik & GPS → Verkehrslage** ein. In der Routenvorschau und während der integrierten Google-Navigation kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
+
+Die Farben ändern weder die [Auswahl der Standardroute](route-options.md) noch deren Fahrzeit. Die [Ampelprognose](forecast.md) bezieht ihre Daten aus einem eigenen Dienst. Eine farbig markierte Straße sagt nichts darüber aus, ob dort Ampeldaten verfügbar sind.
+
+### Stadtverkehr ohne Schlüssel
+
+Auf der Standardkarte und in **PrioCar Navi** siehst du in **Hamburg und Teilen des Umlands, Köln, Bordeaux, Nantes und Barcelona** die gemeldete Verkehrslage. Grün bedeutet fließenden Verkehr, Orange dichten Verkehr, Rot stockenden Verkehr und Dunkelrot Stau. Köln meldet keine eigene Stufe für dichten Verkehr. Eine Straße ohne Farbe kann auch bedeuten, dass dort Messwerte fehlen. Zoome näher heran, um kleinere Straßen zu sehen. Bei größerem Ausschnitt erscheinen im Raum Hamburg vor allem Autobahnen und Hauptverkehrsstraßen.
+
+Hamburg aktualisiert die Werte etwa alle fünf Minuten. Für Hamburg, Bordeaux, Nantes und Barcelona blendet PrioCar Messungen ab einem Alter von zwölf Minuten aus. Für Barcelona zählt der aktuelle Zustand des Abschnitts, die 15-Minuten-Prognose bleibt unberücksichtigt. Köln liefert keine Zeitstempel für einzelne Abschnitte. PrioCar verwendet eine Antwort aus Köln höchstens zehn Minuten. Die Messung selbst kann älter sein.
+
+<p><img src="screens/traffic-hamburg.png" width="520" alt="Hamburger Innenstadt mit grün und orange markierten Straßen"></p>
+
+Aufnahme im Emulator vom 23. Dezember 2026 mit Daten der Freien und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende. Darstellung angepasst, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).
+
+### International mit TomTom
+
+<img src="screens/traffic-source.png" width="260" alt="Anbieterauswahl mit offenen Verkehrsdaten und Einrichtung von TomTom und Google">
+
+Für deine persönliche Nutzung auf der Standardkarte (MapLibre) und in Android Auto kannst du einen eigenen Schlüssel für die **TomTom Traffic API** hinterlegen. Prüfe vorab die [Abdeckung von Traffic Flow](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/v1/product-information/market-coverage) und die [Preise und Freikontingente](https://docs.tomtom.com/pricing). Je nach Tarif und Zahl der abgerufenen Kartenkacheln können bei TomTom Kosten entstehen.
+
+1. Öffne am Handy **Fahrt & Daten → Grafik & GPS → Verkehrsdaten → TomTom einrichten**.
+2. Füge deinen TomTom-Schlüssel ein und tippe auf **Speichern und aktivieren**. Damit schaltest du auch die Verkehrslage ein.
+3. Öffne die gewünschte Gegend auf der Standardkarte. TomTom prüft den Schlüssel bei der ersten Kartenanfrage. Die Verkehrsfarben kommen jetzt auch in den fünf genannten Städten von TomTom. Sie zeigen, wie schnell der Verkehr im Vergleich zur freien Fahrt auf diesem Abschnitt fließt.
+
+Fehlen die Farben, öffne **Verkehrsdaten** erneut. Dort findest du Hinweise zu einem abgelehnten Schlüssel, einem erreichten Anfragelimit oder Verbindungsproblemen. Bei einem Fehler oder fehlender Abdeckung wechselt PrioCar nicht automatisch zu einer anderen Quelle. Wähle **TomTom-Schlüssel löschen → Löschen**, um wieder die städtischen Meldungen zu verwenden.
+
+## Google-Karte auf dem Handy
+
+Für die [integrierte Google-Karte und Routenführung](navigation.md#google-in-priocar-einrichten) brauchst du ein berechtigtes Projekt mit aktiver Abrechnung und einem Schlüssel für das Navigation SDK for Android. Google erlaubt dieses SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies). Die Übergabe an die separate Google-Maps-App funktioniert ohne Schlüssel.
+
+Mit aktiver Google-Karte liefert Google Kartenbilder, Gebäude und Verkehrsdaten nach örtlicher Verfügbarkeit. Ein gespeicherter TomTom-Schlüssel gilt weiterhin für die Standardkarte und Android Auto. **Satellit** zeigt Bilder mit Straßennamen. Google hat [Gelände während der Routenführung](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/gms/maps/GoogleMap#setMapType(int)) abgekündigt. Lehnt das SDK die Ansicht ab, verwendet PrioCar die normale Google-Karte. Google kann den Verkehr bei der Routenwahl auch mit ausgeblendeten Farben berücksichtigen.
+
+## Verbindung und Datenquellen
+
+Mit **Nur offline suchen und routen** zeigt PrioCar auf der eigenen Karte und in Android Auto die Straßenkarte ohne Satellitenbilder, Geländedaten und Verkehrsfarben. Diese Zusatzdaten gehören nicht zum Download. Die integrierte Google-Karte verwendet eigene Online-Dienste.
+
+Online erhalten die jeweiligen Kartendienste Anfragen für den sichtbaren Kartenausschnitt. Daraus lässt sich ableiten, welche Gegend du betrachtest. Für die [städtische Verkehrslage](../android/app/src/libre/kotlin/de/nabil/priocar/TrafficFlow.kt) erhält Hamburg einen gerundeten Kartenausschnitt. In Köln, Bordeaux, Nantes und Barcelona ruft PrioCar die jeweilige Übersicht ohne Standortkoordinaten ab. Bei aktivierter TomTom-Verkehrslage gehen Anfragen für die Kartenkacheln mit deinem Schlüssel an TomTom.
+
+* **Satellit** · EOxCloudless [https://cloudless.eox.at](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2025). Die [kostenlose Lizenz](https://cloudless.eox.at/license-non-commercial) gilt für nicht kommerzielle Nutzung unter [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+* **Luftbilder Hamburg** · [DOP 2026](https://suche.transparenz.hamburg.de/dataset/luftbilder-hamburg-dop-zeitreihe-unbelaubt7), Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung. Farben und Darstellung angepasst. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
+* **Gelände** · Weltweite Höhendaten aus [Mapzen Terrain Tiles auf AWS](https://registry.opendata.aws/terrain-tiles/). Die [Quellen und Lizenzen von Tilezen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) unterscheiden sich je nach Gebiet.
+* **[Verkehrslage Hamburg](https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg17)** · Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende. Darstellung angepasst. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
+* **[Verkehrsaufkommen Köln](https://ckan.open.nrw.de/dataset/verkehrsaufkommen-stadt-koln-k)** · Amt für Verkehrsmanagement Stadt Köln. [Datenlizenz Deutschland – Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
+* **[État du trafic en temps réel](https://datahub.bordeaux-metropole.fr/explore/dataset/ci_trafi_l/)** · Bordeaux Métropole. Farben und Darstellung angepasst. [Licence Ouverte](https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf).
+* **[Fluidité des axes routiers de Nantes Métropole](https://data.nantesmetropole.fr/explore/dataset/244400404_fluidite-axes-routiers-nantes-metropole/)** · Nantes Métropole. Farben und Darstellung angepasst. [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+* **Barcelona** · Ajuntament de Barcelona, Open Data BCN. [Aktuelle Verkehrslage](https://opendata-ajuntament.barcelona.cat/data/en/dataset/trams) mit den [Straßenabschnitten](https://opendata-ajuntament.barcelona.cat/data/en/dataset/transit-relacio-trams) verknüpft und farblich angepasst. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* **[TomTom Traffic Flow](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/v1/traffic-flow/raster-flow-tiles)** · © TomTom. Für die Nutzung mit eigenem Schlüssel gelten die Bedingungen deines TomTom-Kontos.

@@ -267,13 +267,12 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         collapsedShape: const Border(),
         leading: Icon(Icons.speed_outlined, color: context.accent),
         title: const Text('Fahrzeugdaten'),
-        subtitle: Text(
-          d.demo
-              ? 'Hamburg-Beispiel'
-              : !d.speedKnown
-              ? 'Tempo nicht verfügbar'
-              : '${d.kmh.round()} km/h · ${d.usingVehicleSpeed ? "Fahrzeug" : "GPS"}',
-        ),
+        subtitle: Text(switch (d.currentSpeedKmh) {
+          _ when d.demo => 'Hamburg-Beispiel',
+          null => 'Tempo nicht verfügbar',
+          final speed =>
+            '${speed.round()} km/h · ${d.usingVehicleSpeed ? "Fahrzeug" : "GPS"}',
+        }),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         onExpansionChanged: (open) {
@@ -312,7 +311,8 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
       _ => null,
     };
     final data = _vehicle;
-    final via = d.usingVehicleSpeed ? source(data?['speedSource']) : null;
+    final backup = source(data?['speedSource']);
+    final via = d.usingVehicleSpeed ? backup : null;
     final ports = <String>{
       if (data?['projected'] == true)
         'Android Auto'
@@ -387,8 +387,10 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
                   if ((lamps & 8) != 0) 'Abblendlicht',
                 ].join(' · '),
         ),
-      if (!d.speedKnown && source(data?['speedSource']) != null)
+      if (!d.speedKnown && backup != null)
         Text('Fahrzeugtempo verfügbar. Warte auf GPS.', style: label)
+      else if (!d.usingVehicleSpeed && backup != null)
+        detail('Alternative Tempoquelle', backup)
       else if (!d.usingVehicleSpeed &&
           reverse == null &&
           night == null &&

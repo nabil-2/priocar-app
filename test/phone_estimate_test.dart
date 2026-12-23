@@ -41,6 +41,7 @@ PhoneEstimate _estimate(
   History? history, {
   double meters = 70,
   double kmh = 30,
+  int cap = 30,
   bool fresh = true,
   bool queued = false,
   int lights = 1,
@@ -52,12 +53,12 @@ PhoneEstimate _estimate(
   meters: meters,
   accuracy: 3,
   kmh: kmh,
-  cap: 30,
+  cap: cap,
   freshFix: fresh,
   band: strict
       ? history
             ?.estimate(_now)
-            ?.band(_now, meters: meters, accuracy: 6, kmh: kmh, cap: 30)
+            ?.band(_now, meters: meters, accuracy: 6, kmh: kmh, cap: cap)
       : null,
   motion: ApproachState(queued: queued),
   lightCount: lights,
@@ -66,6 +67,22 @@ PhoneEstimate _estimate(
 );
 
 void main() {
+  test('high caps work in 1 km/h steps without raising the current pace', () {
+    final green = _signal();
+    for (var cap = 71; cap <= 100; cap++) {
+      final atCap = _estimate(
+        green,
+        kmh: cap.toDouble(),
+        cap: cap,
+        strict: true,
+      );
+      expect(atCap.kmh?.high, cap);
+      final slower = _estimate(green, kmh: 47.8, cap: cap, strict: true);
+      expect(slower.kmh?.high, 47);
+    }
+    expect(_estimate(green, kmh: 86, cap: 101, strict: true).kmh, isNull);
+  });
+
   test(
     'strict window counts to opening on red and closing on green, including a green wave',
     () {

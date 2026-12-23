@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
+/// Highest supported estimate. Keep Android's PanelFrame.read in sync.
+const maxEstimateKmh = 100;
+
 enum Phase {
   dark('Aus'),
   red('Rot'),
@@ -61,6 +64,7 @@ class GreenWindow {
         meters < 50 ||
         kmh < 15 ||
         cap < 15 ||
+        cap > maxEstimateKmh ||
         kmh > cap + 1) {
       return null;
     }
@@ -128,6 +132,35 @@ class History {
     }
     if (ordered.isEmpty) throw const FormatException('Missing signal');
     return History(ordered.reversed.toList(), now);
+  }
+
+  /// Apply a single live observation without letting duplicate or out-of-order
+  /// delivery refresh the age of a phase. A gap requires a new snapshot.
+  static History? withChange(
+    History? previous,
+    Map<String, dynamic> row,
+    DateTime now,
+  ) {
+    if (row.isEmpty) return null;
+    final History change;
+    try {
+      change = History.fromPoll({
+        'value': [row],
+      }, now);
+    } on FormatException {
+      return null;
+    }
+    final event = change.last;
+    if (!change.fresh(now) ||
+        now.difference(event.when) > const Duration(seconds: 8) ||
+        previous != null && !event.when.isAfter(previous.last.when)) {
+      return null;
+    }
+    if (previous == null || !previous.fresh(now)) return change;
+    return History([
+      ...previous.events.skip(math.max(0, previous.events.length - 23)),
+      event,
+    ], now);
   }
 
   bool fresh(DateTime now) =>

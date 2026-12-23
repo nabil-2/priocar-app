@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.graphics.Typeface
 import kotlin.math.roundToInt
 
 /** A steady flash symbol, aligned to the top right of a camera or radar. */
@@ -51,6 +52,7 @@ class RoadIcons(context: Context) {
     fun get(icon: String): Bitmap = cache.getOrPut(icon) {
         val dp = when (icon) {
             "car", "goal" -> 48
+            "home", "work" -> 36
             "dot" -> 34
             "camera", "mobile" -> 34
             "active", "activeMobile" -> 42
@@ -60,18 +62,18 @@ class RoadIcons(context: Context) {
         val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         image.density = dpi
         val canvas = Canvas(image)
-        // The destination touches (24,48). All other icons pivot around (24,24).
+        // Place pins touch (24,48). Other icons pivot around (24,24).
         canvas.scale(size / 48f, size / 48f)
         when (icon) {
             "car" -> pointer(canvas)
             "dot" -> location(canvas)
-            "goal" -> destination(canvas)
+            "goal", "home", "work" -> place(canvas, icon)
             "camera", "mobile", "active", "activeMobile" -> warning(
                 canvas,
                 mobile = icon == "mobile" || icon == "activeMobile",
                 active = icon == "active" || icon == "activeMobile"
             )
-            else -> signal(canvas, icon)
+            else -> if (icon.isStopIcon()) place(canvas, icon) else signal(canvas, icon)
         }
         image
     }
@@ -135,7 +137,7 @@ class RoadIcons(context: Context) {
         c.restore()
     }
 
-    private fun destination(c: Canvas) {
+    private fun place(c: Canvas, icon: String) {
         // A circular crown and centre at every density. Only the lower half
         // tapers, ending exactly at the SDK's bottom-centre anchor (24, 48).
         val pin = Path().apply {
@@ -146,10 +148,46 @@ class RoadIcons(context: Context) {
             cubicTo(19.5f, 36f, 7.5f, 29.7f, 7.5f, 18.5f)
             close()
         }
-        c.drawPath(pin, fill(0xffea4335.toInt()).apply {
+        val face = when (icon) {
+            "goal" -> 0xffea4335.toInt()
+            "home", "work" -> 0xff495575.toInt()
+            else -> 0xff1555ce.toInt()
+        }
+        if (icon != "goal") c.drawPath(pin, stroke(Color.WHITE, 3f))
+        c.drawPath(pin, fill(face).apply {
             setShadowLayer(1.7f, 0f, .8f, 0x50201419)
         })
-        c.drawCircle(24f, 18.5f, 6.1f, fill(0xffa50e0e.toInt()))
+        when (icon) {
+            "goal" -> c.drawCircle(24f, 18.5f, 6.1f, fill(0xffa50e0e.toInt()))
+            "home" -> c.drawPath(Path().apply {
+                moveTo(13.5f, 18f)
+                lineTo(24f, 9.5f)
+                lineTo(34.5f, 18f)
+                lineTo(32f, 18f)
+                lineTo(32f, 27f)
+                lineTo(26.5f, 27f)
+                lineTo(26.5f, 20f)
+                lineTo(21.5f, 20f)
+                lineTo(21.5f, 27f)
+                lineTo(16f, 27f)
+                lineTo(16f, 18f)
+                close()
+            }, fill(Color.WHITE))
+            "work" -> {
+                c.drawRoundRect(20f, 10.5f, 28f, 16f, 1.5f, 1.5f, stroke(Color.WHITE, 2.4f))
+                c.drawRoundRect(13.5f, 13.5f, 34.5f, 26.5f, 2.5f, 2.5f, fill(Color.WHITE))
+                c.drawRect(13.5f, 18.5f, 34.5f, 20.5f, fill(face))
+                c.drawRoundRect(22f, 18f, 26f, 22f, .8f, .8f, fill(Color.WHITE))
+            }
+            else -> {
+                val digit = fill(Color.WHITE).apply {
+                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                    textSize = 23f
+                    textAlign = Paint.Align.CENTER
+                }
+                c.drawText(icon.last().toString(), 24f, 18.5f - (digit.ascent() + digit.descent()) / 2f, digit)
+            }
+        }
     }
 
     private fun warning(c: Canvas, mobile: Boolean, active: Boolean) {

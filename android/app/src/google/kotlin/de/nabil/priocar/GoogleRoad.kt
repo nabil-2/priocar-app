@@ -15,11 +15,48 @@ import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.Polyline
+import com.google.android.gms.maps.model.PolylineOptions
+import com.google.android.gms.maps.model.RoundCap
 import kotlin.math.roundToInt
+
+/** Route ranking and the visual traffic layer are independent. Shared by free
+ * driving and Google's turn-by-turn view so both start with the same layers. */
+internal data class GoogleLayers(
+    val satellite: Boolean,
+    val terrain: Boolean,
+    val traffic: Boolean,
+    val buildings: Boolean
+) {
+    @Suppress("DEPRECATION")
+    fun applyTo(map: GoogleMap, previous: GoogleLayers? = null) {
+        val changed = previous == null || satellite != previous.satellite || terrain != previous.terrain
+        if (changed) {
+            when {
+                satellite -> map.mapType = GoogleMap.MAP_TYPE_HYBRID
+                terrain -> {
+                    // SDK 7.6.1 allows terrain but deprecates it during guidance.
+                    // Keep the route running on SDKs that reject this map type.
+                    try {
+                        map.mapType = GoogleMap.MAP_TYPE_TERRAIN
+                    } catch (_: IllegalArgumentException) {
+                        map.mapType = GoogleMap.MAP_TYPE_NORMAL
+                    } catch (_: UnsupportedOperationException) {
+                        map.mapType = GoogleMap.MAP_TYPE_NORMAL
+                    }
+                }
+                else -> map.mapType = GoogleMap.MAP_TYPE_NORMAL
+            }
+        }
+        if (changed || traffic != previous?.traffic) map.isTrafficEnabled = traffic
+        if (changed || buildings != previous?.buildings) map.isBuildingsEnabled = buildings
+    }
+}
 
 /** Google Maps surface for free driving after Navigation SDK activation. */
 class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface {
@@ -42,6 +79,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private val motion = CameraMotion(host, ::move)
     private val gesturing: Boolean get() = host.gestures?.active == true
     private var positioned = false
+    private var layers: GoogleLayers? = null
     private var paused = false
     private var padding = 0
     private var bottomPadding = 0
@@ -59,6 +97,10 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         }
     }
     private val markers = mutableMapOf<String, Pin>()
+    private val choices = mutableMapOf<Polyline, Int>()
+    private val primary = mutableListOf<Polyline>()
+    private var alternatives = emptyList<List<RoadPoint>>()
+    private var route = emptyList<RoadPoint>()
     private val avatar = RoadAvatar(host, events, ::snapshot, ::orbit, ::refresh) { visible ->
         guarded { markers["car"]?.show(visible) }
     }
@@ -110,8 +152,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     private fun attach(ready: GoogleMap) {
         map = ready
         ready.mapColorScheme = MapColorScheme.FOLLOW_SYSTEM
-        ready.isBuildingsEnabled = true
-        ready.isTrafficEnabled = true
+        layers = null
         ready.uiSettings.apply {
             isMapToolbarEnabled = false
             isMyLocationButtonEnabled = false
@@ -122,6 +163,9 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             isTiltGesturesEnabled = false
         }
         ready.setOnMarkerClickListener { true }
+        ready.setOnPolylineClickListener { line ->
+            guarded { choices[line]?.let(events::alternative) }
+        }
         host.interruptMotion = {
             following = false
             if (motion.running) guarded {
@@ -209,8 +253,14 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     }
 
     private fun paint(ready: GoogleMap, frame: RoadFrame) {
+        val requested = GoogleLayers(frame.satellite, frame.terrain, frame.traffic, frame.buildings3d)
+        if (requested != layers) {
+            requested.applyTo(ready, layers)
+            layers = requested
+        }
         position()
         avatar.ready()
+        paintRoutes(ready, frame)
         val ids = HashSet<String>(frame.pins.size)
         for (pin in frame.pins) {
             ids.add(pin.id)
@@ -245,6 +295,39 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
             }
         }
         updateCar(ready)
+    }
+
+    private fun paintRoutes(ready: GoogleMap, frame: RoadFrame) {
+        if (alternatives == frame.alternatives && route == frame.route) return
+        val density = host.resources.displayMetrics.density
+        val night = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        fun line(points: List<LatLng>, color: Int, dp: Float, z: Float) = ready.addPolyline(
+            PolylineOptions().addAll(points).color(color).width(dp * density).zIndex(z)
+                .startCap(RoundCap()).endCap(RoundCap()).jointType(JointType.ROUND)
+                .clickable(frame.alternatives.isNotEmpty())
+        )
+        if (alternatives != frame.alternatives) {
+            choices.keys.forEach { it.remove() }
+            choices.clear()
+            alternatives = frame.alternatives
+            val color = if (night) 0xff8296b1.toInt() else 0xff7a8eac.toInt()
+            alternatives.forEachIndexed { index, path ->
+                if (path.size >= 2) {
+                    choices[line(path.map { it.coords() }, color, 7f, 0f)] = index
+                }
+            }
+        }
+        // The primary is clickable during preview so that it takes precedence
+        // over coincident alternatives. Only the grey lines map to choices.
+        primary.forEach { it.remove() }
+        primary.clear()
+        route = frame.route
+        if (route.size >= 2) {
+            val points = route.map { it.coords() }
+            primary += line(points, 0xff113f95.toInt(), 11f, 1f)
+            primary += line(points, if (night) 0xff439aff.toInt() else 0xff267bff.toInt(), 7.5f, 2f)
+        }
     }
 
     private fun snapshot(): MapAim? {
@@ -383,6 +466,8 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         latest = null
         pendingCamera = null
         markers.clear()
+        choices.clear()
+        primary.clear()
         descriptors.evictAll()
         native = null
         host.removeAllViews()

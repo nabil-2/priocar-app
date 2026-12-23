@@ -294,6 +294,39 @@ void main() {
     },
   );
 
+  test(
+    'measured course disambiguates a close return path without guessing at rest',
+    () {
+      DriveRoute loop() => DriveRoute.fromOsrm(
+        _route(
+          coordinates: [
+            [10, 53.5000],
+            [10, 53.5005],
+            [10.0001, 53.5005],
+            [10.0001, 53.5000],
+          ],
+          steps: [],
+        ),
+      );
+      // The GPS fix is six metres east of our northbound leg, almost on
+      // top of the southbound return leg. A wrong snap cannot be undone.
+      const fix = LatLng(53.50015, 10.00009);
+      final north = loop();
+      expect(north.progress(fix, course: 359).meters, greaterThan(90));
+      expect(
+        north.progress(const LatLng(53.50025, 10), course: 2).meters,
+        greaterThan(80),
+      );
+      expect(loop().progress(fix, course: 180).meters, lessThan(20));
+      expect(loop().progress(fix).meters, lessThan(20));
+      expect(loop().progress(fix, course: double.nan).meters, lessThan(20));
+      expect(
+        loop().progress(fix, course: 0).remaining.first.longitude,
+        closeTo(10, .000001),
+      );
+    },
+  );
+
   test('a second pass through a junction retains its own turn', () {
     final route = DriveRoute.fromOsrm(
       _route(

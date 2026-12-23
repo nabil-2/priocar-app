@@ -50,6 +50,22 @@ Map<String, Object> _panel(
 );
 
 void main() {
+  test(
+    '100 km/h limits preserve timing, ceiling and no acceleration on green',
+    () {
+      final green = _history(elapsed: 32);
+      final red = _history(red: true, elapsed: 82);
+      // At 213 m the far edge is 221 m away with eight seconds to amber.
+      // At 231 m the near edge is 223 m away with eight seconds to green.
+      expect(_panel(green, meters: 213, kmh: 100, cap: 100)['kmh'], 100);
+      expect(_panel(green, meters: 213, kmh: 99.9, cap: 100)['kmh'], isNull);
+      expect(_panel(green, meters: 213, kmh: 100, cap: 99)['kmh'], isNull);
+      expect(_panel(red, meters: 231, kmh: 100, cap: 100)['kmh'], 100);
+      expect(_panel(red, meters: 231, kmh: 95, cap: 99)['kmh'], isNull);
+      expect(_panel(red, meters: 231, kmh: 100, cap: 101)['kmh'], isNull);
+    },
+  );
+
   test('countdowns outside the native panel range carry no speed', () {
     final h = _history(
       greens: [200, 200, 200, 200],

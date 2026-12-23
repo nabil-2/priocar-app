@@ -71,6 +71,7 @@ class RangeNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final range = d.vehicleRangeMeters;
     if (range == null) return const SizedBox.shrink();
+    final canAdd = d.canCompare && d.viaPoints.isEmpty;
     final text =
         '${meters(range)} Reichweite · ${meters(d.progress!.meters)} bis zum Ziel';
     return ListTile(
@@ -85,9 +86,9 @@ class RangeNotice extends StatelessWidget {
         text,
         style: TextStyle(color: context.gold, fontWeight: FontWeight.w600),
       ),
-      subtitle: Text(d.canCompare ? 'Stopp planen' : 'Reserve knapp'),
-      onTap: d.canCompare ? () => _plan(context) : null,
-      trailing: d.canCompare ? const Icon(Icons.chevron_right_rounded) : null,
+      subtitle: Text(canAdd ? 'Stopp planen' : 'Reserve knapp'),
+      onTap: canAdd ? () => _plan(context) : null,
+      trailing: canAdd ? const Icon(Icons.chevron_right_rounded) : null,
     );
   }
 }

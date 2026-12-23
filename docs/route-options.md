@@ -2,39 +2,37 @@
 
 ## Routenoptionen festlegen
 
-Öffne **Fahrt & Daten → Routenoptionen**. In der Zielvorschau kannst du auch direkt auf die aktuelle Auswahl neben dem Reglersymbol tippen. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert. Während der Berechnung kannst du die Optionen nicht ändern.
+Öffne **Fahrt & Daten → Routenoptionen**. In der Zielvorschau öffnet die aktuelle Auswahl neben dem Reglersymbol dieselben Optionen. Im [Routenplaner](planner.md) findest du das Reglersymbol oben rechts. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert. Während der Berechnung kannst du die Optionen nicht ändern.
 
 <img src="screens/route-options.png" width="32%" alt="Kürzeste Strecke mit Vermeidung von Mautstraßen und Autobahnen">
 
 Die Aufnahme der Routenoptionen stammt aus PrioCar 2.20.0.
 
-* **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**.
+* **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**, auch wenn du die [Verkehrslage](map-layers.md#verkehrslage) eingeblendet hast.
 * **Kürzeste Strecke** bevorzugt weniger Kilometer. Das kann über kleinere Straßen führen und länger dauern.
 * Unter **Vermeiden** kannst du **Mautstraßen**, **Autobahnen** und **Fähren** einzeln oder gemeinsam auswählen. Prüfe den Weg vor der Abfahrt, wenn du einen Abschnitt unbedingt meiden musst. Online können solche Abschnitte im Vorschlag bleiben.
 
 | Navigation | Wie die Auswahl wirkt |
 |---|---|
-| Standardkarte online | Bei der Voreinstellung **Schnellste Route** ohne weitere Vorgaben berechnet [OSRM](https://routing.openstreetmap.de/about.html) den Weg. Bei jeder anderen Auswahl übernimmt [Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Beide Dienste betreibt FOSSGIS. Der jeweilige Dienst erhält die Koordinaten von Start, Ziel und gegebenenfalls Zwischenstopp. |
+| Standardkarte online | Bei der Voreinstellung **Schnellste Route** ohne weitere Vorgaben berechnet [OSRM](https://routing.openstreetmap.de/about.html) den Weg. Bei jeder anderen Auswahl übernimmt [Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Beide Dienste betreibt FOSSGIS. Der jeweilige Dienst erhält die Koordinaten von Start, Ziel und gegebenenfalls Zwischenstopps. |
 | [Standardkarte offline](offline.md#routenoptionen-offline) | BRouter berechnet auf dem Gerät einen Vorschlag mit den gespeicherten Optionen. Die gesamte Strecke muss im gespeicherten Gebiet liegen. |
 | [Google-Navigation in PrioCar](navigation.md#was-während-einer-google-route-passiert) | [Googles Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions.RoutingStrategy) nutzt für **Schnellste Route** seine Standardbewertung (`DEFAULT_BEST`) mit Verkehrslage. Für **Kürzeste Strecke** sortiert es die verfügbaren Wege nach Entfernung (`SHORTER`). Google erhält auch deine [Vermeidungswünsche](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions). |
-| **In Google Maps starten** | Der [Link zu Google Maps](https://developers.google.com/maps/documentation/urls/get-started#directions-action) übergibt das Ziel und die gewählten Vermeidungswünsche. Google Maps berechnet den Weg selbst. Die Auswahl zwischen schnell und kurz wird dabei nicht übertragen. |
+| **In Google Maps starten** | Der [Link zu Google Maps](https://developers.google.com/maps/documentation/urls/get-started#directions-action) übergibt Ziel, ausstehende Zwischenstopps und Vermeidungswünsche. Google Maps berechnet den Weg selbst. Die Auswahl zwischen schnell und kurz wird dabei nicht übertragen. |
 
 Wählst du zum Beispiel **Kürzeste Strecke** und **Autobahnen** unter **Vermeiden**, fragt PrioCar bei [Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) zuerst Wege mit möglichst wenig Autobahn an. Für eine Fahrt von A nach B vergleicht es bis zu drei Vorschläge und wählt davon den kürzesten. Bei einem Tank- oder Ladestopp gibt es nur einen Vorschlag. Keiner der Dienste garantiert die kürzeste mögliche Strecke oder Fahrzeit.
 
 ## Eine Route auswählen
 
-Wähle auf der [Standardkarte](navigation.md#standardkarte-ohne-api-schlüssel) mit aktueller GPS-Position ein Ziel. Tippe in der Zielvorschau auf **Routen vergleichen**. Hat sich dein Standort seit dem Abruf um mehr als 35 m verschoben, starte den Vergleich neu. Die Skizze zeigt die Wege mit Norden oben. Der blaue Punkt markiert den Start. Die Spitze der roten Nadel zeigt auf das Ende der gewählten Strecke. Tippe auf die Zeile eines Wegs, um ihn hervorzuheben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route beginnt die Navigation. Die App übernimmt genau den gewählten Verlauf, bis eine Neuberechnung nötig wird. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg.
+Öffne **Routen vergleichen** in der Zielvorschau, im [Planer](planner.md) oder auf einer laufenden Standardroute unter **⋮**. Tippe auf der Karte auf eine graue Linie oder unten auf eine Fahrzeit. Die gewählte Strecke erscheint blau. Ziehe das untere Feld für Details nach oben. Erst **Route 1 starten** oder die entsprechende Taste für eine andere Route übernimmt den gewählten Weg.
 
-<img src="screens/compare-routes.png" width="32%" alt="Routen über Fruchtallee oder Ludwig-Erhard-Straße mit zu wenigen Messwerten für einen Vergleich der Stopps">
-
-Im Beispiel aus PrioCar 2.13.0 vom 22. Dezember 2026 dauern beide Wege nach Eimsbüttel voraussichtlich elf Minuten. Der Weg über die Fruchtallee ist 200 Meter kürzer. Von den 14 beziehungsweise 15 Ampeln auf den beiden Wegen lässt sich hier keine auswerten. Du kannst Zeit, Strecke und Verlauf vergleichen. Die Lücken sind zu groß für eine zuverlässige Rangfolge nach Stopps. Aufnahme aus dem Android-16-Emulator mit simulierter Position in Hamburg und echten Routen von OSRM auf Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Bei mehreren Zielen vergleicht PrioCar Wege zwischen den vorgegebenen Stopps. [OSRM](https://project-osrm.org/docs/v5.24.0/api/#route-service) und Valhalla liefern manchmal nur einen Weg. Bei verändertem Standort kannst du die [Routen aktualisieren](planner.md#unterwegs). In [Android Auto](planner.md#android-auto) startet die Auswahl aus der Liste direkt die Navigation.
 
 ### Was zählt als erwarteter Stopp?
 
 Aktiviere **Live-Ampeln** in **Fahrt & Daten** unter **Ampeln**. PrioCar prüft die erkannten Haltelinien auf jeder Alternative. Bei ausreichenden Daten kannst du unter den Routen **Geschätzte Ampelstopps** aufklappen. Pro Vergleich berücksichtigt die App für den Abruf bis zu acht verschiedene Signalgruppen über alle Wege, höchstens zwei gleichzeitig. Die Vorschau startet keine laufende Überwachung der Wege.
 
 * Für die erste Ampel kann eine klare Prognose bei sofortiger Abfahrt zählen. Die Ankunft muss weniger als 45 Sekunden entfernt sein und mit fünf Sekunden Spielraum in Grün oder in das noch laufende Rot fallen.
-* Für weitere Schätzungen verwendet die App den nach Aktualität gewichteten Anteil eigener Halte an der entsprechenden Zufahrt, wenn du [lokales Lernen](reports.md#lernen-an-kreuzungen) aktiviert hast und genügend Werte vorliegen. Sonst kann für die nächsten zehn Fahrminuten der Zeitanteil ohne Grün aus drei hinreichend gleichmäßigen Umläufen als Näherung dienen.
+* Bei aktivem [Lernen auf diesem Gerät](reports.md#lernen-an-kreuzungen) und genügend Beobachtungen zählt an weiteren Ampeln, wie oft du an der jeweiligen Zufahrt halten musstest. Neuere Werte wiegen stärker. Sonst kann für die nächsten zehn Fahrminuten der Zeitanteil ohne Grün aus drei hinreichend gleichmäßigen Umläufen als Näherung dienen.
 * Die Summe dieser Anteile ergibt die erwarteten Ampelstopps. Ein Beispiel mit drei Schätzungen von 0,7, 0,8 und 0,6 ergibt gerundet zwei Stopps. Unbekannte Ampeln bleiben offen. Staus, Fußgänger und spätere Änderungen des Schaltplans können den tatsächlichen Verlauf verändern.
 
 Für die [Anzeige der Stoppzahlen](../lib/drive/stop_comparison.dart) müssen auf **jedem** Weg wenigstens zwei und mindestens 75 % der bekannten Ampeln auswertbar sein. Die Anteile dürfen sich höchstens um 15 Prozentpunkte unterscheiden. Bei Lücken im Katalog von mehr als 1,2 km oder Wegen über 60 km entfällt die Stoppzahl. Außerhalb der [Ampelabdeckung](signals.md) bleiben die normalen Routen verfügbar.
@@ -61,9 +59,13 @@ Bei gleichmäßigem Tempo kann das Handy auf einer Standardroute **2 Ampeln** od
 
 Die [Berechnung](../lib/drive/green_wave.dart) beginnt bei der nächsten sicher zugeordneten Haltelinie und berücksichtigt im Vordergrund höchstens zwei weitere Linien entlang der Route bis 500 m voraus. Die gepufferten Grünfenster müssen sich bei konstantem Tempo erreichen lassen. Schon am langsamen Ende darf die letzte Ankunft einschließlich Ortungsfehler höchstens 60 Sekunden entfernt sein. Bei unklarer Zuordnung wird keine Kreuzung übersprungen.
 
-Bei stockendem Verkehr, einer neuen Route, fehlenden Meldungen oder fehlender Überschneidung fällt der gemeinsame Bereich weg. In Android Auto bleibt die nächste Ampel maßgeblich. **Der Bereich liegt höchstens beim aktuellen Tempo und der selbst gewählten Obergrenze. PrioCar erkennt keine Tempolimits. Die Ampeln vor Ort und der Verkehr haben Vorrang.**
+Für die [aktuelle Zufahrt](forecast.md#wann-sieht-priocar-einen-wechsel) prüft PrioCar die Meldungen alle 500 ms. Für bis zu zwei weitere Ampeln empfängt die App ebenfalls Änderungen direkt. Die zusätzliche Abfrage erfolgt hier etwa alle vier Sekunden. Nach Fehlern wartet sie dafür zwölf Sekunden.
+
+Bei stockendem Verkehr, einer neuen Route, fehlenden Meldungen oder fehlender Überschneidung fällt der gemeinsame Bereich weg. In Android Auto bleibt die nächste Ampel maßgeblich. Der Bereich überschreitet weder dein aktuelles Tempo noch die gewählte Obergrenze. Ein niedrigeres [Tempolimit der aktuellen Straße](planner.md#tempolimits) begrenzt den Bereich zusätzlich. **Schilder, Ampeln und Verkehr vor Ort haben Vorrang.**
 
 ## Ankunftszeit am Ziel
+
+Bei dicht beieinanderliegenden Streckenabschnitten hilft ab 10 km/h die gemessene Fahrtrichtung, den richtigen Abschnitt zu erkennen. Voraussetzung sind eine GPS-Genauigkeit von höchstens 15 m und eine Richtungsungenauigkeit von höchstens 20°.
 
 Auf dem Handy steht die geschätzte Ankunft neben der Reststrecke. [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi) gibt die verbleibende Zeit an Android Auto weiter. In der integrierten Google-Navigation zeigt Google die eigene Schätzung an.
 

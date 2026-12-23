@@ -5,6 +5,34 @@ class LearningPage extends StatelessWidget {
   final TripReports reports;
   final LaneCatalog? catalog;
 
+  Future<void> _backup(BuildContext context, {required bool importing}) async {
+    final learning = reports.learning;
+    if (!learning.loaded || learning.backupBusy) return;
+    String message;
+    try {
+      final count = importing
+          ? await learning.importBackup()
+          : await learning.exportBackup();
+      if (count == null) return;
+      final amount = count == 1 ? '1 Messwert' : '$count Messwerte';
+      message = !importing
+          ? '$amount gesichert.'
+          : count == 0
+          ? 'Die Sicherung enthält keine neuen Messwerte.'
+          : '$amount hinzugefügt.';
+    } on FormatException {
+      message = 'Diese Datei ist keine kompatible PrioCar-Sicherung.';
+    } catch (_) {
+      message = importing
+          ? 'Import fehlgeschlagen. Prüfe, ob die Datei lesbar ist.'
+          : 'Sichern fehlgeschlagen. Prüfe den Speicherort und den freien Platz.';
+    }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _remove(BuildContext context, {String? junction}) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -15,7 +43,7 @@ class LearningPage extends StatelessWidget {
               : 'Kreuzung $junction vergessen?',
         ),
         content: const Text(
-          'Die lokalen Messwerte und Korrekturen werden entfernt. Gespeicherte Orte und Vergleichsfahrten bleiben erhalten.',
+          'Die lokalen Messwerte und Korrekturen werden entfernt. Sicherungsdateien, gespeicherte Orte und Vergleichsfahrten bleiben erhalten.',
         ),
         scrollable: true,
         actions: [
@@ -30,7 +58,9 @@ class LearningPage extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true && context.mounted) reports.learning.clear(junction);
+    if (confirmed == true && context.mounted && !reports.learning.backupBusy) {
+      reports.learning.clear(junction);
+    }
   }
 
   @override
@@ -47,6 +77,7 @@ class LearningPage extends StatelessWidget {
           listenable: learning,
           builder: (ctx, _) {
             final items = learning.junctions;
+            final ready = learning.loaded && !learning.backupBusy;
             return ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               itemCount: items.length + 1,
@@ -59,17 +90,15 @@ class LearningPage extends StatelessWidget {
                         children: [
                           SwitchListTile(
                             value: learning.enabled,
-                            onChanged: learning.loaded
-                                ? learning.setEnabled
-                                : null,
+                            onChanged: ready ? learning.setEnabled : null,
                             title: const Text('Lernen auf diesem Gerät'),
                           ),
                           _Block([
                             const Text(
-                              'PrioCar prüft Ampelprognosen und schätzt, wie oft du an einer Zufahrt hältst.',
+                              'PrioCar prüft Ampelprognosen und schätzt, wie oft du an einer Zufahrt hältst. Bei der ersten Einrichtung ist das Lernen eingeschaltet.',
                             ),
                             const _Note(
-                              'Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler und Haltezeiten bleiben auf diesem Gerät, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
+                              'PrioCar speichert Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler und Haltezeiten lokal, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
                             ),
                             if (!learning.enabled && items.isNotEmpty)
                               Text(
@@ -93,6 +122,43 @@ class LearningPage extends StatelessWidget {
                           ]),
                         ],
                       ),
+                      const SectionLabel('Sicherung & Import'),
+                      GroupPanel(
+                        children: [
+                          _Block([
+                            const Text(
+                              'Die JSON-Datei ist unverschlüsselt. Kreuzungen und Besuchstage können deine Wege verraten. Bewahre die Datei privat auf.',
+                            ),
+                            const _Note(
+                              'Der Import ergänzt nur neue Messwerte. Bei doppelten Einträgen zählt der erste Wert.',
+                            ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: ready
+                                      ? () => _backup(context, importing: false)
+                                      : null,
+                                  icon: const Icon(Icons.save_alt_rounded),
+                                  label: const Text('Exportieren'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: ready
+                                      ? () => _backup(context, importing: true)
+                                      : null,
+                                  icon: const Icon(Icons.file_open_outlined),
+                                  label: const Text('Importieren'),
+                                ),
+                              ],
+                            ),
+                          ]),
+                          if (learning.backupBusy)
+                            const LinearProgressIndicator(
+                              semanticsLabel: 'Sicherung wird verarbeitet',
+                            ),
+                        ],
+                      ),
                       if (learning.failed)
                         const Padding(
                           padding: EdgeInsets.only(top: 12),
@@ -103,7 +169,9 @@ class LearningPage extends StatelessWidget {
                         ),
                       if (items.isNotEmpty || learning.failed)
                         TextButton(
-                          onPressed: () => _remove(context),
+                          onPressed: learning.backupBusy
+                              ? null
+                              : () => _remove(context),
                           child: const Text('Alle Lerndaten löschen'),
                         ),
                       if (learning.enabled &&
@@ -159,7 +227,9 @@ class LearningPage extends StatelessWidget {
                       ]),
                       const Divider(),
                       TextButton(
-                        onPressed: () => _remove(context, junction: item.id),
+                        onPressed: learning.backupBusy
+                            ? null
+                            : () => _remove(context, junction: item.id),
                         child: const Text('Kreuzung vergessen'),
                       ),
                     ],

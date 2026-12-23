@@ -10,6 +10,28 @@ import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Reserve the largest render target for displays that can show its detail. */
+internal object AvatarRaster {
+    fun pixels(size: Float, night: Boolean, performanceMode: Boolean = true) = when {
+        size <= 220f -> 256
+        size <= 320f || (night && size <= 465f) -> 512
+        // Keep beam coverage and on-screen scale identical. Only reduce
+        // the off-screen colour and depth buffers in the larger tiers.
+        !performanceMode -> if (size > 1130f) 1024 else 768
+        size > 1130f -> 1536
+        else -> 1024
+    }
+
+    fun limit(texture: Int, buffer: Int, width: Int, height: Int): Int {
+        val side = minOf(texture, buffer, width, height)
+        return when {
+            side >= 1536 -> 1536
+            side <= 0 -> 1024
+            else -> minOf(1024, side)
+        }
+    }
+}
+
 /** Transparent, depth-tested vehicle surface. Never touches the map SDK's GL context. */
 internal class AvatarRenderer(private val assets: AssetManager, private val texture: SurfaceTexture) {
     private val display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
@@ -21,6 +43,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var vertices = 0
     private var opaque = 0
     private var resolution = 0
+    private var maxPixels = 1024
     private var orbit = 0
     private var shadow = 0
     private var night = 0
@@ -136,10 +159,17 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         context = eglCreateContext(display,format,EGL_NO_CONTEXT,
             intArrayOf(EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE),0)
         check(context != EGL_NO_CONTEXT)
-        texture.setDefaultBufferSize(size,size)
-        resolution = size
+        // Query the actual rendering context before allocating a large
+        // close-up buffer. The screen size alone cannot tell us GPU limits.
+        resolution = minOf(size, maxPixels)
+        texture.setDefaultBufferSize(resolution,resolution)
         window = eglCreateWindowSurface(display,format,texture,intArrayOf(EGL_NONE),0)
         check(window != EGL_NO_SURFACE && eglMakeCurrent(display,window,window,context))
+        val limits = IntArray(4)
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, limits, 0)
+        glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, limits, 1)
+        glGetIntegerv(GL_MAX_VIEWPORT_DIMS, limits, 2)
+        maxPixels = AvatarRaster.limit(limits[0], limits[1], limits[2], limits[3])
         program = glCreateProgram()
         attach(GL_VERTEX_SHADER,"vert")
         attach(GL_FRAGMENT_SHADER,"frag")
@@ -265,8 +295,9 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     fun draw(pose: AvatarPose) {
         if (context == EGL_NO_CONTEXT) setup(pose.pixels)
         if (pose.id != model) upload(pose.id)
-        if (resolution != pose.pixels) {
-            resolution = pose.pixels
+        val pixels = minOf(pose.pixels, maxPixels)
+        if (resolution != pixels) {
+            resolution = pixels
             texture.setDefaultBufferSize(resolution,resolution)
         }
         // Buffer resize takes effect on the next dequeue. Query the actual size

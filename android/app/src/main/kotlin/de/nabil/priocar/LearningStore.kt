@@ -1,6 +1,7 @@
 package de.nabil.priocar
 
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.Handler
@@ -24,7 +25,7 @@ internal class LearningBridge(app: Context, messenger: BinaryMessenger) {
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "open", "page", "append", "enabled", "clear" -> worker.execute {
+                "open", "page", "append", "merge", "enabled", "clear" -> worker.execute {
                     try {
                         val value = store.value.request(call.method, call.arguments)
                         main.post { if (!closed) result.success(value) }
@@ -95,6 +96,28 @@ internal class LearningStore(context: Context, name: String = "junction-learning
             }
             "page" -> return page(requireNotNull(integer(args)))
             "append" -> transaction { db -> insert(db, args, importing = false) }
+            "merge" -> return transaction { db ->
+                // INSERT OR IGNORE can advance AUTOINCREMENT even for duplicates.
+                // Count within one transaction so concurrent samples cannot skew the result.
+                val before = DatabaseUtils.queryNumEntries(db, "samples")
+                insert(db, args, importing = false)
+                val count = Math.toIntExact(DatabaseUtils.queryNumEntries(db, "samples") - before)
+                if (count > 0) {
+                    // Paging uses id, but an older backup must replay before
+                    // more recent observations. Reassign ids in day order
+                    // without changing which value won a duplicate bucket.
+                    db.execSQL("CREATE TEMP TABLE ordered_samples AS SELECT * FROM samples")
+                    db.execSQL("DELETE FROM samples")
+                    db.execSQL("""
+                        INSERT INTO samples
+                        (junction, signal_group, ingress, egress, slot, kind, lead, day, value, trial, cycle)
+                        SELECT junction, signal_group, ingress, egress, slot, kind, lead, day, value, trial, cycle
+                        FROM ordered_samples ORDER BY day, id
+                    """.trimIndent())
+                    db.execSQL("DROP TABLE ordered_samples")
+                }
+                count
+            }
             "enabled" -> {
                 require(args is Boolean)
                 writableDatabase.compileStatement("UPDATE settings SET enabled=? WHERE id=1").use {

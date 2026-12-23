@@ -156,7 +156,7 @@ class SignalLearning extends ChangeNotifier {
   List<JunctionLearning> get junctions =>
       _totals.values.toList()..sort((a, b) => b.visits.compareTo(a.visits));
 
-  void _restore(List row, int today) {
+  static (_Bucket, _Sample)? _parseRow(List row, int today) {
     if (row case [
       String junction,
       String group,
@@ -170,7 +170,8 @@ class SignalLearning extends ChangeNotifier {
       final trial,
       final cycle,
     ]) {
-      if (day > today ||
+      if (day < 0 ||
+          day > today ||
           slot < 0 ||
           slot > 23 ||
           kind < 0 ||
@@ -188,7 +189,7 @@ class SignalLearning extends ChangeNotifier {
             from,
             to,
           ].any((s) => s.length > 48 || s.contains('\x00'))) {
-        return;
+        return null;
       }
       final move = (
         junction: junction,
@@ -197,7 +198,7 @@ class SignalLearning extends ChangeNotifier {
         to: to,
         slot: slot,
       );
-      _add(
+      return (
         (move: move, kind: _Kind.values[kind], lead: lead),
         (
           day: day,
@@ -207,13 +208,26 @@ class SignalLearning extends ChangeNotifier {
         ),
       );
     }
+    return null;
   }
+
+  void _restore(List row, int today) {
+    final sample = _parseRow(row, today);
+    if (sample != null) _add(sample.$1, sample.$2);
+  }
+
+  bool _backupBusy = false;
+  bool get backupBusy => _backupBusy;
+  List<(_Bucket, _Sample)>? _duringMerge;
+
+  Future<int?> exportBackup() => _backup(importing: false);
+  Future<int?> importBackup() => _backup(importing: true);
 
   Future<void> _load() async {
     try {
       final text = await _owner._read(_key);
       final data = text == null
-          ? {'enabled': false, 'rows': []}
+          ? {'enabled': true, 'rows': []}
           : jsonDecode(text);
       if (data case {'enabled': bool enabled, 'rows': List rows}) {
         final today = _today();
@@ -228,16 +242,9 @@ class SignalLearning extends ChangeNotifier {
           // process closes before removing v1, a retry cannot reimport it.
           final active = await database.invokeMethod<bool>('open', data);
           if (active == null) throw StateError('Missing learning settings');
-          var cursor = 0;
-          while (true) {
-            final page = await database.invokeListMethod<List>('page', cursor);
-            if (page == null) throw StateError('Missing learning samples');
-            if (page.isEmpty) break;
+          await for (final page in _readPages(database)) {
             for (final row in page) {
-              final id = row.first as int;
-              if (id <= cursor) throw StateError('Invalid learning cursor');
-              cursor = id;
-              _restore(row.sublist(1), today);
+              _restore(row, today);
             }
           }
           if (text != null &&
@@ -322,6 +329,10 @@ class SignalLearning extends ChangeNotifier {
 
   void _record(_Bucket key, _Sample sample) {
     if (!_on || !_loaded || _owner._disposed) return;
+    if (_duringMerge case final buffer?) {
+      buffer.add((key, sample));
+      return;
+    }
     final row = _add(key, sample);
     if (row == null) return;
     _save('append', [row]);

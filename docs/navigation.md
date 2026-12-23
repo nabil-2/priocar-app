@@ -1,10 +1,12 @@
-# Karte und Navigation in PrioCar 2.22.0
+# Karte und Navigation in PrioCar
 
 Du kannst die Position auf der Standardkarte und der Google-Kartenvorschau mit einem [3D-Fahrzeug](vehicles.md) markieren. Bei aktiver Google-Routenführung verwendet Google sein eigenes Positionssymbol.
 
 Die [Fahransicht](design.md) zeigt den nächsten Abzweig, Reststrecke und Ankunft. Die Ampelprognose bleibt in einer kompakten Zeile. Das Ziel steht im Menü **⋮**.
 
 Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Die [rote Zielmarke](design.md#kartenmarkierungen) zeigt mit ihrer Spitze auf den ausgewählten Ort. Tippe in der Vorschau auf den Ortsnamen, um die Tasten zu verbergen oder wieder einzublenden. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Wenn die integrierte Google-Navigation aktiv ist, verwendet PrioCar für den Wegpunkt die ursprüngliche Ortsbezeichnung. Dein selbst gewählter Name bleibt in PrioCar.
+
+Für [mehrere Ziele](planner.md) wähle **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Während der Navigation öffnet **⋮** die Liste der Routenoptionen. Dort kannst du die ausstehenden Stopps bearbeiten oder den nächsten überspringen.
 
 **Fahrt & Daten** öffnest du über das Reglersymbol rechts in der Suchleiste. Auf einer laufenden Standardroute wählst du **⋮ → Fahrt & Daten**. Unter **Hilfe & Datenschutz** findest du die Bedienhinweise in **Karte & Navigation** und die Datenquellen in **Standort & Dienste**.
 
@@ -13,6 +15,14 @@ Die [Fahransicht](design.md) zeigt den nächsten Abzweig, Reststrecke und Ankunf
 | **Route starten** | OpenFreeMap mit OSRM oder Valhalla online oder [BRouter offline](offline.md) | Keiner |
 | **Google-Navigation starten** | Google-Karte und Google-Routenführung direkt in PrioCar | Für das Navigation SDK for Android freigeschalteter Schlüssel |
 | **In Google Maps starten** | Ziel in der separaten Google-Maps-App oder im Browser öffnen | Keiner |
+
+## Vorschläge beim Tippen
+
+PrioCar durchsucht zuerst deine gespeicherten, häufigen und letzten Ziele. Ab zwei Zeichen ergänzt die App auf dem Handy und in [PrioCar Navi](android-auto.md) nach 280 ms Tipppause weitere Treffer. Online erhält Photon den eingegebenen Suchtext und, falls verfügbar, die auf eine Nachkommastelle gerundeten Koordinaten deines Standorts. Auch ein noch unvollständiger Straßenname kann dabei übertragen werden.
+
+Die [Sortierung](../lib/drive/place_rank.dart) berücksichtigt auf dem Gerät die Entfernung, Hausnummern und Schreibweisen wie „Hbf“ und „Hauptbahnhof“. Mit [Nur offline suchen und routen](offline.md#offline-fahren) stammen die zusätzlichen Vorschläge aus deinen heruntergeladenen Karten.
+
+Erkannte Koordinaten und Maps-Links lösen beim Tippen keine Online-Vorschläge aus. Tippe auf dem Handy dafür auf **Suchen**. Zum Auflösen eines Maps-Kurzlinks stellt PrioCar eine Verbindung zu Google her.
 
 ## Google in PrioCar einrichten
 
@@ -39,17 +49,25 @@ Der Schlüssel wird auf dem Gerät mit einem Schlüssel aus dem Android Keystore
 
 ## Was während einer Google-Route passiert
 
+Wähle unter **Fahrt & Daten → Grafik & GPS** die [Kartenansicht und Verkehrslage](map-layers.md#google-karte-auf-dem-handy). Auch auf einer laufenden Google-Route kannst du über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** wählen. Die integrierte Ansicht nutzt Googles Karten und Verkehrsdaten, sofern für das Gebiet verfügbar. Die separate Google-Maps-App hat eigene Einstellungen.
+
 Die [native Google-Navigationsansicht](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/NavigationView) übernimmt Karte, Fahrtrichtung, Abbiegehinweise und Ankunftszeit. Die App startet Sprachführung und überlässt Google die Neuberechnung. Die vollständige Google-Maps-App mit Nutzerkonto, gespeicherten Orten und allen Suchfunktionen ist separat verfügbar. Für die Zielsuche verwendet PrioCar je nach Verbindung und Einstellung Photon oder den lokalen Suchindex.
 
 Für eine schnelle Route nutzt PrioCar [Googles Standardbewertung](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions.RoutingStrategy). Google kann die Route bei [geänderter Verkehrslage](https://developers.google.com/maps/documentation/navigation/android-sdk/pricing) anpassen. Eine minimale Fahrzeit ist dabei nicht garantiert. Für eine kurze Route sortiert Google die verfügbaren Wege nach Entfernung. Deine [Vorgaben zu Mautstraßen, Autobahnen und Fähren](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions) gehen beim Start mit derselben Anfrage an Google. Prüfe den vorgeschlagenen Weg, wenn du einen Abschnitt unbedingt vermeiden musst.
 
-Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM oder Valhalla. Eine anfänglich verfügbare Google-Fahrzeit kann im [Fahrtrückblick](reports.md) mit der gemessenen Dauer verglichen werden. Google-Zeiten und der Streckenverlauf bleiben im Arbeitsspeicher. [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) ist separat zuschaltbar. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation. Ein Ort, den du währenddessen aus Google Maps teilst, bleibt bis zum Ende der laufenden Navigation vorgemerkt. Bei mehreren geteilten Zielen merkt sich PrioCar nur das zuletzt aufgelöste Ziel. Der Wechsel löst keine automatische Routenanfrage aus.
+Die PrioCar-Hinweise bleiben unter der Navigation sichtbar. Zur Zuordnung von Ampeln und aktivierten Kamerahinweisen verwendet PrioCar den aktuellen Routenverlauf im Arbeitsspeicher. Bei einer Neuberechnung verwirft PrioCar den alten Verlauf. Die App sendet keine zweite Routenanfrage an OSRM oder Valhalla. Eine anfänglich verfügbare Google-Fahrzeit kann im [Fahrtrückblick](reports.md) mit der gemessenen Dauer verglichen werden. Google-Zeiten und der Streckenverlauf bleiben im Arbeitsspeicher. [Lernen an Kreuzungen](reports.md#lernen-an-kreuzungen) kannst du unabhängig davon ausschalten. Google erhält bei aktiver Navigation den Standort und das Ziel. Die Google-Sprachführung kann im Hintergrund weiterlaufen. Mit **×** endet die Navigation. Ein Ort, den du währenddessen aus Google Maps teilst, bleibt bis zum Ende der laufenden Navigation vorgemerkt. Bei mehreren geteilten Zielen merkt sich PrioCar nur das zuletzt aufgelöste Ziel. Der Wechsel löst keine automatische Routenanfrage aus.
 
 Bei abgelehnter Freischaltung bleibt die Standardkarte verfügbar. Wenn eine Google-Route fehlschlägt, bietet PrioCar **Standardroute berechnen** oder **In Google Maps starten** an. Die Online-Berechnung der Standardroute übermittelt Start und Ziel an OSRM oder Valhalla. Bei einer nicht geladenen Google-Karte lässt sich über **Standardkarte verwenden** zum bisherigen Anbieter wechseln.
 
 ## Standardkarte ohne API-Schlüssel
 
-Auf der Standardkarte kannst du mit aktueller Position [Routen vergleichen](route-options.md) und die gewünschte Variante direkt starten. Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren mit diesem Anbieter. Wenn du eine Google-Fahrzeit als Vergleich wünschst, kannst du sie von Hand eintragen. Für den optionalen [automatischen Abruf mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) ist ein separater Schlüssel nötig.
+Unter **Fahrt & Daten → Grafik & GPS** wählst du die [Straßenkarte, Satellitenbilder oder Gelände](map-layers.md). In der Routenvorschau schaltet das Ampelsymbol die [Verkehrsfarben](map-layers.md#verkehrslage) ein und aus. Für Hamburg und Teile des Umlands, Köln, Bordeaux, Nantes und Barcelona gibt es städtische Daten ohne Schlüssel. Die Berechnung der Standardroute bleibt davon unabhängig.
+
+Für weitere Regionen kannst du unter **Fahrt & Daten → Grafik & GPS → Verkehrsdaten** einen eigenen [TomTom-Schlüssel](map-layers.md#international-mit-tomtom) speichern. Dann liefert TomTom die Verkehrsfarben auf der Standardkarte und in Android Auto. Es können Kosten entstehen. Der Schlüssel lässt sich dort wieder entfernen, um zu den städtischen Daten zurückzukehren.
+
+Öffne mit aktueller Position [Routen vergleichen](planner.md#routen-vergleichen) in der Zielvorschau oder während der Navigation unter **⋮**. Tippe zur Auswahl auf eine graue Linie oder eine Fahrzeit. Die Starttaste übernimmt den Weg.
+
+Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren mit diesem Anbieter. Wenn du eine Google-Fahrzeit als Vergleich wünschst, kannst du sie von Hand eintragen. Für den optionalen [automatischen Abruf mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) ist ein separater Schlüssel nötig.
 
 <img src="screens/nav-drive.png" width="32%" alt="Die Karte folgt der Fahrtrichtung zur nächsten Abbiegung"> <img src="screens/nav-north.png" width="32%" alt="Dieselbe Route in der Nordansicht"> <img src="screens/nav-goal.png" width="32%" alt="Ausgewähltes Ziel mit zwei Startmöglichkeiten">
 
@@ -93,7 +111,7 @@ Beim Hineinzoomen wächst das [3D-Fahrzeug](vehicles.md#größe-auf-der-karte) m
 
 Kartenansicht von PrioCar 2.21.0 mit simuliertem Standort in Hamburg. Die Breite einer Fahrspur ist eine Annäherung anhand des Kartenstils. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-Tippe auf einer laufenden Standardroute auf das Streckensymbol **Routenübersicht**. **Gesamte Route** zeigt den Weg vom Start bis zum Ziel einschließlich des gefahrenen Abschnitts. **Restliche Route** passt den Ausschnitt an den noch offenen Weg an. Beide Ansichten zeigen Norden oben. Mit **Zurück zur Navigation** kehrst du zum vorherigen Maßstab zurück.
+Tippe auf einer laufenden Standardroute auf das Streckensymbol **Routenübersicht**. **Gesamte Route** zeigt den Weg vom Start bis zum Ziel einschließlich des gefahrenen Abschnitts. **Restliche Route** passt den Ausschnitt an den noch offenen Weg an. Beide Ansichten zeigen Norden oben und bei aktiver Kameraquelle [Standorte entlang der Strecke](planner.md#kameras-entlang-der-route). Mit **Zurück zur Navigation** kehrst du zum vorherigen Maßstab zurück.
 
 <img src="screens/route-overview.png" width="31%" alt="Routenmenü auf der Fahransicht."> <img src="screens/route-full.png" width="31%" alt="Die gesamte Strecke ab der Neustadt, der Ferrari steht auf der Willy-Brandt-Straße."> <img src="screens/route-remaining.png" width="31%" alt="Die Reststrecke ab der aktuellen Position.">
 
@@ -105,13 +123,13 @@ Die Blickrichtung ist eine Anzeigehilfe. Sie ändert weder die GPS-Messung noch 
 
 ## In Google Maps fahren
 
-**In Google Maps starten** öffnet die Navigation zum gewählten Ziel. Während einer Route ist der Befehl unter **⋮** zu finden. Die Zielkoordinaten und gewählten Vermeidungswünsche gehen über eine [Maps-URL](https://developers.google.com/maps/documentation/urls/get-started) an Google. Für diese Übergabe brauchst du keinen Schlüssel. Google Maps verwendet den eigenen aktuellen Standort und berechnet die Strecke selbst. Je nach Standortfreigabe erscheint zuerst die Streckenvorschau. Ohne installierte Maps-App kann sich die Webseite öffnen.
+**In Google Maps starten** öffnet die Navigation zum gewählten Ziel. Während einer Route ist der Befehl unter **⋮** zu finden. Die Koordinaten von Ziel und verbleibenden Zwischenstopps sowie die gewählten Vermeidungswünsche gehen über eine [Maps-URL](https://developers.google.com/maps/documentation/urls/get-started) an Google. Für diese Übergabe brauchst du keinen Schlüssel. Google Maps verwendet den eigenen aktuellen Standort und berechnet die Strecke selbst. Prüfe dort, welche Zwischenstopps übernommen wurden. Je nach Standortfreigabe erscheint zuerst die Streckenvorschau. Ohne installierte Maps-App kann sich die Webseite öffnen.
 
 Die Google-Maps-App zeigt ihre eigene Bedienoberfläche. Ampelhinweise von PrioCar bleiben in PrioCar. Für die separate [Fahrtanzeige](android-auto.md) tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und aktiviere [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten). Der Pfeil erscheint außerhalb des Hamburg-Beispiels, solange die Fahrtanzeige noch aus ist. Die Auswahl eines neuen Ziels in Google Maps wird erst nach dem Teilen an PrioCar übergeben.
 
 ## Kartendaten und Android-Build
 
-Ohne Schlüssel verwendet PrioCar [MapLibre Native](https://maplibre.org/) und Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/) auf Grundlage von OpenStreetMap. Das Hamburg-Beispiel läuft immer in diesem Modus. Online entscheidet die Auswahl unter [Routenoptionen](route-options.md), ob OSRM oder Valhalla die Strecke berechnet. Ohne Internet nutzt sie [heruntergeladene Karten](offline.md) und BRouter. Im Offline-Modus wechselt PrioCar bei vorhandenen Downloads zur Standardkarte. Eine laufende Google-Navigation bleibt bestehen. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
+Für die Standardkarte verwendet PrioCar [MapLibre Native](https://maplibre.org/) und Vektordaten von [OpenFreeMap](https://openfreemap.org/quick_start/) auf Grundlage von OpenStreetMap. Das Hamburg-Beispiel läuft immer in diesem Modus. Online entscheidet die Auswahl unter [Routenoptionen](route-options.md), ob OSRM oder Valhalla die Strecke berechnet. Ohne Internet nutzt sie [heruntergeladene Karten](offline.md) und BRouter. Im Offline-Modus wechselt PrioCar bei vorhandenen Downloads zur Standardkarte. Eine laufende Google-Navigation bleibt bestehen. [Daten und Datenschutz](../README.md#daten-und-datenschutz)
 
 Eine APK enthält beide Varianten. Das Navigation SDK liefert auch die Google-Karte für die freie Fahrt. Das zusätzliche Einbinden von `play-services-maps` ist damit unvereinbar. Die Build-Optionen `android/secrets.properties` und `PRIOCAR_MAPS_KEY` aus früheren Versionen sind entfallen. Der Google-Schlüssel wird erst auf dem Gerät eingerichtet.
 

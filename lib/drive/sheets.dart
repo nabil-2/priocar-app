@@ -24,6 +24,7 @@ import 'offline_page.dart';
 export 'design.dart';
 
 part 'google_settings.dart';
+part 'traffic_settings.dart';
 part 'route_options_page.dart';
 part 'places_ui.dart';
 part 'places_commute.dart';
@@ -56,26 +57,40 @@ class _SearchState extends State<SearchPage> {
   late final text = TextEditingController(text: widget.query);
   final field = FocusNode();
   List<Place> results = [];
-  bool busy = false;
+  Timer? _debounce;
+  bool busy = false, _submitted = false;
   String? notice;
   int revision = 0;
 
-  void changed(String _) {
+  void _cancelQueries() {
+    _debounce?.cancel();
     revision++;
+    busy = false;
+    _submitted = false;
+  }
+
+  void changed(String value) {
+    _cancelQueries();
     setState(() {
-      busy = false;
       results = [];
       notice = null;
+    });
+    final query = value.trim();
+    if (!canSuggestPlace(query)) return;
+    _debounce = Timer(const Duration(milliseconds: 280), () {
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        unawaited(search(automatic: true));
+      }
     });
   }
 
   Future<void> choose(Place place) async {
+    setState(_cancelQueries);
     final tag = widget._assignment;
     if (tag == null) {
       Navigator.pop(context, place);
       return;
     }
-    if (busy) changed(text.text);
     if (await _editPlace(context, widget.drive, place, tag: tag) &&
         mounted &&
         ModalRoute.isCurrentOf(context) == true) {
@@ -85,7 +100,7 @@ class _SearchState extends State<SearchPage> {
 
   Future<void> manage() async {
     FocusScope.of(context).unfocus();
-    if (busy) changed(text.text);
+    setState(_cancelQueries);
     final selected = await Navigator.push<Place>(
       context,
       MaterialPageRoute(builder: (_) => _PlacesPage(widget.drive)),
@@ -97,23 +112,34 @@ class _SearchState extends State<SearchPage> {
     }
   }
 
-  Future<void> search() async {
+  Future<void> search({bool automatic = false}) async {
     final query = text.text.trim();
-    if (busy || query.isEmpty) return;
+    if (query.isEmpty) return;
+    if (!automatic) {
+      _debounce?.cancel();
+      field.unfocus();
+      // Enter can race a live request for this exact input. Keep that
+      // request, or the successful results already on screen, without
+      // submitting a second lookup. Empty/error results can be retried.
+      if (busy) {
+        setState(() => _submitted = true);
+        return;
+      }
+      if (results.isNotEmpty) return;
+    }
     final ticket = ++revision;
     bool current() =>
         mounted &&
         ticket == revision &&
         ModalRoute.isCurrentOf(context) == true;
-    FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
-      results = [];
+      _submitted = !automatic;
       notice = null;
     });
     try {
       var address = query;
-      if (isMapInput(query)) {
+      if (!automatic && isMapInput(query)) {
         final parsed = await resolveMapsShare(query);
         if (!mounted || !current()) return;
         if (parsed == null) throw const FormatException();
@@ -126,10 +152,11 @@ class _SearchState extends State<SearchPage> {
         }
         address = parsed.query!;
       }
-      final found = await widget.drive.services.search(
-        address,
-        widget.drive.located ? widget.drive.here : null,
-      );
+      final service = widget.drive.services;
+      final near = widget.drive.located ? widget.drive.here : null;
+      final found = automatic
+          ? await service.suggest(query, near, isCurrent: current)
+          : await service.search(address, near);
       if (!current()) return;
       results = found;
       if (results.isEmpty) {
@@ -137,7 +164,9 @@ class _SearchState extends State<SearchPage> {
       }
     } on FormatException {
       if (current()) {
-        notice = 'Kein eindeutiges Ziel im Link. Ort direkt in Maps teilen.';
+        notice = isMapInput(query)
+            ? 'Kein eindeutiges Ziel im Link. Ort direkt in Maps teilen.'
+            : 'Suche nicht verfügbar';
       }
     } on RouteException catch (e) {
       if (current()) notice = e.message;
@@ -147,6 +176,11 @@ class _SearchState extends State<SearchPage> {
       if (mounted && ticket == revision) {
         setState(() {
           busy = false;
+          if (!_submitted &&
+              notice != null &&
+              widget.drive.places.suggestions(query).isNotEmpty) {
+            notice = null;
+          }
         });
       }
     }
@@ -154,6 +188,7 @@ class _SearchState extends State<SearchPage> {
 
   @override
   void dispose() {
+    _cancelQueries();
     field.dispose();
     text.dispose();
     super.dispose();
@@ -258,12 +293,15 @@ class _SearchState extends State<SearchPage> {
                             onPressed: () {
                               text.clear();
                               changed('');
+                              field.requestFocus();
                             },
                             icon: const Icon(Icons.close),
                             tooltip: 'Eingabe löschen',
                           ),
                         IconButton.filled(
-                          onPressed: busy || query.isEmpty ? null : search,
+                          onPressed: (busy && _submitted) || query.isEmpty
+                              ? null
+                              : search,
                           icon: const Icon(Icons.search),
                           tooltip: 'Suchen',
                         ),
@@ -272,11 +310,15 @@ class _SearchState extends State<SearchPage> {
                   ),
                 ),
               ),
-              if (busy)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: LinearProgressIndicator(semanticsLabel: 'Suche läuft'),
-                ),
+              // Keep the first local match stationary when the lookup starts.
+              SizedBox(
+                height: 4,
+                child: busy
+                    ? const LinearProgressIndicator(
+                        semanticsLabel: 'Suche läuft',
+                      )
+                    : null,
+              ),
               if (notice != null)
                 Semantics(
                   liveRegion: true,
@@ -400,6 +442,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   Future<void> _selectCap(BuildContext context) async {
+    var selected = d.cap;
     final cap = await showModalBottomSheet<int>(
       context: context,
       useSafeArea: true,
@@ -418,16 +461,67 @@ class SettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'PrioCar erkennt keine Tempolimits. Beachte Ampeln, Verkehr und Schilder. Nie für Grün beschleunigen.',
+                'Ein niedrigeres Kartenlimit begrenzt die Schätzung zusätzlich. Beachte die Beschilderung. Nie für Grün beschleunigen.',
               ),
               const SizedBox(height: 12),
-              for (final n in [20, 30, 40, 50, 60, 70])
-                ListTile(
-                  title: Text('$n km/h'),
-                  selected: n == d.cap,
-                  trailing: n == d.cap ? const Icon(Icons.check_rounded) : null,
-                  onTap: () => Navigator.pop(ctx, n),
+              StatefulBuilder(
+                builder: (context, update) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton.outlined(
+                          tooltip: '1 km/h weniger',
+                          icon: const Icon(Icons.remove),
+                          onPressed: selected <= Drive.minCap
+                              ? null
+                              : () => update(() => selected--),
+                        ),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$selected km/h',
+                              style: Theme.of(ctx).textTheme.headlineMedium,
+                            ),
+                          ),
+                        ),
+                        IconButton.outlined(
+                          tooltip: '1 km/h mehr',
+                          icon: const Icon(Icons.add),
+                          onPressed: selected >= Drive.maxCap
+                              ? null
+                              : () => update(() => selected++),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      min: Drive.minCap.toDouble(),
+                      max: Drive.maxCap.toDouble(),
+                      divisions: Drive.maxCap - Drive.minCap,
+                      value: selected.toDouble(),
+                      semanticFormatterCallback: (v) => '${v.round()} km/h',
+                      onChanged: (v) => update(() => selected = v.round()),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, selected),
+                      child: const Text('Übernehmen'),
+                    ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  for (var n = Drive.minCap; n <= Drive.maxCap; n += 10)
+                    ActionChip(
+                      label: Text('$n km/h'),
+                      onPressed: () => Navigator.pop(ctx, n),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -566,7 +660,7 @@ class SettingsPage extends StatelessWidget {
                       CameraMode.direct =>
                         'Mobile Meldungen alle 5 Minuten, feste Standorte wöchentlich. Abruf in der App, in PrioCar Navi oder mit Fahrtanzeige. Ohne aktuelle Meldungen nur feste Standorte.',
                       CameraMode.offline =>
-                        'OpenStreetMap kann Lücken oder Punkte der Gegenrichtung enthalten.',
+                        'OpenStreetMap kann Lücken oder Punkte der Gegenrichtung enthalten. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.',
                     }, style: TextStyle(color: ctx.muted)),
                   ),
                 ],
@@ -577,6 +671,118 @@ class SettingsPage extends StatelessWidget {
                 'In Deutschland vor der Fahrt ausschalten.',
                 color: ctx.gold,
               ),
+            const SectionLabel('Grafik & GPS'),
+            GroupPanel(
+              children: [
+                SwitchListTile(
+                  title: const Text('Leistungsmodus'),
+                  subtitle: Text(
+                    d.performanceMode
+                        ? 'Höhere Bildrate und häufigere GPS-Abfragen'
+                        : 'Weniger Grafiklast und seltenere GPS-Abfragen',
+                  ),
+                  value: d.performanceMode,
+                  onChanged: d.setPerformanceMode,
+                ),
+                SwitchListTile(
+                  title: const Text('3D-Gebäude'),
+                  subtitle: const Text('Gebäude in voller Kartenhöhe'),
+                  value: d.buildings3d,
+                  onChanged: d.setBuildings3d,
+                ),
+                ListTile(
+                  title: const Text('Kartenansicht'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 10),
+                      SegmentedButton<BaseMap>(
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                        ),
+                        segments: [
+                          for (final (mode, icon, name) in const [
+                            (BaseMap.standard, Icons.map_outlined, 'Standard'),
+                            (
+                              BaseMap.satellite,
+                              Icons.satellite_alt,
+                              'Satellit',
+                            ),
+                            (BaseMap.terrain, Icons.terrain, 'Gelände'),
+                          ])
+                            ButtonSegment(
+                              value: mode,
+                              label: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 9,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(icon, size: 20),
+                                    const SizedBox(height: 3),
+                                    FittedBox(child: Text(name)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                        selected: {d.baseMap},
+                        onSelectionChanged: (v) => d.setBaseMap(v.single),
+                      ),
+                      if (d.baseMap != BaseMap.standard) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          d.offlineMode && !d.googleMap
+                              ? 'Offline bleibt die Straßenkarte sichtbar'
+                              : d.terrain
+                              ? d.googleMap
+                                    ? 'Gelände je nach Google-Ansicht'
+                                    : 'Online · Relief in der geneigten Karte'
+                              : 'Online · Luftbilder mit Straßen und Namen',
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                SwitchListTile(
+                  title: const Text('Verkehrslage'),
+                  subtitle: Text(
+                    d.googleMap
+                        ? 'Google · je nach Abdeckung'
+                        : d.offlineMode
+                        ? 'Nur online verfügbar'
+                        : d.tomTom
+                        ? 'TomTom · je nach Abdeckung'
+                        : 'Grün bis dunkelrot · ohne Daten keine Farbe',
+                  ),
+                  value: d.traffic,
+                  onChanged: d.setTraffic,
+                ),
+                _SettingsLink(
+                  null,
+                  'Verkehrsdaten',
+                  (_) => TrafficSettingsPage(d),
+                  detail: d.googleMap
+                      ? 'Google · weitere Karten einrichten'
+                      : d.tomTom
+                      ? 'TomTom Traffic'
+                      : 'Offene Daten · TomTom oder Google einrichten',
+                ),
+                SwitchListTile(
+                  title: const Text('Tempolimits'),
+                  subtitle: const Text(
+                    'Online · Gerundete Kartenpunkte an Valhalla. Schilder haben Vorrang.',
+                  ),
+                  value: d.onlineLimits,
+                  onChanged: d.setOnlineLimits,
+                ),
+              ],
+            ),
+            const _SettingsNote(
+              '3D bleibt in beiden Modi verfügbar. Routen und Ampelprognosen werden gleich berechnet.',
+            ),
             const SectionLabel('Auswertung'),
             GroupPanel(
               children: [
@@ -701,7 +907,7 @@ class _DrivingGuide extends StatelessWidget {
         children: const [
           SectionLabel('Karte bedienen'),
           Text(
-            'Tippe auf den Zielnamen, um die Routentasten ein- oder auszublenden. Das Fadenkreuz führt die Karte zurück zu deinem Standort. 2D zeigt Norden oben, 3D neigt die Karte auch im Stand.',
+            'Über „Route planen“ neben der Suche kannst du bis zu neun Ziele anordnen. Vergleiche die Linien auf der Karte. Während der Navigation findest du „Routen vergleichen“ und deine Stopps unter „Routenoptionen“. Das Fadenkreuz führt die Karte zurück zu deinem Standort. 2D zeigt Norden oben, 3D neigt die Karte auch im Stand.',
           ),
           SizedBox(height: 12),
           Text(
@@ -742,7 +948,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Fahrtrückblick und Lernen speichern nur auf Wunsch Zusammenfassungen und Daten zu Zufahrten. Sie können Rückschlüsse auf deine Wege erlauben.',
+            'Lokales Lernen ist anfangs aktiv. Vergleichsfahrten speichert PrioCar auf Wunsch. Die Daten können Rückschlüsse auf deine Wege erlauben.',
           ),
           const SectionLabel('Online-Dienste'),
           Text(
@@ -752,7 +958,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start und Ziel. Photon erhält die Suche und ggf. die Umgebung. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
+            'Für Online-Vorschläge gehen ab 2 Zeichen nach einer Tipppause Suchtext und ggf. dein ungefährer Standort an Photon. Koordinaten und Maps-Links verarbeitet PrioCar erst mit „Suchen“. Maps-Kurzlinks öffnet Google. Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start, Stopps und Ziel. Für Tempolimits gehen gerundete Punkte (0,001°) der Umgebung und ggf. der vorausliegenden Strecke an Valhalla. Für Gelände gehen Kartenausschnitte an Mapzen (AWS), für die Verkehrslage an die Stadt Hamburg. Für Köln, Barcelona, Bordeaux und Nantes wird die stadtweite Übersicht ohne Koordinaten abgerufen. Bei Auswahl von TomTom erhält TomTom den Kartenausschnitt. Bei Google-Karten erhält Google die Daten. Für Satellitenbilder gehen Kartenausschnitte an EOX und in Hamburg an den LGV oder bei Google-Karte an Google. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
           ),
           const SizedBox(height: 12),
           const Text(

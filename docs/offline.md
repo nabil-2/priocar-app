@@ -24,18 +24,20 @@ Die [öffentlichen Bedingungen von OpenFreeMap](https://openfreemap.org/tos/) er
 
 ## Offline fahren
 
-Mit Internet nutzt die Standardnavigation Photon für die Suche. Den Weg berechnet FOSSGIS in der Voreinstellung mit [OSRM](https://routing.openstreetmap.de/about.html). Änderst du die [Routenoptionen](route-options.md#routenoptionen-festlegen), gehen Start und Ziel an den [Valhalla-Dienst von FOSSGIS](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Fehlt die Verbindung, wechselt PrioCar bei vorhandenen Karten zur lokalen Suche und Routenberechnung. Auch wenn der Onlinedienst ausfällt, versucht PrioCar die lokale Berechnung.
+Mit Internet nutzt die Standardnavigation Photon bereits für [Vorschläge beim Tippen](navigation.md#vorschläge-beim-tippen). Den Weg berechnet FOSSGIS in der Voreinstellung mit [OSRM](https://routing.openstreetmap.de/about.html). Änderst du die [Routenoptionen](route-options.md#routenoptionen-festlegen), gehen Start und Ziel an den [Valhalla-Dienst von FOSSGIS](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Fehlt die Verbindung, wechselt PrioCar bei vorhandenen Karten zur lokalen Suche und Routenberechnung. Auch wenn der Onlinedienst ausfällt, versucht PrioCar die lokale Berechnung.
 
-Mit **Nur offline suchen und routen** bleiben Ortssuche und Berechnung der Standardroute auch bei aktiver Verbindung auf dem Gerät. Für eine Online-Suche außerhalb gespeicherter Gebiete den Schalter wieder ausschalten.
+Mit **Nur offline suchen und routen** bleiben Suchvorschläge, Ortssuche und Berechnung der Standardroute auch bei aktiver Verbindung auf dem Gerät. Für eine Online-Suche außerhalb gespeicherter Gebiete den Schalter wieder ausschalten.
 
 <img src="screens/offline-search.png" width="32%" alt="Lokale Suchergebnisse für Hamburg Hauptbahnhof mit Luftlinienentfernungen im Flugmodus">
 
 Die Suche fasst nahe beieinanderliegende, gleichnamige Kartenbeschriftungen zusammen. Die Entfernung neben einem Treffer ist die Luftlinie. Die Streckenlänge ergibt sich erst bei der Routenberechnung.
 
 * **Ziel suchen** findet beschriftete Straßen, Orte und Einrichtungen aus den Kacheln. Die Abdeckung variiert. Es gibt kein vollständiges Hausnummernverzeichnis. Bei unklarer Adresse auf die Karte lange drücken oder eine gespeicherte Einfahrt wählen. Ein Google-Maps-Kurzlink braucht eine Internetverbindung zum Auflösen.
-* **Route starten** berechnet eine Autoroute. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Eine Route mit Tank- oder Ladestopp benötigt Internet.
+* **Route starten** berechnet eine Autoroute. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Auch [selbst geplante Zwischenstopps](planner.md) sind offline möglich. Die automatische Suche nach einem Tank- oder Ladestopp benötigt Internet.
 * **PrioCar Navi** in [Android Auto](android-auto.md) verwendet dieselben Downloads wie das Telefon. Verwaltung und Aktualisierung erfolgen auf dem Telefon. Für gesprochene Hinweise im Auto muss dort eine deutsche Offline-Stimme installiert sein.
-* **Live-Dienste** wie Ampelmeldungen, aktuelle Warnungen und Verkehrsdaten benötigen weiterhin Internet. Die Option zur Offline-Suche schaltet diese Dienste nicht aus. Die [Google-Navigation](navigation.md) nutzt eigene Kartendaten. Eine bereits laufende Google-Führung wird bei Netzverlust nicht automatisch ersetzt.
+* **[Tempolimits](planner.md#tempolimits)** fragt PrioCar im Offline-Modus nicht neu ab. Bereits geladene Straßendaten können bis zu 15 Minuten im Arbeitsspeicher bleiben.
+* **[Kartenansicht](map-layers.md)** wechselt auf die Straßenkarte. Satellitenbilder, Geländedaten und Verkehrsfarben sind im Download nicht enthalten. Die Auswahl unter **Grafik & GPS** bleibt für die nächste Online-Nutzung gespeichert.
+* **Live-Dienste** wie Ampelmeldungen und aktuelle Kamerameldungen benötigen weiterhin Internet. Die Option zur Offline-Suche schaltet diese Dienste nicht aus. Die [Google-Navigation](navigation.md) nutzt eigene Kartendaten. Eine bereits laufende Google-Führung wird bei Netzverlust nicht automatisch ersetzt.
 
 ## Routenoptionen offline
 

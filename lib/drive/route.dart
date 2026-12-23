@@ -1,14 +1,21 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../maps_share/resolve.dart' show isMapInput;
+import 'place_rank.dart';
+
 part 'turn_lanes.dart';
 part 'route_preferences.dart';
+part 'route_itinerary.dart';
+part 'route_choices.dart';
+part 'road_limits.dart';
 
 class Place {
   const Place(
@@ -64,17 +71,43 @@ LatLng? _point(Object? coords) {
 
 String _text(Object? value) => value is String ? value.trim() : '';
 
+/// Plain text only. Never resolve a pasted pin, share link or coordinates as
+/// a side effect of editing a destination, including partial coordinates.
+bool canSuggestPlace(String query) {
+  final q = query.trim();
+  if (q.runes.length < 2 || q.length > 200 || isMapInput(q)) return false;
+  if (RegExp(
+    r'(?:https?(?:[:/]|$)|www\.|://|@\S+|(?:^|\s)(?:geo:|loc:|maps\.|google\.|[a-z][\w+.-]*:)|\S+\.[a-z]{2,}/)',
+    caseSensitive: false,
+  ).hasMatch(q)) {
+    return false;
+  }
+  if (RegExp(r'^[+-]?\d{1,3}\s*[.,°]').hasMatch(q)) return false;
+  if (RegExp(r'^[\d\s.,+\-°]+$').hasMatch(q)) {
+    // Let complete postal codes through, never a partial latitude.
+    return RegExp(r'^\d{4,6}$').hasMatch(q);
+  }
+  return RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(q);
+}
+
+class _Superseded implements Exception {
+  const _Superseded();
+}
+
 /// Keep requests to each public server at least one second apart, even when
 /// two actions are submitted before the first one completes.
 class _Pacer {
   final _clock = Stopwatch();
   Future<void> _tail = Future.value();
 
-  Future<void> wait() => _tail = _tail.then((_) async {
+  Future<void> wait([bool Function()? active]) => _tail = _tail.then((_) async {
+    if (active?.call() == false) return;
     if (_clock.isRunning) {
       final ms = 1050 - _clock.elapsedMilliseconds;
       if (ms > 0) await Future<void>.delayed(Duration(milliseconds: ms));
     }
+    // An abandoned prefix must not consume the next slot.
+    if (active?.call() == false) return;
     _clock
       ..reset()
       ..start();
@@ -152,9 +185,11 @@ class RouteService {
   Future<Map<String, dynamic>> _get(
     Uri uri,
     _Pacer pacer,
-    Stopwatch? budget,
-  ) async {
-    await pacer.wait();
+    Stopwatch? budget, {
+    bool Function()? active,
+  }) async {
+    await pacer.wait(active);
+    if (active?.call() == false) throw const _Superseded();
     _checkOpen();
     // Several explicit requests can be queued. Changing to local mode, or
     // already falling back after a timeout, must prevent a late HTTP request.
@@ -166,6 +201,7 @@ class RouteService {
         throw const _UseLocal();
       }
     }
+    if (active?.call() == false) throw const _Superseded();
     final http.Response response;
     try {
       response = await _client
@@ -204,16 +240,35 @@ class RouteService {
     throw const RouteException('Ungültige Antwort vom Server.');
   }
 
-  /// Call only on explicit submit. The public Photon server is for occasional
-  /// lookups. Cache recent requests in memory, including simultaneous duplicates.
-  Future<List<Place>> search(String query, LatLng? near) async {
+  Future<List<Place>> search(String query, LatLng? near) =>
+      _lookup(query, near, null);
+
+  Future<List<Place>> suggest(
+    String query,
+    LatLng? near, {
+    required bool Function() isCurrent,
+  }) async {
+    if (!canSuggestPlace(query) || !isCurrent()) return const [];
+    try {
+      return await _lookup(query, near, isCurrent);
+    } on _Superseded {
+      return const [];
+    }
+  }
+
+  Future<List<Place>> _lookup(
+    String query,
+    LatLng? near,
+    bool Function()? active,
+  ) async {
     if (_closed) throw StateError('RouteService disposed');
     final q = query.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (q.isEmpty) return const [];
     final origin = near != null && _valid(near) ? near : null;
-    return _resolve<List<Place>>(
-      (budget) => _onlineSearch(q, origin, budget),
+    final found = await _resolve<List<Place>>(
+      (budget) => _onlineSearch(q, origin, budget, active),
       (store) async {
+        if (active?.call() == false) throw const _Superseded();
         final hits = await store.search(q, origin);
         final results = <LatLng, Place>{};
         for (final hit in hits) {
@@ -233,23 +288,29 @@ class RouteService {
       },
       usable: (places) => places.isNotEmpty,
     );
+    if (active?.call() == false) return const [];
+    // Raw matches share a coarse search area. Use precise distance only
+    // on this device, with the current origin even when reusing the cache.
+    final ranked = rankPlaces(q, origin, found);
+    return ranked.length <= 10 ? ranked : List.unmodifiable(ranked.take(10));
   }
 
   Future<List<Place>> _onlineSearch(
     String q,
     LatLng? near,
     Stopwatch? budget,
+    bool Function()? active,
   ) async {
     final uri = Uri.https('photon.komoot.io', '/api/', {
       'q': q,
       'lang': 'de',
-      'limit': '8',
+      'limit': '24',
       if (near != null) ...{
         'lat': near.latitude.toStringAsFixed(1),
         'lon': near.longitude.toStringAsFixed(1),
       },
     });
-    return _cachedPlaces(uri, budget);
+    return _cachedPlaces(uri, budget, active: active);
   }
 
   /// A single coarse focus for an explicit station search. Never query
@@ -278,11 +339,21 @@ class RouteService {
     Uri uri,
     Stopwatch? budget, {
     String? amenity,
+    bool Function()? active,
   }) async {
     final cached = _searches[uri];
-    if (cached != null) return cached;
+    if (cached != null) {
+      try {
+        return await cached;
+      } on _Superseded {
+        // Explicit submit can overtake its own queued suggestion.
+        if (active?.call() == false) rethrow;
+        if (identical(_searches[uri], cached)) _searches.remove(uri);
+        return _cachedPlaces(uri, budget, amenity: amenity, active: active);
+      }
+    }
     if (_searches.length >= 32) _searches.remove(_searches.keys.first);
-    final pending = _places(uri, budget, amenity: amenity);
+    final pending = _places(uri, budget, amenity: amenity, active: active);
     _searches[uri] = pending;
     try {
       return await pending;
@@ -296,8 +367,14 @@ class RouteService {
     Uri uri,
     Stopwatch? budget, {
     String? amenity,
+    bool Function()? active,
   }) async {
-    final features = (await _get(uri, _geocoding, budget))['features'];
+    final features = (await _get(
+      uri,
+      _geocoding,
+      budget,
+      active: active,
+    ))['features'];
     if (features is! List) {
       throw const RouteException('Ungültige Suchergebnisse.');
     }
@@ -346,6 +423,62 @@ class RouteService {
 
   Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
       (await _directions(here, destination)).single;
+
+  /// Stops are visited in order, including the final destination. Each
+  /// arrival is a cumulative offset on the same line used by progress().
+  Future<({DriveRoute route, List<double> arrivals})> itinerary(
+    LatLng here,
+    List<Place> stops,
+  ) async {
+    _checkOpen();
+    if (stops.isEmpty || stops.length > 9 || !_valid(here)) {
+      throw const RouteException('Ungültiger Start oder ungültige Stopps.');
+    }
+    final goals = List<Place>.of(stops);
+    final points = [here, for (final stop in goals) stop.point];
+    for (var i = 1; i < points.length; i++) {
+      if (!_valid(points[i]) || _roadDistance(points[i - 1], points[i]) < 1) {
+        throw const RouteException('Ungültige oder zu nahe Routenpunkte.');
+      }
+    }
+    if (goals.length == 1) {
+      final route = await directions(here, goals.single.point);
+      return (
+        route: route,
+        arrivals: List<double>.unmodifiable([route.totalMeters]),
+      );
+    }
+    final options = preferences;
+    final uri = _roadUri(points);
+    return _resolve<_Itinerary>(
+      (budget) async {
+        final response = await _get(uri, _routing, budget);
+        _checkOpen();
+        return _onlineItinerary(response, here, goals, options);
+      },
+      (store) async {
+        final legs = <DriveRoute>[];
+        var from = here;
+        for (final goal in goals) {
+          final data = await _localRoute(store, from, goal.point, options);
+          _checkOpen();
+          final leg = DriveRoute.fromOsrm({...data, 'offline': true});
+          _checkEndpoints(
+            leg,
+            from,
+            goal.point,
+            first: legs.isEmpty,
+            last: legs.length + 1 == goals.length,
+          );
+          legs.add(leg);
+          // A POI can be set back from the road. Continue from the actual
+          // on-road endpoint instead of snapping the POI a second time.
+          from = leg.points.last;
+        }
+        return _joinItinerary(legs, goals);
+      },
+    );
+  }
 
   /// OSRM must route both legs in one request. Never draw a straight link
   /// between independently snapped roads, or treat a waypoint as the goal.
@@ -500,21 +633,26 @@ class RouteService {
 
     return _resolve<List<DriveRoute>>(
       (budget) async => decode(await _get(uri, _routing, budget), local: false),
-      (store) async {
-        if (options.bits == 0) {
-          return decode(await store.route(here, destination), local: true);
-        }
-        if (store is! ConfigurableDirections) {
-          throw const RouteException(
-            'Diese Routenoptionen sind offline nicht verfügbar.',
-          );
-        }
-        return decode(
-          await store.configured(here, destination, options),
-          local: true,
-        );
-      },
+      (store) async => decode(
+        await _localRoute(store, here, destination, options),
+        local: true,
+      ),
     );
+  }
+
+  Future<Map<String, dynamic>> _localRoute(
+    LocalDirections store,
+    LatLng from,
+    LatLng to,
+    RoutePreferences options,
+  ) async {
+    if (options.bits == 0) return store.route(from, to);
+    if (store is! ConfigurableDirections) {
+      throw const RouteException(
+        'Diese Routenoptionen sind offline nicht verfügbar.',
+      );
+    }
+    return store.configured(from, to, options);
   }
 
   void dispose() {
@@ -851,10 +989,16 @@ class DriveRoute {
     );
   }
 
-  RouteProgress progress(LatLng here) {
+  RouteProgress progress(LatLng here, {double? course}) {
     if (!_valid(here)) throw const RouteException('Standort ungültig.');
     const latScale = 111320.0;
     final lonScale = latScale * math.cos(here.latitudeInRad);
+    final bearing =
+        course != null && course.isFinite && course >= 0 && course < 360
+        ? course * math.pi / 180
+        : null;
+    final east = bearing == null ? 0.0 : math.sin(bearing);
+    final north = bearing == null ? 0.0 : math.cos(bearing);
     var segment = _segment;
     var along = _travelled;
     var best = double.infinity;
@@ -880,7 +1024,18 @@ class DriveRoute {
       final distance = math.sqrt(px * px + py * py);
       final at = _offsets[i] + t * length;
       // Prefer a nearby section over a later lap in the same GPS error area.
-      final score = distance + ((at - _travelled - 100) * 0.1).clamp(0.0, 12.0);
+      // A GPS point on the wrong side of a median can otherwise advance
+      // progress irreversibly onto the return leg. Penalize only strongly
+      // opposing travel near the line. An ordinary turn incurs no penalty.
+      var opposing = 0.0;
+      if (bearing != null && distance <= 18 && squared >= 4) {
+        final cosine = (dx * east + dy * north) / math.sqrt(squared);
+        opposing = ((-cosine - .5) * 20).clamp(0.0, 10.0);
+      }
+      final score =
+          distance +
+          opposing +
+          ((at - _travelled - 100) * 0.1).clamp(0.0, 12.0);
       if (score >= best) continue;
       best = score;
       gap = distance;

@@ -289,8 +289,8 @@ class _SearchPrivacy extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
     child: Text(
       local
-          ? 'Offline-Suche nach Straßen und Orten, ohne Hausnummern. Maps-Kurzlinks gehen an Google.'
-          : 'Tippen bleibt lokal. „Suchen“ sendet Adresse und ggf. den ungefähren Standort an Photon. Maps-Kurzlinks gehen an Google.',
+          ? 'Vorschläge aus den Offlinekarten, ohne Hausnummern. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.'
+          : 'Ab 2 Zeichen gehen nach einer Tipppause Suchtext und ggf. dein ungefährer Standort an Photon. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.',
       style: TextStyle(color: context.muted, fontSize: 13, height: 1.3),
     ),
   );
@@ -529,30 +529,12 @@ List<Widget> _placeSuggestions(
   required bool assigning,
 }) {
   final library = drive.places;
-  final shown = <LatLng>{};
-  final online = [
-    for (final item in results)
-      if (shown.add(library.find(item)?.original.point ?? item.point))
-        _PlaceRow(
-          drive,
-          item,
-          choose,
-          assigning: assigning,
-          icon: item.offline
-              ? Icons.offline_pin_outlined
-              : Icons.place_outlined,
-        ),
-  ];
   // One ranked list, as in the car. Reserve shortcuts for the two pinned
   // destinations. Never limit the list when assigning or filtering.
   final overview = query.isEmpty && !assigning;
   final matches = library
       .suggestions(query)
-      .where(
-        (entry) =>
-            (!overview || entry.tag == PlaceTag.normal) &&
-            !shown.contains(entry.original.point),
-      );
+      .where((entry) => !overview || entry.tag == PlaceTag.normal);
   final local = [
     for (final entry in overview ? matches.take(6) : matches)
       _PlaceRow(
@@ -567,6 +549,22 @@ List<Widget> _placeSuggestions(
             : Icons.place_outlined,
         assigning: assigning,
       ),
+  ];
+  // Keep the user's own label and tap target when a second source finds
+  // the same address. New suggestions are appended below these rows.
+  final shown = {for (final row in local) row.entry!.original.point};
+  final additional = [
+    for (final item in results)
+      if (shown.add(library.find(item)?.original.point ?? item.point))
+        _PlaceRow(
+          drive,
+          item,
+          choose,
+          assigning: assigning,
+          icon: item.offline
+              ? Icons.offline_pin_outlined
+              : Icons.place_outlined,
+        ),
   ];
   return [
     if (overview) ...[
@@ -605,13 +603,13 @@ List<Widget> _placeSuggestions(
         library.loaded ? _writeError : _readError,
         style: TextStyle(color: context.gold),
       ),
-    if (online.isNotEmpty) ...[
-      const SectionLabel('Suchergebnisse'),
-      _PlaceRows(online),
-    ],
     if (local.isNotEmpty) ...[
       if (!overview) const SectionLabel('Auf diesem Gerät'),
       _PlaceRows(local),
+    ],
+    if (additional.isNotEmpty) ...[
+      const SectionLabel('Suchergebnisse'),
+      _PlaceRows(additional),
     ],
   ];
 }

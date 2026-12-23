@@ -59,6 +59,22 @@ void main() {
     },
   );
 
+  test(
+    'traffic switches in place without requesting another Google route',
+    () async {
+      await session.start(destination, terrain: true, traffic: true);
+      await native('guiding');
+      await session.traffic(false);
+      await session.traffic(true);
+      await native('ended', 'closed');
+      await session.traffic(false);
+      expect(outgoing.first.arguments, containsPair('traffic', true));
+      expect(outgoing.first.arguments, containsPair('terrain', true));
+      expect(outgoing.map((c) => c.method), ['start', 'traffic', 'traffic']);
+      expect(outgoing.skip(1).map((c) => c.arguments), [false, true]);
+    },
+  );
+
   test('a personal nickname is not passed to the navigation SDK', () async {
     final library = PlaceLibrary.memory();
     await library.save(destination, label: 'Mein Treffpunkt');

@@ -94,7 +94,11 @@ Map<String, Object> autoPanel(
   }
 
   final error = accuracy + 3; // Same stop-line allowance as Drive.speed.
-  if (meters <= error || error > 20 || cap < 1 || cap > 70 || kmh > cap) {
+  if (meters <= error ||
+      error > 20 ||
+      cap < 1 ||
+      cap > maxEstimateKmh ||
+      kmh > cap) {
     return panel;
   }
 

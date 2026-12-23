@@ -10,6 +10,7 @@ import 'drive/dashboard_panel.dart';
 import 'drive/drive.dart';
 import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
+import 'drive/itinerary_page.dart';
 import 'drive/map.dart';
 import 'drive/places.dart';
 import 'drive/route.dart';
@@ -373,6 +374,85 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     });
   }
 
+  Future<PlannedTrip?> _chooseRoute(
+    BuildContext page,
+    List<Place> stops,
+  ) async {
+    if (stops.isEmpty || !d.canCompare) return null;
+    final origin = d.here!;
+    final selected = await Navigator.push<DriveRoute>(
+      page,
+      MaterialPageRoute(
+        builder: (_) => AlternativesPage(
+          d,
+          origin,
+          stops.last,
+          via: stops.sublist(0, stops.length - 1),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return null;
+    return d.planForChoice(selected) ??
+        (stops.length == 1
+            ? PlannedTrip(
+                route: selected,
+                arrivals: [selected.totalMeters],
+                stops: stops,
+                origin: origin,
+                preferences: d.routePreferences,
+                demo: d.demo,
+              )
+            : null);
+  }
+
+  Future<void> compareRemaining() async {
+    final prior = d.route;
+    final visited = d.visitedStops;
+    final ticket = ++_selection;
+    final chosen = await _chooseRoute(context, d.remainingStops);
+    if (!mounted || ticket != _selection || chosen == null) return;
+    if (prior != d.route || visited != d.visitedStops) {
+      message('Die Route hat sich geändert. Bitte erneut vergleichen.');
+      return;
+    }
+    final problem = await d.startPlan(chosen);
+    if (mounted && problem != null) message(problem);
+  }
+
+  Future<void> plan(List<Place> stops) async {
+    if (d.working || d.googleBusy || _guidanceOpen) return;
+    final ticket = ++_selection;
+    final prior = d.route;
+    final visited = d.visitedStops;
+    final result = await Navigator.push<PlannedTrip>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ItineraryPage(
+          d,
+          stops,
+          onCompare: d.googleMap ? null : _chooseRoute,
+        ),
+      ),
+    );
+    if (!mounted || ticket != _selection || result == null) return;
+    if (prior != d.route || visited != d.visitedStops) {
+      message('Die aktive Route hat sich geändert. Bitte neu planen.');
+      return;
+    }
+    final problem = await d.startPlan(result);
+    if (!mounted || ticket != _selection) return;
+    if (problem != null) {
+      message(problem);
+    } else if (identical(d.route, result.route)) {
+      setState(() => _selected = null);
+    }
+  }
+
+  Future<void> reroute({bool skip = false}) async {
+    final problem = await d.rerouteStops(skip: skip);
+    if (mounted && problem != null) message(problem);
+  }
+
   Future<void> start(Place goal, {bool forceStandard = false}) async {
     final selected = _selected;
     if (goal != (selected?.goal ?? d.destination)) return;
@@ -452,7 +532,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       context,
       MaterialPageRoute(builder: (_) => SearchPage(d, query: query)),
     );
-    if (goal != null && ticket == _selection) choose(goal);
+    if (!mounted || goal == null || ticket != _selection) return;
+    if (identical(goal, d.resumeGoal) && d.places.unfinishedVia.isNotEmpty) {
+      await plan([...d.places.unfinishedVia, goal]);
+    } else {
+      choose(goal);
+    }
   }
 
   void gps() {
@@ -529,7 +614,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: const Text('Route fortsetzen'),
-                    onTap: () => choose(resume),
+                    onTap: () => d.places.unfinishedVia.isEmpty
+                        ? choose(resume)
+                        : plan([...d.places.unfinishedVia, resume]),
                     trailing: IconButton(
                       tooltip: 'Route verwerfen',
                       icon: const Icon(Icons.close),
@@ -544,6 +631,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     onSwitch: _switchArrival,
                     onStart: () => start(selection.goal),
                     onCompare: () => compare(selection),
+                    onPlan: () => plan([selection.goal]),
                     onMaps: () => _openMaps(selection),
                     onGps: gps,
                   )
@@ -603,6 +691,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 MediaQuery.textScalerOf(context).scale(14) < 20;
             final bar = MapSearch(
               hasSelection: pending != null,
+              onPlan: d.located && pending == null
+                  ? () => plan(d.remainingStops)
+                  : null,
               floating: floating,
               onSearch: search,
               onSettings: settings,
@@ -647,10 +738,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       demoOnMap: demoOnMap,
                       onSearch: search,
                       onSettings: settings,
-                      onMaps: () =>
-                          openGoogleMaps(context, goal, d.routePreferences),
+                      onMaps: () => openGoogleMaps(
+                        context,
+                        goal,
+                        d.routePreferences,
+                        d.viaPoints,
+                      ),
+                      onPlan: () => plan(d.remainingStops),
+                      onCompare: d.canCompare ? compareRemaining : null,
+                      onSkip: () => reroute(skip: true),
                       onGps: gps,
-                      onRetry: () => start(goal),
+                      onRetry: () =>
+                          d.viaPoints.isEmpty ? start(goal) : reroute(),
                     ),
             );
             return AnnotatedRegion<SystemUiOverlayStyle>(

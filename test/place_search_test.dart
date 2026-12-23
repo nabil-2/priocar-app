@@ -13,6 +13,17 @@ const _mall = Place('Einkaufszentrum', LatLng(53.59, 9.92));
 
 class _Search extends RouteService {
   final requests = <String>[];
+  final suggestions = <String>[];
+  @override
+  Future<List<Place>> suggest(
+    String query,
+    LatLng? near, {
+    required bool Function() isCurrent,
+  }) async {
+    suggestions.add(query);
+    return query == 'Büro' ? [_office] : [];
+  }
+
   @override
   Future<List<Place>> search(String query, LatLng? near) async {
     requests.add(query);
@@ -85,6 +96,11 @@ void main() {
       expect(find.textContaining('„Teilen“ → „PrioCar“'), findsOneWidget);
       expect(find.textContaining('gedrückt halten'), findsOneWidget);
       expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.textContaining('Ab 2 Zeichen'), findsOneWidget);
+      expect(
+        find.textContaining('erst mit „Suchen“ an Google'),
+        findsOneWidget,
+      );
       expect(find.text(credits), findsOneWidget);
       await tap(tester, tips);
       await tester.tap(find.byType(TextField));
@@ -93,17 +109,18 @@ void main() {
       expect(find.text(credits), findsOneWidget);
       expect(service.requests, isEmpty);
       await tester.enterText(find.byType(TextField), 'Büro');
+      await tester.pump(const Duration(milliseconds: 280));
       await tester.pumpAndSettle();
-      await tap(tester, find.byTooltip('Suchen'));
       expect(find.text('Suchergebnisse'), findsOneWidget);
       expect(find.textContaining('an Photon'), findsOneWidget);
       expect(find.text(credits), findsOneWidget);
-      expect(service.requests, ['Büro']);
+      expect(service.suggestions, ['Büro']);
+      expect(service.requests, isEmpty);
     },
   );
 
   testWidgets(
-    'shortcuts, frequent, saved and recent stay unique and type locally',
+    'shortcuts, frequent, saved and recent stay unique and filter immediately',
     (tester) async {
       initialize();
       await library.save(_flat, tag: PlaceTag.home);
@@ -129,10 +146,15 @@ void main() {
       }
       expect(tester.testTextInput.isVisible, isFalse);
       await tester.enterText(find.byType(TextField), 'schoe');
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text('Schöner Park'), findsOneWidget);
       expect(find.text('Schule'), findsNothing);
       expect(service.requests, isEmpty);
+      expect(service.suggestions, isEmpty);
+      await tester.pump(const Duration(milliseconds: 280));
+      await tester.pumpAndSettle();
+      expect(service.suggestions, ['schoe']);
+      expect(find.textContaining('Keine Treffer'), findsNothing);
       await tap(tester, find.byTooltip('Eingabe löschen'));
       await tap(tester, find.text('Zuhause'));
       expect(selected?.point, _flat.point);
@@ -218,9 +240,9 @@ void main() {
       initialize();
       await open(tester);
       await tester.enterText(find.byType(TextField), 'Büro');
+      await tester.pump(const Duration(milliseconds: 280));
       await tester.pumpAndSettle();
       expect(service.requests, isEmpty);
-      await tap(tester, find.byTooltip('Suchen'));
       await tap(tester, find.byTooltip('Ort speichern'));
       await tester.enterText(find.byType(TextField).last, 'Kontor');
       await tap(tester, find.text('Arbeit'));
@@ -234,7 +256,8 @@ void main() {
       expect(library.saved.single.original.name, _office.name);
       expect(library.recent, isEmpty);
       expect(drive.destination, isNull);
-      expect(service.requests, ['Büro']);
+      expect(service.requests, isEmpty);
+      expect(service.suggestions, ['Büro']);
       await tap(tester, find.byTooltip('Eingabe löschen'));
       expect(find.text('Agentur'), findsOneWidget);
       await tap(tester, find.text('Arbeit'));
@@ -427,19 +450,21 @@ void main() {
     expect(service.requests, isEmpty);
   });
 
-  testWidgets('local nickname selects a result without online submission', (
+  testWidgets('local nickname can be chosen before the first lookup', (
     tester,
   ) async {
     initialize();
     await library.save(_office, label: 'Mein Kontor', tag: PlaceTag.work);
     await open(tester);
     await tester.enterText(find.byType(TextField), 'kontor');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.textContaining('an Photon'), findsOneWidget);
     expect(find.text('Auf diesem Gerät'), findsOneWidget);
-    await tap(tester, find.text('Mein Kontor'));
+    await tester.tap(find.text('Mein Kontor'));
+    await tester.pumpAndSettle();
     expect(selected?.point, _office.point);
     expect(selected?.name, 'Mein Kontor');
     expect(service.requests, isEmpty);
+    expect(service.suggestions, isEmpty);
   });
 }

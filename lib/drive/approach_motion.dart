@@ -74,7 +74,7 @@ class ApproachMotion {
     }
     if (kmh > 1.5) _still = null;
     if (kmh < 4) _roll = null;
-    if (kmh < 12 || kmh > 70 || (kmh - _cruiseSpeed).abs() > 2) {
+    if (kmh < 12 || kmh > maxEstimateKmh || (kmh - _cruiseSpeed).abs() > 2) {
       _cruise = _since = null;
       _candidate = null;
       _steady = false;
@@ -179,10 +179,12 @@ class ApproachMotion {
   }
 
   void _trackCruise(DateTime fix) {
-    if (_speed < 12 || _speed > 70 || (_speed - _cruiseSpeed).abs() > 2) {
+    if (_speed < 12 ||
+        _speed > maxEstimateKmh ||
+        (_speed - _cruiseSpeed).abs() > 2) {
       _cruise = null;
     }
-    if (_speed >= 12 && _speed <= 70 && _cruise == null) {
+    if (_speed >= 12 && _speed <= maxEstimateKmh && _cruise == null) {
       _cruise = fix;
       _cruiseSpeed = _speed;
     }

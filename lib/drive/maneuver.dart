@@ -245,7 +245,7 @@ class ManeuverBanner extends StatelessWidget {
   }
 }
 
-enum _RouteAction { search, maps, settings, credits }
+enum _RouteAction { search, compare, plan, skip, maps, settings, credits }
 
 /// Pinned controls stay reachable when large text or a short display requires
 /// scrolling the alerts. The map has its own bounds above or beside this panel.
@@ -257,6 +257,9 @@ class NavigationSummary extends StatelessWidget {
     required this.onMaps,
     required this.onGps,
     required this.onRetry,
+    this.onCompare,
+    this.onPlan,
+    this.onSkip,
     this.wide = false,
     this.demoOnMap = false,
     super.key,
@@ -264,6 +267,7 @@ class NavigationSummary extends StatelessWidget {
 
   final Drive drive;
   final VoidCallback onSearch, onSettings, onMaps, onGps, onRetry;
+  final VoidCallback? onPlan, onSkip, onCompare;
   final bool wide, demoOnMap;
 
   Widget _controls(BuildContext context, double width) {
@@ -355,6 +359,9 @@ class NavigationSummary extends StatelessWidget {
               tooltip: 'Routenoptionen',
               onSelected: (action) => switch (action) {
                 _RouteAction.search => onSearch(),
+                _RouteAction.compare => onCompare?.call(),
+                _RouteAction.plan => onPlan?.call(),
+                _RouteAction.skip => onSkip?.call(),
                 _RouteAction.maps => onMaps(),
                 _RouteAction.settings => onSettings(),
                 _RouteAction.credits => showMapCredits(context),
@@ -375,6 +382,27 @@ class NavigationSummary extends StatelessWidget {
                   ),
                   const PopupMenuDivider(),
                 ],
+                if (onCompare != null)
+                  const PopupMenuItem(
+                    value: _RouteAction.compare,
+                    child: Text('Routen vergleichen'),
+                  ),
+                if (onPlan != null)
+                  PopupMenuItem(
+                    value: _RouteAction.plan,
+                    enabled: !d.working,
+                    child: Text(
+                      d.viaPoints.isEmpty
+                          ? 'Stopp hinzufügen'
+                          : 'Stopps bearbeiten',
+                    ),
+                  ),
+                if (onSkip != null && d.viaPoints.isNotEmpty)
+                  PopupMenuItem(
+                    value: _RouteAction.skip,
+                    enabled: !d.working,
+                    child: const Text('Nächsten Stopp überspringen'),
+                  ),
                 if (!searchIcon)
                   const PopupMenuItem(
                     value: _RouteAction.search,
@@ -406,6 +434,7 @@ class NavigationSummary extends StatelessWidget {
     final d = drive;
     final hit = d.warnings ? d.warning : null;
     final hasAlerts =
+        d.toNextStop != null ||
         d.openDoors != 0 ||
         d.fuelWarning ||
         !d.located ||
@@ -434,6 +463,34 @@ class NavigationSummary extends StatelessWidget {
               child: const Text('Hamburg ausprobieren'),
             ),
           ] else ...[
+            if (d.toNextStop case final distance?)
+              InkWell(
+                onTap: d.working ? null : onPlan,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.pin_drop_outlined,
+                        size: 20,
+                        color: context.accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${d.visitedStops + 1} · ${d.places.displayName(d.viaPoints.first)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        distance < 12 ? 'Am Stopp' : meters(distance),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (d.openDoors != 0) DoorNotice(d.openDoors),
             if (d.fuelWarning) RangeNotice(d),
             if (d.progress?.offRoute == true && !d.reversing)

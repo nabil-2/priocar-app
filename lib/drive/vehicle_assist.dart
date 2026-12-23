@@ -282,7 +282,7 @@ class _VehicleAssist {
   void started(Place goal) {
     if (d.demo) return;
     hasJourney = true;
-    unawaited(d.places.unfinished(goal));
+    unawaited(d.places.unfinished(goal, via: d.viaPoints));
   }
 
   void arrived() {

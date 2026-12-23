@@ -106,7 +106,7 @@ void main() {
       calls.clear();
       respond = (call) => call.method == 'open' ? true : [];
       final again = await _open();
-      expect(calls.first.arguments, {'enabled': false, 'rows': []});
+      expect(calls.first.arguments, {'enabled': true, 'rows': []});
       expect(again.learning.enabled, isTrue);
       expect(again.learning.junctions, isEmpty);
     },

@@ -9,7 +9,7 @@ Bei **Android Auto** läuft die App auf dem Handy. Das Radio entscheidet mit, we
 | Funktion | Über Android Auto | Direkt auf dem Android-Radio |
 |---|---|---|
 | 1. **Messwerte prüfen** | Im Stand unter **Fahrzeugdaten** am Handy Quelle, Berechtigungen und Alter der Daten prüfen. | Dieselbe Übersicht am Radio, auch ohne Android Auto. Fehlende Messwerte bleiben von null unterscheidbar. |
-| 2. **Halt und Anfahren** | Das vom Host gemeldete Tempo unterstützt Stopperkennung und Raddrehung. | Freigegebenes Fahrzeugtempo oder GPS. Ein Widerspruch zur Ortung sperrt Ampelton und Nahansicht. |
+| 2. **Halt und Anfahren** | Bei fehlendem GPS-Tempo kann der Host eine [Ersatzmessung](vehicle-inputs.md#tempoquelle) für Stopperkennung und Raddrehung liefern. | GPS-Tempo oder ersatzweise freigegebenes Fahrzeugtempo. Ein Widerspruch zur Ortung sperrt Ampelton und Nahansicht. |
 | 3. **Blinker als Ampelhinweis** | Ein VW-PQ-Empfänger am Handy kann bei mehrdeutiger Zuordnung in der freien Fahrt helfen. | Dieselbe Auswertung am Radio. Eine aktive Route hat Vorrang. Warnblinker zählen nicht. |
 | 4. **Kurze GPS-Lücken** | Bei aktuellem Tempo und gemessener Drehrate kann die Karte die Position auf der Standardroute kurz schätzen. | Dieselben Grenzen. Der VW-PQ-Empfänger muss auch die Drehrate liefern. |
 | 5. **Ruhe beim Einparken** | Rückfahrsignal über Zusatzquelle. Hinweise und Nahansicht pausieren, die Route bleibt erhalten. | Rückfahrsignal über VW PQ oder unterstütztes Android Automotive OS. Das Radio behält die Kontrolle über die Kamera. |

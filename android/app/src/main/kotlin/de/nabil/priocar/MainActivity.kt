@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private lateinit var runtime: DriveRuntime
     private var access: NavigationAccess? = null
     private var commute: CommuteShortcuts? = null
+    private var learningFiles: LearningFiles? = null
     private var channel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingShare: String? = null
@@ -78,6 +79,12 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         if (runtime.connected) ProjectionLocation.enable(this)
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (learningFiles?.onResult(requestCode, resultCode, data) != true) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         acceptShare(intent)
@@ -114,6 +121,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        learningFiles = LearningFiles(this, messenger)
         commute = CommuteShortcuts(this, messenger)
         val google = NavigationAccess(this, messenger)
         access = google
@@ -133,6 +141,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        learningFiles?.close()
+        learningFiles = null
         commute?.close()
         commute = null
         access?.close()

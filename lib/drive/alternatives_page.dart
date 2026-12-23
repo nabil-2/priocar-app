@@ -13,15 +13,23 @@ import 'signals.dart';
 import 'lanes.dart';
 import 'map.dart';
 import 'route.dart';
+import 'route_preview.dart';
 import 'stop_comparison.dart';
 
 /// Selecting an alternative is the only action that starts a journey. A
 /// preview cannot mutate the current route or insert a destination visit.
 class AlternativesPage extends StatefulWidget {
-  const AlternativesPage(this.drive, this.origin, this.goal, {super.key});
+  const AlternativesPage(
+    this.drive,
+    this.origin,
+    this.goal, {
+    super.key,
+    this.via = const [],
+  });
   final Drive drive;
   final LatLng origin;
   final Place goal;
+  final List<Place> via;
 
   @override
   State<AlternativesPage> createState() => _AlternativesState();
@@ -33,12 +41,21 @@ class _AlternativesState extends State<AlternativesPage> {
   Map<int, History> _samples = const {};
   late final _original = d.route;
   late final _demo = d.demo;
-  bool get _valid =>
+  late LatLng _origin = widget.origin;
+  bool get _near =>
+      d.here != null && CameraIndex.distance(_origin, d.here!) <= 35;
+  bool get _canRefresh =>
       !_cancelled &&
       d.canCompare &&
       identical(d.route, _original) &&
       d.demo == _demo &&
-      CameraIndex.distance(widget.origin, d.here!) <= 35;
+      d.here != null;
+  bool get _valid =>
+      _canRefresh &&
+      (_near ||
+          _original != null &&
+              _routes != null &&
+              _routes![_selected].passes(d.here!));
   String? _error;
   int _selected = 0;
   bool _checking = false;
@@ -58,30 +75,46 @@ class _AlternativesState extends State<AlternativesPage> {
   @override
   void dispose() {
     _cancelled = true;
-
+    _strip.dispose();
     super.dispose();
   }
 
   Future<void> _fuel(DriveRoute route) async {
-    if (!_valid) return;
+    if (!_valid || !_near || widget.via.isNotEmpty) return;
     final via = await showFuelStops(
       context,
       d,
-      widget.origin,
+      _origin,
       widget.goal,
       route: route,
     );
-    if (!mounted || !_valid || via == null) return;
+    if (!mounted || !_valid || !_near || via == null) return;
     Navigator.of(context).pop(via);
   }
 
+  int _revision = 0;
+  void _refresh() {
+    if (!_canRefresh) return;
+    setState(() {
+      _origin = d.here!;
+      _routes = null;
+      _lights = null;
+      _samples = const {};
+      _selected = 0;
+      _error = null;
+    });
+    unawaited(_load());
+  }
+
   Future<void> _load() async {
+    final revision = ++_revision;
+    bool current() => mounted && revision == _revision;
     try {
-      final choices = await d.services.alternatives(
-        widget.origin,
-        widget.goal.point,
-      );
-      if (!mounted) return;
+      final choices = await d.compareRoutes(_origin, [
+        ...widget.via,
+        widget.goal,
+      ]);
+      if (!current()) return;
       if (choices.isEmpty) {
         setState(() => _error = 'Keine Route zu diesem Ziel gefunden.');
         return;
@@ -99,9 +132,9 @@ class _AlternativesState extends State<AlternativesPage> {
       final samples = await sampleForComparison(
         lights,
         d.comparisonSignal,
-        () => _valid && d.live,
+        () => current() && _valid && d.live,
       );
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         if (_valid && d.live) {
           _samples = samples;
@@ -110,7 +143,7 @@ class _AlternativesState extends State<AlternativesPage> {
         _checking = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         _checking = false;
         if (_routes == null) {
@@ -142,7 +175,7 @@ class _AlternativesState extends State<AlternativesPage> {
       child: Ink(
         color: active ? context.raisedSurface : context.surface,
         child: InkWell(
-          onTap: () => setState(() => _selected = i),
+          onTap: () => _select(i),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -207,272 +240,232 @@ class _AlternativesState extends State<AlternativesPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Routen vergleichen')),
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) {
-          final routes = _routes;
-          if (routes == null) {
-            return Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(_error!),
-                    ),
-            );
-          }
-          final lights = _lights;
-          final at = d.now;
-          final estimates = lights != null && d.live && _valid
-              ? [
-                  for (int i = 0; i < routes.length; i++)
-                    estimateStops(
-                      routes[i],
-                      lights[i],
-                      at,
-                      d.reports.stopProbability,
-                      _samples,
-                    ),
-                ]
-              : null;
-          final comparable =
-              estimates != null && StopEstimate.comparable(estimates);
-          final size = MediaQuery.sizeOf(context);
-          final wide = size.width >= 680 && size.width > size.height;
-          final sketch = <Widget>[
-            Text(
-              widget.goal.name,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 10),
-            Semantics(
-              image: true,
-              label: 'Streckenverlauf von Route ${_selected + 1} hervorgehoben',
-              child: SizedBox(
-                height: (size.height * (wide ? .34 : .19)).clamp(112.0, 200.0),
-                child: CustomPaint(
-                  painter: _RouteSketch(routes, _selected, (
-                    background: context.surface,
-                    active: context.accent,
-                    other: context.muted,
-                  )),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              routes.first.offline
-                  ? 'Norden oben · BRouter · © OpenStreetMap contributors'
-                  : 'Norden oben · ${d.routePreferences.router} · © OpenStreetMap contributors',
-              style: TextStyle(color: context.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-          ];
-          final choices = <Widget>[
-            if (_valid &&
-                !d.demo &&
-                needsFuelStop(
-                  d.vehicleRangeMeters,
-                  routes[_selected].totalMeters,
-                )) ...[
-              GroupPanel(
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.route_outlined, color: context.gold),
-                    title: const Text('Reichweite knapp'),
-                    subtitle: const Text('Stopp entlang der Route planen'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _fuel(routes[_selected]),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-            GroupPanel(
-              children: [
-                for (int i = 0; i < routes.length; i++) ...[
-                  if (i > 0) const Divider(),
-                  _choice(routes[i], i, comparable, estimates?[i]),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (routes.length == 1)
-              Text(
-                routes.first.offline
-                    ? 'Offline ist eine Route verfügbar.'
-                    : '${d.routePreferences.router} hat nur eine Strecke gefunden.',
-                style: TextStyle(color: context.muted),
-              )
-            else if (_checking) ...[
-              const LinearProgressIndicator(),
-              const SizedBox(height: 8),
-              const Text('Ampeldaten werden geprüft …'),
-            ] else if (d.live && _valid)
-              if (comparable)
-                ExpansionTile(
-                  title: const Text('Geschätzte Ampelstopps'),
-                  subtitle: const Text(
-                    'Bei sofortiger Abfahrt an den erfassten Ampeln',
-                  ),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  children: [
-                    Text(
-                      'PrioCar nutzt aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.',
-                      style: TextStyle(color: context.muted),
-                    ),
-                  ],
-                )
-              else
-                Text(
-                  'Für den Vergleich der Stopps fehlen passende Ampeldaten.',
-                  style: TextStyle(color: context.muted),
-                ),
-          ];
-          const padding = EdgeInsets.fromLTRB(16, 8, 16, 16);
-          return Column(
-            children: [
-              Expanded(
-                child: wide
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: ListView(
-                              primary: false,
-                              padding: padding,
-                              children: sketch,
-                            ),
-                          ),
-                          Expanded(
-                            child: ListView(
-                              primary: false,
-                              padding: padding,
-                              children: choices,
-                            ),
-                          ),
-                        ],
-                      )
-                    : ListView(
-                        padding: padding,
-                        children: [...sketch, ...choices],
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _valid
-                        ? () => Navigator.of(context).pop(routes[_selected])
-                        : null,
-                    icon: const Icon(Icons.navigation),
-                    label: Text(
-                      _valid
-                          ? 'Route ${_selected + 1} starten'
-                          : 'Mit aktuellem Standort erneut auswählen',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    ),
-  );
-}
+  final _strip = ScrollController();
+  static const _optionWidth = 104.0;
 
-/// Relative path shapes share the same scale for comparing alternatives.
-class _RouteSketch extends CustomPainter {
-  _RouteSketch(this.routes, this.selected, this.colors);
-  final List<DriveRoute> routes;
-  final int selected;
-  final ({Color background, Color active, Color other}) colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final first = routes.first.points.first;
-    final scale = math.cos(first.latitude * math.pi / 180);
-    Offset local(LatLng p) => Offset(
-      ((p.longitude - first.longitude + 540) % 360 - 180) * scale,
-      first.latitude - p.latitude,
-    );
-    var bounds = Rect.zero;
-    for (final r in routes) {
-      for (final p in r.points) {
-        bounds = bounds.expandToInclude(Rect.fromPoints(local(p), local(p)));
-      }
-    }
-    // Reserve room above every possible endpoint so switching routes never
-    // moves the sketch. The destination pin extends 28 dp above its coordinate.
-    final area = Rect.fromLTRB(20, 34, size.width - 20, size.height - 14);
-    final k = math.min(
-      area.width / math.max(.00001, bounds.width),
-      area.height / math.max(.00001, bounds.height),
-    );
-    Offset project(LatLng p) => (local(p) - bounds.center) * k + area.center;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
-      Paint()..color = colors.background,
-    );
-    for (final i in [
-      ...List.generate(routes.length, (i) => i).where((i) => i != selected),
-      selected,
-    ]) {
-      final path = Path()
-        ..addPolygon(routes[i].points.map(project).toList(), false);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = i == selected ? 5 : 3
-          ..color = i == selected ? colors.active : colors.other,
+  void _select(int i) {
+    if (i == _selected) return;
+    setState(() => _selected = i);
+    if (_strip.hasClients) {
+      final viewport = _strip.position;
+      final center = (i + .5) * _optionWidth - viewport.viewportDimension / 2;
+      _strip.animateTo(
+        center.clamp(0, viewport.maxScrollExtent),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
       );
     }
-    final points = routes[selected].points;
-    final start = project(points.first);
-    canvas.drawCircle(start, 8.5, Paint()..color = const Color(0x40082340));
-    canvas.drawCircle(start, 7.5, Paint()..color = Colors.white);
-    canvas.drawCircle(start, 5.3, Paint()..color = const Color(0xff146ef2));
-    _finish(canvas, project(points.last));
   }
 
-  void _finish(Canvas canvas, Offset tip) {
-    canvas.save();
-    // Match RoadIcons.destination on the live map, scaled uniformly.
-    canvas.translate(tip.dx, tip.dy);
-    canvas.scale(28 / 48);
-    canvas.translate(-24, -48);
-    final pin = Path()
-      ..addArc(const Rect.fromLTRB(7.5, 2, 40.5, 35), math.pi, math.pi)
-      ..cubicTo(40.5, 29.7, 28.5, 36, 24.9, 47.15)
-      ..quadraticBezierTo(24.6, 48, 24, 48)
-      ..quadraticBezierTo(23.4, 48, 23.1, 47.15)
-      ..cubicTo(19.5, 36, 7.5, 29.7, 7.5, 18.5)
-      ..close();
-    canvas.drawShadow(pin, const Color(0x50201419), 1.5, false);
-    canvas.drawPath(pin, Paint()..color = const Color(0xffea4335));
-    canvas.drawCircle(
-      const Offset(24, 18.5),
-      6.1,
-      Paint()..color = const Color(0xffa50e0e),
+  Widget _compact(DriveRoute route, int i) {
+    final active = i == _selected;
+    final seconds = route.seconds;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Semantics(
+        selected: active,
+        button: true,
+        label: 'Route ${i + 1}',
+        child: Material(
+          color: active
+              ? context.accent.withValues(alpha: .13)
+              : context.surface,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _select(i),
+            child: SizedBox(
+              height: 60,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        seconds == null
+                            ? 'Route ${i + 1}'
+                            : '${math.max(1, (seconds / 60).round())} min',
+                        style: TextStyle(
+                          color: active ? context.accent : context.primaryText,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        meters(route.totalMeters),
+                        style: TextStyle(color: context.muted, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    canvas.restore();
+  }
+
+  Widget _summary(List<DriveRoute> routes) {
+    final options = [
+      for (final (i, route) in routes.indexed) _compact(route, i),
+    ];
+    if (options.length <= 3) {
+      return Row(
+        children: [for (final option in options) Expanded(child: option)],
+      );
+    }
+    // A multi-stop comparison can include choices for each individual leg.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      controller: _strip,
+      child: Row(
+        children: [
+          for (final option in options)
+            SizedBox(width: _optionWidth, child: option),
+        ],
+      ),
+    );
   }
 
   @override
-  bool shouldRepaint(_RouteSketch oldDelegate) =>
-      oldDelegate.routes != routes ||
-      oldDelegate.selected != selected ||
-      oldDelegate.colors != colors;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: d,
+    builder: (context, _) {
+      final routes = _routes;
+      if (routes == null) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Routen vergleichen')),
+          body: Center(
+            child: _error == null
+                ? const CircularProgressIndicator()
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Text(_error!),
+                        if (_canRefresh)
+                          TextButton.icon(
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Erneut versuchen'),
+                            onPressed: _refresh,
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        );
+      }
+      final lights = _lights;
+      final at = d.now;
+      final estimates = lights != null && d.live && _valid
+          ? [
+              for (int i = 0; i < routes.length; i++)
+                estimateStops(
+                  routes[i],
+                  lights[i],
+                  at,
+                  d.reports.stopProbability,
+                  _samples,
+                ),
+            ]
+          : null;
+      final comparable =
+          estimates != null && StopEstimate.comparable(estimates);
+      final choices = <Widget>[
+        if (_valid &&
+            _near &&
+            widget.via.isEmpty &&
+            !d.demo &&
+            needsFuelStop(
+              d.vehicleRangeMeters,
+              routes[_selected].totalMeters,
+            )) ...[
+          GroupPanel(
+            children: [
+              ListTile(
+                leading: Icon(Icons.route_outlined, color: context.gold),
+                title: const Text('Reichweite knapp'),
+                subtitle: const Text('Stopp entlang der Route planen'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _fuel(routes[_selected]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        GroupPanel(
+          children: [
+            for (int i = 0; i < routes.length; i++) ...[
+              if (i > 0) const Divider(),
+              _choice(routes[i], i, comparable, estimates?[i]),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (routes.length == 1)
+          Text(
+            routes.first.offline
+                ? 'Offline ist eine Route verfügbar.'
+                : '${d.routePreferences.router} hat nur eine Strecke gefunden.',
+            style: TextStyle(color: context.muted),
+          )
+        else if (_checking) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          const Text('Ampeldaten werden geprüft …'),
+        ] else if (d.live && _valid)
+          if (comparable)
+            ExpansionTile(
+              title: const Text('Geschätzte Ampelstopps'),
+              subtitle: const Text(
+                'Bei sofortiger Abfahrt an den erfassten Ampeln',
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                Text(
+                  'PrioCar nutzt aktuelle Schaltungen oder eigene Beobachtungen. Stau und weitere Ampeln können die Fahrt verändern.',
+                  style: TextStyle(color: context.muted),
+                ),
+              ],
+            )
+          else
+            Text(
+              'Für den Vergleich der Stopps fehlen passende Ampeldaten.',
+              style: TextStyle(color: context.muted),
+            ),
+      ];
+
+      return RoutePreview(
+        drive: d,
+        routes: routes,
+        origin: _origin,
+        stops: [...widget.via, widget.goal],
+        selected: _selected,
+        onSelected: _select,
+        startLabel: _valid
+            ? 'Route ${_selected + 1} starten'
+            : 'Routen aktualisieren',
+        refresh: !_valid,
+        onStart: _valid
+            ? () => Navigator.of(context).pop(routes[_selected])
+            : _canRefresh
+            ? _refresh
+            : null,
+        compact: _summary(routes),
+        details: [
+          ...choices,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              '${routes.first.offline ? 'BRouter' : d.routePreferences.router} · © OpenStreetMap contributors',
+              style: TextStyle(color: context.muted, fontSize: 12),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

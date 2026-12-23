@@ -1,4 +1,4 @@
-# PrioCar 2.22.0 auf dem Handy
+# PrioCar auf dem Handy
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen, die Lackierung ändern und die Nahansicht konfigurieren](vehicles.md). Auf dem Handy und auf Android-Radios mit direkt installierter App bleiben die Einstellungen auch bei Bewegung bedienbar. **Als Fahrer nimm Änderungen vor der Fahrt oder bei sicher abgestelltem Fahrzeug vor.** In [Android Auto](android-auto.md) gelten die Vorgaben des Fahrzeugs und des Systems.
 
@@ -6,9 +6,10 @@ Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-M
 
 ![Rote Zielmarke, Standort, Fahrtrichtung, feste und mobile Kameras und fünf Ampelzustände auf hellem und dunklem Grund](screens/markers.png)
 
-* **Ziel** – Die Spitze der roten Nadel zeigt auf die gewählten Koordinaten. Auch beim Drehen und Neigen der Karte bleibt die Spitze am Ziel. Im [Routenvergleich](route-options.md) zeigt sie das Ende der Strecke.
+* **Ziel** – Die Spitze der roten Nadel zeigt auf die gewählten Koordinaten. Auch beim Drehen und Neigen der Karte bleibt die Spitze am Ziel. Im [Routenvergleich](planner.md#routen-vergleichen) bleibt das Ziel auch beim Wechsel der Variante markiert.
+* **Gespeicherte Orte und Zwischenstopps** – Haus und Aktentasche markieren Zuhause und Arbeit. Blaue Nadeln zeigen die Reihenfolge der [Zwischenstopps](planner.md).
 * **Standort** – Der blaue Punkt wird zum Richtungspfeil, sobald die Fahrtrichtung feststeht.
-* **Kameras** – Am gelben Blitz erkennst du eine Kamera. Das Kamerasymbol steht für einen festen Standort, das orange Radarsymbol für eine mobile Meldung, sofern die Quelle sie liefert. Das größere Symbol mit farbigem Hintergrund gehört zur aktuellen Warnung. Die mitgelieferte Offline-Karte enthält feste Standorte.
+* **Kameras** – Am gelben Blitz erkennst du eine Kamera. Das Kamerasymbol steht für einen festen Standort, das orange Radarsymbol für eine mobile Meldung, sofern die Quelle sie liefert. Das größere Symbol mit farbigem Hintergrund gehört zur aktuellen Warnung. In der [Routenvorschau](planner.md#kameras-entlang-der-route) siehst du auch Standorte an Nebenstraßen. Die mitgelieferte Offline-Karte enthält feste Standorte.
 * **Ampel** – Von links nach rechts siehst du Rot, Rot-Gelb, Grün, Gelb und eine Ampel ohne aktuelle Farbinformation.
 
 Die Übersicht zeigt die Originalsymbole der App auf zwei Hintergründen. Die Standardkarte auf dem Handy und die [Karte in Android Auto](android-auto.md) verwenden dieselben Symbole. Bei aktiver Google-Routenführung zeichnet das Google Navigation SDK die eigene Position und das Ziel.
@@ -29,7 +30,7 @@ Die Zeile bleibt auch beim Antippen kompakt. Die Karte behält ihre Größe. Die
 
 * **Ampel und Meter** zeigen die letzte Meldung und die Entfernung zur Haltelinie. Leuchtet die obere Lampe, wurde Rot gemeldet. Die untere Lampe steht für Grün. Eine durchgestrichene Wolke steht für fehlende aktuelle Daten.
 * **Stoppuhr und Sekunden** zeigen bei Rot, wann das Grünfenster voraussichtlich beginnt, und bei Grün, wie lange es noch nutzbar ist. Bei einer Schätzung für den nächsten Umlauf ersetzt ein goldenes Wiederholungszeichen die Stoppuhr. Ohne Zeitprognose verschwindet die Uhr.
-* **km/h** rechts ist eine Schätzung. Ein goldenes Warndreieck bedeutet erhöhte Unsicherheit. **Ø** rechnet einen möglichen Halt mit ein. Der graue Vergleichswert hat keinen Bezug zu einem Grünfenster. Das runde Feld auf der Karte zeigt das gemessene Tempo.
+* **km/h** rechts ist eine Schätzung. Ein goldenes Warndreieck bedeutet erhöhte Unsicherheit. **Ø** rechnet einen möglichen Halt mit ein. Der graue Vergleichswert hat keinen Bezug zu einem Grünfenster. Das runde Feld auf der Karte zeigt dein [gemessenes Tempo](vehicle-inputs.md#tempoquelle).
 
 Ein Haken, zwei gegenläufige Pfeile oder das Pausenzeichen zeigen die [erwartete Ankunft bei gleichbleibendem Tempo](arrival.md). [So entsteht die Schätzung](forecast.md).
 
@@ -47,9 +48,9 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 <img src="screens/phone-free.png" width="32%" alt="Freie Fahrt auf der Willy-Brandt-Straße"> <img src="screens/phone-red.png" width="32%" alt="Rote Ampel mit geschätzten 24 Sekunden bis Grün"> <img src="screens/phone-uncertain.png" width="32%" alt="Unsichere Einschätzung mit Durchschnitt einschließlich Halt">
 
-**Ohne Ziel** bleibt die Suche auf der Karte. Das runde Feld links unten zeigt dein aktuelles Tempo. Das Ampelfeld darunter bezieht sich auf die nächste erkannte Zufahrt.
+**Ohne Ziel** bleibt die Suche auf der Karte. Das runde Feld links unten zeigt dein gemessenes Tempo. Ein rot umrandetes Schild zeigt bei ausreichendem Platz das bekannte [Tempolimit](planner.md#tempolimits). Das Ampelfeld darunter bezieht sich auf die nächste erkannte Zufahrt.
 
-**Mit Route** steht die nächste Anweisung oben. Unten siehst du die verbleibende Strecke und die geschätzte Ankunft. Tippe auf die Reststrecke oder die Lupe, um ein anderes Ziel zu suchen. Das Lesezeichen speichert den Ort, **×** beendet die Route. Im [Menü **⋮**](screens/phone-options.png) siehst du das aktuelle Ziel und bei einer lokal berechneten Route den Zusatz **Offline**.
+**Mit Route** steht die nächste Anweisung oben. Unten siehst du die verbleibende Strecke und die geschätzte Ankunft. Tippe auf die Reststrecke oder die Lupe, um ein anderes Ziel zu suchen. Das Lesezeichen speichert den Ort, **×** beendet die Route. Im [Menü **⋮**](screens/phone-options.png) siehst du das aktuelle Ziel und bei einer lokal berechneten Route den Zusatz **Offline**. Dort kannst du auch [Routen vergleichen und Stopps ändern](planner.md#unterwegs).
 
 **Routenübersicht** zeigt auf der Standardkarte wahlweise den ganzen Weg oder den verbleibenden Abschnitt. **Zurück zur Navigation** stellt die bisherige Fahransicht wieder her. Beim [Zoomen mit zwei Fingern](navigation.md#zoom-und-routenübersicht) folgt die Karte weiter deiner Position, beim Verschieben bleibt der Ausschnitt stehen.
 
@@ -59,11 +60,12 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 ## Start und Zielwahl
 
-<img src="screens/phone-start.png" width="32%" alt="Start mit Standortfreigabe und Hamburg-Beispiel"> <img src="screens/phone-search.png" width="32%" alt="Zielsuche vor dem Speichern der ersten Orte"> <img src="screens/phone-preview.png" width="32%" alt="Zielvorschau mit Routenvergleich und Übergabe an Google Maps">
+<img src="screens/phone-start.png" width="32%" alt="Start mit Standortfreigabe und Hamburg-Beispiel"> <img src="screens/phone-search.png" width="32%" alt="Zielsuche mit Vorschlägen während der Eingabe"> <img src="screens/phone-preview.png" width="32%" alt="Zielvorschau mit Routenvergleich und Übergabe an Google Maps">
 
 * **Standort verwenden** öffnet die freie Fahrt. Zum Kennenlernen kannst du **Hamburg ausprobieren** wählen. Dabei ist die Position simuliert. Über **Zum GPS** wechselst du zurück. Das Beispiel kann echte Online-Anfragen auslösen.
-* **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Während der Eingabe durchsucht PrioCar die Orte auf deinem Gerät. Bestätige eine Adresse mit **Suchen**, um die Online-Suche zu starten. Unter **Aus Google Maps übernehmen** findest du die Anleitung zum Teilen eines Orts. Du kannst einen Punkt auch auf der Karte gedrückt halten.
-* In der Vorschau kannst du den Ort speichern, [Routen vergleichen](route-options.md) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
+* **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Lokale Treffer erscheinen sofort. Ab zwei Zeichen kann PrioCar nach einer kurzen Pause [Online-Vorschläge von Photon](navigation.md#vorschläge-beim-tippen) ergänzen. Unter **Aus Google Maps übernehmen** findest du die Anleitung zum Teilen eines Orts. Du kannst einen Punkt auch auf der Karte gedrückt halten.
+* Für [mehrere Ziele](planner.md) tippe neben der Suche auf **Route planen** oder in der Vorschau auf **Stopp hinzufügen**.
+* In der Vorschau kannst du den Ort speichern, auf der Standardkarte [Routen vergleichen](planner.md#routen-vergleichen) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
 * **In Google Maps starten** öffnet die separate Maps-App. Wenn du dabei die Fahrtanzeige nutzen möchtest, tippe vor dem Start auf den Pfeil neben der Schaltfläche und aktiviere [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten). Diese Option erscheint bei ausgeschaltetem Beispiel und inaktiver Fahrtanzeige. Die Auswahl gilt für dieses Ziel. GPS bleibt während der Fahrtanzeige aktiv.
 
 ## Einstellungen und Rückblick
@@ -77,8 +79,19 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 | Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
 | Kameras | [Anzeige und Datenquelle](../README.md#kameras) |
-| Auswertung | [Fahrtrückblick und lokales Lernen](reports.md) |
+| Grafik & GPS | [Leistungsmodus](#grafik-und-gps), [3D-Gebäude, Kartenansicht und Verkehrslage](map-layers.md) sowie [Tempolimits](planner.md#tempolimits) |
+| Auswertung | [Fahrtrückblick, lokales Lernen und Datensicherung](reports.md) |
 | Hilfe & Datenschutz | Beispiel, Bedienung der Karte, Standort, Datenquellen und Lizenzen |
+
+### Grafik und GPS
+
+Unter **Kartenansicht** wählst du **Standard**, **Satellit** oder **Gelände**. Die Schalter für **3D-Gebäude** und **Verkehrslage** sind getrennt. Die [Übersicht der Kartenansichten](map-layers.md) erklärt die Dachfarben in Hamburg, das Höhenprofil und die Verkehrsfarben.
+
+**Tempolimits** zeigt das bekannte Straßenlimit in km/h. Deaktiviere die Option, um den Online-Abruf gerundeter Kartenpunkte zu stoppen. Dein [gemessenes Tempo](vehicle-inputs.md#tempoquelle) und das [Straßenlimit](planner.md#tempolimits) haben unterschiedliche Quellen.
+
+Unter **Fahrt & Daten → Grafik & GPS** ist der **Leistungsmodus** anfangs eingeschaltet. PrioCar fordert alle 250 ms eine GPS-Messung an und nutzt für die [3D-Ansicht](vehicles.md#nahansicht-auf-handy-und-android-radio) die Bildrate des Displays. Wie viele Messungen und Bilder tatsächlich ankommen, hängt vom Gerät ab.
+
+Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioCar GPS alle 500 ms an und reduziert Bildrate und Auflösung bei der Fahrzeugdarstellung. Routenberechnung und [Live-Ampeln](forecast.md#wann-sieht-priocar-einen-wechsel) arbeiten in beiden Modi nach denselben Regeln.
 
 ### Feste Blitzer auf der Karte
 
@@ -92,13 +105,15 @@ Die Kamerabeispiele zeigen simulierte Standorte. Die Aufnahmen der Amsinckstraß
 
 <img src="screens/camera-consent.png" width="32%" alt="Hinweise und Bestätigung der Offline-Karte"> <img src="screens/camera-settings.png" width="32%" alt="Blitzer auf der Karte mit aktivierter Offline-Quelle">
 
-Die öffentliche Version 2.12.1 zeigt beim Einschalten die Hinweise zur Datenquelle. Mit **Nur Offline-Karte** aktivierst du die mitgelieferten festen Standorte. **Abbrechen** lässt die Anzeige aus. Die [persönliche Version](../README.md#kameras) bietet auch den direkten Abruf an. Nur dann erscheint **Datenquelle wechseln**.
+Der Bestätigungsdialog stammt aus Version 2.12.1. Die Einstellungen rechts zeigen Version 2.22.1. Ab 2.22.1 ist bei der ersten Einrichtung **Blitzer auf der Karte** mit der mitgelieferten Offline-Quelle eingeschaltet. Eine vorhandene Auswahl bleibt erhalten, auch wenn du die Anzeige ausgeschaltet hast. In der [persönlichen Version](../README.md#kameras) kannst du über **Datenquelle wechseln** den direkten Abruf wählen. **In Deutschland vor der Fahrt ausschalten.**
+
+Ein gemeldeter Standort der Gegenrichtung bleibt auf der Karte sichtbar. Bei eindeutig entgegengesetzter Überwachungsrichtung fällt er als nächste Warnung weg. Ohne Richtungsangabe ist diese Unterscheidung nicht möglich. Android kann fehlende Straßennamen anhand der Kameraposition online ermitteln.
 
 ### Rückblick
 
-Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Beide Speicheroptionen sind anfangs aus. [Lerndaten](reports.md#lernen-an-kreuzungen) bleiben ab 2.21.0 lokal, bis du sie löschst. Für [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) gelten weiterhin höchstens 240 Einträge und 180 Tage.
+Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Bei der ersten Einrichtung ist [lokales Lernen](reports.md#lernen-an-kreuzungen) eingeschaltet. Die Werte bleiben bis zum Löschen auf dem Gerät. Du kannst sie [sichern und importieren](reports.md#lerndaten-sichern-und-übertragen). [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) speichert PrioCar erst auf Wunsch, höchstens 240 Einträge für jeweils bis zu 180 Tage.
 
-Die Beispiele für die Ampelanzeige und Zielvorschau stammen aus Version 2.22.0 auf einem Android-16-Emulator. Ältere Menüansichten zeigen Version 2.13.0. Die Ansicht zum lokalen Lernen stammt aus Version 2.10.0 und zeigt noch die frühere Speicherregel. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+Die Ampelanzeige stammt aus Version 2.22.0. Suche, Zielvorschau, Einstellungen und lokales Lernen zeigen Version 2.22.1 im Android-16-Emulator. Ältere Menüansichten zeigen Version 2.13.0. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Zielvorschau im Vergleich
 

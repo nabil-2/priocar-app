@@ -70,6 +70,7 @@ internal class GuidanceView(
     private var request: Future<Navigator.RouteStatus>? = null
     private var map: GoogleMap? = null
     private var requested = false
+    private var trafficOverride: Boolean? = null
     private var guiding = false
     private var disposed = false
     private var terminal = false
@@ -105,8 +106,18 @@ internal class GuidanceView(
                     if (options != null) {
                         requested = true
                         val title = (args["title"] as? String).orEmpty().take(128)
-                        safely { start(lat, lon, title, options) }
+                        val layers = GoogleLayers(args["satellite"] == true, args["terrain"] == true,
+                            args["traffic"] == true, args["buildings3d"] != false)
+                        safely { start(lat, lon, title, options, layers) }
                     }
+                }
+                "traffic" -> {
+                    val enabled = call.arguments as? Boolean
+                    if (!disposed && !terminal && enabled != null) {
+                        trafficOverride = enabled
+                        map?.isTrafficEnabled = enabled
+                    }
+                    result.success(null)
                 }
                 "pins" -> {
                     if (!disposed && !terminal) safely {
@@ -130,7 +141,7 @@ internal class GuidanceView(
         }
     }
 
-    private fun start(lat: Double, lon: Double, title: String, options: RoutingOptions) {
+    private fun start(lat: Double, lon: Double, title: String, options: RoutingOptions, layers: GoogleLayers) {
         val navView = NavigationView(owner)
         owner.guidance = this
         screen = navView
@@ -139,6 +150,7 @@ internal class GuidanceView(
         owner.lifecycle.addObserver(this)
         navView.getMapAsync { ready -> safely {
             map = ready
+            layers.copy(traffic = trafficOverride ?: layers.traffic).applyTo(ready)
             updateMarkers()
             if (guiding) follow(ready)
         } }

@@ -41,9 +41,12 @@ internal class ClusterSession : Session() {
 
     fun sample(data: Map<*, *>) {
         val change = data["road"] as? Map<*, *>
+        val active = data["activeRoute"] == true
         val road = if (change != null && data["located"] == true && data["google"] != true &&
-            data["demo"] != true) frames.decode(change, retainCamera = true).copy(pins = emptyList())
-            else null
+            data["demo"] != true) {
+            val frame = frames.decode(change, retainCamera = true)
+            frame.copy(pins = frame.pins.filter { it.savedPlace || (active && it.routePlace) })
+        } else null
         map?.update(road, null, carContext.isDarkMode)
     }
 }

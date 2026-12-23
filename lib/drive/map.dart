@@ -47,15 +47,20 @@ IconData turnIcon(RouteProgress? path) {
 }
 
 /// Omit the origin so Maps can use live GPS and start turn-by-turn guidance.
-/// The user explicitly sends only the selected destination, never a camera.
+/// The user explicitly sends the selected stops, never a camera.
 Uri navigationLink(
   LatLng p, [
   RoutePreferences preferences = const RoutePreferences(),
+  List<Place> via = const [],
 ]) => Uri.https('www.google.com', '/maps/dir/', {
   'api': '1',
   'destination': '${p.latitude},${p.longitude}',
   'travelmode': 'driving',
   'dir_action': 'navigate',
+  if (via.isNotEmpty)
+    'waypoints': via
+        .map((p) => '${p.point.latitude},${p.point.longitude}')
+        .join('|'),
   if (preferences.avoid.isNotEmpty) 'avoid': preferences.avoid.join(','),
 });
 
@@ -222,10 +227,11 @@ Future<bool> openGoogleMaps(
   BuildContext context,
   Place goal, [
   RoutePreferences preferences = const RoutePreferences(),
+  List<Place> via = const [],
 ]) async {
   try {
     if (await launchUrl(
-      navigationLink(goal.point, preferences),
+      navigationLink(goal.point, preferences, via),
       mode: LaunchMode.externalApplication,
     )) {
       return true;
@@ -703,7 +709,19 @@ class _RoadMapState extends State<RoadMap> {
           (!short || bounds.maxWidth >= (vehicle ? 255 : 206) + extra);
       // Keep the controls fixed throughout the fade. On small maps put the
       // credits above the speed/centering controls when there is room.
-      final left = speedFits ? 80.0 : 6.0;
+      final limit = scene.overview == null && widget.pending == null
+          ? d.roadLimitKmh
+          : null;
+      final currentSpeed = d.currentSpeedKmh;
+      final pair = limit != null && currentSpeed != null;
+      final stackLimit = pair && space >= 121 && bounds.maxWidth < 430;
+      final bothFit =
+          stackLimit ||
+          !short ||
+          bounds.maxWidth >= (vehicle ? 313 : 264) + extra;
+      final left = speedFits
+          ? (pair && !stackLimit && bothFit ? 138.0 : 80.0)
+          : 6.0;
       final right = space >= 48
           ? (short ? (vehicle ? 166.0 : 117.0) + extra : 68.0)
           : 6.0;
@@ -804,7 +822,16 @@ class _RoadMapState extends State<RoadMap> {
               Positioned(
                 left: 14,
                 bottom: bottom,
-                child: _Speed(d.kmh.round()),
+                child: Flex(
+                  mainAxisSize: MainAxisSize.min,
+                  direction: stackLimit ? Axis.vertical : Axis.horizontal,
+                  children: [
+                    if (limit != null) _LimitSign(limit),
+                    if (pair && bothFit) const SizedBox(width: 6, height: 6),
+                    if ((limit == null || bothFit) && currentSpeed != null)
+                      _Speed(currentSpeed.round()),
+                  ],
+                ),
               ),
           ],
           if (_ready && !d.googleMap)
@@ -813,13 +840,49 @@ class _RoadMapState extends State<RoadMap> {
               left: above ? 6 : left,
               right: above && short ? 6 : right,
               bottom: above ? 78 : 5,
-              child: const Center(child: _Attribution()),
+              child: Center(
+                child: d.layerCredit != null
+                    ? Material(
+                        color: context.panel.withValues(alpha: .91),
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
+                          onTap: () => showMapCredits(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 3,
+                              horizontal: 6,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                d.layerCredit!,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : const _Attribution(),
+              ),
             ),
         ],
       );
     },
   );
 }
+
+const _terrainData =
+    '''* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736;
+* Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;
+* Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich;
+* Canada terrain data contains information licensed under the Open Government Licence – Canada;
+* Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;
+* Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+* Mexico terrain data source: INEGI, Continental relief, 2016;
+* New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved);
+* Norway terrain data © Kartverket;
+* United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved;
+* United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.''';
 
 const _openMapTiles = 'https://openmaptiles.org/';
 const _mapLicense = 'https://creativecommons.org/licenses/by/4.0/';
@@ -860,6 +923,56 @@ void showMapCredits(BuildContext context) {
               ('CC BY 4.0', 'Lizenz des Kartenschemas', _mapLicense),
               (credits, 'Kartendaten und Nutzungsbedingungen', copyrightUrl),
               ('OpenFreeMap', 'Kartenkacheln', _openFreeMap),
+              (
+                'Verkehrslage Hamburg',
+                'Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende · DL-DE/BY 2.0 · Darstellung angepasst',
+                'https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg17',
+              ),
+              (
+                'Verkehrsaufkommen Köln',
+                'Amt für Verkehrsmanagement Stadt Köln · DL-DE/Zero 2.0',
+                'https://ckan.open.nrw.de/dataset/verkehrsaufkommen-stadt-koln-k',
+              ),
+              (
+                'Bordeaux Métropole',
+                'État du trafic · Licence Ouverte · Darstellung angepasst',
+                'https://datahub.bordeaux-metropole.fr/explore/dataset/ci_trafi_l/',
+              ),
+              (
+                'Nantes Métropole',
+                'Fluidité des axes routiers · ODbL · Darstellung angepasst',
+                'https://data.nantesmetropole.fr/explore/dataset/244400404_fluidite-axes-routiers-nantes-metropole/',
+              ),
+              (
+                'Ajuntament de Barcelona',
+                'Verkehr und Straßenabschnitte · CC BY 4.0 · Darstellung angepasst',
+                'https://opendata-ajuntament.barcelona.cat/data/en/dataset/trams',
+              ),
+              (
+                '© TomTom',
+                'Optionale Traffic API · Verkehrsfluss im Vergleich zur freien Fahrt',
+                'https://www.tomtom.com/legal/copyright/',
+              ),
+              (
+                'Höhenmodell · Mapzen Terrain Tiles (AWS)',
+                _terrainData,
+                'https://registry.opendata.aws/terrain-tiles/',
+              ),
+              (
+                'EOxCloudless · cloudless.eox.at',
+                'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025) · CC BY-NC-SA 4.0',
+                'https://cloudless.eox.at/license-non-commercial',
+              ),
+              (
+                'Luftbilder Hamburg · DOP 2026',
+                'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV) · bearbeitet',
+                'https://suche.transparenz.hamburg.de/dataset/luftbilder-hamburg-dop-zeitreihe-unbelaubt7',
+              ),
+              (
+                'Datenlizenz Deutschland',
+                'Namensnennung 2.0 · Luftbilder und Verkehrslage Hamburg',
+                'https://www.govdata.de/dl-de/by-2-0',
+              ),
             ])
               Semantics(
                 link: true,
@@ -953,6 +1066,47 @@ class _AttributionState extends State<_Attribution> {
       ),
     );
   }
+}
+
+class _LimitSign extends StatelessWidget {
+  const _LimitSign(this.value);
+  final int value;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Kartenlimit $value km/h',
+    excludeSemantics: true,
+    child: Container(
+      width: 52,
+      height: 52,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xffd91f35), width: 5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x44041425),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '$value',
+          style: const TextStyle(
+            color: Colors.black,
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Speed extends StatelessWidget {

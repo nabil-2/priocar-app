@@ -17,6 +17,7 @@ import 'signals.dart';
 
 part 'report_signals.dart';
 part 'report_learning.dart';
+part 'learning_backup.dart';
 
 enum TrafficLoad {
   light('Wenig'),

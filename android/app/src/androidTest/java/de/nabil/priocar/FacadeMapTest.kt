@@ -51,7 +51,9 @@ class FacadeMapTest {
         val east = 111320 * cos(Math.toRadians(centre.lat))
         fun Point.x() = (longitude() - centre.lon) * east
         fun Point.y() = (latitude() - centre.lat) * 111320
-        val rings = features.filterNot { it.hasProperty("hide_3d") }.flatMap { f ->
+        val rings = features.filterNot {
+            it.hasProperty("hide_3d") || (it.getNumberProperty("render_min_height")?.toDouble() ?: 0.0) > 1
+        }.flatMap { f ->
             when (val g = f.geometry()) {
                 is Polygon -> listOfNotNull(g.coordinates().firstOrNull())
                 is MultiPolygon -> g.coordinates().mapNotNull { it.firstOrNull() }
@@ -178,24 +180,36 @@ class FacadeMapTest {
                 }
                 val car = checkNotNull(target)
                 Log.i("FacadeMapTest", "Testing real wall from $car")
+                val sourceId = "headlight-wash"
+                waitFor(reader, "night beams in regular navigation") {
+                    road.render(scene(car, false, 0))
+                    val source = map?.style?.getSourceAs<GeoJsonSource>(sourceId) ?: return@waitFor false
+                    source.querySourceFeatures(null).any { it.hasProperty("tint") }
+                }
                 instrumentation.runOnMainSync {
                     road.render(scene(car, false, 16))
                     road.render(scene(car, true, 16))
                     road.avatar.frameTimeMillis = 1750L
                     road.render(scene(car, true, 16))
                 }
-                val sourceId = "headlight-wash"
-                for (on in listOf(true, false)) {
-                    waitFor(reader, "headlight-wash on=$on") {
-                        road.render(scene(car, true, if (on) 24 else 16))
+                for ((raised, lights) in listOf(true to true, false to true, true to true, true to false)) {
+                    waitFor(reader, "headlight-wash buildings=$raised lights=$lights") {
+                        road.render(scene(car, true, if (lights) 24 else 16).copy(buildings3d = raised))
                         val style = map?.style ?: return@waitFor false
                         val source = style.getSourceAs<GeoJsonSource>(sourceId) ?: return@waitFor false
                         if (style.getLayer(sourceId) !is FillExtrusionLayer) return@waitFor false
+                        val layer = style.getLayerAs<FillExtrusionLayer>("buildings") ?: return@waitFor false
+                        if (!layer.fillExtrusionHeight.isExpression || !layer.fillExtrusionBase.isExpression) {
+                            return@waitFor false
+                        }
+                        if ((layer.visibility.value == "visible") != raised ||
+                            (style.getLayer("footprints")?.visibility?.value == "visible") == raised ||
+                            (style.getLayer(sourceId)?.visibility?.value == "visible") != raised) return@waitFor false
                         val features = source.querySourceFeatures(null)
-                        if (on) features.any { it.hasProperty("tint") && it.hasProperty("top") }
+                        if (lights && raised) features.any { it.hasProperty("tint") && it.hasProperty("top") }
                         else features.isEmpty()
                     }
-                    capture(reader, road, if (on) "on" else "off")
+                    capture(reader, road, if (!raised) "flat" else if (lights) "on" else "off")
                 }
             } finally {
                 try {

@@ -587,11 +587,12 @@ class PlaceLibrary extends ChangeNotifier {
       }
     },
     journey: (state) {
-      final pending = state.unfinished?.goal;
+      final pending = state.unfinished;
       final removal = find(place);
       return pending != null &&
-              (same(place, pending) ||
-                  removal?.entrance?.point == pending.point)
+              [pending.goal, ...pending.via].any(
+                (p) => same(place, p) || removal?.entrance?.point == p.point,
+              )
           ? state.noRoute()
           : state;
     },

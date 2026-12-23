@@ -1,4 +1,4 @@
-# Fahrzeugdaten in PrioCar 2.21.0
+# Fahrzeugdaten in PrioCar
 
 PrioCar wählt die Datenquelle automatisch. Unter **Fahrt & Daten → Android Auto → Fahrzeugdaten** siehst du im Stand, welche Signale ankommen und wie aktuell sie sind. Die Übersicht funktioniert auch direkt auf einem Android-Radio. Es gibt keinen Schalter für die Betriebsart.
 
@@ -17,7 +17,13 @@ Die Aufnahmen aus PrioCar 2.18.0 zeigen den [Android-Test](../android/app/src/an
 
 Die App braucht weiterhin eine aktuelle, ausreichend genaue Position. Für die Ortung, das Fahrzeugtempo, die Reichweite oder einen angeschlossenen USB-Adapter kann Android eine Berechtigung anfordern. Bei einer Ablehnung bleibt die Karte mit den übrigen verfügbaren Daten nutzbar. Änderungen an den Android-Berechtigungen gelten bei der nächsten Verbindung oder beim erneuten Öffnen der App.
 
-Das aktuelle Tempo des Fahrzeugdienstes hat Vorrang. Bleibt es für 2,2 Sekunden aus, verwendet PrioCar eine gültige CAN-Messung oder die Android-Ortung. CAN-Messungen verfallen spätestens nach einer halben Sekunde. Eine fehlende Meldung zählt nie als neuer Stillstand. Deutliche Bewegung laut Ortung verhindert den Ampelton und die Nahansicht auch bei einem fälschlich gemeldeten Fahrzeugtempo von null.
+## Tempoquelle
+
+Das gemessene Tempo beschreibt deine Bewegung. Das rot umrandete Schild in der Fahransicht zeigt das [Tempolimit aus Kartendaten](planner.md#tempolimits). Der [Leistungsmodus](design.md#grafik-und-gps) bestimmt, wie oft PrioCar eine GPS-Messung anfordert.
+
+Ab 2.22.1 hat das GPS-Tempo Vorrang. Dafür muss die Position aktuell sein und die gemeldete Unsicherheit der Geschwindigkeit darf höchstens 2 m/s betragen. Fehlt nur der Geschwindigkeitswert oder ist er zu ungenau, kann das Fahrzeug einspringen. Meldungen des Fahrzeugdienstes verfallen nach 2,2 Sekunden, CAN-Messungen spätestens nach einer halben Sekunde. Unter **Fahrzeugdaten** siehst du die aktive Quelle und gegebenenfalls die Ersatzquelle.
+
+Fehlen beide Werte, zeigt die App **Tempo nicht verfügbar**. Eine fehlende Messung zählt nie als Stillstand. Zeigt eine Quelle deutliche Bewegung, reicht eine Null der anderen Quelle weder für den Ampelton noch für die automatische Nahansicht.
 
 ## Was ändert sich während der Fahrt?
 
@@ -36,7 +42,7 @@ Für die Anzeige auf der Karte braucht PrioCar eine aktuelle Ortung mit höchste
 
 ## Weiterfahren und Parkplatz
 
-Mit aktivem Zielverlauf merkt sich PrioCar lokal ein unterbrochenes Ziel bis zu 24 Stunden. In der App und in der Android-Auto-Suche kannst du es erneut auswählen. Die Route wird von der aktuellen Position berechnet. Für die Fortsetzung wird kein Fahrtverlauf gespeichert.
+Mit aktivem Zielverlauf merkt sich PrioCar bei einer Unterbrechung das Ziel und die noch offenen [Zwischenstopps](planner.md#unterwegs) bis zu 24 Stunden auf dem Gerät. In der App und in der Android-Auto-Suche kannst du es erneut auswählen. Die Route wird von der aktuellen Position berechnet. Für die Fortsetzung wird kein Fahrtverlauf gespeichert.
 
 Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindestens drei Sekunden kann das Trennen einer erkannten Fahrzeugverbindung den letzten Parkplatz für bis zu 48 Stunden vormerken. Ein Verbindungsabbruch während der Fahrt genügt nicht. Das Löschen oder Pausieren des Verlaufs entfernt beide Vorschläge.
 
@@ -44,7 +50,7 @@ Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindesten
 
 PrioCar prüft beim Start der Standardroute im Stand eine vom Auto gemeldete Restreichweite, die jünger als 60 Sekunden ist. Die Planungsreserve beträgt 10 % der Strecke, mindestens 20 km. Ist die Reserve knapp, kannst du direkt fahren oder einen Tank- oder Ladestopp prüfen. Ohne bekannte Antriebsart stehen beide Suchen zur Wahl. Die App rechnet einen Tankstand in Prozent nicht in Kilometer um.
 
-Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält je nach [Routenoptionen](route-options.md#routenoptionen-festlegen) OSRM oder Valhalla bei FOSSGIS den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
+Bei einer Route mit bereits geplanten Zwischenstopps entfällt die zusätzliche Stationssuche im Routenvergleich. Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält je nach [Routenoptionen](route-options.md#routenoptionen-festlegen) OSRM oder Valhalla bei FOSSGIS den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
 
 ## Experimenteller CAN-Empfang für VW PQ
 

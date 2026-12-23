@@ -256,7 +256,7 @@ class _SignalRow extends StatelessWidget {
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [next, ?timer],
+                          children: timer == null ? [next] : [next, timer],
                         )
                       : Row(
                           mainAxisSize: MainAxisSize.min,

@@ -12,11 +12,13 @@ class MapSearch extends StatelessWidget {
   const MapSearch({
     required this.onSearch,
     required this.onSettings,
+    this.onPlan,
     required this.hasSelection,
     required this.floating,
     super.key,
   });
   final VoidCallback onSearch, onSettings;
+  final VoidCallback? onPlan;
   final bool hasSelection, floating;
 
   @override
@@ -62,6 +64,13 @@ class MapSearch extends StatelessWidget {
             ),
           ),
         ),
+        if (onPlan != null)
+          IconButton(
+            onPressed: onPlan,
+            tooltip: 'Route planen',
+            icon: const Icon(Icons.alt_route_rounded),
+            color: context.primaryText,
+          ),
         Center(
           child: SizedBox(
             height: 24,
@@ -145,12 +154,14 @@ class DestinationPanel extends StatefulWidget {
     required this.onSwitch,
     required this.onStart,
     required this.onCompare,
+    this.onPlan,
     required this.onMaps,
     required this.onGps,
     super.key,
   });
   final PhoneDestination selection;
   final VoidCallback onDismiss, onStart, onCompare, onMaps, onGps;
+  final VoidCallback? onPlan;
   final ValueChanged<Place> onSwitch;
 
   @override
@@ -335,25 +346,37 @@ class _DestinationPanelState extends State<DestinationPanel> {
                   : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS.',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
-            if (!d.demo)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => RouteOptionsPage(d),
-                          ),
-                        ),
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: Text(
-                    d.routePreferences.summary,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+            if (widget.onPlan != null || !d.demo)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  if (widget.onPlan != null)
+                    TextButton.icon(
+                      onPressed: busy ? null : widget.onPlan,
+                      icon: const Icon(
+                        Icons.add_location_alt_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Stopp hinzufügen'),
+                    ),
+                  if (!d.demo)
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => RouteOptionsPage(d),
+                              ),
+                            ),
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: Text(
+                        d.routePreferences.summary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
               ),
             const SizedBox(height: 8),
             _start(context),

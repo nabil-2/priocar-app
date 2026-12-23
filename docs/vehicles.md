@@ -53,19 +53,19 @@ Aufnahmen aus PrioCar 2.19.0 im Android-16-Emulator. Die erste Farbe in jeder Re
 
 Drei Bilder aus der Nachtfahrt mit [simulierten Fahrzeugdaten](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) in der Hamburger Kartenansicht, Version 2.18.0. Fahrposition und Ampelphase sind simuliert.
 
-Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei aktiver Nahansicht prüft die Standardkarte außerdem die Umrisse naher Gebäude. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen. Bei der Google-Kartenvorschau gibt es keine Fassadenbeleuchtung.
+Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei geneigter Karte prüft PrioCar während der Fahrt und beim Rundblick die Umrisse naher Gebäude. Beim Abbiegen folgt der Lichtschein der ausgerichteten Fahrzeugfront. Andere Wände und offene Durchfahrten beeinflussen die beleuchtete Fläche. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen. Bei der Google-Kartenvorschau gibt es keine Fassadenbeleuchtung.
 
-Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Fehlen Messwerte, verwendet die Nachtkarte am Modell simuliertes Abblendlicht. Blinker folgen dem Signal des Autos. Der gewählte Navigationspfeil bleibt unverändert.
+Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Nachts ergänzt die Simulation den Lichtkegel um Fernlicht, sofern das Fahrzeug kein ausgeschaltetes Licht meldet. PrioCar steuert keine Fahrzeugleuchten. Blinker folgen dem Signal des Autos. Der gewählte Navigationspfeil bleibt unverändert.
 
 <img src="screens/vehicle-wall-off.png" width="46%" alt="Der Golf mit ausgeschaltetem Abblendlicht vor einer dunklen Hauswand."> <img src="screens/vehicle-wall-on.png" width="46%" alt="Scheinwerferlicht auf der Straße und an der Gebäudefassade.">
 
-[Vergleich mit demselben Golf](../android/app/src/androidTest/java/de/nabil/priocar/FacadeMapTest.kt) in der Kartenansicht des Android-Emulators, Version 2.18.0. Die simulierte Position liegt vor einer Fassade der Hamburger Karte. Links meldet das Fahrzeug ausgeschaltetes Licht, rechts eingeschaltetes Abblendlicht.
+[Vergleich mit demselben Golf](../android/app/src/androidTest/java/de/nabil/priocar/FacadeMapTest.kt) in der Kartenansicht des Android-Emulators, Version 2.22.1. Die simulierte Position liegt vor einer Fassade der Hamburger Karte. Links ist das Licht ausgeschaltet, rechts ist der simulierte Fernlichtkegel sichtbar.
 
 ## Bremslicht
 
 Bei allen zehn Autos leuchten die Bremslichter beim Verzögern auf. Die Funktion ist auf dem Handy, auf dem Android-Radio und in Android Auto automatisch aktiv, sobald du ein 3D-Modell ausgewählt hast.
 
-Wenn das Auto den Zustand der Bremslichter meldet, gilt dieser auch beim Ausrollen oder im Stand. Ohne dieses Signal erkennt PrioCar eine deutliche Abnahme des Fahrzeugtempos oder ersatzweise des GPS-Tempos. Das kann auch bei Motorbremsung passieren. Das Modell blendet die Lichter beim Beschleunigen oder nach 1,4 Sekunden ohne weitere Verzögerung wieder aus. Kleine Schwankungen, ungenaue Messungen und der Wechsel der Geschwindigkeitsquelle sollen kein Aufleuchten auslösen.
+Wenn das Auto den Zustand der Bremslichter meldet, gilt dieser auch beim Ausrollen oder im Stand. Ohne dieses Signal wertet PrioCar eine deutliche Abnahme des [GPS-Tempos oder ersatzweise des Fahrzeugtempos](vehicle-inputs.md#tempoquelle) aus. Das kann auch bei Motorbremsung passieren. Das Modell blendet die Lichter beim Beschleunigen oder nach 1,4 Sekunden ohne weitere Verzögerung wieder aus. Kleine Schwankungen, ungenaue Messungen und der Wechsel der Geschwindigkeitsquelle sollen kein Aufleuchten auslösen.
 
 <img src="screens/brake-before.png" width="48%" alt="Rücklicht des Golf bei Nacht."> <img src="screens/brake-slowing.png" width="48%" alt="Bremsleuchten des Golf mit rotem Licht auf der Straße.">
 
@@ -92,6 +92,8 @@ PrioCar 2.17.0 im Android-16-Emulator. Die Demo simuliert Standort und Tempo. Be
 | ![RS 3](../assets/garage/rs3.webp) | ![RS 6](../assets/garage/rs6.webp) | ![RS 7](../assets/garage/rs7.webp) |
 
 ## Nahansicht auf Handy und Android-Radio
+
+Der [Leistungsmodus](design.md#grafik-und-gps) gilt für die Handykarte und Android Auto. Bei aktiver Einstellung folgen Kamerafahrt und Raddrehung der Bildwiederholrate des Displays. Bei ausgeschalteter Einstellung strebt die App rund 30 Bilder pro Sekunde an und zeichnet große Modelle mit geringerer Auflösung. Der Rundblick dauert gleich lang. Räder, Licht, Schatten und Türen bleiben animiert.
 
 Wähle unter **Fahrt & Daten → Fahrzeug** ein 3D-Modell. Tippe auf der Karte auf den Rundpfeil **Fahrzeug ansehen**. Das funktioniert auch ohne Route. In [PrioCar Navi auf Android Auto](android-auto.md#nahansicht) heißt die Taste **360°**.
 

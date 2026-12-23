@@ -58,7 +58,7 @@ PhoneEstimate estimateForPhone({
   required DateTime now,
   required double meters,
   required double accuracy,
-  required double kmh,
+  required double? kmh,
   required int cap,
   required bool freshFix,
   required SpeedBand? band,
@@ -71,11 +71,31 @@ PhoneEstimate estimateForPhone({
   if (!meters.isFinite ||
       meters <= 0 ||
       meters > 250 ||
-      !kmh.isFinite ||
-      kmh < 0 ||
+      kmh != null && (!kmh.isFinite || kmh < 0) ||
       cap < 1 ||
-      cap > 70) {
+      cap > maxEstimateKmh) {
     return const PhoneEstimate('Genauer, aktueller Standort fehlt');
+  }
+  if (kmh == null) {
+    // Phase timing remains useful when the receiver has a position but
+    // neither speed source can support a reference pace or arrival band.
+    final timing = history != null && freshFix && accuracy > 0 && accuracy <= 18
+        ? forecast(history, now, correction: correction)
+        : null;
+    final change = timing?.transition?.difference(now);
+    return PhoneEstimate(
+      'Tempo nicht verfügbar',
+      transition: timing?.transition,
+      countdownSeconds: change == null
+          ? null
+          : math.max(
+              1,
+              history!.last.phase == Phase.red
+                  ? _untilGreen(change)
+                  : change.inSeconds,
+            ),
+      uncertain: unstable || timing?.uncertain == true,
+    );
   }
   final measured = kmh.round();
   if (!freshFix || !accuracy.isFinite || accuracy <= 0 || accuracy > 18) {

@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive.dart';
 import 'drive_view.dart';
+import 'places.dart';
 import 'route.dart';
 import 'route_overview.dart';
 import 'signals.dart';
@@ -102,6 +103,7 @@ class RoadScene {
   }
 
   bool? _demo;
+  bool? _performanceMode, _buildings3d, _satellite, _terrain, _traffic, _tomTom;
   Vehicle? _avatar;
   VehiclePaint? _paint;
   bool? _focus;
@@ -121,6 +123,12 @@ class RoadScene {
   void reset() {
     _driver.reset();
     _demo = null;
+    _performanceMode = null;
+    _buildings3d = null;
+    _satellite = null;
+    _terrain = null;
+    _traffic = null;
+    _tomTom = null;
     _avatar = null;
     _paint = null;
     _focus = null;
@@ -201,6 +209,33 @@ class RoadScene {
       showOverview(_overview!);
     }
     final row = <String, Object>{};
+    final imagery = phone ? d.showSatellite : d.satellite && !d.offlineMode;
+    if (_satellite != imagery) {
+      row['satellite'] = imagery;
+      _satellite = imagery;
+    }
+    final relief = phone ? d.showTerrain : d.terrain && !d.offlineMode;
+    if (_terrain != relief) {
+      row['terrain'] = relief;
+      _terrain = relief;
+    }
+    final flow = phone ? d.showTraffic : d.traffic && !d.offlineMode;
+    if (_traffic != flow) {
+      row['traffic'] = flow;
+      _traffic = flow;
+    }
+    if (_tomTom != d.tomTom) {
+      row['tomTom'] = d.tomTom;
+      _tomTom = d.tomTom;
+    }
+    if (_buildings3d != d.buildings3d) {
+      row['buildings3d'] = d.buildings3d;
+      _buildings3d = d.buildings3d;
+    }
+    if (_performanceMode != d.performanceMode) {
+      row['performanceMode'] = d.performanceMode;
+      _performanceMode = d.performanceMode;
+    }
     final avatar = d.garage.vehicle;
     if (_avatar != avatar) {
       _avatar = avatar;
@@ -391,7 +426,16 @@ class RoadScene {
     ));
     final active = estimate == null && !d.reversing ? d.warning?.camera : null;
     final seen = <LatLng>{};
-    for (final camera in d.nearby) {
+    // Android Auto fits its full and remaining views on the host. Include
+    // corridor pins there as well as on both handset overviews.
+    final corridor =
+        pending == null &&
+        route != null &&
+        (!phone || _overview != null || !follow);
+    final cameras = corridor
+        ? d.routeCameraPins.followedBy(d.nearby)
+        : d.nearby;
+    for (final camera in cameras) {
       if (estimate != null || d.reversing) break;
       final p = camera.point;
       if (p == active?.point || !seen.add(p)) continue;
@@ -415,6 +459,21 @@ class RoadScene {
       }, 3);
     }
     final goal = pending ?? d.destination;
+    final occupied = <LatLng>{?goal?.point};
+    if (pending == null) {
+      for (final (i, stop) in d.viaPoints.indexed) {
+        final id = 'via${d.visitedStops + i + 1}';
+        if (occupied.add(stop.point)) pin(id, stop.point, id, 4);
+      }
+    }
+    if (!d.demo) {
+      for (final tag in [PlaceTag.home, PlaceTag.work]) {
+        final point = d.places.tagged(tag)?.defaultTarget.point;
+        if (point != null && occupied.add(point)) {
+          pin(tag.name, point, tag.name, 1);
+        }
+      }
+    }
     if (goal != null) pin('goal', goal.point, 'goal', 4);
     if (pose != null) {
       pin(

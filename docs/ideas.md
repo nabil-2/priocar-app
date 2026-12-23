@@ -2,7 +2,7 @@
 
 Die [zehn Fahrzeugfunktionen ab Version 2.18.0](vehicle-ideas.md) ergänzen die ursprünglichen Ideen.
 
-Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/priocar-app/blob/306cedf9f42c9046a0279a81b9a40e9b1118b867/docs/ideas.md) sind seit Version 2.8.0 enthalten. Die Hinweise hier gelten für 2.21.0. Zum Ausprobieren genügt die Standardkarte ohne API-Schlüssel. Der [Prüfbericht](checks.md#version-280) beschreibt die Tests und ihre Grenzen.
+Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/priocar-app/blob/306cedf9f42c9046a0279a81b9a40e9b1118b867/docs/ideas.md) sind seit Version 2.8.0 enthalten. Zum Ausprobieren genügt die Standardkarte ohne API-Schlüssel. Der [Prüfbericht](checks.md#version-280) beschreibt die Tests und ihre Grenzen.
 
 | Wann? | Funktion | Wo finde ich sie? |
 |---|---|---|
@@ -14,7 +14,7 @@ Alle zehn Punkte der [ursprünglichen Ideenliste](https://github.com/nabil-2/pri
 
 ## 1. Grüne Welle
 
-Auf einer Standardroute prüft PrioCar bis zu drei aufeinanderfolgende Ampeln. Nur wenn ihre gepufferten Grünfenster zusammenpassen, zeigt das Handy einen [gemeinsamen Tempobereich](route-options.md#grüne-welle). Die Anzeige bleibt innerhalb des aktuellen Tempos und deiner Obergrenze. PrioCar erkennt keine Tempolimits.
+Auf einer Standardroute prüft PrioCar bis zu drei aufeinanderfolgende Ampeln. Nur wenn ihre gepufferten Grünfenster zusammenpassen, zeigt das Handy einen [gemeinsamen Tempobereich](route-options.md#grüne-welle). Die Anzeige bleibt innerhalb des aktuellen Tempos und deiner Obergrenze. Beachte die Schilder vor Ort.
 
 ## 2. Ton beim Wechsel auf Grün
 
@@ -49,7 +49,7 @@ Wenn du vor derselben Ampel wiederholt anfährst und hältst, meldet PrioCar [st
 
 ## 7. Die ruhigere Route wählen
 
-Tippe nach der Zielauswahl auf **Routen vergleichen**. Bei mehreren Wegen zeigt PrioCar den Verlauf, die Dauer, die Strecke und bei ausreichender Abdeckung die [geschätzten Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp). Fehlende Beobachtungen zählen nie als freie Fahrt.
+Öffne [Routen vergleichen](planner.md#routen-vergleichen) vor dem Start oder während der Navigation. Bei mehreren Wegen zeigt PrioCar den Verlauf, die Dauer, die Strecke und bei ausreichender Abdeckung die [geschätzten Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp). Fehlende Beobachtungen zählen nie als freie Fahrt.
 
 ## 8. Ankunftszeit am Ziel mit Ampelwartezeiten
 
@@ -57,11 +57,11 @@ Die [Ankunftszeit](route-options.md#ankunftszeit-am-ziel) basiert auf den einzel
 
 ## 9. Aus früheren Fehlprognosen lernen
 
-**Fahrt & Daten → Lernen auf diesem Gerät** ist zunächst ausgeschaltet. Ist es aktiv, prüft PrioCar die Fehler für die jeweilige Zufahrt und Tageszeit. Eine [persönliche Korrektur](reports.md#lernen-an-kreuzungen) muss sich an späteren Tagen bewähren. Ohne aktuelle Ampeldaten gibt es keine persönliche Ersatzprognose.
+**Fahrt & Daten → Lernen auf diesem Gerät** ist seit 2.22.1 bei der ersten Einrichtung eingeschaltet. Ist es aktiv, prüft PrioCar die Fehler für die jeweilige Zufahrt und Tageszeit. Eine [persönliche Korrektur](reports.md#lernen-an-kreuzungen) muss sich an späteren Tagen bewähren. Ohne aktuelle Ampeldaten gibt es keine persönliche Ersatzprognose.
 
 ### Lokale Datenbank für wiederkehrende Fahrten
 
-PrioCar bewahrt Tageswerte zu Schaltfehlern und Halten auf dem Gerät auf, bis du sie löschst. Für die Schätzung zählen je Gruppe bis zu 18 der jüngsten Werte. Ein Wert von 30 Tagen vor der letzten Beobachtung zählt halb so viel wie diese. Kreuzungskennungen können Rückschlüsse auf deine Wege erlauben. Du kannst [einzelne Kreuzungen oder alle Lerndaten löschen](reports.md#daten-löschen). Der Zielverlauf und die Vergleichsfahrten haben eigene Schalter.
+PrioCar bewahrt Tageswerte zu Schaltfehlern und Halten auf dem Gerät auf, bis du sie löschst. Für die Schätzung zählen je Gruppe bis zu 18 der jüngsten Werte. Ein Wert von 30 Tagen vor der letzten Beobachtung zählt halb so viel wie diese. Kreuzungskennungen können Rückschlüsse auf deine Wege erlauben. Du kannst [Lerndaten sichern und übertragen](reports.md#lerndaten-sichern-und-übertragen) und [einzelne Kreuzungen oder alle Lerndaten löschen](reports.md#daten-löschen). Der Zielverlauf und die Vergleichsfahrten haben eigene Schalter.
 
 ## 10. Die richtige Einfahrt merken
 

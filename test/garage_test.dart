@@ -136,6 +136,7 @@ void main() {
     double speed = 0,
     bool heading = false,
     bool known = true,
+    double speedAccuracy = .2,
     double accuracy = 4,
     double lat = 53.5,
   }) async {
@@ -151,7 +152,7 @@ void main() {
         heading: 0,
         headingAccuracy: 2,
         speed: speed,
-        speedAccuracy: .2,
+        speedAccuracy: speedAccuracy,
         hasSpeed: known,
         hasHeading: heading,
       ),
@@ -316,7 +317,7 @@ void main() {
   );
 
   testWidgets(
-    'vehicle speed arrives before GPS, updates without rematching, and falls back',
+    'fresh GPS leads vehicle speed on the phone, avatar, prediction and car',
     (t) async {
       var ready = 0;
       messenger.setMockMethodCallHandler(device, (call) async {
@@ -331,11 +332,12 @@ void main() {
       expect(d.located, isFalse);
       expect(d.usingVehicleSpeed, isFalse);
       expect(d.speedKnown, isFalse);
+      expect(d.currentSpeedKmh, isNull);
       d.garage.select(Vehicle.gt3rs);
       await fix(t, 0, speed: 2);
-      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.usingVehicleSpeed, isFalse);
       expect(d.speedKnown, isTrue);
-      expect(d.kmh, 18);
+      expect(d.currentSpeedKmh, 7.2);
       expect(await d.navigate(_goal), isNull);
       final progress = d.progress;
       final approach = d.approach = Approach(_lane, 60);
@@ -343,12 +345,13 @@ void main() {
         SignalEvent(_at(-1), Phase.red),
       ], d.now);
       final scene = RoadScene();
-      expect(scene.frame(d, null, phone: true)!['speedMps'], 5.0);
+      expect(scene.frame(d, null, phone: true)!['speedMps'], 2.0);
       await vehicle(7.5);
-      expect(d.phoneEstimate.referenceKmh, 27);
-      final delta = scene.frame(d, null, phone: true)!;
-      expect(delta['speedMps'], 7.5);
-      expect(delta.containsKey('path'), isFalse);
+      expect(d.phoneEstimate.referenceKmh, 7);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.currentSpeedKmh, 7.2);
+      expect(scene.frame(d, null, phone: true)?['speedMps'], isNull);
+      expect(RoadScene().frame(d, null)!['speedMps'], 2.0);
       expect(d.progress, same(progress));
       expect(d.history, same(history));
       expect(d.approach, same(approach));
@@ -373,6 +376,65 @@ void main() {
   );
 
   testWidgets(
+    'missing or inaccurate GPS falls back, then clears without faking a stop',
+    (t) async {
+      await start(t);
+      d.garage.select(Vehicle.rs7);
+      await vehicle(5);
+      await fix(t, 0, speed: 9, speedAccuracy: 2.01);
+      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.currentSpeedKmh, 18);
+      expect(d.garage.speedMps, 5);
+      await fix(t, 1, speed: 3, speedAccuracy: 2);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.currentSpeedKmh, closeTo(10.8, .001));
+      await fix(t, 2, known: false);
+      expect(d.usingVehicleSpeed, isTrue);
+      expect(d.currentSpeedKmh, 18);
+      d.approach = Approach(_lane, 60);
+      d.history = History([SignalEvent(_at(1), Phase.red)], d.now);
+      expect(d.phoneEstimate.referenceKmh, 18);
+      await vehicle(7.5);
+      expect(d.phoneEstimate.referenceKmh, 27);
+      expect(d.garage.speedMps, 7.5);
+      await vehicle(null);
+      expect(d.currentSpeedKmh, isNull);
+      expect(d.phoneEstimate.referenceKmh, isNull);
+      expect(d.speed, isNull);
+      expect(d.parked, isFalse);
+      expect(d.garage.available, isFalse);
+      // Timing remains useful with a valid position and no speed source.
+      d.history = History([
+        for (final offset in [-230, -170, -110, -50]) ...[
+          SignalEvent(_at(offset), Phase.green),
+          SignalEvent(_at(offset + 20), Phase.amber),
+          SignalEvent(_at(offset + 23), Phase.red),
+          if (offset != -50) SignalEvent(_at(offset + 58), Phase.prepare),
+        ],
+      ], d.now);
+      expect(d.phoneEstimate.countdownSeconds, isPositive);
+      expect(d.phoneEstimate.referenceKmh, isNull);
+      expect(d.panel['seconds'], isPositive);
+      expect(d.panel.containsKey('kmh'), isFalse);
+      await vehicle(5);
+      expect(d.panel['kmh'], isPositive);
+      await vehicle(null);
+      await fix(t, 3);
+      expect(d.currentSpeedKmh, 0);
+      expect(d.stoppedForComparison, isTrue);
+      await vehicle(8);
+      expect(d.currentSpeedKmh, 0);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.stoppedForComparison, isFalse);
+      expect(d.garage.available, isFalse);
+      expect(d.parked, isFalse);
+      await vehicle(null);
+      expect(d.stoppedForComparison, isTrue);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
     'identical readings renew speed, independent timeouts require fresh GPS and vehicle data',
     (t) async {
       await start(t);
@@ -382,15 +444,15 @@ void main() {
       d.now = _at(1);
       await t.pump(const Duration(seconds: 1));
       await vehicle(7.5);
-      await fix(t, 2, speed: 3);
+      await fix(t, 2, speed: 3, known: false);
       d.now = _epoch.add(const Duration(milliseconds: 3199));
       await t.pump(const Duration(milliseconds: 2199));
       expect(d.kmh, 27);
       d.now = _epoch.add(const Duration(milliseconds: 3200));
       await t.pump(const Duration(milliseconds: 1));
       expect(d.usingVehicleSpeed, isFalse);
-      expect(d.speedKnown, isTrue);
-      expect(d.kmh, closeTo(10.8, .001));
+      expect(d.speedKnown, isFalse);
+      expect(d.currentSpeedKmh, isNull);
       d.now = _at(5);
       await vehicle(8.0);
       expect(d.usingVehicleSpeed, isFalse);
@@ -425,12 +487,12 @@ void main() {
       await vehicle(0.0);
       expect(d.garage.available, isFalse);
       await fix(t, 0, speed: 3);
-      expect(d.usingVehicleSpeed, isTrue);
-      expect(d.kmh, 0);
+      expect(d.usingVehicleSpeed, isFalse);
+      expect(d.currentSpeedKmh, closeTo(10.8, .001));
       expect(d.parked, isFalse);
       expect(d.garage.available, isFalse);
       expect(d.garage.projectedAvailable, isFalse);
-      expect(d.garage.canProjectPreview, isFalse);
+      expect(d.garage.canProjectPreview, isTrue);
       await fix(t, 1, known: false);
       d.garage.show();
       expect(d.garage.focused, isTrue);
@@ -642,6 +704,7 @@ void main() {
       expect(d.vehicleLights, 4);
       d.garage.select(Vehicle.rs6);
       expect(d.vehicleLights, 0);
+      await fix(t, 4, known: false);
       await vehicle(12.0);
       await advance(t, 500);
       await vehicle(10.0);
@@ -686,7 +749,7 @@ void main() {
       await advance(t, 1000);
       await vehicle(12.0);
       expect(d.vehicleLights, 0);
-      await fix(t, 1, speed: 4);
+      await fix(t, 1, known: false);
       expect(d.vehicleLights, 0);
       await advance(t, 1000);
       await vehicle(10.0);

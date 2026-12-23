@@ -28,6 +28,46 @@ class FacadeGlowTest {
         assertFalse(FacadeGlow.dipped(-1))
     }
 
+    @Test fun headingTakesTheShortArcAndRetargetsFromTheRenderedPose() {
+        val pose = VehicleHeading()
+        pose.turn(352.0, 0, animate = true)
+        assertEquals(352.0, pose.at(0), .00001)
+        pose.turn(8.0, 100, animate = true)
+        assertTrue(pose.moving(150))
+        val mid = pose.at(150)
+        assertTrue(abs(wrapDegrees(mid)) < 3)
+        pose.turn(102.0, 150, animate = true)
+        assertEquals(0.0, wrapDegrees(pose.at(150) - mid), .00001)
+        assertTrue(pose.at(230) in 5.0..70.0)
+        pose.turn(102.0, 300, animate = true)
+        assertFalse(pose.moving(400))
+        assertEquals(102.0, pose.at(400), .00001)
+        pose.turn(285.0, 410, animate = false)
+        assertEquals(285.0, pose.at(410), .00001)
+    }
+
+    @Test fun highBeamReachesDistantWallsAndTracksTurnsAndMotion() {
+        val far = wall(26.0)
+        fun cast(bearing: Double, origin: RoadPoint = car) =
+            FacadeGlow.cast(origin, bearing, size, listOf(far), highBeam = true)
+        fun centre(patches: List<Feature>) = patches.map {
+            ((it.geometry() as Polygon).coordinates().first().first().longitude() - car.lon) * east
+        }.average()
+        assertTrue(FacadeGlow.cast(car, 0.0, size, listOf(far)).isEmpty())
+        val straight = cast(0.0)
+        assertTrue(straight.isNotEmpty())
+        assertTrue(straight.any { it.getNumberProperty("top").toDouble() > 2.0 })
+        assertTrue(centre(cast(8.0)) - centre(straight) > 2.0)
+        assertTrue(centre(cast(-8.0)) - centre(straight) < -2.0)
+        assertEquals(1.5, centre(cast(0.0, car.copy(lon = car.lon + 1.5 / east))) - centre(straight), .6)
+        assertTrue(cast(90.0).isEmpty())
+        val blocked = FacadeGlow.cast(car, 0.0, size, listOf(far, wall(7.0)), highBeam = true)
+        assertTrue(blocked.isNotEmpty())
+        assertTrue(blocked.all {
+            ((it.geometry() as Polygon).coordinates().first()[0].latitude() - car.lat) * 111320 < 8
+        })
+    }
+
     @Test fun patchesOnlyTouchTheNearestFacingWall() {
         val near = wall(5.5)
         val lit = FacadeGlow.cast(car, 0.0, size, listOf(wall(9.0), near, near))
@@ -39,10 +79,26 @@ class FacadeGlowTest {
             assertEquals(5.5, (p.latitude() - car.lat) * 111320, .05)
             assertTrue(abs((p.longitude() - car.lon) * east) < 2.6)
         }
-        val low = wall(5.5, reversed = true).apply { addNumberProperty("render_height", 2) }
+        val low = wall(5.5, reversed = true).apply { addNumberProperty("render_height", 1.15) }
         val capped = FacadeGlow.cast(car, 0.0, size, listOf(low))
         assertTrue(capped.isNotEmpty())
-        assertTrue(capped.all { it.getNumberProperty("top").toDouble() < .84 })
+        assertTrue(capped.all { it.getNumberProperty("top").toDouble() < 1.15 })
+        assertTrue(capped.any { it.getNumberProperty("top").toDouble() > 1.0 })
+    }
+
+    @Test fun upperFloorsNeitherBlockLowBeamsNorLightUpBelowTheirBase() {
+        val bridge = wall(4.0).apply {
+            addNumberProperty("render_min_height", 5)
+            addNumberProperty("render_height", 124)
+        }
+        val behind = wall(8.0)
+        val lit = FacadeGlow.cast(car, 0.0, size, listOf(bridge, behind))
+        assertTrue(lit.isNotEmpty())
+        assertEquals(FacadeGlow.cast(car, 0.0, size, listOf(behind)), lit)
+        val raised = wall(5.0).apply { addNumberProperty("render_min_height", .75) }
+        val patches = FacadeGlow.cast(car, 0.0, size, listOf(raised))
+        assertTrue(patches.isNotEmpty())
+        assertTrue(patches.all { it.getNumberProperty("base").toDouble() >= .75 })
     }
 
     @Test fun directionDistanceAndInvalidFeaturesDoNotCausePhantomLights() {

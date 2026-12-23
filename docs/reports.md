@@ -53,11 +53,11 @@ Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.
 
 ## Lernen an Kreuzungen
 
-<img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen ist ausgeschaltet. Die Erklärung zur Gewichtung neuer Messungen ist aufgeklappt.">
+<img src="screens/phone-learning.png" width="32%" alt="Lokales Lernen mit Sicherung und Import der Beobachtungen.">
 
-**Ab 2.21.0 bleiben Lerndaten auf diesem Gerät, bis du sie löschst.** Beim Update übernimmt PrioCar die noch vorhandenen Werte und die Einstellung einmalig in eine lokale [SQLite-Datenbank](../android/app/src/main/kotlin/de/nabil/priocar/LearningStore.kt). Bereits gelöschte Werte lassen sich nicht wiederherstellen.
+**Ab 2.21.0 bleiben Lerndaten auf diesem Gerät, bis du sie löschst.** Beim Update übernimmt PrioCar die noch vorhandenen Werte und die Einstellung einmalig in eine lokale [SQLite-Datenbank](../android/app/src/main/kotlin/de/nabil/priocar/LearningStore.kt). Die automatische Übernahme kann bereits gelöschte Werte nicht wiederherstellen.
 
-Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Der Schalter ist anfangs aus und unabhängig von den Vergleichsfahrten. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
+Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Bei der ersten Einrichtung ab 2.22.1 ist der Schalter eingeschaltet. Ein Update behält deine bisherige Auswahl bei. Die Speicherung von Vergleichsfahrten bleibt davon unabhängig und anfangs aus. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
 
 Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Übersicht zählt alle gespeicherten Tageswerte je Kreuzung ohne Gewichtung.
 
@@ -71,12 +71,18 @@ Für die Haltestatistik muss die Zuordnung spätestens 35 m vor der Linie beginn
 
 Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer und Haltewerte. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung. Die Frist von 180 Tagen betrifft nur die [Vergleichsfahrten](#zeitvergleiche-und-datenschutz).
 
+## Lerndaten sichern und übertragen
+
+Öffne **Fahrt & Daten → Lernen auf diesem Gerät → Sicherung & Import**. Wähle **Exportieren** und im Android-Dateidialog einen privaten Speicherort. Die Datei `PrioCar-Lerndaten-JJJJ-MM-TT.json` enthält die gespeicherten Tageswerte. Einstellungen, Ziele, Routen und Vergleichsfahrten bleiben außen vor. **Die Datei ist unverschlüsselt.** Aus Kreuzungen und Besuchstagen können sich Wege ableiten lassen. Bei einem Cloud-Speicher erhält der gewählte Dienst die Datei.
+
+Auf dem Zielgerät wählst du **Importieren** und öffnest die Datei. PrioCar ergänzt fehlende Werte auch für frühere Tage. Bei Überschneidungen behält es den zuerst gespeicherten Messwert. Die Einstellung für lokales Lernen bleibt erhalten. Der [Import](../lib/drive/learning_backup.dart) prüft die gesamte Datei, bevor er Werte übernimmt. Für Export und Import gilt eine Grenze von 16 MiB.
+
 ## Daten löschen
 
 * **Fahrt & Daten → Fahrtrückblick → Rückblick verwerfen** entfernt den letzten Bericht aus dem Arbeitsspeicher.
 * **Fahrt & Daten → Fahrtrückblick → Vergleichsfahrten löschen → Löschen** entfernt alle gespeicherten Fahrtzeiten.
 * **Fahrt & Daten → Lernen auf diesem Gerät** öffnen. Bei einem Eintrag **Kreuzung vergessen → Löschen** wählen oder über **Alle Lerndaten löschen → Löschen** sämtliche Stichproben und die daraus berechneten Korrekturen entfernen.
 
-Die Schalter zum Erfassen bleiben beim Löschen unverändert. Zum dauerhaften Beenden auch den jeweiligen Schalter ausschalten. Ausschalten allein lässt gespeicherte Werte bestehen. Gespeicherte Ziele bleiben von beidem unberührt.
+Die Schalter zum Erfassen bleiben beim Löschen unverändert. Zum dauerhaften Beenden auch den jeweiligen Schalter ausschalten. Ausschalten allein lässt gespeicherte Werte bestehen. Gespeicherte Ziele bleiben von beidem unberührt. Exportierte Dateien musst du am gewählten Speicherort gesondert löschen.
 
 [Tests für die Auswertung](../test/reports_test.dart) und [Tests für die Korrekturen](../test/report_learning_test.dart) verwenden simulierte Fahrten. Sie messen keine Genauigkeit im Straßenverkehr.

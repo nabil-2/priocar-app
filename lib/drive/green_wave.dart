@@ -61,12 +61,16 @@ Wave? commonBand({
 /// Phone-only lookahead. Refresh one bounded set of streams at a time.
 /// Late responses cannot reattach to a different trip or route.
 class WaveMonitor {
-  WaveMonitor(this._read, this._changed);
+  WaveMonitor(this._read, this._changed, {this.subscribe, this.clock});
+  final Stream<Map<String, dynamic>> Function(int)? subscribe;
+  final DateTime Function()? clock;
+  final _live = <int, StreamSubscription<Map<String, dynamic>>>{};
   final Future<History> Function(int) _read;
   final void Function() _changed;
   final _samples = <int, History>{};
   final _checked = <int, DateTime>{};
   final _busy = <int>{};
+  final _failed = <int>{};
   List<RouteLight> _following = const [];
   int _revision = 0;
   Object? _route;
@@ -78,6 +82,10 @@ class WaveMonitor {
     _first = null;
     _following = const [];
     _samples.clear();
+    for (final subscription in _live.values) {
+      unawaited(subscription.cancel());
+    }
+    _live.clear();
     // Preserve the short request throttle through GPS jitter. A completed
     // request still releases its busy marker even after a route change.
   }
@@ -118,25 +126,69 @@ class WaveMonitor {
     _following = next;
     final ids = next.map((s) => s.lane!.stream).toSet();
     _samples.removeWhere((stream, _) => !ids.contains(stream));
+    for (final stream in _live.keys.toList()) {
+      if (!ids.contains(stream)) unawaited(_live.remove(stream)?.cancel());
+    }
     _checked.removeWhere(
       (_, at) => now.isBefore(at) || now.difference(at).inSeconds >= 12,
     );
+    _failed.removeWhere((stream) => !_checked.containsKey(stream));
     for (final stream in ids) {
+      // A route refresh or brief loss of steady speed discards samples,
+      // but is not a service error. Reacquire after a short jitter guard.
+      final interval = _failed.contains(stream)
+          ? 12
+          : _samples.containsKey(stream)
+          ? 4
+          : 1;
       final check = _checked[stream];
       if (_busy.contains(stream) ||
           (check != null &&
               !now.isBefore(check) &&
-              now.difference(check).inSeconds <
-                  (_samples.containsKey(stream) ? 4 : 12))) {
+              now.difference(check).inSeconds < interval)) {
         continue;
       }
       _checked[stream] = now;
       _busy.add(stream);
+      // Only subscribe when this exact lane also warrants a snapshot.
+      // Reuse its throttle for reconnects and GPS/route jitter.
+      if (!_live.containsKey(stream)) _watch(stream, _revision);
       unawaited(_poll(stream, _revision));
     }
   }
 
+  void _watch(int stream, int token) {
+    final connect = subscribe;
+    if (connect == null) return;
+    void ended() {
+      if (_revision == token) _live.remove(stream);
+    }
+
+    try {
+      _live[stream] = connect(stream).listen(
+        (row) {
+          if (token != _revision || !_live.containsKey(stream)) return;
+          final changed = History.withChange(
+            _samples[stream],
+            row,
+            clock?.call() ?? DateTime.now().toUtc(),
+          );
+          if (changed == null) return;
+          _failed.remove(stream);
+          _samples[stream] = changed;
+          _changed();
+        },
+        onDone: ended,
+        onError: (Object _) => ended(),
+        cancelOnError: true,
+      );
+    } catch (_) {
+      // REST remains available if the subscription cannot be started.
+    }
+  }
+
   Future<void> _poll(int stream, int token) async {
+    final previous = _samples[stream];
     History? value;
     try {
       value = await _read(stream);
@@ -146,9 +198,19 @@ class WaveMonitor {
     _busy.remove(stream);
     if (token != _revision) return;
     if (!_following.any((s) => s.lane?.stream == stream)) return;
+    final current = _samples[stream];
     if (value == null) {
+      if (!identical(previous, current)) return;
+      _failed.add(stream);
       _samples.remove(stream);
+    } else if (current != null &&
+        value.last.when == current.last.when &&
+        value.last.phase != current.last.phase) {
+      _samples.remove(stream);
+    } else if (current != null && value.last.when.isBefore(current.last.when)) {
+      return;
     } else {
+      _failed.remove(stream);
       _samples[stream] = value;
     }
     _changed();

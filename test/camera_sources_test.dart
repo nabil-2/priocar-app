@@ -208,7 +208,7 @@ void main() {
   for (final endpoint in ['', 'native']) {
     final direct = endpoint == 'native';
     testWidgets(
-      'offline selection needs consent and never starts the updater (direct available: $direct)',
+      're-enabling offline warnings explains the source and never starts the updater (direct available: $direct)',
       (tester) async {
         // Keep the focus on consent. No decoding on a background isolate in
         // the widget test. Real bundled data is checked in loadOffline above.
@@ -216,7 +216,7 @@ void main() {
         addTearDown(
           () => messenger.setMockMessageHandler('flutter/assets', null),
         );
-        final d = _Drive(endpoint: endpoint);
+        final d = _Drive(endpoint: endpoint)..setWarnings(false);
         addTearDown(d.dispose);
         await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
         final toggle = find.text('Blitzer auf der Karte');
@@ -242,6 +242,10 @@ void main() {
         expect(find.byType(AlertDialog), findsNothing);
         expect(d.warnings, isTrue);
         expect(d.cameraMode, CameraMode.offline);
+        expect(
+          find.text('In Deutschland vor der Fahrt ausschalten.'),
+          findsOneWidget,
+        );
         expect(find.text('Datenquelle wechseln'), offered);
         expect(calls, isEmpty);
         await tester.tap(toggle);
@@ -255,14 +259,14 @@ void main() {
   }
 
   testWidgets(
-    'camera source disclosures stay reachable without opting in at large text size',
+    'camera source disclosures stay reachable with warnings disabled at large text size',
     (tester) async {
       tester.view.physicalSize = const Size(320, 570);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 1.65;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final d = _Drive();
+      final d = _Drive()..setWarnings(false);
       addTearDown(d.dispose);
       await tester.pumpWidget(
         MaterialApp(theme: driveTheme(), home: SettingsPage(d)),
@@ -289,7 +293,7 @@ void main() {
   testWidgets(
     'only choosing the direct button starts the updater and switching off stops it',
     (tester) async {
-      final d = _Drive();
+      final d = _Drive()..setWarnings(false);
       await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
       final toggle = find.text('Blitzer auf der Karte');
       Future<void> tap(Finder target) async {

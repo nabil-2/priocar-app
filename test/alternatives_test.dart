@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -6,12 +8,16 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/alternatives_page.dart';
 import 'package:priobike/drive/design.dart';
+import 'package:priobike/drive/cameras.dart';
+import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/signals.dart';
 import 'package:priobike/drive/stop_comparison.dart';
+
+import 'preview_platform.dart';
 
 const start = LatLng(53, 10);
 const target = Place('Im Test', LatLng(53.006, 10));
@@ -49,6 +55,54 @@ class TestService extends RouteService {
   }
 }
 
+class LegService extends RouteService {
+  final visits = <LatLng>[];
+  @override
+  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+    visits.add(destination);
+    final mid = (here.latitude + destination.latitude) / 2;
+    return [
+      for (final lon in [10.001, 9.999])
+        DriveRoute.fromOsrm({
+          'code': 'Ok',
+          'routes': [
+            {
+              'duration': lon > 10 ? 60 : 120,
+              'geometry': {
+                'coordinates': [
+                  [here.longitude, here.latitude],
+                  [lon, mid],
+                  [destination.longitude, destination.latitude],
+                ],
+              },
+              'legs': [
+                {
+                  'steps': [
+                    {
+                      'name': 'Startstraße',
+                      'maneuver': {
+                        'type': 'depart',
+                        'location': [here.longitude, here.latitude],
+                      },
+                    },
+                    {
+                      'name': 'Hafenstraße',
+                      'maneuver': {
+                        'type': 'turn',
+                        'modifier': 'right',
+                        'location': [lon, mid],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+    ];
+  }
+}
+
 class TestDrive extends Drive {
   TestDrive(RouteService service)
     : super(services: service, places: PlaceLibrary.memory()) {
@@ -59,9 +113,25 @@ class TestDrive extends Drive {
   bool get located => true;
   @override
   bool get canCompare => parked;
+  Completer<RouteCameraData?>? lookup;
+  @override
+  bool get warnings => lookup != null;
+  @override
+  CameraMode get cameraMode => CameraMode.direct;
+  @override
+  Future<RouteCameraData?> routeCameraLookup(
+    List<double> bounds, {
+    required bool refresh,
+  }) => lookup!.future;
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final platform = PreviewPlatform();
+  final frames = platform.frames;
+  setUp(platform.install);
+  tearDown(platform.remove);
+
   test(
     'uses the alternatives flag only on demand and deduplicates geometry',
     () async {
@@ -153,44 +223,35 @@ void main() {
     final page = AlternativesPage(d, start, target);
     await tester.pumpWidget(MaterialApp(theme: driveTheme(), home: page));
     await tester.pumpAndSettle();
-    expect(
-      tester.getCenter(find.text('Route 1')).dx,
-      greaterThan(tester.getCenter(find.text(target.name)).dx),
-    );
-    await tester.tap(find.text('Route 2'));
+    await platform.send('loaded');
+    expect(tester.getSize(find.byType(AndroidView)), const Size(800, 360));
+    final initial = frames.first;
+    expect(initial['path'], isA<Float64List>());
+    expect(initial['buildings3d'], d.buildings3d);
+    expect(initial['path'][3], 10.001);
+    expect(initial['alternatives'].single[3], 9.998);
+    expect((initial['pins'] as List).last, ['goal', 53.006, 10, 'goal', 4, 0]);
+    await platform.send('alternative', 0);
+    await tester.pumpAndSettle();
+    expect(frames.last['path'][3], 9.998);
+    expect(frames.last['alternatives'].single[3], 10.001);
+    expect(frames.last.containsKey('camera'), isFalse);
+    await platform.send('alternative', -1);
+    await platform.send('alternative', 1);
     await tester.pumpAndSettle();
     for (final mode in [Brightness.light, Brightness.dark]) {
       final theme = driveTheme(mode);
       await tester.pumpWidget(MaterialApp(theme: theme, home: page));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<Text>(find.text('3 min')).style?.color,
+        tester.widget<Text>(find.text('3 min').first).style?.color,
         theme.colorScheme.primary,
       );
       expect(find.text('Route 2 starten'), findsOneWidget);
-      // This northbound route ends at the top of the sketch. Leave the
-      // pin inside the card and put its pointed tip on the route endpoint.
-      final sketch = find.descendant(
-        of: find.bySemanticsLabel(RegExp('Streckenverlauf von Route 2')),
-        matching: find.byType(CustomPaint),
-      );
-      expect(
-        tester.renderObject(sketch),
-        paints
-          ..circle()
-          ..circle(color: Colors.white)
-          ..circle(color: const Color(0xff146ef2))
-          ..translate(y: 34)
-          ..translate(x: -24, y: -48)
-          ..path(
-            color: const Color(0xffea4335),
-            includes: [const Offset(24, 47.5)],
-            excludes: [const Offset(26, 47.5), const Offset(24, 48.1)],
-          )
-          ..circle(x: 24, y: 18.5, radius: 6.1, color: const Color(0xffa50e0e)),
-      );
     }
     expect(service.previews, 1);
+    expect(platform.night.last, isTrue);
+    expect(platform.channels, hasLength(1));
     expect(d.destination, isNull);
     expect(tester.takeException(), isNull);
   });
@@ -213,6 +274,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Route 1 starten'), findsOneWidget);
+      await platform.send('loaded');
+      await tester.dragFrom(
+        tester.getCenter(find.byTooltip('Details anzeigen')),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Details ausblenden'), findsOneWidget);
       final alt = find.text('Route 2');
       await tester.scrollUntilVisible(alt, 140);
       await tester.pumpAndSettle();
@@ -243,9 +311,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.previews, 1);
       expect(d.destination, isNull);
-      await tester.ensureVisible(find.text('Route 2'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Route 2'));
+      await tester.tap(find.text('3 min').first);
       await tester.pump();
       await tester.tap(find.text('Route 2 starten'));
       await tester.pumpAndSettle();
@@ -266,6 +332,182 @@ void main() {
       expect(service.requests, 0);
       expect(d.reports.current!.baseline, 180);
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'both routes receive camera updates independently of selection and fit',
+    (tester) async {
+      final service = TestService(), d = TestDrive(service);
+      d.lookup = Completer<RouteCameraData?>();
+      addTearDown(d.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: AlternativesPage(d, start, target),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await platform.send('loaded');
+      expect(find.text('Blitzer werden geladen …'), findsOneWidget);
+      await platform.send('alternative', 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Route 2 starten'), findsOneWidget);
+      await platform.send('gesture');
+      d.lookup!.complete(
+        RouteCameraData([
+          const Camera(LatLng(53.003, 10.001), 'Fest'),
+          const Camera(LatLng(53.003, 9.998), 'Mobil', mobile: true),
+          Camera(target.point, 'Duplicate of goal'),
+        ], mobile: d.now),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Blitzer werden geladen …'), findsNothing);
+      expect(frames.last.keys.single, 'pins');
+      final pins = frames.last['pins'] as List;
+      expect(
+        pins.map((p) => p[3]),
+        unorderedEquals(['dot', 'camera', 'mobile', 'goal']),
+      );
+      await tester.tap(find.byTooltip('Gesamte Route'));
+      await tester.pumpAndSettle();
+      expect(frames.last.keys.single, 'camera');
+      expect(frames.last['camera'].last, isTrue);
+      await platform.send('alternative', 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Route 1 starten'), findsOneWidget);
+      expect(frames.last['path'][3], 10.001);
+      expect(service.previews, 1);
+    },
+  );
+
+  testWidgets(
+    'moving before navigation offers a refresh and binds the fresh origin',
+    (tester) async {
+      final service = TestService(), d = TestDrive(service);
+      addTearDown(d.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: AlternativesPage(d, start, target),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await platform.send('loaded');
+      d.here = const LatLng(53.003, 10.001);
+      d.notifyListeners();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Routen aktualisieren'));
+      await tester.pumpAndSettle();
+      await platform.send('loaded');
+      expect(find.text('Route 1 starten'), findsOneWidget);
+      expect(service.previews, 2);
+      expect(frames.last['pins'].first[1], 53.003);
+      expect(frames.last['pins'].first[2], 10.001);
+    },
+  );
+
+  testWidgets(
+    'multi-stop alternatives preserve via pins and reveal the selected maneuvers',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 680);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final service = LegService(), d = TestDrive(service);
+      addTearDown(d.dispose);
+      const via = [
+        Place('A', LatLng(53.002, 10)),
+        Place('B', LatLng(53.004, 10)),
+      ];
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          theme: driveTheme(),
+          home: const SizedBox(),
+        ),
+      );
+      final future = navigator.currentState!.push<DriveRoute>(
+        MaterialPageRoute(
+          builder: (_) => AlternativesPage(d, start, target, via: via),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await platform.send('loaded');
+      expect(service.visits, [for (final p in via) p.point, target.point]);
+      expect((frames.first['pins'] as List).map((p) => p[3]), [
+        'dot',
+        'via1',
+        'via2',
+        'goal',
+      ]);
+      expect(frames.first['alternatives'], hasLength(3));
+      await platform.send('alternative', 2);
+      await tester.pumpAndSettle();
+      expect(find.text('Route 4 starten'), findsOneWidget);
+      expect(frames.last['path'][11], 9.999);
+      expect(frames.last.keys, unorderedEquals(['path', 'alternatives']));
+      final strip = tester.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView),
+      );
+      expect(strip.controller!.offset, greaterThan(0));
+      await tester.tap(find.byTooltip('Details anzeigen'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Wegbeschreibung'),
+        180,
+        scrollable: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Rechts abbiegen · Hafenstraße'), findsWidgets);
+      expect(find.text('Hafenstraße'), findsNothing);
+      expect(find.text('Zwischenstopp · A'), findsOneWidget);
+      await tester.tap(find.text('Route 4 starten'));
+      await tester.pumpAndSettle();
+      final selected = await future;
+      final plan = d.planForChoice(selected!);
+      expect(plan!.stops, [...via, target]);
+      expect(plan.route, same(selected));
+      expect(plan.arrivals, hasLength(3));
+      expect(service.visits, hasLength(3));
+    },
+  );
+
+  testWidgets(
+    'active navigation keeps on-route alternatives selectable after moving',
+    (tester) async {
+      final service = TestService(), d = TestDrive(service);
+      addTearDown(d.dispose);
+      expect(
+        await d.takeAlternative(
+          target,
+          route(.001, 120),
+          start,
+          countStart: true,
+        ),
+        isNull,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: AlternativesPage(d, start, target),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await platform.send('loaded');
+      d.here = const LatLng(53.003, 10.001);
+      d.notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.text('Route 1 starten'), findsOneWidget);
+      await platform.send('alternative', 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Routen aktualisieren'), findsOneWidget);
+      await platform.send('alternative', 0);
+      await tester.pumpAndSettle();
+      expect(find.text('Route 1 starten'), findsOneWidget);
+      expect(service.previews, 1);
     },
   );
 }

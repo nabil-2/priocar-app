@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import androidx.car.app.CarContext;
 import androidx.car.app.Session;
 import androidx.car.app.model.Action;
+import androidx.car.app.model.ListTemplate;
 import androidx.car.app.model.Row;
 import androidx.car.app.model.SearchTemplate;
 import androidx.car.app.navigation.model.Maneuver;
@@ -41,6 +42,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import kotlin.Unit;
@@ -141,20 +144,63 @@ public class CarHostTest {
     private static class SearchHost implements CarSearchHost {
         final List<String> queries = new ArrayList<>();
         final List<Function1<? super Object, Unit>> replies = new ArrayList<>();
+        final CountDownLatch live = new CountDownLatch(1);
+        int cancelled;
         CarDestination chosen;
 
-        @Override public void findPlaces(String query, boolean online, Function1<? super Object, Unit> result) {
-            queries.add((online ? "online:" : "local:") + query);
+        @Override public void findPlaces(String query, CarLookup mode, Function1<? super Object, Unit> result) {
+            queries.add((mode == CarLookup.SUBMIT ? "online:" : mode == CarLookup.LIVE ? "live:" : "local:") + query);
             replies.add(result);
+            if (mode == CarLookup.LIVE) live.countDown();
         }
 
-        @Override public boolean route(CarDestination goal) {
+        @Override public void cancelSearch() { cancelled++; }
+
+        @Override public void selectDestination(CarDestination goal) {
             chosen = goal;
-            return true;
         }
     }
 
+    private void checkLiveSearch() throws Throwable {
+        SearchHost host = new SearchHost();
+        AtomicReference<CarSearch> screen = new AtomicReference<>();
+        main(() -> {
+            CarSearch search = new CarSearch(car, host, null);
+            screen.set(search);
+            screens.push(search);
+            search.begin();
+            search.onSearchTextChanged("Ma");
+            search.onSearchTextChanged("Mar");
+            assertEquals(Arrays.asList("local:", "local:Ma", "local:Mar"), host.queries);
+            Map<String, Object> saved = new HashMap<>();
+            saved.put("name", "Markt");
+            saved.put("lat", 53.55);
+            saved.put("lon", 9.99);
+            host.replies.get(2).invoke(Arrays.asList(saved));
+        });
+        assertTrue("No debounced suggestions", host.live.await(3, TimeUnit.SECONDS));
+        main(() -> {
+            CarSearch search = screen.get();
+            assertEquals(Arrays.asList("local:", "local:Ma", "local:Mar", "live:Mar"), host.queries);
+            SearchTemplate local = (SearchTemplate) search.onGetTemplate();
+            assertFalse(local.isLoading());
+            assertEquals(1, local.getItemList().getItems().size());
+            int before = host.cancelled;
+            search.onSearchSubmitted("Markt");
+            assertEquals(before + 1, host.cancelled);
+            host.replies.get(3).invoke(new ArrayList<>());
+            assertTrue(((SearchTemplate) search.onGetTemplate()).isLoading());
+            assertEquals("online:Markt", host.queries.get(4));
+            search.onSearchTextChanged("Hafen");
+            screens.popToRoot();
+        });
+        SystemClock.sleep(350);
+        main(() -> assertEquals(6, host.queries.size()));
+    }
+
     private void checkSearch() {
+        assertNull(CarDestination.Companion.from(new Intent(CarContext.ACTION_NAVIGATE,
+            Uri.parse("geo:0,0?q=" + Uri.encode("https://maps.app.goo.gl/private")))));
         SearchHost host = new SearchHost();
         CarSearch screen = new CarSearch(car, host, null);
         screens.push(screen);
@@ -190,6 +236,8 @@ public class CarHostTest {
         assertEquals(53.55, host.chosen.getLat(), .00001);
         assertEquals(9.99, host.chosen.getLon(), .00001);
         assertEquals(3, host.queries.size());
+        assertSame(screen, screens.getTop());
+        screens.popToRoot();
         assertSame(drive, screens.getTop());
 
         CarSearch external = new CarSearch(car, host, new CarDestination("Bahnhof", null, null));
@@ -208,6 +256,78 @@ public class CarHostTest {
         screens.popToRoot();
         host.replies.get(5).invoke(Arrays.asList(saved));
         assertSame(drive, screens.getTop());
+    }
+
+    private static Row choice(ListTemplate template, int index) {
+        return (Row) template.getSingleList().getItems().get(index);
+    }
+
+    private static void tap(Row row) {
+        row.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+    }
+
+    private void checkRouteOptions() {
+        AtomicReference<Function1<? super Object, Unit>> fetch = new AtomicReference<>();
+        List<CarRouteOption> choices = new ArrayList<>();
+        CarRouteOptions screen = new CarRouteOptions(car, "Markt", reply -> {
+            fetch.set(reply);
+            return Unit.INSTANCE;
+        }, pick -> {
+            choices.add(pick);
+            return Unit.INSTANCE;
+        });
+        screens.push(screen);
+        ListTemplate initial = screen.onGetTemplate();
+        Row original = choice(initial, 0);
+        assertEquals("Route starten", original.getTitle().toString());
+        assertNull(fetch.get());
+        tap(choice(initial, 1));
+        assertTrue(screen.onGetTemplate().isLoading());
+        tap(original);
+        assertTrue(choices.isEmpty());
+        Map<String, Object> proposal = new HashMap<>();
+        proposal.put("id", 201);
+        proposal.put("via", "Neuer Wall");
+        proposal.put("metres", 3250);
+        proposal.put("seconds", 480.0);
+        Map<String, Object> second = new HashMap<>();
+        second.put("id", 415L);
+        second.put("metres", 925);
+        Map<String, Object> malformed = new HashMap<>(second);
+        malformed.put("metres", Double.NaN);
+        fetch.get().invoke(Arrays.asList(proposal, proposal, malformed, second));
+        ListTemplate options = screen.onGetTemplate();
+        assertFalse(options.isLoading());
+        assertEquals(2, options.getSingleList().getItems().size());
+        Row first = choice(options, 0);
+        assertTrue(first.getTitle().toString().contains("8 min"));
+        assertTrue(first.getTitle().toString().contains("km"));
+        assertTrue(first.getTexts().toString().contains("Neuer Wall"));
+        assertTrue(choice(options, 1).getTitle().toString().contains("925 m"));
+        assertTrue(choices.isEmpty());
+        tap(first);
+        tap(choice(options, 1));
+        assertEquals(1, choices.size());
+        assertEquals(Long.valueOf(201), choices.get(0).getId());
+        assertSame(drive, screens.getTop());
+
+        // A late reply after Back cannot revive a list or start a route.
+        fetch.set(null);
+        CarRouteOptions pending = new CarRouteOptions(car, null, reply -> {
+            fetch.set(reply);
+            return Unit.INSTANCE;
+        }, pick -> {
+            choices.add(pick);
+            return Unit.INSTANCE;
+        });
+        screens.push(pending);
+        tap(choice(pending.onGetTemplate(), 0));
+        assertNotNull(fetch.get());
+        screens.popToRoot();
+        fetch.get().invoke(Arrays.asList(proposal));
+        assertSame(drive, screens.getTop());
+        assertEquals(2, choices.size());
+        assertNull(choices.get(1));
     }
 
     private void checkTemplates() {
@@ -247,6 +367,7 @@ public class CarHostTest {
         screens.popToRoot();
         assertSame(drive, screens.getTop());
         checkSearch();
+        checkRouteOptions();
 
         input.put("working", true);
         input.put("routingFromCar", false);
@@ -271,7 +392,7 @@ public class CarHostTest {
         input.put("fresh", true);
         input.put("status", "Navigation aktiv");
         drive.sample(input);
-        NavigationTemplate guiding = template("Route beenden", "Ziel suchen");
+        NavigationTemplate guiding = template("Route beenden", "Routen");
         RoutingInfo turn = (RoutingInfo) guiding.getNavigationInfo();
         assertEquals(150.0, turn.getCurrentDistance().getDisplayDistance(), 0.01);
         assertEquals(Maneuver.TYPE_TURN_NORMAL_RIGHT, turn.getCurrentStep().getManeuver().getType());
@@ -282,6 +403,17 @@ public class CarHostTest {
         assertEquals(1, trip.getSteps().size());
         assertEquals(1, trip.getDestinations().size());
         assertEquals(18L, trip.getStepTravelEstimates().get(0).getRemainingTimeSeconds());
+
+        for (Action action : guiding.getActionStrip().getActions()) {
+            if (action.getTitle() != null && action.getTitle().toString().equals("Routen")) {
+                action.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+            }
+        }
+        ListTemplate actions = (ListTemplate) screens.getTop().onGetTemplate();
+        assertEquals("Routen vergleichen", choice(actions, 0).getTitle().toString());
+        assertEquals("Ziel suchen", choice(actions, 1).getTitle().toString());
+        screens.popToRoot();
+        assertEquals(0, navigation.getNavigationEndedCount());
 
         // Cancelling a replacement must not terminate the committed journey.
         input.put("working", true);
@@ -455,6 +587,7 @@ public class CarHostTest {
             main(this::connect);
             awaitFirstFrame();
             main(this::checkTemplates);
+            checkLiveSearch();
         } finally {
             main(this::disconnect);
         }

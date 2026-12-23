@@ -34,7 +34,14 @@ class GoogleSession {
     onEnded(reason);
   }
 
-  Future<void> start(Place goal, {RoutePreferences? preferences}) async {
+  Future<void> start(
+    Place goal, {
+    RoutePreferences? preferences,
+    bool satellite = false,
+    bool terrain = false,
+    bool traffic = false,
+    bool buildings3d = true,
+  }) async {
     if (_disposed || _requested) return;
     _requested = true;
     channel.setMethodCallHandler((call) async {
@@ -63,10 +70,23 @@ class GoogleSession {
         'lon': goal.point.longitude,
         'title': goal.originalName ?? goal.name,
         if (preferences != null) ...preferences.payload,
+        if (satellite) 'satellite': true,
+        if (terrain) 'terrain': true,
+        if (traffic) 'traffic': true,
+        if (!buildings3d) 'buildings3d': false,
       });
       if (accepted != true) _end('unavailable');
     } on Exception {
       _end('unavailable');
+    }
+  }
+
+  Future<void> traffic(bool enabled) async {
+    if (_disposed || _ended || !_requested) return;
+    try {
+      await channel.invokeMethod<void>('traffic', enabled);
+    } on Exception {
+      // The SDK surface may already have closed.
     }
   }
 
@@ -150,7 +170,14 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
     );
     _session = session;
     unawaited(
-      session.start(widget.goal, preferences: widget.drive.routePreferences),
+      session.start(
+        widget.goal,
+        preferences: widget.drive.routePreferences,
+        satellite: widget.drive.satellite,
+        terrain: widget.drive.terrain,
+        traffic: widget.drive.traffic,
+        buildings3d: widget.drive.buildings3d,
+      ),
     );
     _pins();
   }
@@ -227,6 +254,16 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
             tooltip: 'Navigation beenden',
             onPressed: () => Navigator.pop(context, GuidanceResult.done),
             icon: const Icon(Icons.close_rounded),
+          ),
+          IconButton(
+            tooltip: d.traffic ? 'Verkehr ausblenden' : 'Verkehr anzeigen',
+            isSelected: d.traffic,
+            icon: const Icon(Icons.traffic_outlined),
+            selectedIcon: Icon(Icons.traffic, color: context.accent),
+            onPressed: () {
+              d.setTraffic(!d.traffic);
+              unawaited(_session?.traffic(d.traffic));
+            },
           ),
           Expanded(
             child: ConstrainedBox(

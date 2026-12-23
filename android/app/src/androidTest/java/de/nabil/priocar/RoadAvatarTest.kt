@@ -56,24 +56,76 @@ class RoadAvatarTest {
         "avatar" to "rs6", "focus" to true, "focusTop" to 88, "focusBottom" to 14.5
     )
 
-    @Test fun cameraUsesEvenVsyncIntervalsAndCatchesUpAfterADroppedFrame() {
+    @Test fun cameraAndWheelsUseEachVsyncOnceAndCatchUpAfterADroppedFrame() {
         val timer = AvatarTiming()
         val start = 1_234_567_890_123L
-        for ((hz, fps) in listOf(60 to 60, 90 to 45, 120 to 60, 144 to 48)) {
+        for (hz in listOf(30, 60, 90, 120, 144)) {
             timer.begin(start, 1.0)
             for (i in 0 until hz) {
                 val frame = start + i * 1_000_000_000L / hz
-                assertEquals(i % (hz / fps) == 0, timer.due(frame, wheelsOnly = false))
-                assertFalse(timer.due(frame, wheelsOnly = false))
+                assertTrue(timer.due(frame))
+                assertFalse(timer.due(frame))
                 assertEquals(i.toDouble() / hz, timer.elapsed(frame), 1e-8)
             }
         }
         timer.begin(start, 1.0)
-        assertTrue(timer.due(start, wheelsOnly = true))
-        assertFalse(timer.due(start + 16_666_667L, wheelsOnly = true))
-        assertTrue(timer.due(start + 33_333_333L, wheelsOnly = true))
-        assertTrue(timer.due(start + 500_000_000L, wheelsOnly = false))
+        assertTrue(timer.due(start))
+        assertTrue(timer.due(start + 16_666_667L))
+        assertFalse(timer.due(start))
+        assertTrue(timer.due(start + 500_000_000L))
         assertEquals(.5, timer.progress(start + 500_000_000L), 1e-8)
+    }
+
+    @Test fun lowerProfilePacesOrbitAndWheelsWithoutStretchingTime() {
+        val timer = AvatarTiming()
+        val start = 1_234_567_890_123L
+        for (hz in listOf(24, 30, 60, 90, 120, 144)) {
+            timer.begin(start, 1.0)
+            val stride = (hz + 29) / 30
+            for (i in 0 until hz) {
+                val frame = start + i * 1_000_000_000L / hz
+                assertEquals("vsync $i at $hz Hz", i % stride == 0,
+                    timer.due(frame, performanceMode = false))
+                assertFalse(timer.due(frame, performanceMode = false))
+                assertEquals(i.toDouble() / hz, timer.progress(frame), 1e-8)
+            }
+        }
+        timer.begin(start, 1.0)
+        assertTrue(timer.due(start, false))
+        assertTrue(timer.due(start + 500_000_000L, false))
+        assertEquals(.5, timer.progress(start + 500_000_000L), 1e-8)
+        assertFalse(timer.due(start + 508_333_333L, false))
+        assertTrue(timer.due(start + 508_333_333L, true))
+    }
+
+    @Test fun renderingProfileSurvivesPhoneAndProjectionDeltasAndCanBeRestored() {
+        for (projected in listOf(false, true)) {
+            val frames = RoadFrames()
+            val initial = frames.decode(packet, retainCamera = projected)
+            assertTrue(initial.performanceMode)
+            val reduced = frames.decode(mapOf("performanceMode" to false), retainCamera = projected)
+            assertEquals(initial.copy(camera = initial.camera.takeIf { projected }, performanceMode = false), reduced)
+            val changed = frames.decode(mapOf("vehicleLights" to 3), retainCamera = projected)
+            assertEquals(reduced.copy(vehicleLights = 3), changed)
+            assertEquals(changed.copy(performanceMode = true),
+                frames.decode(mapOf("performanceMode" to true), retainCamera = projected))
+        }
+    }
+
+    @Test fun largeCloseUpsUseAvailableDetailWithoutExceedingGpuLimits() {
+        for (night in listOf(false, true)) {
+            assertEquals(256, AvatarRaster.pixels(112f, night))
+            assertEquals(1024, AvatarRaster.pixels(800f, night))
+            assertEquals(1536, AvatarRaster.pixels(1350f, night))
+            assertEquals(256, AvatarRaster.pixels(112f, night, false))
+            assertEquals(512, AvatarRaster.pixels(300f, night, false))
+            assertEquals(768, AvatarRaster.pixels(800f, night, false))
+            assertEquals(1024, AvatarRaster.pixels(1350f, night, false))
+        }
+        assertEquals(1536, AvatarRaster.limit(4096, 2048, 4096, 4096))
+        assertEquals(1024, AvatarRaster.limit(4096, 1024, 4096, 4096))
+        assertEquals(1024, AvatarRaster.limit(4096, 4096, 1536, 1400))
+        assertEquals(768, AvatarRaster.limit(768, 2048, 4096, 4096))
     }
 
     @Test fun accelerationAndLossOfSpeedNeverJumpOrRewindAnExit() {

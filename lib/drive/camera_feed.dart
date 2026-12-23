@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'cameras.dart';
@@ -26,6 +27,22 @@ DateTime? _timestamp(int millis, DateTime now) =>
     millis > 0 && millis <= now.millisecondsSinceEpoch
     ? DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true)
     : null;
+
+class RouteCameraData {
+  const RouteCameraData(this.rows, {this.busy = false, this.mobile});
+  final List<Camera> rows;
+  final DateTime? mobile;
+  final bool busy;
+}
+
+RouteCameraData _decodeRoute((String, DateTime) data) {
+  final snapshot = _Snapshot.decode(data.$1, data.$2);
+  return RouteCameraData(
+    snapshot.rows,
+    busy: snapshot.updating,
+    mobile: snapshot.mobile,
+  );
+}
 
 class _Snapshot {
   final List<Camera> rows;
@@ -205,6 +222,48 @@ class CameraFeed {
         _position = here;
         _pending = false;
       }
+    }
+  }
+
+  /// Only the current, measured position may start the original updater.
+  /// Route bounds select rows in the local database and never simulate
+  /// driving along the route. Preview reads must not replace the live fix.
+  Future<RouteCameraData?> routeSnapshot(
+    List<double> bounds, {
+    required LatLng here,
+    required bool refresh,
+    required double kmh,
+    required double? heading,
+    required DateTime Function() clock,
+  }) async {
+    if (endpoint != 'native' ||
+        !_validPoint(here) ||
+        bounds.length != 4 ||
+        bounds.any((v) => !v.isFinite)) {
+      return null;
+    }
+    final session = _session;
+    _started = true;
+    try {
+      final text = await _device
+          .invokeMethod<String>('routeCameras', {
+            'bounds': bounds,
+            'refresh': refresh,
+            'lat': here.latitude,
+            'lon': here.longitude,
+            'speed': kmh.isFinite && kmh > 0 ? kmh / 3.6 : 0.0,
+            if (heading != null && heading >= 0 && heading < 360)
+              'heading': heading,
+          })
+          .timeout(const Duration(seconds: 15));
+      if (text == null || session != _session) return null;
+      final input = (text, clock());
+      final snapshot = text.length > 32768
+          ? await compute(_decodeRoute, input)
+          : _decodeRoute(input);
+      return session == _session ? snapshot : null;
+    } catch (_) {
+      return null;
     }
   }
 

@@ -116,8 +116,9 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     stopCameras()
                     result.success(null)
                 }
-                "nearby" -> {
+                "nearby", "routeCameras" -> {
                     val session = cameraSession
+                    val route = call.method == "routeCameras"
                     val requestedAt = android.os.SystemClock.elapsedRealtimeNanos()
                     camerasRequested = true
                     reader.execute {
@@ -128,9 +129,25 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                             args.putDouble("lon", call.argument<Double>("lon")!!)
                             args.putFloat("speed", call.argument<Double>("speed")!!.toFloat())
                             call.argument<Double>("heading")?.let { args.putFloat("heading", it.toFloat()) }
-                            if (session == cameraSession) localCameras("nearby", args) else null
+                            if (route) {
+                                val bounds = when (val input = call.argument<Any>("bounds")) {
+                                    is DoubleArray -> input
+                                    is List<*> -> {
+                                        require(input.size == 4)
+                                        DoubleArray(4) { (input[it] as Number).toDouble() }
+                                    }
+                                    else -> throw IllegalArgumentException()
+                                }
+                                require(bounds.size == 4)
+                                args.putDoubleArray("bounds", bounds)
+                                args.putBoolean("refresh", call.argument<Boolean>("refresh") == true)
+                            }
+                            if (session == cameraSession) localCameras(call.method, args) else null
                         } catch (_: Exception) { null }
-                        main.post { result.success(response.takeIf { session == cameraSession }) }
+                        // MethodChannel.Result accepts worker-thread replies. Keep
+                        // encoding a cross-country snapshot off the UI thread.
+                        if (route) result.success(response.takeIf { session == cameraSession })
+                        else main.post { result.success(response.takeIf { session == cameraSession }) }
                     }
                 }
                 "street" -> geocoder.execute {
