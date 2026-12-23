@@ -1,0 +1,238 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:priobike/drive/landmark_tour.dart';
+
+import 'preview_platform.dart';
+
+class _Bundle extends CachingAssetBundle {
+  _Bundle(this.data);
+  final String data;
+  @override
+  Future<ByteData> load(String key) async {
+    if (key == 'assets/hamburg.json') {
+      return ByteData.sublistView(utf8.encode(data));
+    }
+    return rootBundle.load(key);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final platform = PreviewPlatform();
+  final source = File('assets/hamburg.json').readAsStringSync();
+  final places = (jsonDecode(source) as List).cast<Map>();
+  const elphi = 'Elbphilharmonie';
+  setUp(platform.install);
+  tearDown(platform.remove);
+
+  Future<void> start(
+    WidgetTester t, {
+    bool reduced = false,
+    bool fast = true,
+    Size size = const Size(1000, 626),
+    String? data,
+  }) async {
+    await t.binding.setSurfaceSize(size);
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: size, disableAnimations: reduced),
+          child: DefaultAssetBundle(
+            bundle: _Bundle(data ?? source),
+            child: LandmarkTour(performanceMode: fast),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  List camera() => platform.frames.last['camera'] as List;
+
+  Future<void> stop(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  }
+
+  testWidgets(
+    'Hamburg tour aims at half-height, orbits by elapsed time and pauses',
+    (t) async {
+      await start(t);
+      expect(find.text(elphi), findsOneWidget);
+      expect(platform.channels, hasLength(1));
+      expect(platform.frames.last['performanceMode'], isTrue);
+      expect(platform.frames.last['buildings3d'], isTrue);
+      expect(platform.frames.last.containsKey('pins'), isFalse);
+      expect(
+        (t.widget<AndroidView>(find.byType(AndroidView)).creationParams
+            as Map)['google'],
+        isNot(true),
+      );
+      expect(
+        (t.widget<AndroidView>(find.byType(AndroidView)).creationParams
+            as Map)['landmarkTour'],
+        isTrue,
+      );
+      final first = camera();
+      expect(first.take(5), everyElement(isA<double>()));
+      expect(first[2], inInclusiveRange(17.5, 18.3));
+      expect(first.sublist(5), [false, false]);
+      final elb = places.first;
+      final north = (first[0] - elb['lat']) * 111319.49;
+      final east =
+          (first[1] - elb['lon']) *
+          111319.49 *
+          math.cos(elb['lat'] * math.pi / 180);
+      expect(math.atan2(east, north) * 180 / math.pi, closeTo(first[3], .001));
+      expect(
+        math.sqrt(north * north + east * east),
+        closeTo(.49 * elb['height'] * math.tan(first[4] * math.pi / 180), .01),
+      );
+
+      await platform.send('loaded');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(camera()[3], closeTo(first[3] + .26, .01));
+      await t.tapAt(const Offset(350, 180));
+      await t.pump();
+      final count = platform.frames.length;
+      expect(find.byTooltip('Drehung starten'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      expect(platform.frames, hasLength(count));
+      await t.tap(find.byTooltip('Nachtansicht'));
+      await t.pump();
+      expect(platform.night, [true]);
+      expect(platform.channels, hasLength(1));
+      await t.tap(find.byTooltip('Tagansicht'));
+      await t.pump();
+      expect(platform.night, [true, false]);
+      await stop(t);
+    },
+  );
+
+  testWidgets(
+    'Selection flies, wraps, searches umlauts and preserves a single map',
+    (t) async {
+      await start(t, size: const Size(320, 610));
+      await platform.send('loaded');
+      await t.pump();
+      await t.tap(find.byTooltip('Vorheriger Ort'));
+      await t.pump();
+      expect(find.text(places.last['name']), findsOneWidget);
+      expect(camera().last, isTrue);
+      final count = platform.frames.length;
+      await t.pump(const Duration(milliseconds: 1500));
+      expect(platform.frames, hasLength(count));
+      await t.tap(find.byTooltip('Nächster Ort'));
+      await t.pump();
+      expect(find.text(elphi), findsOneWidget);
+      await t.tap(find.byTooltip('Ort suchen'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'nichts hiervon');
+      await t.pump();
+      expect(find.text('Keine Treffer'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'tuerme tanz');
+      await t.pump();
+      await t.tap(find.text('Tanzende Türme'));
+      await t.pumpAndSettle();
+      expect(find.text('Tanzende Türme'), findsOneWidget);
+      expect(
+        camera()[3],
+        places.firstWhere((e) => e['name'] == 'Tanzende Türme')['bearing'],
+      );
+      expect(platform.channels, hasLength(1));
+      await stop(t);
+    },
+  );
+
+  testWidgets(
+    'Reduced motion avoids automatic orbit and flights; manual tilt and zoom work',
+    (t) async {
+      await start(t, reduced: true, size: const Size(568, 280));
+      await platform.send('loaded');
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Drehung starten'), findsOneWidget);
+      await t.tap(find.byTooltip('Nächster Ort'));
+      await t.pumpAndSettle();
+      final first = camera();
+      expect(first.last, isFalse);
+      await t.dragFrom(const Offset(180, 135), const Offset(120, -74));
+      await t.pump();
+      expect(camera()[3], isNot(first[3]));
+      expect(camera()[4], lessThan(first[4]));
+      final zoom = camera()[2];
+      final a = await t.startGesture(const Offset(203, 112), pointer: 1);
+      final b = await t.startGesture(const Offset(305, 112), pointer: 2);
+      for (final d in [25.0, 45.0, 65.0]) {
+        await a.moveTo(Offset(203 - d, 112));
+        await b.moveTo(Offset(305 + d, 112));
+        await t.pump();
+      }
+      await a.up();
+      await b.up();
+      expect(camera()[2], greaterThan(zoom));
+      await stop(t);
+    },
+  );
+
+  testWidgets('Low power cadence and retry after native load failure', (
+    t,
+  ) async {
+    await start(t, fast: false);
+    expect(platform.frames.last['performanceMode'], isFalse);
+    await platform.send('failed');
+    await t.pump();
+    await t.tap(find.text('Karte neu laden'));
+    await t.pumpAndSettle();
+    expect(platform.channels, hasLength(2));
+    await platform.send('loaded');
+    await t.pump();
+    final count = platform.frames.length;
+    await t.pump(const Duration(milliseconds: 17));
+    expect(platform.frames, hasLength(count));
+    await t.pump(const Duration(milliseconds: 17));
+    expect(platform.frames, hasLength(count + 1));
+    await stop(t);
+  });
+
+  testWidgets('An unavailable catalog never opens Android map', (t) async {
+    await start(t, data: '[]');
+    expect(find.text('Die Orte konnten nicht geladen werden.'), findsOneWidget);
+    expect(platform.channels, isEmpty);
+    await stop(t);
+  });
+
+  testWidgets(
+    'Every catalog entry is reachable with a valid camera on a head unit',
+    (t) async {
+      await start(t, reduced: true, fast: false, size: const Size(640, 320));
+      await platform.send('loaded');
+      await t.pump();
+      final poses = <List>[];
+      for (final place in places) {
+        expect(find.text(place['name']), findsOneWidget);
+        final pose = camera();
+        expect(pose.take(5), everyElement(isA<double>()));
+        expect(pose[2], inInclusiveRange(15.6, 22.5));
+        expect(pose[3], place['bearing']);
+        expect(pose.last, isFalse);
+        poses.add(pose);
+        await t.tap(find.byTooltip('Nächster Ort'));
+        await t.pump();
+      }
+      expect(find.text(elphi), findsOneWidget);
+      expect(platform.channels, hasLength(1));
+      await stop(t);
+      // Optional input for the Android contact sheet. Use exactly the cameras
+      // sent by the widget, including head-unit insets and zoom constraints.
+      final path = Platform.environment['PRIOCAR_TOUR_POSES'];
+      if (path != null) File(path).writeAsStringSync(jsonEncode(poses));
+    },
+  );
+}

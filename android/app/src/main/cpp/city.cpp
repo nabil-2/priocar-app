@@ -1,0 +1,287 @@
+// Metric Hamburg models in the same camera and depth buffer as native map geometry.
+// CustomLayerHost headers from maplibre-native android-v13.8.0 (BSD-2-Clause,
+// see src/libre/assets/landmarks/maplibre-LICENSE.md). Keep in sync with Gradle.
+#include <GLES3/gl3.h>
+#include <android/asset_manager_jni.h>
+#include <android/log.h>
+#include <jni.h>
+#include <mln/style/layers/custom_layer_host.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <chrono>
+#include <vector>
+
+namespace {
+using Camera = mln::style::CustomLayerRenderParameters;
+constexpr char vertex[] = R"(#version 300 es
+layout(location=0) in vec3 locationCm;
+layout(location=1) in vec4 paint;
+uniform mat4 clip;
+out vec3 local;
+flat out vec4 surface;
+void main(){
+    local = locationCm * 0.01;
+    surface = vec4(paint.rgb / 255.0, paint.a);
+    gl_Position = clip * vec4(local, 1.);
+})";
+constexpr char fragment[] = R"(#version 300 es
+precision highp float;
+in vec3 local;
+flat in vec4 surface;
+uniform vec3 lighting;
+uniform vec3 eye;
+out vec4 result;
+void main(){
+    vec3 n = normalize(cross(dFdx(local),dFdy(local)));
+    float sun = max(0.,dot(n,normalize(vec3(-.65,-.50,.82))));
+    float sky = smoothstep(0.,10.,local.z);
+    vec3 c = surface.rgb * (vec3(.69,.74,.80) + vec3(.39,.34,.30)*sun + .06*n.z);
+    c *= .86 + .14 * sky;
+    float glass = smoothstep(.055,.18,surface.b-surface.r)*(1.-abs(n.z));
+    vec3 reflected = reflect(-eye,n);
+    float edge = pow(1.-clamp(dot(eye,n),0.,1.),3.);
+    vec3 sunRay = normalize(vec3(-.65,-.50,.82));
+    float specular = pow(max(dot(reflected,sunRay),0.),26.);
+    c += vec3(.12,.17,.19) * (edge + specular) * glass;
+    if (lighting.x > .5) {
+        c *= vec3(.39,.48,.65);
+        // Warm light from below on masonry, cooler light from the sky on glass.
+        float wash = (1.-smoothstep(3.,34.,local.z))*(1.-abs(n.z));
+        c += vec3(.105,.058,.022) * wash * (1.-glass) * surface.r;
+        c += vec3(.02,.04,.07)*glass*sky*(.25+.75*edge);
+        if (surface.a > 1.5) c = mix(c,vec3(1.,.24,.14),lighting.y);
+        else if (surface.a > .5) c = vec3(1.,.79,.51) * lighting.z;
+    }
+    result = vec4(c,1.);
+})";
+
+GLuint compile(GLenum type, const char* text) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &text, nullptr);
+    glCompileShader(shader);
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char error[512] = {};
+        glGetShaderInfoLog(shader, sizeof(error), nullptr, error);
+        __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "%s", error);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+// Packed little-endian data in tools/landmarks/export.py. All Android ABIs
+// supported by Flutter use IEEE754 and little-endian order.
+struct Entry {
+    double lon, lat;
+    float east, north, height, bottom;
+    uint32_t vertices, coarse, total, offset;
+};
+static_assert(sizeof(Entry) == 48);
+
+struct Batch {
+    Entry entry{};
+    GLuint vao{}, vbo{}, ebo{};
+    uint32_t seen{};
+    double x{}, y{}, unit{};
+
+    void upload(const uint8_t* data) {
+        glGenVertexArrays(1, &vao);
+        glBindVertexArray(vao);
+        glGenBuffers(1, &vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, entry.vertices * 10, data + entry.offset, GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_SHORT, GL_FALSE, 10, nullptr);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_FALSE, 10, reinterpret_cast<void*>(6));
+        glGenBuffers(1, &ebo);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, entry.total * 2,
+                     data + entry.offset + entry.vertices * 10, GL_STATIC_DRAW);
+    }
+
+    void reset(bool lost) {
+        if (vao && !lost) {
+            glDeleteBuffers(1, &vbo);
+            glDeleteBuffers(1, &ebo);
+            glDeleteVertexArrays(1, &vao);
+        }
+        vao = vbo = ebo = 0;
+    }
+
+    bool project(float* m, const Camera& camera, double scale, double rise) const {
+        // Translate before converting to float: two world coordinates near
+        // 30 million pixels lose several metres if subtracted on the GPU.
+        const auto& p = camera.nearClippedProjectionMatrix;
+        for (int i = 0; i < 4; ++i) {
+            m[i] = p[i] * scale * unit;
+            m[i+4] = -p[i+4] * scale * unit;
+            m[i+8] = p[i+8] * rise; // MapLibre native z is already metres.
+            m[i+12] = (p[i] * x + p[i+4] * y) * scale + p[i+12];
+        }
+        // Reject a local AABB against all six clip planes before uploading it.
+        for (int i = 0; i < 3; ++i) {
+            for (float sign : {-1.f, 1.f}) {
+                const float end = m[11] + sign * m[8+i];
+                float support = m[15] + sign * m[12+i]
+                    + std::abs(m[3] + sign * m[i]) * entry.east
+                    + std::abs(m[7] + sign * m[4+i]) * entry.north
+                    + std::max(end * entry.height, end * entry.bottom);
+                if (support < 0) return false;
+            }
+        }
+        return true;
+    }
+};
+
+class City final : public mln::style::CustomLayerHost {
+    bool night, tour;
+    AAsset* asset = nullptr;
+    const uint8_t* data = nullptr;
+    std::vector<Batch> batches;
+    GLuint program = 0;
+    GLint matrix = -1, light = -1, eye = -1;
+    uint32_t frame = 0;
+    bool attempted = false;
+public:
+    City(bool dark, bool showcase) : night(dark), tour(showcase) {}
+    ~City() override { if (asset) AAsset_close(asset); }
+
+    bool read(AAssetManager* manager) {
+        if (!manager) return false;
+        asset = AAssetManager_open(manager, "landmarks/hamburg.pc3", AASSET_MODE_BUFFER);
+        if (!asset || AAsset_getLength64(asset) < 16) return false;
+        data = static_cast<const uint8_t*>(AAsset_getBuffer(asset));
+        if (!data || memcmp(data,"PRIOHH01",8)) return false;
+        uint32_t count, bytes;
+        memcpy(&count, data+8, 4);
+        memcpy(&bytes, data+12, 4);
+        if (bytes != AAsset_getLength64(asset) || !count || count > 512 ||
+            16 + count*sizeof(Entry) > bytes) return false;
+        batches.resize(count);
+        for (uint32_t i=0; i<count; ++i) {
+            auto& batch = batches[i];
+            auto& e = batch.entry;
+            memcpy(&e, data+16+i*sizeof(Entry), sizeof(Entry));
+            if (e.vertices > 65535 || e.coarse > e.total || e.total > 2000000 ||
+                e.offset + e.vertices*10ULL + e.total*2ULL > bytes) return false;
+            double lat = e.lat * M_PI / 180.;
+            batch.x = (180. + e.lon) / 360.;
+            batch.y = (1. - std::asinh(std::tan(lat)) / M_PI) / 2.;
+            batch.unit = 1. / (40075016.68557849 * std::cos(lat));
+        }
+        return true;
+    }
+
+    void initialize(const mln::style::CustomLayerInitParameters&) override {}
+
+    void prepare() {
+        attempted = true;
+        GLuint vs = compile(GL_VERTEX_SHADER, vertex);
+        GLuint fs = compile(GL_FRAGMENT_SHADER, fragment);
+        if (vs && fs) {
+            program = glCreateProgram();
+            glAttachShader(program, vs);
+            glAttachShader(program, fs);
+            glLinkProgram(program);
+            GLint ok = 0;
+            glGetProgramiv(program, GL_LINK_STATUS, &ok);
+            if (!ok) {
+                __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "Could not link shaders");
+                glDeleteProgram(program);
+                program = 0;
+            } else {
+                matrix = glGetUniformLocation(program, "clip");
+                light = glGetUniformLocation(program, "lighting");
+                eye = glGetUniformLocation(program, "eye");
+            }
+        }
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
+    }
+
+    void render(const Camera& camera) override {
+        const bool near = camera.zoom > 13 && std::abs(camera.latitude - 53.55) < .24
+            && std::abs(camera.longitude - 10.) < .37;
+        if (!near && !attempted) return;
+        ++frame;
+        const double scale = 512. * std::exp2(camera.zoom);
+        const double t = std::clamp((camera.zoom - 13.) / 1.1, 0., 1.);
+        const double rise = t*t*(3.-2.*t);
+        bool bound = false;
+        GLint previousVao = 0, previousBuffer = 0, previousProgram = 0;
+        for (auto& b : batches) {
+            float m[16];
+            if (!near || !b.project(m, camera, scale, rise)) {
+                if (b.vao && (!near || frame - b.seen > 90)) b.reset(false);
+                continue;
+            }
+            // Only pay for the shader on a visible landmark. The data file is
+            // memory mapped; only visible buffers are copied to the GPU.
+            if (!attempted) prepare();
+            if (!program) return;
+            if (!bound) {
+                glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
+                glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
+                glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+                glDisable(GL_CULL_FACE);
+                glDisable(GL_BLEND);
+                glDisable(GL_STENCIL_TEST);
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LEQUAL);
+                glDepthMask(GL_TRUE);
+                // Keep the full landmark in view in the isolated gallery.
+                // Navigation shares the map's 3D depth range (about 30 layer
+                // groups, 3 sublayers per group, epsilon 1/65536).
+                glDepthRangef(0,tour ? .77f : .9985f);
+                glUseProgram(program);
+                const double yaw = camera.bearing*M_PI/180.;
+                glUniform3f(eye, -sin(yaw)*sin(camera.pitch), -cos(yaw)*sin(camera.pitch),
+                            cos(camera.pitch));
+                const auto now = std::chrono::steady_clock::now().time_since_epoch();
+                double seconds = std::chrono::duration<double>(now).count();
+                float flash = std::pow(.5+.5*std::cos(seconds*3.14), 6.);
+                glUniform3f(light, night ? 1.f : 0.f, flash,
+                            .69f+.31f*std::clamp(float(camera.zoom-15),0.f,1.f));
+                bound = true;
+            }
+            b.seen = frame;
+            if (!b.vao) b.upload(data);
+            else glBindVertexArray(b.vao);
+            glUniformMatrix4fv(matrix, 1, GL_FALSE, m);
+            glDrawElements(GL_TRIANGLES, camera.zoom >= 15.4 ? b.entry.total : b.entry.coarse,
+                           GL_UNSIGNED_SHORT, nullptr);
+        }
+        if (bound) {
+            glBindVertexArray(previousVao);
+            glBindBuffer(GL_ARRAY_BUFFER, previousBuffer);
+            glUseProgram(previousProgram);
+            // The SDK marks the render state dirty after CustomLayerHost::render.
+        }
+    }
+
+    void contextLost() override {
+        for (auto& b : batches) b.reset(true);
+        program = 0;
+        attempted = false;
+    }
+
+    void deinitialize() override {
+        for (auto& b : batches) b.reset(false);
+        if (program) glDeleteProgram(program);
+        program = 0;
+        attempted = false;
+    }
+};
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets, jboolean night, jboolean tour) {
+    auto city = std::make_unique<City>(night, tour);
+    if (!city->read(AAssetManager_fromJava(env, assets))) return 0;
+    // The SDK takes ownership in CustomLayer's constructor.
+    return reinterpret_cast<jlong>(city.release());
+}

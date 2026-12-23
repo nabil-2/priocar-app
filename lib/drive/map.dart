@@ -862,7 +862,7 @@ class _RoadMapState extends State<RoadMap> {
                           ),
                         ),
                       )
-                    : const _Attribution(),
+                    : const MapAttribution(),
               ),
             ),
         ],
@@ -923,6 +923,16 @@ void showMapCredits(BuildContext context) {
               ('CC BY 4.0', 'Lizenz des Kartenschemas', _mapLicense),
               (credits, 'Kartendaten und Nutzungsbedingungen', copyrightUrl),
               ('OpenFreeMap', 'Kartenkacheln', _openFreeMap),
+              (
+                'Hamburg in 3D · LoD3.0-HH',
+                'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung · DL-DE/BY 2.0 · Geometrien und Farben bearbeitet, Fassaden ergänzt',
+                'https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17',
+              ),
+              (
+                'Datenlizenz Deutschland',
+                'Namensnennung 2.0',
+                'https://www.govdata.de/dl-de/by-2-0',
+              ),
               (
                 'Verkehrslage Hamburg',
                 'Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende · DL-DE/BY 2.0 · Darstellung angepasst',
@@ -991,14 +1001,14 @@ void showMapCredits(BuildContext context) {
   );
 }
 
-class _Attribution extends StatefulWidget {
-  const _Attribution();
+class MapAttribution extends StatefulWidget {
+  const MapAttribution({super.key});
 
   @override
-  State<_Attribution> createState() => _AttributionState();
+  State<MapAttribution> createState() => _MapAttributionState();
 }
 
-class _AttributionState extends State<_Attribution> {
+class _MapAttributionState extends State<MapAttribution> {
   late final Timer _timer;
   bool _fading = false;
   bool _hidden = false;

@@ -8,6 +8,12 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.24.0
+
+**[Hamburg in 3D](docs/hamburg-3d.md)** zeigt 94 Wahrzeichen auf der Karte, unter anderem die Elbphilharmonie, das Rathaus und beide Fußballstadien. Unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** kannst du die Bauwerke auch ohne aktive Route umkreisen.
+
+<img src="docs/screens/city-harbour.png" width="49%" alt="Die Elbphilharmonie auf der PrioCar-Karte"> <img src="docs/screens/city-kontor.png" width="49%" alt="Das Chilehaus im Nachtmodus">
+
 ## Neu in 2.23.0
 
 * **[Halt vor der Ampel](docs/reports.md#lernen-an-kreuzungen)** erfasst bei zuverlässigem GPS, wie weit du bei Rot vor der Linie stehst und wann du wieder anfährst. Schon ein bestätigter Halt kann beim nächsten Mal die Wartezeit korrigieren.

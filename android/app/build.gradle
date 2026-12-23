@@ -11,6 +11,7 @@ if (localKey.exists()) localKey.withInputStream { signing.load(it) }
 android {
     sourceSets.main.java.srcDirs += ['src/google/kotlin', 'src/libre/kotlin']
     sourceSets.main.assets.srcDir('src/libre/assets')
+    androidResources { noCompress += "pc3" }
     namespace "de.nabil.priocar"
     compileSdk 36
     useLibrary "android.car", false
@@ -75,7 +76,7 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     implementation 'androidx.car.app:app-projected:1.8.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
-    implementation 'org.maplibre.gl:android-sdk:13.8.0'
+    implementation 'org.maplibre.gl:android-sdk-opengl:13.8.0'
     // Same version as MapLibre, which otherwise exposes OkHttp only at runtime.
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     // This SDK supplies com.google.android.gms.maps itself.

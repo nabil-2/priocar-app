@@ -13,6 +13,7 @@ import 'camera_feed.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
 import 'garage_page.dart';
+import 'landmark_tour.dart';
 import 'map.dart' show RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
@@ -691,6 +692,17 @@ class SettingsPage extends StatelessWidget {
                   onChanged: d.setBuildings3d,
                 ),
                 ListTile(
+                  title: const Text('Hamburg in 3D'),
+                  subtitle: const Text('Wahrzeichen aus der Luft entdecken'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(ctx).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          LandmarkTour(performanceMode: d.performanceMode),
+                    ),
+                  ),
+                ),
+                ListTile(
                   title: const Text('Kartenansicht'),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -986,6 +998,14 @@ class _DataSources extends StatelessWidget {
               'https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md',
             ),
           ],
+          const _Link(
+            'Hamburg in 3D · LoD3.0-HH · Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung · Geometrien und Farben bearbeitet',
+            'https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17',
+          ),
+          const _Link(
+            'Datenlizenz Deutschland · Namensnennung 2.0',
+            'https://www.govdata.de/dl-de/by-2-0',
+          ),
           const _Link(credits, copyrightUrl),
           const _Link('Fehler in der Karte melden', fixUrl),
           const _Link(

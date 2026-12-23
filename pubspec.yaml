@@ -1,7 +1,7 @@
 name: priobike
 description: PrioCar driving map and observed traffic lights
 publish_to: none
-version: 2.23.0+22300
+version: 2.24.0+22400
 
 environment:
   sdk: ^3.9.0
@@ -26,3 +26,4 @@ flutter:
   assets:
     - assets/drive/
     - assets/garage/
+    - assets/hamburg.json

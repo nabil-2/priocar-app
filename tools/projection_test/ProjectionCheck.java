@@ -42,11 +42,13 @@ public final class ProjectionCheck extends Instrumentation {
     private Object projection;
     private String vehicle;
     private int bodyColor;
+    private boolean landmarks;
     private Class<?> container, renderer;
     private Method update, focusUpdate;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        landmarks = args != null && "1".equals(args.getString("landmarks"));
         String selection = args == null ? null : args.getString("vehicle");
         if ("1".equals(selection)) vehicle = "spider";
         if ("golf6r".equals(selection)) vehicle = "golf6r";
@@ -439,6 +441,51 @@ public final class ProjectionCheck extends Instrumentation {
             : "Manual moving orbit and loss of eligibility verified\n");
     }
 
+    // Render with the signed app's map and JNI bindings. No moving car,
+    // route or warning icons can contribute red pixels to the facade check.
+    private void harbour(String size, ImageReader reader, boolean night) throws Exception {
+        Object camera = type("RoadCamera").getConstructor(type("RoadPoint"), double.class,
+            double.class, double.class, boolean.class, boolean.class)
+            .newInstance(point(53.54186, 9.98472), 17.7, 29.0, 56.0, false, false);
+        List<Object> empty = java.util.Collections.emptyList();
+        Object frame = type("RoadFrame").getConstructor(type("RoadCamera"), List.class, List.class,
+            String.class, boolean.class, float.class, float.class, double.class,
+            boolean.class, boolean.class, int.class, int.class, int.class, boolean.class,
+            List.class, boolean.class, boolean.class, boolean.class)
+            .newInstance(camera, empty, empty, "arrow", false, 0f, 0f, 0d, false, false,
+                0, 0, 0, true, empty, true, false, night);
+        long start = SystemClock.elapsedRealtime();
+        Bitmap latest = null;
+        try {
+            while (SystemClock.elapsedRealtime() - start < 5500) {
+                main(() -> update.invoke(projection, frame, null, night));
+                SystemClock.sleep(160);
+                try (Image image = reader.acquireLatestImage()) {
+                    if (image == null) continue;
+                    if (latest != null) latest.recycle();
+                    latest = copy(image);
+                }
+            }
+            check(latest != null, "Harbour view missing");
+            publish(size + "-harbour", latest);
+            int warm = 0, w = latest.getWidth(), h = latest.getHeight();
+            int[] row = new int[w];
+            for (int y = h / 5; y < 9 * h / 10; y++) {
+                latest.getPixels(row, 0, w, 0, y, w, 1);
+                for (int x = w / 4; x < 3 * w / 4; x++) {
+                    int r = (row[x] >> 16) & 255, g = (row[x] >> 8) & 255, b = row[x] & 255;
+                    // Brick plinth by day, illuminated windows at night.
+                    if (night ? r > 165 && r > g + 20 && g > b + 22
+                              : r > 105 && r > g + 42 && r > b + 45) warm++;
+                }
+            }
+            trace.append("Harbour facade pixels ").append(warm).append('\n');
+            check(warm > (night ? 30 : 1200), "Elbphilharmonie missing from projected map");
+        } finally {
+            if (latest != null) latest.recycle();
+        }
+    }
+
     private void screen(int w, int h, int dpi, boolean night) throws Exception {
         String size = w + "x" + h;
         trace.append(size).append(night ? " night\n" : " day\n");
@@ -493,6 +540,7 @@ public final class ProjectionCheck extends Instrumentation {
                     });
                     capture(reader, frame, panel, night, false).recycle();
                 }
+                if (landmarks) harbour(size, reader, night);
                 Set<Integer> attached = displayIds();
                 attached.removeAll(initial);
                 check(!attached.isEmpty(), "No virtual display attached");

@@ -1,5 +1,15 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.24.0
+
+* Die [94 Hamburger Wahrzeichen](hamburg-3d.md#die-94-orte) wurden im Android-16-Emulator mit den Kamerapositionen der Flutter-Tour auf einer Karte mit 640 × 320 Pixeln überprüft. Beim ersten Durchlauf ging der Grafikschicht des Emulators der Speicher aus. Nach einem Neustart liefen alle 94 Orte durch. Die Bildtafeln enthalten die Kartenansicht ohne Bedienelemente. Weitere 19 Ansichten zeigen unter anderem den Wechsel zu Nachtlicht, die Fernansicht und abgeschaltete 3D-Gebäude.
+* Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapLayersTest.kt) deckte eine leere Karte beim Wechsel von Satellit zu Gelände auf. Die Höhenverschiebung läuft jetzt als letzter Schritt im selben OpenGL-Kontext. Der erneute Test wechselte von Hamburg zum Eibsee und wieder zurück. Bei fester Kameraneigung änderte die Höhenverschiebung 44.703 von 64.000 Bildpunkten. Am Ende war die Elbphilharmonie in Gelände- und Straßenansicht zu sehen.
+* Beide Flutter-Konfigurationen bestanden je 670 Tests. Die statische Prüfung meldete keine Probleme. Die Android-Testserie mit 99 Tests sowie die zusätzlichen Prüfungen für Kartenbewegung, Fassadenbeleuchtung und Wahrzeichen bestanden. Fünf Python-Tests prüften Quellen und Modellpaket. Ein erneuter Export ergab identische Modelle, Gebäude-IDs und Tourdaten.
+* Der [Film](../android/app/src/androidTest/java/de/nabil/priocar/LandmarksTest.kt) verwendet 540 einzeln aufgenommene Ansichten für neun Sekunden Wiedergabe. Die Bildrate von 60 Bildern pro Sekunde beschreibt die Wiedergabe des Films. Die tatsächliche Bildrate beim Drehen der Karte hängt vom Gerät ab.
+* Die signierte APK (Build `22400`) wurde über 2.23.0 installiert. Die Tour ließ sich ohne Standortfreigabe öffnen. Der [Projektionstest](../tools/projection_test/README.md) prüfte die Navigation mit Golf und Richtungspfeil sowie die Elbphilharmonie auf der Straßenkarte bei Tag (800 × 480 Pixel) und im Gelände bei Nacht (1280 × 720 Pixel). Der Test verwendet eine simulierte Oberfläche. Es gab keinen Test im echten Fahrzeug.
+* Signatur, 16-KiB-Ausrichtung und beide nativen Kartenmodule für alle drei Prozessorarchitekturen wurden geprüft. APK und Prüfsumme über den privaten Download waren bytegleich mit den lokalen Dateien.
+* Die Website bestand den Test bei 390 und 1440 Pixeln Breite mit 74 Bildschirmaufnahmen, Touchbedienung und Film. Sechs Bildtafeln in der Dokumentation zeigen alle 94 Orte.
+
 ## Version 2.23.0
 
 * Beide Flutter-Konfigurationen bestanden je 664 Tests. Die statische Prüfung meldete keine Probleme. 99 Android-Gerätetests im Android-16-Emulator bestanden, darunter sechs für den lokalen Datenspeicher. Eine simulierte JSON-Sicherung mit 14 Werten wurde über die Android-Dateiauswahl importiert und in der Lernansicht kontrolliert.

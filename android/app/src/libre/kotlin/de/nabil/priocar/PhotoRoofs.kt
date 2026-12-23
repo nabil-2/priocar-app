@@ -331,7 +331,7 @@ internal class PhotoRoofs(private val style: Style, private val night: Boolean) 
             val sw = XY(center.x - RADIUS, center.y - RADIUS).point()
             val ne = XY(center.x + RADIUS, center.y + RADIUS).point()
             for (building in buildings) {
-                if (building.hasProperty("hide_3d")) continue
+                if (building.hasProperty("hide_3d") || CityLandmarks.replaces(building.id())) continue
                 val base = max(0.0, building.metres("render_min_height"))
                 val height = building.metres("render_height").takeIf { it > base } ?: (base + 8.0)
                 val polygons = when (val geometry = building.geometry()) {

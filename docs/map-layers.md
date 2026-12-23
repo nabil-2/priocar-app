@@ -12,7 +12,9 @@ Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Kart
 | **Satellit** | Ein weltweites Mosaik aus Satellitenaufnahmen mit Straßen und Namen. In Hamburg erscheinen beim Hineinzoomen höher aufgelöste Luftbilder. Das Aufnahmejahr kann vom heutigen Straßenverlauf abweichen. |
 | **Gelände** | Licht und Schatten zeigen Hügel und Täler. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
 
-**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. Die Höhe ist teilweise geschätzt. In Hamburg übernimmt PrioCar bei nahen Gebäuden die [Farben der Dachflächen](../android/app/src/libre/kotlin/de/nabil/priocar/PhotoRoofs.kt) aus bereits geladenen Luftbildern. Dafür fallen keine zusätzlichen Bildabrufe an. Die Fassaden bleiben vereinfacht. Fehlen Bilder oder geeignete Gebäudeumrisse, bleiben die üblichen Kartenfarben erhalten.
+**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. Die PrioCar-Karte enthält [94 Hamburger Wahrzeichen](hamburg-3d.md) mit eigenen Dächern und Fassaden. Die Tour unter **Grafik & GPS → Hamburg in 3D** lässt sich auch ohne aktive Route öffnen.
+
+Für die übrigen Gebäude gilt die jeweilige Kartenabdeckung. Die Höhe ist teilweise geschätzt. In Hamburg übernimmt PrioCar bei nahen Gebäuden die [Farben der Dachflächen](../android/app/src/libre/kotlin/de/nabil/priocar/PhotoRoofs.kt) aus bereits geladenen Luftbildern. Dafür fallen keine zusätzlichen Bildabrufe an. Die Fassaden bleiben vereinfacht. Fehlen Bilder oder geeignete Gebäudeumrisse, bleiben die üblichen Kartenfarben erhalten.
 
 Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Die Darstellung glättet starke Höhenunterschiede und läuft zum Bildrand aus. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
 

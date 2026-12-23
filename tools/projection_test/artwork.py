@@ -9,7 +9,7 @@ log = Path(sys.argv[1])
 frames = {}
 passed = False
 for line in log.read_text(encoding="utf-8").splitlines():
-    part = re.fullmatch(r"@FRAME ((?:800x480|1280x720)(?:-(?:focus|full|remaining|rotated))?) (\d+) ([A-Za-z0-9+/=]+)", line)
+    part = re.fullmatch(r"@FRAME ((?:800x480|1280x720)(?:-(?:focus|full|remaining|rotated|harbour))?) (\d+) ([A-Za-z0-9+/=]+)", line)
     if not part:
         if line.strip():
             print(line)
@@ -35,5 +35,7 @@ expected = {"800x480", "1280x720"}
 if any(name.endswith("-focus") for name in frames):
     expected |= {name + suffix for name in expected for suffix in ("-focus", "-full", "-remaining")}
     expected.add("1280x720-rotated")
+if any(name.endswith("-harbour") for name in frames):
+    expected.update({"800x480-harbour", "1280x720-harbour"})
 if not passed or set(frames) != expected:
     sys.exit("PrioCar projection check failed")

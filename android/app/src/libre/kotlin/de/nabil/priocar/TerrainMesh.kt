@@ -1,11 +1,13 @@
 package de.nabil.priocar
 
 import android.graphics.PointF
+import androidx.annotation.Keep
 import kotlin.math.*
 
 /** A regular screen mesh draped over sampled ground. One texture carries the
  * entire cartography, including the route, so the two cannot slide apart.
  * Displace relative to the camera target, never relative to sea level. */
+@Keep
 internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                            elevation: (Double, Double) -> Double? = TerrainGrid::elevation) {
     data class Pose(val lat: Double, val lon: Double, val cx: Double, val cy: Double,

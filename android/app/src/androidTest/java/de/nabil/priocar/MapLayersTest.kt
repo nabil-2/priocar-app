@@ -178,7 +178,7 @@ class MapLayersTest {
         }
         val raised = show("alps-terrain-pitched", streets.copy(camera = pitched, terrain = true)) {
             val summit = TerrainGrid.elevation(47.421, 10.985) ?: 0.0
-            val relief = road.relief ?: return@show false
+            val relief = road.relief
             dem(it) && road.hasTerrainMesh && summit > 2400 && (1..8).any { row ->
                 val p = PointF(reader.width * .5f, reader.height * row * .1f)
                 abs(relief.project(p).y - p.y) > 4f
@@ -187,13 +187,27 @@ class MapLayersTest {
         compare("camera pitch", topDown, raised)
         // Test-only comparison: hold camera, style, hillshade and source tiles
         // constant. Remove only the elevation pass after capturing the real UI.
-        main { road.relief?.enable(false) }
+        main { road.relief.enable(false) }
         val flatSurface = show("alps-pitched-no-mesh", streets.copy(camera = pitched, terrain = true)) {
             dem(it) && !road.hasTerrainMesh
         }
         compare("elevation alone", flatSurface, raised)
         Log.i(TAG, "Eibsee=${TerrainGrid.elevation(lake.lat, lake.lon)} m, " +
             "Zugspitze=${TerrainGrid.elevation(47.421, 10.985)} m")
+
+        // Return to a detailed landmark after the long-distance camera move.
+        // The GL map must survive reattaching and then dropping the relief pass.
+        main { road.relief.enable(true) }
+        val harbour = RoadCamera(RoadPoint(53.54186, 9.98472), 18.0, 29.0, 56.0, false, false)
+        val city = streets.copy(camera = harbour, buildings3d = true)
+        show("hamburg-terrain", city.copy(terrain = true)) {
+            it.getLayer(CityLandmarks.ID) != null && it.getLayer("terrain-surface") != null &&
+                road.hasTerrainMesh && rendered("buildings")
+        }
+        show("hamburg-street", city) {
+            it.getLayer(CityLandmarks.ID) != null && it.getLayer("terrain-surface") == null &&
+                !road.hasTerrainMesh && rendered("buildings")
+        }
     }
 
     @Test fun liveMapLayers() {
