@@ -8,9 +8,9 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.29.0
+## Neu in 2.29.1
 
-Der Toyota Land Cruiser 70 trägt die [Schahāda auf dem Dach](docs/vehicles.md#dachschrift-des-land-cruiser). Beim Wechsel der Lackierung passt sich die Schriftfarbe automatisch an. Öffne **Fahrzeug ansehen** und ziehe mit einem Finger nach unten, um das Dach von oben zu sehen.
+Die [Schahāda auf dem Toyota Land Cruiser 70](docs/vehicles.md#dachschrift-des-land-cruiser) verläuft jetzt längs über fast das gesamte Dach. Die Schriftfarbe passt sich der Lackierung an. Öffne **Fahrzeug ansehen**, ziehe mit einem Finger nach unten und drehe die Ansicht, bis die Motorhaube nach links zeigt.
 
 ## Neu in 2.28.0
 

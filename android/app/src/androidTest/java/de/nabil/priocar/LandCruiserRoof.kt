@@ -30,6 +30,8 @@ internal class LandCruiserRoof {
     )
 
     private var crop: Rect? = null
+    private var frontRows = 0
+    private var rearRows = 0
     private val samples = linkedMapOf<String, IntArray>()
     private var shut: IntArray? = null
 
@@ -45,21 +47,30 @@ internal class LandCruiserRoof {
         check(abs(angle) < .3 && camera.tilt in 15.0..19.0) { "Lost high rear view at $shot, $camera" }
         if (crop != null) return
 
-        // Project the centre of the inscription in model metres through
-        // the same lens as body.vert. Use the actual car texture's position
-        // so the test is independent of map insets and display dimensions.
+        // With the bonnet up, the clockwise print spans 2.34 m along +Z
+        // and .78 m across X. Project its ends independently through the
+        // body.vert lens. The tail end is closer and wider on screen.
         val dimensions = VehicleCamera.sizes.getValue("lc70")
         val scale = VehicleCamera.pixelsPerMetre(checkNotNull(camera.target).latitude,
             camera.zoom + 1, car.resources.displayMetrics.density)
         val pitch = Math.toRadians(camera.tilt)
         val rise = 1.94 - dimensions.midHeight
-        val depth = rise * cos(pitch) + .706 * sin(pitch)
         val perspective = minOf(.2, scale * dimensions.length / (3 * car.rootView.height))
-        val ppm = scale / (1 - 2 * perspective * depth / dimensions.length)
+        fun ppm(z: Double): Double {
+            val depth = rise * cos(pitch) + z * sin(pitch)
+            return scale / (1 - 2 * perspective * depth / dimensions.length)
+        }
         val x = car.x + car.width / 2.0
-        val y = car.y + car.height / 2.0 + (.706 * cos(pitch) - rise * sin(pitch)) * ppm
-        crop = Rect((x - .70 * ppm).roundToInt(), (y - .26 * ppm).roundToInt(),
-            (x + .70 * ppm).roundToInt(), (y + .26 * ppm).roundToInt())
+        val y = car.y + car.height / 2.0
+        fun row(z: Double) = (y + (z * cos(pitch) - rise * sin(pitch)) * ppm(z)).roundToInt()
+        val front = .706 - 1.17
+        val rear = .706 + 1.17
+        val halfWidth = .44 * ppm(rear)
+        val area = Rect((x - halfWidth).roundToInt(), row(front - .06),
+            (x + halfWidth).roundToInt(), row(rear + .06))
+        crop = area
+        frontRows = row(front + .10) - area.top
+        rearRows = area.bottom - row(rear - .10)
     }
 
     private fun luma(c: Int) =
@@ -93,9 +104,12 @@ internal class LandCruiserRoof {
         val panel = sand.indices.filter { luma(sand[it]) - luma(black[it]) > 40 }
         val stroke = ink.filter { luma(black[it]) - luma(sand[it]) > 125 }
         val width = checkNotNull(crop).width()
-        Log.i("AvatarRoof", "crop=$crop ink=${ink.size} panel=${panel.size}")
-        check(ink.size > sand.size / 100 && stroke.size > 20 && panel.size > sand.size / 3 &&
-            ink.any { it % width < width / 4 } && ink.any { it % width > width * 3 / 4 }) {
+        val front = stroke.filter { it < width * frontRows }
+        val rear = stroke.filter { it >= sand.size - width * rearRows }
+        Log.i("AvatarRoof", "crop=$crop ink=${ink.size} panel=${panel.size} ends=${front.size}/${rear.size}")
+        check(ink.size > sand.size / 10 && panel.size > sand.size / 3 &&
+            front.size > width * frontRows / 50 && rear.size > width * rearRows / 50 &&
+            ink.any { it % width < width / 6 } && ink.any { it % width > width * 5 / 6 }) {
             "Missing or clipped roof lettering in $crop"
         }
         val finishes = mutableListOf<List<Int>>()
@@ -109,6 +123,13 @@ internal class LandCruiserRoof {
                 panel.sumOf { luma(pixels[it]) } / panel.size
             Log.i("AvatarRoof", "$label ink=$letters panel=$paint luma difference=$contrast")
             val dark = label == "sand" || label == "white"
+            for (end in listOf(front, rear)) {
+                val difference = end.sumOf { luma(pixels[it]) } / end.size -
+                    panel.sumOf { luma(pixels[it]) } / panel.size
+                check(if (dark) difference < -25 else difference > 25) {
+                    "Lost roof lettering at ${if (end === front) "front" else "rear"} on $label"
+                }
+            }
             // Allow for highlights, shading and antialiasing into the body colour.
             check(if (dark) contrast < -25 && letters.max() < 125
                 else contrast > 25 && letters.min() > 145 && letters[0] + 12 >= letters[2]) {

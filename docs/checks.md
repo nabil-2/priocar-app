@@ -1,5 +1,12 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.29.1
+
+* [LandCruiserRoof](../android/app/src/androidTest/java/de/nabil/priocar/LandCruiserRoof.kt) prüft jetzt beide Enden des 2,34 m langen Schriftzugs getrennt. Im Android-16-Emulator war die Schrift bei [allen sechs Lackierungen](screens/lc70-roof-comparison.jpg) vorn und hinten im erwarteten Kontrast sichtbar. Der Test lief bei Tag und Nacht im Hoch- und Querformat, auch mit geöffneten Türen.
+* Der [WebGL-Test](../tools/garage/check-lights.cjs) vergleicht den gerenderten Schriftzug mit der ungedrehten Vorlage, wenn die Motorhaube nach links zeigt. Die Lichttests bestanden für alle zehn Modelle. Bei 320 Pixeln Fensterbreite lässt die Webvorschau zwischen den Tasten und dem Schriftzug mindestens 6 Pixel Abstand.
+* Auf Android bestanden 183 Kerntests sowie die Tests für Kartenwechsel und Fassadenbeleuchtung. Beide Flutter-Konfigurationen bestanden jeweils 707 Tests. Die statische Analyse lief ohne Befund.
+* Im Android-16-Emulator ließ sich die signierte Version 2.29.1 (Build 22901) über 2.29.0 installieren. Im [Projektionstest](../tools/projection_test/) zeigte der rote Land Cruiser die längs angebrachte Schahāda bei [Tag](screens/lc70-roof-auto.png) und Nacht. Die Tests liefen mit 800 × 480 und 1280 × 720 Pixeln ohne physisches Autoradio.
+
 ## Version 2.29.0
 
 * [LandCruiserRoof](../android/app/src/androidTest/java/de/nabil/priocar/LandCruiserRoof.kt) wertete die gezeichnete [Dachschrift](vehicles.md#dachschrift-des-land-cruiser) im Android-16-Emulator aus. Die Helligkeitsunterschiede zwischen Schrift und Lack hatten bei allen sechs Farben, beiden Lichtverhältnissen und beiden Displayausrichtungen das erwartete Vorzeichen. Auch bei geöffneten Türen blieb die Schrift an derselben Stelle.

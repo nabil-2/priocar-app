@@ -70,21 +70,21 @@ function checkLights({data, id, roof, vs, fs}) {
   if(Math.min(...spill)<75) throw Error(id+' missing spill or fade '+spill);
   let overlap;
   if (lettering) {
-    // At zero tilt the bonnet points up. Compare the actual ink footprint
+    // In the roof view the bonnet points left. Compare the ink footprint
     // with the source in reading order, independent of the shader's UVs.
     function top(paint) {
-      model.draw(0,0,0,0,0,0,1,null,paint,[0,0,0,0,0],true);
+      model.draw(-90,0,0,0,0,0,1,null,paint,[0,0,0,0,0],true);
       const pixels = new Uint8Array(size*size*4);
       gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       return pixels;
     }
     const black = top(0x14161b), sand = top(0);
-    const pixelsPerMetre = size * 3 * .815 / (2 * 2.544);
+    const pixelsPerMetre = size * 2 * .815 / (2 * 2.544);
     let common=0, union=0;
     for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
       const i = 4*((size-1-y)*size+x)+1; // readPixels starts at the bottom
-      const u = Math.floor(512+(x+.5-size/2)*960/(1.32*pixelsPerMetre));
-      const v = Math.floor(256+(y+.5-size/2)*960/(1.32*pixelsPerMetre));
+      const u = Math.floor(512+(x+.5-size/2)*960/(2.34*pixelsPerMetre));
+      const v = Math.floor(256+(y+.5-size/2)*960/(2.34*pixelsPerMetre));
       const expected = u>=0 && u<1024 && v>=0 && v<512 && lettering[1024*v+u]>127;
       const printed = black[i]-sand[i]>35;
       if(expected && printed) common++;

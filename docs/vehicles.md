@@ -1,4 +1,4 @@
-# Fahrzeuge in PrioCar 2.29.0
+# Fahrzeuge in PrioCar 2.29.1
 
 Öffne über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 
@@ -49,17 +49,17 @@ Aufnahmen aus PrioCar 2.19.0 im Android-16-Emulator. Die erste Farbe in jeder Re
 
 ## Dachschrift des Land Cruiser
 
-Wähle unter **Fahrt & Daten → Fahrzeug** den **Toyota Land Cruiser 70**. Der arabische Schriftzug ist die [Schahāda von der saudi-arabischen Flagge](https://commons.wikimedia.org/wiki/File:الشهادة_في_علم_السعودية.svg). Die Schrift liegt mittig auf dem gerippten Dach. Auf Sand und Weiß ist sie anthrazitfarben, auf Schwarz, Rot, Tiefblau und Grün warmweiß. Das funktioniert auch offline.
+Wähle unter **Fahrt & Daten → Fahrzeug** den **Toyota Land Cruiser 70**. Der arabische Schriftzug ist die [Schahāda von der saudi-arabischen Flagge](https://commons.wikimedia.org/wiki/File:الشهادة_في_علم_السعودية.svg). Die Schrift verläuft mittig in Längsrichtung über das gerippte Dach. Das Motiv ist im Modell 2,34 m lang und 78 cm breit. An beiden Enden bleiben rund 9 cm frei. Auf Sand und Weiß erscheint die Schrift in Anthrazit, auf Schwarz, Rot, Tiefblau und Grün in Warmweiß. Das funktioniert auch offline.
 
-Tippe auf **Fahrzeug ansehen** und ziehe mit einem Finger nach unten. Die Schrift steht aufrecht, wenn die Motorhaube nach oben zeigt. In Android Auto öffnet **360°** die Nahansicht.
+Tippe auf **Fahrzeug ansehen** und ziehe mit einem Finger nach unten. Drehe die Ansicht, bis die Motorhaube nach links zeigt. So siehst du die Schrift aufrecht. In Android Auto öffnet **360°** die Nahansicht.
 
 <img src="screens/lc70-roof-sand.jpg" width="46%" alt="Sandfarbener Land Cruiser mit dunkler Schahāda, von hinten und oben gesehen."> <img src="screens/lc70-roof-green.jpg" width="46%" alt="Grüner Land Cruiser mit heller Schrift und eingeschalteten Scheinwerfern bei Nacht.">
 
-PrioCar 2.29.0 im Android-16-Emulator. Die Aufnahmen zeigen die Kartenfläche mit simuliertem Standort und Licht. [Alle sechs Dachfarben bei Tag und bei Nacht vergleichen](screens/lc70-roof-comparison.jpg).
+Aufnahmen des Entwicklungsstands von PrioCar 2.29.1 im Android-16-Emulator. Die Aufnahmen zeigen die Kartenfläche mit simuliertem Standort und Licht. [Alle sechs Lackierungen bei Tag und bei Nacht vergleichen](screens/lc70-roof-comparison.jpg).
 
 <img src="screens/lc70-roof-auto.png" width="82%" alt="Der rote Land Cruiser mit der hellen Schahāda auf dem Dach bei einem Ampelstopp in der Android-Auto-Karte.">
 
-Android-Auto-Kartenfläche der signierten Version 2.29.0 im [Projektionstest](../tools/projection_test/). Der Halt an der Ampel und die Meldungen sind simuliert.
+Android-Auto-Kartenfläche der signierten Version 2.29.1 im [Projektionstest](../tools/projection_test/). Der Halt an der Ampel und die Meldungen sind simuliert.
 
 ## Licht bei Nacht
 

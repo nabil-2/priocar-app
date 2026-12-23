@@ -184,11 +184,11 @@ function vehicleStudio(canvas,vs,fs){
       shadowKey=key;
     }
     if (roofDetail) {
-      // Off-centre orthographic crop. Magnify the real mesh and keep the
-      // roof centre (Z = .706 m) at the centre of the web preview.
-      const size=Math.min(canvas.width*3, ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+      // From the left side Z points right. Centre the whole roof inscription
+      // horizontally and leave the windscreen and spare wheel in view.
+      const size=Math.min(canvas.width*2, ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
       const offset=(canvas.width-size)/2;
-      gl.viewport(offset,offset+size*.815*.706/(2*dims[2]),size,size);
+      gl.viewport(offset-size*.815*.706/(2*dims[2]),offset,size,size);
     } else gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(u('shadow'),1);

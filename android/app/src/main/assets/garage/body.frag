@@ -223,10 +223,10 @@ void main() {
         color += vec3(.71,.87,1.)*(sweep*.092+lip*.074)*mix(.44,1.,day);
         color += (.15+base*.27)*vec3(.84,.95,1.)*shine*mix(.46,1.,day);
         if (roofScale.y > 0.) {
-            // Centre of the LC76 roof, after the mesh origin moves back by
-            // half the vehicle length. Project onto both skin and pressed ribs.
+            // Turn the print 90° clockwise with the bonnet pointing up.
+            // Ink spans 960 of 1024 texels, leaving 9 cm at each roof end.
             vec3 local = vWorld * roofScale;
-            vec2 uv = (local.xz - vec2(0.,.706)) / vec2(1.408,.704) + .5;
+            vec2 uv = vec2(local.z-.706,-local.x) / vec2(2.496,1.248) + .5;
             float coverage = texture2D(roofMask,uv).a * step(1.90,local.y);
             // Use the unlit finish so a passing reflection never flips ink.
             float pale = step(.34,dot(base,vec3(.2126,.7152,.0722)));
