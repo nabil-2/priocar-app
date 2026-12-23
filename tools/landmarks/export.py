@@ -70,6 +70,9 @@ def write(models, assets):
         for _, body in records:
             out.write(body)
     print(f"{len(models)} landmarks, {len(records)} batches, {offset:,} bytes")
+    from label_clearance import write_clearance
+
+    write_clearance(assets)
 
 
 if __name__ == "__main__":

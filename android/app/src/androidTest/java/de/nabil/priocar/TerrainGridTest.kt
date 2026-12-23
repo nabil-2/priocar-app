@@ -35,6 +35,32 @@ class TerrainGridTest {
         try { run(dir) } finally { dir.deleteRecursively() }
     }
 
+    @Test fun nativeCacheMissIsRepairedOnceAcrossDisplaysAndSkipsExistingTiles() {
+        val jobs = mutableListOf<Runnable>()
+        val grid = TerrainCache(direct)
+        val reads = mutableListOf<String>()
+        val recovery = TerrainRecovery(grid, Executor { jobs.add(it) }) { url ->
+            reads.add(url)
+            if (url == world) png(875.5) else throw java.io.IOException()
+        }
+        repeat(5) { recovery.parsed(0, 0, 0) }
+        recovery.parsed(1, 0, 0)
+        assertEquals(1, jobs.size)
+        jobs.removeAt(0).run()
+        assertEquals(875.5, grid.elevation(0.0, 0.0)!!, 0.001)
+        recovery.parsed(0, 0, 0)
+        assertTrue(jobs.isEmpty())
+        assertEquals(listOf(world), reads)
+        recovery.parsed(1, 0, 1)
+        jobs.removeAt(0).run()
+        recovery.parsed(1, 0, 1)
+        assertTrue(jobs.isEmpty())
+        recovery.parsed(0, 0, 1)
+        grid.capture(TerrainStyle.BASE + "1/0/0.png", png(26.0))
+        jobs.removeAt(0).run()
+        assertEquals(2, reads.size)
+    }
+
     @Test fun dayAndNightReliefRemainUnderWaterRoadsBuildingsAndLabels() {
         val base = context.assets.open("road-style.json").bufferedReader().use { it.readText() }
         val colors = mutableSetOf<String>()
@@ -93,6 +119,38 @@ class TerrainGridTest {
         }
     }
 
+    @Test fun everyPointInOneMeshUsesTheSameElevationSnapshot() {
+        val grid = TerrainCache(direct)
+        grid.capture(world, png(200.0))
+        val frame = grid.sampler()
+        grid.capture(world, png(1200.0))
+        assertEquals(200.0, checkNotNull(frame(47.0, 10.0)), .001)
+        assertEquals(1200.0, checkNotNull(grid.sampler()(47.0, 10.0)), .001)
+    }
+
+    @Test fun steepViewKeepsItsAnchorAndSeamsWhenFullResolutionTilesAreEvicted() = testCache { dir ->
+        val jobs = ArrayDeque<Runnable>()
+        val grid = TerrainCache(Executor { jobs.addLast(it) })
+        grid.open(dir)
+        val high = png(2800.125)
+        val low = png(1700.125)
+        // Fill more than the full-resolution budget at z7. The first
+        // tile is reduced and the last one remains full resolution.
+        for (x in 0..55) {
+            grid.capture(TerrainStyle.BASE + "7/$x/64.png", if (x == 0) high else low)
+            jobs.removeFirst().run()
+        }
+        assertEquals(56, dir.listFiles()?.size)
+        val frame = grid.sampler()
+        val side = 360.0 / 128
+        assertEquals(2800.125, checkNotNull(frame(-1.0, -180.0 + side * .5)), .001)
+        assertEquals(2250.125, checkNotNull(frame(-1.0, -180.0 + side)), .001)
+        for (x in 2..54) {
+            assertEquals(1700.125, checkNotNull(frame(-1.0, -180.0 + side * x)), .001)
+        }
+        assertTrue("No restore/eviction loop for a stationary view", jobs.isEmpty())
+    }
+
     @Test fun malformedResponsesAndUnrelatedHostsCannotReplaceAValidTile() {
         val grid = TerrainCache(direct)
         grid.capture(world, png(14.421875))
@@ -118,6 +176,8 @@ class TerrainGridTest {
         restored.open(dir)
         val before = restored.revision
         assertTrue(jobs.isEmpty())
+        val frame = restored.sampler()
+        repeat(30) { assertNull(frame(53.55, 9.99)) }
         repeat(30) { assertNull(restored.elevation(53.55, 9.99)) }
         assertEquals(1, jobs.size)
         jobs.removeFirst().run()

@@ -751,7 +751,7 @@ class SettingsPage extends StatelessWidget {
                               : d.terrain
                               ? d.googleMap
                                     ? 'Gelände je nach Google-Ansicht'
-                                    : 'Online · Relief in der geneigten Karte'
+                                    : 'Online · Höhenlinien und 3D-Relief'
                               : 'Online · Luftbilder mit Straßen und Namen',
                         ),
                       ],

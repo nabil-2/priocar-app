@@ -210,13 +210,98 @@ class MapLayersTest {
         }
     }
 
+    // Ordinary vector buildings, including densely packed blocks and towers
+    // far outside the custom landmark coverage. No Hamburg geometry is needed.
+    private fun cityBlocks() {
+        fun block(id: String, lat: Double, lon: Double, angle: Double, dark: Boolean) {
+            val center = RoadPoint(lat, lon)
+            val camera = RoadCamera(center, 17.65, angle, 56.0, false, false)
+            val frame = RoadFrame(camera, emptyList(), emptyList())
+            main { road.appearance(dark) }
+            val model = show("$id-3d", frame) {
+                rendered("buildings") && (rendered("local") || rendered("street"))
+            }
+            val plain = show("$id-flat", frame.copy(buildings3d = false)) {
+                !rendered("buildings") && rendered("footprints") && rendered("road-names")
+            }
+            compare(id, plain, model)
+        }
+        block("berlin", 52.51325, 13.389, 303.0, false)
+        block("frankfurt", 50.1114, 8.673, 155.0, true)
+        block("paris", 48.8664, 2.333, 52.0, false)
+        block("manhattan", 40.7485, -73.9853, 74.0, false)
+    }
+
+    private fun reliefGallery() {
+        val args = InstrumentationRegistry.getArguments()
+        fun scene(id: String, lat: Double, lon: Double, z: Double, bearing: Double, tilt: Double = 58.0) {
+            val p = RoadPoint(lat, lon)
+            val camera = RoadCamera(p, z, bearing, tilt, false, false)
+            val frame = RoadFrame(camera, emptyList(), emptyList(), terrain = true)
+            show(id, frame) {
+                TerrainGrid.elevation(lat, lon) != null && (tilt == 0.0 || road.hasTerrainMesh) &&
+                    rendered("elevation-lines")
+            }
+        }
+        if (args.getString("terrainFilm") != null) {
+            val a = args.getString("terrainFilm")!!.split(",").map { it.toDouble() }
+            val (lat, lon, zoom, angle, maxTilt) = a
+            val frames = (maxTilt * 2).toInt() + 1
+            require(frames in 2..121)
+            scene("summit",lat,lon,zoom,angle,maxTilt)
+            scene("flat",lat,lon,zoom,angle,0.0)
+            val folder = File(app.cacheDir, "relief-tilt")
+            folder.mkdirs()
+            repeat(frames) { i ->
+                val t = maxTilt * i / (frames - 1)
+                val camera = RoadCamera(RoadPoint(lat,lon),zoom,angle,t,false,false)
+                main { road.render(RoadFrame(camera, emptyList(), emptyList(), terrain = true)) }
+                fun snap(): Bitmap {
+                    val gate = java.util.concurrent.CountDownLatch(1)
+                    var capture: Bitmap? = null
+                    main { map.snapshot { image -> capture = image; gate.countDown() } }
+                    val deadline = SystemClock.uptimeMillis() + 5000
+                    while (!gate.await(20, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        reader.acquireLatestImage()?.close()
+                        check(SystemClock.uptimeMillis() < deadline)
+                    }
+                    return checkNotNull(capture)
+                }
+                snap().recycle()
+                SystemClock.sleep(45)
+                val image = snap()
+                File(folder, i.toString().padStart(3, '0') + ".jpg").outputStream().use {
+                    check(image.compress(Bitmap.CompressFormat.JPEG, 98, it))
+                }
+                image.recycle()
+            }
+        } else {
+            scene("pass-flat", 46.5286, 10.4657, 14.52, 0.0, 0.0)
+            scene("pass-west", 46.5286, 10.4657, 14.52, 234.0, 50.0)
+            scene("pass-high", 46.5286, 10.4657, 14.52, 234.0)
+            scene("bends", 46.5278, 10.4641, 14.38, 276.0, 52.0)
+            scene("slope", 46.5297, 10.461, 14.05, 238.0, 52.0)
+            scene("summit-flat", 46.529, 10.461, 13.42, 0.0, 0.0)
+            main { road.appearance(true) }
+            scene("pass-night", 46.5286, 10.4657, 14.52, 234.0, 50.0)
+            main { road.appearance(false) }
+            scene("eibsee", 47.4478, 10.97967, 13.87, 173.0, 50.0)
+            scene("ridge", 47.4440, 10.97967, 13.49, 158.0, 53.0)
+            scene("alps", 47.4380, 10.97967, 13.38, 168.0, 52.0)
+            scene("furka", 46.5764, 8.398, 14.67, 94.0, 50.0)
+        }
+    }
+
     @Test fun liveMapLayers() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("mapLayers") == "true")
         check(directory.isDirectory || directory.mkdirs())
         val manager = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        reader = ImageReader.newInstance(1280, 800, PixelFormat.RGBA_8888, 3)
+        val args = InstrumentationRegistry.getArguments()
+        val gallery = args.getString("terrainGallery") == "true" || args.getString("terrainFilm") != null
+        reader = ImageReader.newInstance(if (gallery) 1440 else 1280, if (gallery) 900 else 800,
+            PixelFormat.RGBA_8888, 3)
         reader.use {
             val display = checkNotNull(manager.createVirtualDisplay(
                 "PrioCar layers", reader.width, reader.height, 240, reader.surface, flags))
@@ -235,7 +320,11 @@ class MapLayersTest {
                     road.start()
                     road.resume()
                 }
-                scenes()
+                when {
+                    gallery -> reliefGallery()
+                    args.getString("cityBlocks") == "true" -> cityBlocks()
+                    else -> scenes()
+                }
             } finally {
                 try {
                     main {

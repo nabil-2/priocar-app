@@ -58,6 +58,23 @@ class LandmarkTest(unittest.TestCase):
             self.assertEqual(result, {1252, 1253, 3000000002})
             self.assertEqual((folder / "replaced.txt").read_text(), "1252\n1253\n3000000002\n")
 
+    def test_below_grade_extrusions(self):
+        for tags in (
+            {"level": "-1", "layer": "-1", "building:levels": "12"},
+            {"level": "-1;-2", "layer": "-2"},
+            {"location": "underground"},
+        ):
+            self.assertTrue(mask._underground(tags))
+        for tags in (
+            {"level": "-1;0", "layer": "-1"},
+            {"level": "-1", "layer": "1"},
+            {"level": "-1"},
+            {"layer": "-1"},
+            {"level": "0", "location": "underground"},
+            {"level": "basement", "layer": "-1"},
+        ):
+            self.assertFalse(mask._underground(tags))
+
     def test_surface(self):
         # The lower half of an atlas is at low v in CityGML.
         image = Image.new("RGB", (20, 20), "#ff0000")

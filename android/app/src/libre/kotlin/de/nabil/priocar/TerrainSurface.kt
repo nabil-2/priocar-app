@@ -65,8 +65,14 @@ internal class TerrainSurface(private val view: View, private val reposition: ()
         val target = position.target ?: return
         val revision = TerrainGrid.revision
         val next = if (position.tilt > 0 && w > 0 && h > 0 && revision > 0) {
-            val center = map.projection.toScreenLocation(target)
-            val mpp = map.projection.getMetersPerPixelAtLatitude(target.latitude)
+            val projection = map.projection
+            val center = projection.toScreenLocation(target)
+            // The GL mesh and Android overlays use physical pixels. Measure
+            // across the target row, where pitch causes no foreshortening.
+            // This also accounts for density changes on projected displays.
+            val beside = projection.fromScreenLocation(PointF(center.x + 32f, center.y))
+            val mpp = (target.distanceTo(beside) / 32).takeIf { it.isFinite() && it > 0 }
+                ?: projection.getMetersPerPixelAtLatitude(target.latitude)
             Frame(TerrainMesh.Pose(target.latitude, target.longitude,
                 center.x.toDouble(), center.y.toDouble(), mpp, position.tilt, position.bearing,
                 precise, revision), w, h)

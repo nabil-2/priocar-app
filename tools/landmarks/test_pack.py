@@ -6,6 +6,11 @@ from pathlib import Path
 import struct
 import unittest
 
+if __package__:
+    from .label_clearance import clearance
+else:
+    from label_clearance import clearance
+
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / "android/app/src/libre/assets/landmarks"
 
@@ -53,9 +58,48 @@ class ShippedCity(unittest.TestCase):
         self.assertGreaterEqual(lit, 92)
         self.assertTrue(beacon)
 
+    def test_label_clearance_matches_mesh_heights(self):
+        encoded = (PACK / "clearance.json").read_text()
+        self.assertEqual(encoded, clearance((PACK / "hamburg.pc3").read_bytes()))
+        features = json.loads(encoded)["features"]
+        groups = {f["properties"]["render_height"]: f["geometry"]["coordinates"] for f in features}
+        # Test that the slender towers have anchors at their actual summits.
+        for lon, lat, height in [(9.97581, 53.56313, 280), (9.9789, 53.5484, 135)]:
+            self.assertTrue(
+                any(math.hypot((x - lon) * 0.6, y - lat) < 0.0004 for x, y in groups[height])
+            )
+
+    def test_tile_coverage_includes_kontorhausviertel_and_every_model(self):
+        blob = (PACK / "coverage.bin").read_bytes()
+        count = struct.unpack_from(">H", blob)[0]
+        offset = 2
+        tiles = set()
+        for _ in range(count):
+            z, x, y, nrings = struct.unpack_from(">HHHH", blob, offset)
+            self.assertIn(z, (13, 14))
+            self.assertGreater(nrings, 0)
+            self.assertNotIn((z, x, y), tiles)
+            tiles.add((z, x, y))
+            offset += 8
+            for _ in range(nrings):
+                size = struct.unpack_from(">H", blob, offset)[0]
+                self.assertGreaterEqual(size, 3)
+                offset += 2 + size * 4
+        self.assertEqual(offset, len(blob))
+        self.assertIn((14, 8647, 5295), tiles)
+        for place in json.loads((ROOT / "assets/hamburg.json").read_text()):
+            for z in (13, 14):
+                x = int((place["lon"] + 180) * 2**z / 360)
+                y = int(
+                    (1 - math.asinh(math.tan(math.radians(place["lat"]))) / math.pi) * 2 ** (z - 1)
+                )
+                self.assertIn((z, x, y), tiles, place["name"])
+
     def test_replace_only_unique_ways_and_relations(self):
         ids = list(map(int, (PACK / "replaced.txt").read_text().splitlines()))
         self.assertEqual(ids, sorted(set(ids)))
         self.assertIn(249813422, ids)
+        # Sternschanze hotel basement used to emerge as a 44 m wall.
+        self.assertIn(6492917842, ids)
         self.assertTrue(all(i > 0 and i % 10 in (2, 3) for i in ids))
         self.assertGreater(max(ids), 2**32)

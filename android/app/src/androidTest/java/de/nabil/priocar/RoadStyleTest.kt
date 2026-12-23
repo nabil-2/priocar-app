@@ -42,7 +42,7 @@ class RoadStyleTest {
         }
     }
 
-    @Test fun roadsAndLabelsSitAboveFullHeightBuildings() {
+    @Test fun roadPaintAndNamesAreOnTheGroundButDirectionsRemainVisible() {
         val order = layers.keys.toList()
         val buildings = layers.getValue("buildings")
         val paint = buildings.getJSONObject("paint")
@@ -52,9 +52,47 @@ class RoadStyleTest {
         assertFalse(top.contains("\"*\""))
         assertTrue(paint.getJSONArray("fill-extrusion-base").toString().contains("render_min_height"))
         assertEquals("none", layers.getValue("footprints").getJSONObject("layout").getString("visibility"))
-        for (layer in listOf("street", "route-border", "route", "next", "road-names")) {
+        assertEquals(1.0, paint.getDouble("fill-extrusion-opacity"), 0.0)
+        for ((key, layer) in layers) {
+            if (layer.optString("source-layer") in setOf("transportation", "transportation_name")) {
+                assertTrue(key, order.indexOf(key) < order.indexOf("buildings"))
+            }
+        }
+        for (layer in listOf("route-border", "next-border", "route", "next")) {
             assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
         }
+    }
+
+    @Test fun buildingsAlsoOccludeBothTrafficOverlaysInEveryBaseMap() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        for (night in listOf(false, true)) {
+            for (scene in listOf(base, SatelliteStyle.apply(base, night), TerrainStyle.apply(base, night))) {
+                val overlays = mapOf(
+                    "traffic-flow" to TrafficFlow.apply(scene, night),
+                    "tomtom-flow" to TomTomFlow.apply(scene, night))
+                for ((name, style) in overlays) {
+                    val list = JSONObject(style).getJSONArray("layers")
+                    val order = (0 until list.length()).map { list.getJSONObject(it).getString("id") }
+                    assertTrue(name, order.indexOf("street") < order.indexOf(name))
+                    assertTrue(name, order.indexOf(name) < order.indexOf("road-names"))
+                    assertTrue(name, order.indexOf("road-names") < order.indexOf("buildings"))
+                    assertTrue(name, order.indexOf("buildings") < order.indexOf("route-border"))
+                    val walls = list.getJSONObject(order.indexOf("buildings")).getJSONObject("paint")
+                    assertEquals(1.0, walls.getDouble("fill-extrusion-opacity"), 0.0)
+                }
+            }
+        }
+    }
+
+    @Test fun streetNameClearanceReservesRoofEdgesAndIncreasesWithTilt() {
+        val overhead = StreetLabelOcclusion.projectedScale(0.0, 53.55)
+        assertTrue(overhead > 0)
+        assertTrue(overhead < StreetLabelOcclusion.projectedScale(20.0, 53.55))
+        val hamburg = StreetLabelOcclusion.projectedScale(54.0, 53.55)
+        assertEquals(2.28, hamburg, .02)
+        assertTrue(hamburg > StreetLabelOcclusion.projectedScale(54.0, 0.0))
+        assertTrue(hamburg > StreetLabelOcclusion.projectedScale(30.0, 53.55))
     }
 
     @Test fun buildingsDefaultOnAndPersistInIndependentPhoneAndProjectionDeltas() {

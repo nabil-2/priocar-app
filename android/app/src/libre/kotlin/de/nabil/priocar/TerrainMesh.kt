@@ -4,18 +4,34 @@ import android.graphics.PointF
 import androidx.annotation.Keep
 import kotlin.math.*
 
-/** A regular screen mesh draped over sampled ground. One texture carries the
+/** A screen mesh draped over sampled ground. One texture carries the
  * entire cartography, including the route, so the two cannot slide apart.
  * Displace relative to the camera target, never relative to sea level. */
 @Keep
 internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
-                           elevation: (Double, Double) -> Double? = TerrainGrid::elevation) {
+                           elevation: (Double, Double) -> Double? = TerrainGrid.sampler()) {
     data class Pose(val lat: Double, val lon: Double, val cx: Double, val cy: Double,
                     val metresPerPixel: Double, val tilt: Double, val bearing: Double,
                     val precise: Boolean, val revision: Long)
 
-    private val cols = if (pose.precise) 40 else 25
-    private val rows = if (pose.precise) 54 else 32
+    /** Include the exact follow target as a vertex even when Android Auto
+     * has moved it off-centre to make room for a navigation panel. */
+    private class Axis(val length: Int, val cells: Int, target: Double) {
+        private val split = target.takeIf { it in 1.0..(length - 1.0) } ?: (length * .5)
+        val middle = (split * cells / length).roundToInt().coerceIn(1, cells - 1)
+        private val left = split / middle
+        private val right = (length - split) / (cells - middle)
+        val pixels = DoubleArray(cells + 1) { i ->
+            if (i <= middle) i * left else split + (i - middle) * right
+        }
+        fun cell(pixel: Float): Float = (if (pixel <= split) pixel / left
+            else middle + (pixel - split) / right).toFloat().coerceIn(0f, cells.toFloat())
+    }
+
+    private val cols = if (pose.precise) (width / 20).coerceIn(48, 80) else 28
+    private val rows = if (pose.precise) (height / 14).coerceIn(58, 96) else 40
+    private val across = Axis(width, cols, pose.cx)
+    private val down = Axis(height, rows, pose.cy)
     private val stride = cols + 1
     private val dx = FloatArray(stride * (rows + 1))
     private val dy = FloatArray(dx.size)
@@ -36,35 +52,49 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
         val focal = 1.5 * height
         val horizon = cos(pitch)
         val up = sin(pitch)
-        val travel = height * .21
+        if (anchor != null) {
+            for (row in 1 until rows) {
+                val screenY = down.pixels[row]
+                val y = pose.cy - screenY
+                val factor = horizon - y * up / focal
+                if (factor <= .01) continue
+                val forward = y * scale / factor
+                for (col in 1 until cols) {
+                    val x = across.pixels[col] - pose.cx
+                    val right = x * scale * horizon / factor
+                    val lat = pose.lat + (north * forward - east * right) / metresDegree
+                    val lon = pose.lon + (east * forward + north * right) / metresLongitude
+                    val z = elevation(lat, if (abs(lon) <= 180) lon else (lon + 540) % 360 - 180)
+                    if (z == null || !z.isFinite()) continue
+                    // Exaggerate relative height before the perspective divide.
+                    // Give each peak all the headroom available to that row.
+                    // A fixed screen-wide ceiling flattens distant ridgelines.
+                    val delta = 1.75 * (z - anchor) * factor / (scale * horizon)
+                    val lift = delta * up * (1 + y * horizon / focal) /
+                        max(.45, 1 - delta * horizon / focal)
+                    // Bound both sides of the lift. A peak rising near the
+                    // bottom must not stretch the last texture row across
+                    // the foreground. Blend the limits at the four corners.
+                    val top = screenY * (if (lift > 0) .64 else .95)
+                    val bottom = (height - screenY) * (if (lift > 0) .95 else .64)
+                    val side = min(across.pixels[col], width - across.pixels[col]) * .72
+                    val room = 1 / sqrt(1 / (top * top) + 1 / (bottom * bottom) + 1 / (side * side))
+                    dy[row * stride + col] = (-room * tanh(lift / room)).toFloat()
+                }
+            }
+            fitSlopes()
+            widen(focal, horizon)
+        }
         var vi = 0
         var ii = 0
         for (row in 0..rows) for (col in 0..cols) {
             val i = row * stride + col
-            val u = col.toDouble() / cols
-            val v = row.toDouble() / rows
-            val x = u * width - pose.cx
-            val y = pose.cy - v * height
-            val factor = horizon - y * up / focal
-            if (anchor != null && factor > .01 && col in 1 until cols && row in 1 until rows) {
-                val forward = y * scale / factor
-                val right = x * scale * horizon / factor
-                val lat = pose.lat + (north * forward - east * right) / metresDegree
-                val lon = pose.lon + (east * forward + north * right) / metresLongitude
-                val z = elevation(lat, if (abs(lon) <= 180) lon else (lon + 540) % 360 - 180)
-                if (z != null && z.isFinite()) {
-                    // Perspective shortens the rays toward distant mountains.
-                    // Taper into the viewport border, for which there are no
-                    // off-screen pixels to fill the reverse slope.
-                    val delta = (z - anchor) / scale * factor / horizon
-                    val lift = travel * tanh(delta / travel)
-                    val edge = min(1.0, min(min(u, 1-u), min(v, 1-v)) * 6)
-                    val fade = edge * edge * (3 - 2 * edge)
-                    val heightPx = lift * fade / (1 - lift * horizon / focal)
-                    dx[i] = (x * heightPx * horizon * up / focal).toFloat()
-                    dy[i] = (-heightPx * (up + y * horizon * up / focal)).toFloat()
-                }
-            }
+            val u = (across.pixels[col] / width).toFloat()
+            val v = (down.pixels[row] / height).toFloat()
+            vertices[vi++] = 2 * (u + dx[i]/width) - 1
+            vertices[vi++] = 1 - 2 * (v + dy[i]/height)
+            vertices[vi++] = u
+            vertices[vi++] = 1 - v
             if (row > 0 && col > 0) {
                 triangles[ii++] = (i-stride-1).toShort()
                 triangles[ii++] = (i-1).toShort()
@@ -74,23 +104,102 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                 triangles[ii++] = i.toShort()
             }
         }
-        // Limit folds over cliffs and incomplete tile seams. Render in row order
-        // so near slopes cover far ones. Maintain a usable touch surface.
-        for (row in 1 until rows) for (col in 1 until cols) {
-            val i = row * stride + col
-            dy[i] = max(dy[i], dy[i-stride] - .70f * height/rows)
+    }
+
+    /** A cliff can project its crest over the road on the far side. Fit the
+     * nearest monotone profile on each side of the camera row, preserving a
+     * minimum of 35% of each triangle's height for taps and road markings.
+     * Pooling adjacent inverted spans keeps a single peak or missing sample
+     * from pushing an entire valley out of view. */
+    private fun fitSlopes() {
+        val means = DoubleArray(rows)
+        val counts = IntArray(rows)
+        val floor = DoubleArray(rows + 1) { down.pixels[it] * .65 }
+        val stretch = FloatArray(rows) { row ->
+            val step = down.pixels[row + 1] - down.pixels[row]
+            val distance = (down.pixels[row] - pose.cy) / (.21 * height)
+            (step * (1.1 + 1.3 / (1 + distance * distance))).toFloat()
         }
-        for (row in rows-1 downTo 1) for (col in 1 until cols) {
-            val i = row * stride + col
-            dy[i] = min(dy[i], dy[i+stride] + .70f * height/rows)
+        fun fit(col: Int, from: Int, to: Int) {
+            var groups = 0
+            for (row in from + 1 until to) {
+                means[groups] = floor[row] + dy[row * stride + col]
+                counts[groups++] = 1
+                while (groups > 1 && means[groups-2] > means[groups-1]) {
+                    val last = --groups
+                    val count = counts[last - 1] + counts[last]
+                    means[last - 1] += (means[last] - means[last - 1]) * counts[last] / count
+                    counts[last - 1] = count
+                }
+            }
+            val minY = floor[from] + dy[from * stride + col]
+            val maxY = floor[to] + dy[to * stride + col]
+            var row = from + 1
+            for (group in 0 until groups) {
+                val level = means[group].coerceIn(minY, maxY)
+                repeat(counts[group]) {
+                    dy[row * stride + col] = (level - floor[row]).toFloat()
+                    row++
+                }
+            }
         }
-        for (i in dx.indices) {
-            val u = (i % stride).toFloat()/cols
-            val v = (i / stride).toFloat()/rows
-            vertices[vi++] = 2 * (u + dx[i]/width) - 1
-            vertices[vi++] = 1 - 2 * (v + dy[i]/height)
-            vertices[vi++] = u
-            vertices[vi++] = 1 - v
+        for (col in 1 until cols) {
+            fit(col, 0, down.middle)
+            fit(col, down.middle, rows)
+            // Limit magnification across sharp elevation steps, working
+            // away from the target so it never drifts during a tilt.
+            for (row in down.middle - 1 downTo 1) {
+                val i = row * stride + col
+                dy[i] = max(dy[i], dy[i + stride] - stretch[row])
+            }
+            for (row in down.middle + 1 until rows) {
+                val i = row * stride + col
+                dy[i] = min(dy[i], dy[i - stride] + stretch[row - 1])
+            }
+        }
+        // Keep adjacent columns close enough for a road across the
+        // hillside to remain readable, including at a missing DEM seam.
+        for (row in 1 until rows) {
+            for (col in across.middle - 1 downTo 1) {
+                val i = row * stride + col
+                val step = .82f * (across.pixels[col + 1] - across.pixels[col]).toFloat()
+                dy[i] = dy[i].coerceIn(dy[i + 1] - step, dy[i + 1] + step)
+            }
+            for (col in across.middle + 1 until cols) {
+                val i = row * stride + col
+                val step = .82f * (across.pixels[col] - across.pixels[col - 1]).toFloat()
+                dy[i] = dy[i].coerceIn(dy[i - 1] - step, dy[i - 1] + step)
+            }
+        }
+    }
+
+    /** Lift above the anchor also brings the ground closer to the lens.
+     * Apply that horizontal perspective while keeping all six incident
+     * triangles facing forward. The signed area is linear in this vertex's x. */
+    private fun widen(focal: Double, horizon: Double) {
+        val around = intArrayOf(-1, -stride, 1-stride, 1, stride, stride-1, -1)
+        for (row in 1 until rows) {
+            val ratio = .55 * horizon / (focal + (pose.cy - down.pixels[row]) * horizon)
+            for (col in 1 until cols) {
+                val i = row * stride + col
+                val x = across.pixels[col]
+                var shift = (pose.cx - x) * dy[i] * ratio
+                if (abs(shift) < .001) continue
+                val y = down.pixels[row] + dy[i]
+                for (edge in 0..5) {
+                    val a = i + around[edge]
+                    val b = i + around[edge + 1]
+                    val ay = down.pixels[a / stride] + dy[a] - y
+                    val by = down.pixels[b / stride] + dy[b] - y
+                    val change = shift * (ay - by)
+                    if (change >= 0) continue
+                    val ax = across.pixels[a % stride] + dx[a] - x
+                    val bx = across.pixels[b % stride] + dx[b] - x
+                    val area = ax * by - bx * ay
+                    if (-change > .6 * area) shift *= .6 * area / -change
+                }
+                dx[i] = shift.toFloat()
+            }
         }
     }
 
@@ -98,8 +207,8 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
 
     fun project(p: PointF): PointF {
         if (!inside(p)) return p
-        val fx = p.x * cols / width
-        val fy = p.y * rows / height
+        val fx = across.cell(p.x)
+        val fy = down.cell(p.y)
         val c = min(fx.toInt(), cols - 1)
         val r = min(fy.toInt(), rows - 1)
         val i = r * stride + c

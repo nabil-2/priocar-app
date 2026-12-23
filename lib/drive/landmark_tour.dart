@@ -337,7 +337,7 @@ class _LandmarkTourState extends State<LandmarkTour>
                     key: ValueKey(_revision),
                     viewType: 'priocar/road',
                     creationParamsCodec: const StandardMessageCodec(),
-                    creationParams: {'night': night, 'landmarkTour': true},
+                    creationParams: {'night': night},
                     onPlatformViewCreated: _attach,
                   ),
                 ),

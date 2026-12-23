@@ -44,6 +44,7 @@ internal object OfflineTiles {
     private const val HOST = "tiles.openfreemap.org"
     private const val ORIGIN = "https://$HOST/"
     private const val APP = "PrioCar/Android (de.nabil.priocar)"
+    const val LANDMARK_CACHE = "priocar_landmarks=1"
     private const val DB = "tiles.db"
     private const val MAX_BYTES = 50_000_000L
     private const val MAX_REQUESTS = 3000
@@ -148,6 +149,11 @@ internal object OfflineTiles {
         return GZIPInputStream(bytes.inputStream()).use {
             it.limited(MAX_DECODED.toLong()) { throw IOException("Kartendaten zu groß") }
         }
+    }
+
+    internal fun recoverHeight(url: String): ByteArray? {
+        if (TerrainCache.identifier(url) == null) return null
+        return try { decode(fetch(url, 512_000L)) } catch (_: TooLarge) { null }
     }
 
     private fun fetch(url: String, budget: Long): ByteArray {
@@ -445,7 +451,9 @@ internal object OfflineTiles {
         if (ready) return
         TerrainGrid.prepare(context.applicationContext)
         PhotoRoofs.prepare(context.applicationContext)
-        val client = OkHttpClient.Builder().addInterceptor { serve(it, context.applicationContext) }
+        val app = context.applicationContext
+        val landmarks = lazy { runCatching { LandmarkTiles(app.assets.open("landmarks/coverage.bin")) }.getOrNull() }
+        val client = OkHttpClient.Builder().addInterceptor { serve(it, app, landmarks) }
             .build()
         client.dispatcher.maxRequestsPerHost = if (BuildConfig.OPENFREEMAP_BULK) 2 else 3
         HttpRequestUtil.setOkHttpClient(client)
@@ -463,13 +471,20 @@ internal object OfflineTiles {
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
-    private fun serve(chain: Interceptor.Chain, context: Context): Response {
+    private fun serve(chain: Interceptor.Chain, context: Context, landmarks: Lazy<LandmarkTiles?>): Response {
         val request = chain.request()
         val url = request.url
         if (url.host == TomTomFlow.HOST) return TomTomFlow.serve(chain, context)
         if (url.isHttps && url.host == "s3.amazonaws.com" &&
             url.encodedPath.startsWith("/elevation-tiles-prod/terrarium/")) {
-            val response = chain.proceed(request.newBuilder().header("User-Agent", APP).build())
+            // A 304 validates MapLibre's native tile, but carries no height
+            // data for the relief mesh. Ask for the PNG on that same request
+            // if our independently evictable elevation cache lost its copy.
+            val tile = request.newBuilder().header("User-Agent", APP)
+            if (!TerrainGrid.contains(url.toString())) {
+                tile.removeHeader("If-None-Match").removeHeader("If-Modified-Since")
+            }
+            val response = chain.proceed(tile.build())
             if (response.isSuccessful) {
                 runCatching { TerrainGrid.capture(url.toString(), response.peekBody(512_000L).bytes()) }
             }
@@ -483,10 +498,53 @@ internal object OfflineTiles {
             return response
         }
         if (!url.isHttps || url.host != HOST) return chain.proceed(request)
-        val online = request.newBuilder().header("User-Agent", APP).build()
+        val namespaced = url.encodedQuery == LANDMARK_CACHE
+        val path = url.pathSegments.joinToString("/")
+        val online = request.newBuilder().header("User-Agent", APP).apply {
+            if (namespaced) url(request.url.newBuilder().query(null).build())
+        }.build()
+        val response = streets(chain, context, online, path)
+        if (!namespaced || response.code != 200) return response
+        return landmarkResponse(path, response, landmarks)
+    }
+
+    private fun versionedTileJson(data: ByteArray): ByteArray {
+        val json = JSONObject(data.toString(Charsets.UTF_8))
+        val templates = json.getJSONArray("tiles")
+        for (i in 0 until templates.length()) {
+            val template = templates.getString(i)
+            if (template.startsWith(ORIGIN) && source.matches(template.removePrefix(ORIGIN))) {
+                templates.put(i, "$template?$LANDMARK_CACHE")
+            }
+        }
+        return json.toString().toByteArray()
+    }
+
+    // MapLibre stores the decoded response against the versioned URL. The
+    // regional SQLite copy stays byte-for-byte identical to the download.
+    internal fun landmarkResponse(path: String, response: Response, landmarks: Lazy<LandmarkTiles?>): Response {
+        val key = resource.matchEntire(path)?.groupValues?.get(1)
+        if (path != "planet" && key == null) return response
+        val masks = if (key == null) null else landmarks.value
+        if (key != null && (masks == null || key !in masks)) return response
+        return try {
+            val data = decode(response.peekBody(MAX_DECODED + 1L).bytes())
+            val result = if (key == null || masks == null) versionedTileJson(data) else masks.apply(key, data)
+            if (result === data) return response
+            val updated = response.newBuilder()
+                .removeHeader("Content-Encoding").removeHeader("Content-Length")
+                .body(result.toResponseBody(response.body?.contentType())).build()
+            response.close()
+            updated
+        } catch (_: Exception) {
+            // An unsupported tile must still be readable by the map renderer.
+            response
+        }
+    }
+
+    private fun streets(chain: Interceptor.Chain, context: Context, online: Request, path: String): Response {
         val areas = regions
         if (areas.isEmpty()) return chain.proceed(online)
-        val path = url.pathSegments.joinToString("/")
         // Keep live release discovery online, so roaming outside an old
         // download still works. Map requests within it match by z/x/y.
         if (path == "planet" && connected(context)) {
@@ -501,7 +559,7 @@ internal object OfflineTiles {
 
         val bytes = localBytes(areas, path) ?: return chain.proceed(online)
         val mime = if (path == "planet") "application/json" else "application/x-protobuf"
-        return Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+        return Response.Builder().request(online).protocol(Protocol.HTTP_1_1)
             .code(200).message("OK").header("Cache-Control", "no-store")
             .body(bytes.toResponseBody(mime.toMediaType())).build()
     }

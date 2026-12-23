@@ -64,19 +64,7 @@ internal object TomTomFlow {
         val layer = JSONObject().put("id", ID).put("source", ID).put("type", "raster")
             .put("minzoom", MIN).put("paint", JSONObject().put("raster-opacity", opacity(night).toDouble())
                 .put("raster-fade-duration", 0))
-        val layers = style.getJSONArray("layers")
-        val ordered = JSONArray()
-        var inserted = false
-        for (i in 0 until layers.length()) {
-            val item = layers.getJSONObject(i)
-            if (!inserted && item.optString("id") in setOf("alternatives", "route-border")) {
-                ordered.put(layer)
-                inserted = true
-            }
-            ordered.put(item)
-        }
-        if (!inserted) ordered.put(layer)
-        return style.put("layers", ordered).toString()
+        return style.withTrafficLayer(layer)
     }
 
     // Keep this source out of the offline database. We replace it on the
@@ -113,8 +101,7 @@ internal object TomTomFlow {
             val overlay = RasterLayer(ID, ID).withProperties(
                 rasterOpacity(previous.opacity), rasterFadeDuration(0f))
             overlay.minZoom = MIN.toFloat()
-            val anchor = if (style.getLayer("alternatives") != null) "alternatives" else "route-border"
-            style.addLayerBelow(overlay, anchor)
+            style.addLayerBelow(overlay, TRAFFIC_ANCHOR)
         }
     }
 

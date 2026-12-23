@@ -64,6 +64,60 @@ class TerrainMeshTest {
         near(PointF(625f, 290f), focus)
     }
 
+    @Test fun steepTerrainUsesAvailableHeadroomAndStaysSmoothWhileTilting() {
+        val ridge = PointF(640f, 260f)
+        var previous = ridge.y
+        for (frame in 0..120) {
+            val surface = TerrainMesh(pose.copy(tilt = frame * .5), 1280, 720) { lat, _ ->
+                1000 + (lat - pose.lat) * 111319.49079 * 1.2
+            }
+            val y = surface.project(ridge).y
+            assertTrue("Unexpected jump at frame $frame", abs(y - previous) < 6)
+            assertTrue("Peak must stay on the map", y > 0)
+            previous = y
+        }
+        assertTrue("High peaks must use available headroom", ridge.y - previous > 140)
+        assertTrue("Moderate slopes must also be legible", slope(.18).project(PointF(640f, 205f)).y < 142)
+    }
+
+    @Test fun aRidgeAtAnEdgeCannotSmearTheLastTextureRowAcrossTheForeground() {
+        val mesh = slope(-4.0)
+        // A peak very close to the camera and a valley at the opposite
+        // edge previously stretched just 8 source pixels over hundreds.
+        for (x in listOf(320f, 640f, 1150f)) {
+            assertTrue(mesh.project(PointF(x, 712f)).y >= 704f)
+            assertTrue(mesh.project(PointF(x, 8f)).y <= 16f)
+        }
+        val cliff = slope(4.0, 90.0)
+        for (x in listOf(8f, 1272f)) {
+            assertTrue(abs(cliff.project(PointF(x, 360f)).y - 360f) < 8f)
+        }
+    }
+
+    @Test fun ruggedReliefKeepsEveryTriangleUprightAndTheOffCentreDriverStationary() {
+        for (precise in listOf(true, false)) {
+            val eye = PointF(477.25f, 509.75f)
+            val mesh = TerrainMesh(pose.copy(precise = precise, cx = eye.x.toDouble(),
+                cy = eye.y.toDouble(), bearing = 97.0, tilt = 60.0), 1280, 720) { lat, lon ->
+                // Include a missing strip and a steep ridge across the
+                // driver's current location, as on a partially loaded pass.
+                if (lon in 10.985..10.986) null else
+                    1300 + 500 * sin((lat - pose.lat) * 600) + 620 * sin((lon - pose.lon) * 400)
+            }
+            near(eye, mesh.project(eye))
+            near(eye, mesh.original(eye))
+            val v = mesh.vertices
+            val faces = mesh.triangles
+            for (i in faces.indices step 3) {
+                val a = faces[i] * 4
+                val b = faces[i + 1] * 4
+                val c = faces[i + 2] * 4
+                val area = (v[b]-v[a]) * (v[c+1]-v[a+1]) - (v[c]-v[a]) * (v[b+1]-v[a+1])
+                assertTrue("Folded triangle $i", area > 0)
+            }
+        }
+    }
+
     @Test fun inverseHitsTheDrawnTriangleOnSteepSlopes() {
         // Iteratively subtracting the displacement missed this sample by 8 px
         // at a 30% grade and by more than 70 px on a rock face.

@@ -10,7 +10,7 @@ import org.maplibre.android.style.layers.CustomLayer
 @Keep
 internal object CityLandmarks {
     const val ID = "hamburg-landmarks"
-    private external fun create(assets: AssetManager, night: Boolean, tour: Boolean): Long
+    private external fun create(assets: AssetManager, night: Boolean): Long
     @Volatile private var ids: Set<Long> = emptySet()
 
     fun replaces(id: String?) = id?.toLongOrNull() in ids
@@ -28,15 +28,22 @@ internal object CityLandmarks {
         val filter = """["!has","hide_3d"]"""
         val exclude = """["!in","${'$'}id",${replaced.joinToString(",")}]"""
         ids = replaced
-        base.replace(filter, """["all",$filter,$exclude]""")
+        // Older MapLibre caches still contain the combined extrusions.
+        // Keep versioning internal to the app (stripped by OfflineTiles).
+        base.replace("https://tiles.openfreemap.org/planet",
+            "https://tiles.openfreemap.org/planet?${OfflineTiles.LANDMARK_CACHE}")
+            .replace(filter, """["all",$filter,$exclude]""")
     }.getOrElse {
         Log.w("PrioCity", "Keeping standard buildings", it)
         base
     }
 
-    fun install(style: Style, assets: AssetManager, night: Boolean, tour: Boolean) {
+    fun install(style: Style, assets: AssetManager, night: Boolean) {
         if (ids.isEmpty()) return
-        val host = create(assets, night, tour)
-        if (host != 0L) style.addLayerBelow(CustomLayer(ID, host), "route-border")
+        val host = create(assets, night)
+        if (host == 0L) return
+        // Map annotations are distinct from the names painted along streets.
+        val anchor = if (style.getLayer("elevation-labels") != null) "elevation-labels" else "route-border"
+        style.addLayerBelow(CustomLayer(ID, host), anchor)
     }
 }

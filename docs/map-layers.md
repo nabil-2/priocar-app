@@ -10,17 +10,25 @@ Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Kart
 |---|---|
 | **Standard** | Die Straßenkarte im hellen oder dunklen Design. Das ist auch die Ansicht für [Offlinekarten](offline.md). |
 | **Satellit** | Ein weltweites Mosaik aus Satellitenaufnahmen mit Straßen und Namen. In Hamburg erscheinen beim Hineinzoomen höher aufgelöste Luftbilder. Das Aufnahmejahr kann vom heutigen Straßenverlauf abweichen. |
-| **Gelände** | Licht und Schatten zeigen Hügel und Täler. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
+| **Gelände** | Höhenlinien und Schattierung zeigen Hügel und Täler. Bei passenden Kartenmaßstäben siehst du die Höhe von Gipfeln und Pässen in Metern. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
 
 **3D-Gebäude** zeigt die in der Karte erfassten Baukörper. Die PrioCar-Karte enthält [94 Hamburger Wahrzeichen](hamburg-3d.md) mit eigenen Dächern und Fassaden. Die Tour unter **Grafik & GPS → Hamburg in 3D** lässt sich auch ohne aktive Route öffnen.
 
+Straßen und Verkehrsfarben liegen unter den Gebäuden. Straßennamen brauchen ausreichend Platz zwischen den Häusern. In engen Straßen siehst du deshalb in der geneigten Ansicht weniger Namen. Die aktive Route und die Markierungen bleiben über den Gebäuden sichtbar.
+
 Für die übrigen Gebäude gilt die jeweilige Kartenabdeckung. Die Höhe ist teilweise geschätzt. In Hamburg übernimmt PrioCar bei nahen Gebäuden die [Farben der Dachflächen](../android/app/src/libre/kotlin/de/nabil/priocar/PhotoRoofs.kt) aus bereits geladenen Luftbildern. Dafür fallen keine zusätzlichen Bildabrufe an. Die Fassaden bleiben vereinfacht. Fehlen Bilder oder geeignete Gebäudeumrisse, bleiben die üblichen Kartenfarben erhalten.
 
-Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Die Darstellung glättet starke Höhenunterschiede und läuft zum Bildrand aus. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
+## Höhenlinien und Relief
 
-<p><img src="screens/terrain-alps.png" width="480" alt="Blick von Norden über den Eibsee zur Zugspitze"> <img src="screens/aerial-hamburg.png" width="480" alt="Die Dachfarben des Hamburger Rathauses aus den Luftbildern des LGV"></p>
+Die Linien verbinden Punkte gleicher Höhe. Je näher die Linien beieinanderliegen, desto steiler ist das Gelände. Die Abstände in Höhenmetern passen sich dem Kartenmaßstab an. PrioCar berechnet die [Höhenlinien](../android/app/src/libre/kotlin/de/nabil/priocar/ContourLines.kt) auf dem Gerät aus denselben Höhendaten wie das Relief. Wenn du die Karte stark neigst, blendet PrioCar die Höhenangaben aus.
 
-Beide Ausschnitte stammen aus dem Android-Emulator. Höhen von Mapzen mit Copernicus EU-DEM, Luftbilder Hamburg DOP 2026 vom LGV, [Datenlizenz Deutschland 2.0](https://www.govdata.de/dl-de/by-2-0). EOxCloudless [https://cloudless.eox.at](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2025) · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Für die geneigte Ansicht verstärkt PrioCar die Höhenunterschiede vor der Projektion um den Faktor 1,75. Die Darstellung glättet steile Flanken und läuft zum Bildrand aus, damit Straßen und Ziele bedienbar bleiben. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
+
+<p><img src="screens/terrain-stelvio.png" width="49%" alt="Stilfser Joch mit Passhöhe und Höhenlinien"> <img src="screens/terrain-alps.png" width="49%" alt="Blick über den Eibsee zur Zugspitze"></p>
+
+<img src="screens/aerial-hamburg.png" width="480" alt="Die Dachfarben des Hamburger Rathauses aus den Luftbildern des LGV">
+
+Die Aufnahmen zeigen simulierte Standorte im Android-Emulator. Die beiden Geländekarten stammen aus PrioCar 2.25.0. Höhen von Mapzen mit Copernicus EU-DEM, Luftbilder Hamburg DOP 2026 vom LGV, [Datenlizenz Deutschland 2.0](https://www.govdata.de/dl-de/by-2-0). EOxCloudless [https://cloudless.eox.at](https://cloudless.eox.at) by [EOX IT Services GmbH](https://eox.at) (Contains modified Copernicus Sentinel data 2025) · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
 ## Verkehrslage
 

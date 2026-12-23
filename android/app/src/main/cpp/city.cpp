@@ -138,7 +138,7 @@ struct Batch {
 };
 
 class City final : public mln::style::CustomLayerHost {
-    bool night, tour;
+    bool night;
     AAsset* asset = nullptr;
     const uint8_t* data = nullptr;
     std::vector<Batch> batches;
@@ -147,7 +147,7 @@ class City final : public mln::style::CustomLayerHost {
     uint32_t frame = 0;
     bool attempted = false;
 public:
-    City(bool dark, bool showcase) : night(dark), tour(showcase) {}
+    explicit City(bool dark) : night(dark) {}
     ~City() override { if (asset) AAsset_close(asset); }
 
     bool read(AAssetManager* manager) {
@@ -233,10 +233,13 @@ public:
                 glEnable(GL_DEPTH_TEST);
                 glDepthFunc(GL_LEQUAL);
                 glDepthMask(GL_TRUE);
-                // Keep the full landmark in view in the isolated gallery.
-                // Navigation shares the map's 3D depth range (about 30 layer
-                // groups, 3 sublayers per group, epsilon 1/65536).
-                glDepthRangef(0,tour ? .77f : .9985f);
+                // Use MapLibre's near-clipped depth on every camera. Pulling
+                // landmarks forward to show them through intervening blocks
+                // breaks occlusion, especially on the sides of stepped roofs.
+                // In 13.8 the SDK reserves three depth slots per active
+                // layer group, plus two guard groups (about 31 groups
+                // here). The custom-layer ABI does not expose that count.
+                glDepthRangef(0, .9985f);
                 glUseProgram(program);
                 const double yaw = camera.bearing*M_PI/180.;
                 glUniform3f(eye, -sin(yaw)*sin(camera.pitch), -cos(yaw)*sin(camera.pitch),
@@ -279,8 +282,8 @@ public:
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets, jboolean night, jboolean tour) {
-    auto city = std::make_unique<City>(night, tour);
+Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets, jboolean night) {
+    auto city = std::make_unique<City>(night);
     if (!city->read(AAssetManager_fromJava(env, assets))) return 0;
     // The SDK takes ownership in CustomLayer's constructor.
     return reinterpret_cast<jlong>(city.release());

@@ -46,9 +46,27 @@ internal object TerrainGrid {
         worker.execute { cache.open(File(app.cacheDir, "terrain-v1")) }
     }
 
+    // A native cache hit bypasses OkHttp. MapLibre may still have the
+    // hillshade after Android evicted the elevation PNG, or after an upgrade.
+    private val recovery by lazy {
+        TerrainRecovery(cache, Executors.newFixedThreadPool(2) { task ->
+            Thread(task, "PrioCar elevation recovery").apply { isDaemon = true }
+        }) { url -> if (listeners.isEmpty()) null else OfflineTiles.recoverHeight(url) }
+    }
+
+    fun contains(url: String): Boolean = TerrainCache.identifier(url)?.let(cache::contains) == true
+
+    fun parsed(x: Int, y: Int, zoom: Int) {
+        // Give normal HTTP revalidation a chance to deliver the bytes first.
+        if (!contains(TerrainStyle.BASE + "$zoom/$x/$y.png")) main.postDelayed({
+            if (listeners.isNotEmpty()) recovery.parsed(x, y, zoom)
+        }, 850L)
+    }
+
     /** Called on the existing OkHttp worker, before MapLibre receives its PNG. */
     fun capture(url: String, bytes: ByteArray) = cache.capture(url, bytes)
     fun elevation(lat: Double, lon: Double): Double? = cache.elevation(lat, lon)
+    fun sampler(): (Double, Double) -> Double? = cache.sampler()
     val revision: Long get() = cache.revision
 
     /** Register on surface creation and remove on destruction. Runs on main. */
@@ -56,10 +74,65 @@ internal object TerrainGrid {
     fun removeListener(listener: Runnable) { listeners.remove(listener) }
 }
 
+/** Only repair missing tiles MapLibre actually parsed. A phone and a car
+ * screen often parse the same tile together. Bound both the backlog and the
+ * retry rate when a provider or the network is unavailable. */
+internal class TerrainRecovery(
+    private val cache: TerrainCache,
+    private val executor: Executor,
+    private val read: (String) -> ByteArray?
+) {
+    private val busy = mutableSetOf<Int>()
+    private val cooldown = linkedMapOf<Int, Long>()
+
+    fun parsed(x: Int, y: Int, zoom: Int) {
+        val url = TerrainStyle.BASE + "$zoom/$x/$y.png"
+        val id = TerrainCache.identifier(url) ?: return
+        if (cache.contains(id)) return
+        synchronized(this) {
+            if (busy.size >= 96 || (cooldown[id] ?: 0L) > SystemClock.elapsedRealtime() || !busy.add(id)) return
+        }
+        executor.execute {
+            try {
+                if (!cache.contains(id)) read(url)?.let { cache.capture(url, it) }
+            } catch (_: IOException) {
+                // Keep native relief while offline.
+            } finally {
+                synchronized(this) {
+                    busy.remove(id)
+                    if (!cache.contains(id)) {
+                        cooldown[id] = SystemClock.elapsedRealtime() + 30_000L
+                        if (cooldown.size > 128) cooldown.remove(cooldown.keys.first())
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Readers hold one immutable index for all four pixel lookups, even across a
  * tile seam. New tiles publish a fresh index without locking the render loop. */
 internal class TerrainCache(private val worker: Executor, private val changed: () -> Unit = {}) {
-    private class Tile(val pixels: IntArray, @Volatile var touched: Long)
+    private class Tile(val pixels: IntArray, @Volatile var touched: Long, val side: Int = SIDE) {
+        /** Keep the shape of the mountain when a wide, tilted view needs
+         * more than 40 tiles. A reduced tile costs 16 KiB and never starts
+         * another disk read, so two maps cannot evict each other in a loop. */
+        fun reduced(): Tile {
+            val down = SIDE / 4
+            val heights = IntArray(down * down) { i ->
+                // Centre of the 4 × 4 footprint, with the same half-pixel
+                // convention as the full-resolution bilinear sampler.
+                val a = ((i / down) * 4 + 1) * SIDE + (i % down) * 4 + 1
+                val nw = pixels[a]
+                val ne = pixels[a + 1]
+                val sw = pixels[a + SIDE]
+                val se = pixels[a + SIDE + 1]
+                if (nw == NO_DATA || ne == NO_DATA || sw == NO_DATA || se == NO_DATA) NO_DATA
+                else (nw + ne + sw + se) / 4
+            }
+            return Tile(heights, touched, down)
+        }
+    }
     private class Index(
         val tiles: Map<Int, Tile> = emptyMap(),
         val disk: Set<Int> = emptySet(),
@@ -70,6 +143,11 @@ internal class TerrainCache(private val worker: Executor, private val changed: (
 
     @Volatile private var index = Index()
     val revision: Long get() = index.revision
+    fun contains(id: Int): Boolean {
+        val state = index
+        return id in state.tiles || id in state.disk
+    }
+
     private val loading = ConcurrentHashMap.newKeySet<Int>()
     private val restoredAt = ConcurrentHashMap<Int, Long>()
     private val writing = AtomicInteger()
@@ -119,8 +197,12 @@ internal class TerrainCache(private val worker: Executor, private val changed: (
         if (!replace && id in old.tiles) return
         val tiles = old.tiles.toMutableMap()
         tiles[id] = Tile(pixels, old.revision + 1)
-        if (tiles.size > MEMORY_TILES) {
-            tiles.remove(tiles.minBy { it.value.touched }.key)
+        if (tiles.values.count { it.side == SIDE } > MEMORY_TILES) {
+            val oldest = tiles.minBy { if (it.value.side == SIDE) it.value.touched else Long.MAX_VALUE }
+            tiles[oldest.key] = oldest.value.reduced()
+        }
+        if (tiles.size > MEMORY_TILES + REDUCED_TILES) {
+            tiles.remove(tiles.minBy { if (it.value.side == SIDE) Long.MAX_VALUE else it.value.touched }.key)
         }
         index = Index(tiles, old.disk, old.revision + 1)
         changed()
@@ -189,8 +271,18 @@ internal class TerrainCache(private val worker: Executor, private val changed: (
         }
     }
 
-    fun elevation(lat: Double, lon: Double): Double? {
+    fun elevation(lat: Double, lon: Double): Double? = elevation(index, null, lat, lon)
+
+    /** One immutable tile set for a whole frame or contour pass. A seam
+     * must not cut through the map if a better tile arrives mid-frame.
+     * Keep this sampler local to one pass on one thread. */
+    fun sampler(): (Double, Double) -> Double? {
         val state = index
+        val queued = hashSetOf<Int>()
+        return { lat, lon -> elevation(state, queued, lat, lon) }
+    }
+
+    private fun elevation(state: Index, queued: MutableSet<Int>?, lat: Double, lon: Double): Double? {
         var levels = state.zooms
         if (levels == 0 || lat !in -MAX_LAT..MAX_LAT || lon !in -180.0..180.0) return null
         val u = (lon + 180.0) / 360.0
@@ -208,31 +300,37 @@ internal class TerrainCache(private val worker: Executor, private val changed: (
                 // Queue only the finest available tile. Coarser in-memory
                 // samples still provide immediate relief during the read.
                 if (!restoring && id in state.disk) {
-                    load(id)
+                    if (queued == null || queued.add(id)) load(id)
                     restoring = true
                 }
                 continue
             }
-            if (tile.touched != state.revision) tile.touched = state.revision
-            val px = (u * n - x) * SIDE - .5
-            val py = (v * n - y) * SIDE - .5
+            if (tile.touched < state.revision) tile.touched = state.revision
+            val side = tile.side
+            val px = (u * n - x) * side - .5
+            val py = (v * n - y) * side - .5
             val ix = floor(px).toInt()
             val iy = floor(py).toInt()
             val fx = px - ix
             val fy = py - iy
             fun sample(i: Int, j: Int): Int {
-                if (i in 0 until SIDE && j in 0 until SIDE) return tile.pixels[j * SIDE + i]
+                if (i in 0 until side && j in 0 until side) return tile.pixels[j * side + i]
                 // Longitude wraps, latitude does not. Until a neighbouring
                 // tile arrives, clamp just the missing half-pixel at the edge.
-                val col = (x + (i shr 8)) and (n - 1)
-                val row = y + (j shr 8)
+                val col = (x + if (i < 0) -1 else i / side) and (n - 1)
+                val row = y + if (j < 0) -1 else j / side
                 if (row in 0 until n) {
                     val other = key(z, col, row)
                     val adjacent = state.tiles[other]
-                    if (adjacent != null) return adjacent.pixels[(j and 255) * SIDE + (i and 255)]
-                    if (other in state.disk) load(other)
+                    if (adjacent != null) {
+                        val size = adjacent.side
+                        val ax = ((i and (side - 1)) * 2 + 1) * size / (side * 2)
+                        val ay = ((j and (side - 1)) * 2 + 1) * size / (side * 2)
+                        return adjacent.pixels[ay * size + ax]
+                    }
+                    if (other in state.disk && (queued == null || queued.add(other))) load(other)
                 }
-                return tile.pixels[j.coerceIn(0, 255) * SIDE + i.coerceIn(0, 255)]
+                return tile.pixels[j.coerceIn(0, side - 1) * side + i.coerceIn(0, side - 1)]
             }
             val a = sample(ix, iy)
             val b = sample(ix + 1, iy)
@@ -253,6 +351,7 @@ internal class TerrainCache(private val worker: Executor, private val changed: (
         private const val DISK_BYTES = 8 * 1024 * 1024L
         private const val DISK_TILES = 64
         private const val MEMORY_TILES = 40 // 10 MiB of signed 1/256 m samples
+        private const val REDUCED_TILES = 128 // 2 MiB to hold steep views across two displays
         private const val NO_DATA = Int.MIN_VALUE
         private val path = Regex("""(\d{1,2})/(\d{1,5})/(\d{1,5})\.png""")
 

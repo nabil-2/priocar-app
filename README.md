@@ -8,6 +8,13 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.25.0
+
+* Die [Geländekarte](docs/map-layers.md) zeigt Höhenlinien, Pässe und Gipfel. Beim Neigen treten Bergkämme und Täler deutlicher hervor.
+* In der PrioCar-Karte verdecken Gebäude die Straßen dahinter. Die Karte berücksichtigt beim Platzieren von Straßennamen die Höhe der Häuser. In Hamburg ersetzt ein detailliertes Modell nur noch die passenden Teile eines Häuserblocks. Die Tour [Hamburg in 3D](docs/hamburg-3d.md) startet an 14 Stationen mit einem freieren Blick.
+
+<img src="docs/screens/terrain-stelvio.png" width="49%" alt="Höhenlinien und Kehren am Stilfser Joch"> <img src="docs/screens/city-kontor-day.png" width="49%" alt="Chilehaus zwischen Meßberghof und Sprinkenhof">
+
 ## Neu in 2.24.1
 
 * Wenn der GPS-Empfänger die Verbindung beendet, versucht PrioCar während der Nutzung automatisch, die Ortung wieder aufzunehmen. Eine verspätete Routenberechnung ersetzt die laufende Navigation nur, wenn die neue Strecke noch zum aktuellen Standort passt.

@@ -51,7 +51,7 @@ class LandmarksTest {
     }
 
     private fun capture(reader: ImageReader, road: NativeRoad, id: String) {
-        val until = SystemClock.elapsedRealtime() + 800
+        val until = SystemClock.elapsedRealtime() + 1250
         var pixels: ByteBuffer? = null
         while (SystemClock.elapsedRealtime() < until) {
             instrumentation.runOnMainSync { road.view.invalidate() }
@@ -85,6 +85,7 @@ class LandmarksTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("landmarks") == "true")
         val movie = InstrumentationRegistry.getArguments().getString("cityFilm") == "true"
         val sheet = InstrumentationRegistry.getArguments().getString("citySheet") == "true"
+        val webGallery = InstrumentationRegistry.getArguments().getString("cityGallery") == "true"
         check(!sheet || !movie)
         val manager = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
@@ -96,6 +97,7 @@ class LandmarksTest {
             var window: Presentation? = null
             var renderer: NativeRoad? = null
             var map: MapLibreMap? = null
+            val idle = AtomicBoolean()
             try {
                 instrumentation.runOnMainSync {
                     val presentation = Presentation(app, display.display)
@@ -103,12 +105,14 @@ class LandmarksTest {
                     presentation.window?.requestFeature(Window.FEATURE_NO_TITLE)
                     presentation.window?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-                    val road = NativeRoad(presentation.context, events, false, landmarkTour = movie || sheet)
+                    val road = NativeRoad(presentation.context, events, false)
                     renderer = road
                     road.avatar.frameTimeMillis = 0L
                     val host = road.view as ViewGroup
                     (0 until host.childCount).map(host::getChildAt).filterIsInstance<MapView>()
-                        .single().getMapAsync { map = it }
+                        .single().also { mapView ->
+                            if (webGallery) mapView.addOnDidBecomeIdleListener { idle.set(true) }
+                        }.getMapAsync { map = it }
                     presentation.setContentView(road.view)
                     presentation.show()
                     road.start()
@@ -118,15 +122,27 @@ class LandmarksTest {
                 fun view(label: String, lat: Double, lon: Double, zoom: Double, bearing: Double,
                          night: Boolean = false, enabled: Boolean = true, tilt: Double = 60.0) {
                     val camera = RoadCamera(RoadPoint(lat, lon), zoom, bearing, tilt, false, false)
+                    val tileDeadline = SystemClock.elapsedRealtime() + 4500
                     instrumentation.runOnMainSync {
+                        idle.set(false)
                         road.appearance(night)
                         road.render(RoadFrame(camera, emptyList(), emptyList(), buildings3d = enabled))
                     }
                     waitFor(reader, label) {
                         val style = map?.style ?: return@waitFor false
                         if (!style.isFullyLoaded) return@waitFor false
+                        // A loaded style may still show low-detail parent tiles
+                        // or labels from the previous camera. Allow MapLibre
+                        // to finish layout without hanging on a slow source.
+                        if (webGallery && !idle.get() && SystemClock.elapsedRealtime() < tileDeadline) {
+                            return@waitFor false
+                        }
                         val layer = style.getLayer(CityLandmarks.ID) ?: return@waitFor false
                         check((layer.visibility.value == "visible") == enabled)
+                        // Switching to footprints must also unreserve the
+                        // surrounding space for normal street typography.
+                        val clearance = style.getLayer(StreetLabelOcclusion.ID)
+                        check((clearance?.visibility?.value == "visible") == enabled)
                         val source = style.getSourceAs<VectorSource>("streets") ?: return@waitFor false
                         source.querySourceFeatures(arrayOf("building"), null).isNotEmpty()
                     }
@@ -145,6 +161,26 @@ class LandmarksTest {
                     val places = app.assets.open("flutter_assets/assets/hamburg.json")
                         .bufferedReader().use { org.json.JSONArray(it.readText()) }
                     check(poses.length() == places.length())
+                    // Optional contact sheets for choosing clear initial views.
+                    // Keep the same centre-height ray while changing the bearing.
+                    val angles = InstrumentationRegistry.getArguments().getString("cityAngles")
+                    if (angles != null) {
+                        for (id in angles.split(',').map(String::toInt)) {
+                            val place = places.getJSONObject(id - 1)
+                            val pose = poses.getJSONArray(id - 1)
+                            val lat = place.getDouble("lat")
+                            val lon = place.getDouble("lon")
+                            val tilt = pose.getDouble(4)
+                            val shift = .49 * place.getDouble("height") * tan(Math.toRadians(tilt)) / 111319.49
+                            for (i in 1..5) {
+                                val angle = (place.getDouble("bearing") + i * 60) % 360
+                                view("angles-$id-$i", lat + shift * cos(Math.toRadians(angle)),
+                                    lon + shift * sin(Math.toRadians(angle)) / cos(Math.toRadians(lat)),
+                                    pose.getDouble(2), angle, tilt = tilt)
+                            }
+                        }
+                        return
+                    }
                     repeat(poses.length()) { i ->
                         val p = poses.getJSONArray(i)
                         check(p.getDouble(3) == places.getJSONObject(i).getDouble("bearing"))
@@ -207,6 +243,22 @@ class LandmarksTest {
                     shoot(53.541238, 9.9841032, 110.0, 17.91, 13.0, 49.0, false)
                     shoot(53.5504116, 9.9923721, 112.0, 17.96, 188.0, 220.0, false)
                     shoot(53.541238, 9.9841032, 110.0, 17.91, 49.0, 13.0, true)
+                    return
+                }
+                if (webGallery) {
+                    fun gallery(id: String, lat: Double, lon: Double, zoom: Double, angle: Double, pitch: Double) {
+                        view(id, lat, lon, zoom, angle, tilt = pitch)
+                        view("$id-off", lat, lon, zoom, angle, enabled = false, tilt = pitch)
+                        view("$id-night", lat, lon, zoom, angle, night = true, tilt = pitch)
+                    }
+                    gallery("kontor", 53.5485, 10.00145, 18.22, 303.0, 54.0)
+                    gallery("harbour", 53.54186, 9.98472, 18.0, 29.0, 56.0)
+                    gallery("hall", 53.5498, 9.99198, 18.1, 202.0, 54.0)
+                    gallery("michel", 53.54871, 9.9801, 18.0, 65.0, 54.0)
+                    gallery("spire", 53.5649, 9.9758, 16.91, 0.0, 52.0)
+                    gallery("hbf", 53.55311, 10.00735, 17.48, 42.0, 55.0)
+                    gallery("stadium", 53.5873, 9.8991, 17.14, 38.0, 45.0)
+                    view("concert", 53.54166, 9.98497, 18.1, 52.0, tilt = 48.0)
                     return
                 }
                 view("harbour", 53.54186, 9.98472, 18.0, 29.0, tilt = 56.0)

@@ -74,11 +74,6 @@ void main() {
             as Map)['google'],
         isNot(true),
       );
-      expect(
-        (t.widget<AndroidView>(find.byType(AndroidView)).creationParams
-            as Map)['landmarkTour'],
-        isTrue,
-      );
       final first = camera();
       expect(first.take(5), everyElement(isA<double>()));
       expect(first[2], inInclusiveRange(17.5, 18.3));

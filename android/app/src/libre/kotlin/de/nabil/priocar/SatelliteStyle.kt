@@ -43,7 +43,6 @@ internal object SatelliteStyle {
                     paint?.put("fill-opacity", .05)
                 }
                 "buildings" -> paint?.put("fill-extrusion-color", if (night) "#354053" else "#a5a29b")
-                    ?.put("fill-extrusion-opacity", .95)
                 "street", "local" -> paint?.put("line-opacity", .36)?.put("line-color", "#ffefcc")
                 "local-border","street-border","street-edge","local-edge" -> paint?.put("line-opacity", .32)
                 "rail","foot" -> paint?.put("line-opacity", .34)

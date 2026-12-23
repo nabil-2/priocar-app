@@ -72,8 +72,7 @@ class NativeRoad(
     context: Context,
     private val events: RoadEvents,
     private var night: Boolean = false,
-    initialCamera: RoadCamera? = null,
-    private val landmarkTour: Boolean = false
+    initialCamera: RoadCamera? = null
 ) : RoadSurface {
     private val host = RoadTouch(context) { x, y ->
         map?.projection?.fromScreenLocation(undrape(PointF(x, y)))?.let {
@@ -87,11 +86,13 @@ class NativeRoad(
     private val light = RoadLight(context, icons)
     private var map: MapLibreMap? = null
     private var style: Style? = null
+    private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
     private var satellite = false
     private var terrain = false
     private var traffic = false
     private var tomTom = false
+    private var contours: TerrainContours? = null
     internal val relief: TerrainSurface
     internal val hasTerrainMesh: Boolean get() = relief.ready
     private fun undrape(p: PointF) = relief.original(p)
@@ -163,10 +164,14 @@ class NativeRoad(
         car.visibility = View.INVISIBLE
         host.addView(car, FrameLayout.LayoutParams(-2,-2))
         surface.addOnDidFailLoadingMapListener { if (!destroyed) events.failure() }
-        surface.addOnTileActionListener { action, _, _, _, _, _, source ->
-            if (source == TerrainStyle.SOURCE && action == TileOperation.EndParse) {
+        surface.addOnTileActionListener { action, x, y, z, _, _, source ->
+            if (source == TerrainStyle.SOURCE &&
+                (action == TileOperation.EndParse || action == TileOperation.LoadFromCache)) {
                 surface.post {
-                    if (!destroyed && terrain) map?.let { relief.update(it, latest?.performanceMode != false) }
+                    if (!destroyed && terrain) {
+                        TerrainGrid.parsed(x, y, z)
+                        map?.let { relief.update(it, latest?.performanceMode != false) }
+                    }
                 }
             }
             if (!ready && source == "streets" && action == TileOperation.EndParse) {
@@ -264,10 +269,13 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        contours?.close()
+        contours = null
         host.removeCallbacks(trafficUpdate)
         TrafficFlow.release(style)
         headlights?.dispose()
         headlights = null
+        streetLabels = null
         style = null
         roofs?.close()
         roofs = null
@@ -289,7 +297,7 @@ class NativeRoad(
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
-            CityLandmarks.install(loaded, host.context.assets, night, landmarkTour)
+            CityLandmarks.install(loaded, host.context.assets, night)
             alternatives = emptyList()
             pins = emptyList()
             images.clear()
@@ -298,8 +306,12 @@ class NativeRoad(
                 iconImage(get("symbol")), iconAnchor(get("anchor")), iconAllowOverlap(true),
                 iconIgnorePlacement(true), symbolSortKey(get("priority")),
                 iconPitchAlignment("viewport"), iconRotationAlignment("viewport")))
-            if (terrain) relief.install(loaded)
+            if (terrain) {
+                contours = TerrainContours(road, loaded)
+                relief.install(loaded)
+            }
             style = loaded
+            streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
             if (night) headlights = FacadeGlow(loaded)
             latest?.let { paint(loaded, it) }
@@ -465,6 +477,7 @@ class NativeRoad(
         if (frame.buildings3d != buildings3d) {
             buildings3d = frame.buildings3d
             style.showBuildings3d(buildings3d)
+            map?.cameraPosition?.let { streetLabels?.update(buildings3d, it.tilt, it.target?.latitude ?: 0.0) }
         }
         if (frame.satellite && buildings3d) {
             if (roofs == null) roofs = PhotoRoofs(style, night)
@@ -513,6 +526,7 @@ class NativeRoad(
     private fun placeOverlays() {
         val road = map ?: return
         roofs?.update(road, latest)
+        contours?.update(latest?.performanceMode != false)
         if (terrain) relief.update(road, latest?.performanceMode != false)
         val lamp = light.pin
         val lampPoint = if (avatar.docked) null else lamp?.point?.let {
@@ -522,6 +536,7 @@ class NativeRoad(
         else lampPoint?.let(light::place)
         val pin = driver
         val current = road.cameraPosition
+        streetLabels?.update(buildings3d, current.tilt, current.target?.latitude ?: 0.0)
         if (pin == null) {
             headlights?.clear()
             return
@@ -576,6 +591,8 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        contours?.close()
+        contours = null
         relief.enable(false)
         host.removeCallbacks(trafficUpdate)
         TrafficFlow.release(style)
@@ -594,6 +611,7 @@ class NativeRoad(
         headlights = null
         avatar.dispose()
         map = null
+        streetLabels = null
         style = null
         surface.onDestroy()
         host.removeAllViews()

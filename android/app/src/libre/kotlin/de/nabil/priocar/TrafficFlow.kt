@@ -21,6 +21,27 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
+// Use the same slot for both feeds and raster refreshes. The first symbol
+// can be a contour label below the roads. Traffic belongs on the pavement,
+// before street names and solid facades, never over a building's roof.
+internal const val TRAFFIC_ANCHOR = "road-names"
+internal fun JSONObject.withTrafficLayer(traffic: JSONObject): String {
+    val layers = getJSONArray("layers")
+    val ordered = JSONArray()
+    val anchors = setOf(TRAFFIC_ANCHOR, "buildings", "alternatives", "route-border")
+    var inserted = false
+    for (i in 0 until layers.length()) {
+        val layer = layers.getJSONObject(i)
+        if (!inserted && layer.optString("id") in anchors) {
+            ordered.put(traffic)
+            inserted = true
+        }
+        ordered.put(layer)
+    }
+    if (!inserted) ordered.put(traffic)
+    return put("layers", ordered).toString()
+}
+
 /**
  * Measured traffic, independent of routing and the base map. The municipal
  * feeds use different geometry and condition codes. Publish only validated
@@ -51,8 +72,6 @@ internal object TrafficFlow {
         if (sources.has(SOURCE)) return base
         sources.put(SOURCE, JSONObject().put("type", "geojson").put("data", JSONObject(EMPTY))
             .put("attribution", CREDIT).put("maxzoom", 16))
-        val layers = root.getJSONArray("layers")
-        val merged = JSONArray()
         val colors = if (night) listOf("#43cf94", "#ffae42", "#ff6258", "#d83062")
             else listOf("#23ab70", "#f59516", "#ee4234", "#9d163f")
         val traffic = JSONObject().put("id", SOURCE).put("type", "line").put("source", SOURCE)
@@ -67,17 +86,7 @@ internal object TrafficFlow {
                 // Opposite carriageways can share a centerline. Keep both
                 // visible and leave room for the selected route in the middle.
                 .put("line-offset", JSONArray("""["interpolate",["linear"],["zoom"],9,0.65,12,1.2,15,4.6,17,7,21,14]""")))
-        var inserted = false
-        for (i in 0 until layers.length()) {
-            val layer = layers.getJSONObject(i)
-            if (!inserted && (layer.optString("id") == "route-border" || layer.optString("type") == "symbol")) {
-                merged.put(traffic)
-                inserted = true
-            }
-            merged.put(layer)
-        }
-        if (!inserted) merged.put(traffic)
-        return root.put("layers", merged).toString()
+        return root.withTrafficLayer(traffic)
     }
 
     private fun inside(url: String, lon: Double, lat: Double) = when (url) {
