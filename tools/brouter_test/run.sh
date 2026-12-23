@@ -16,7 +16,7 @@ unzip -q "$archive" -d "$tmp"
 src="$tmp/brouter-$revision"
 find "$src"/brouter-{codec,core,expressions,mapaccess,util}/src/main/java -name '*.java' -print0 \
     | xargs -0 javac --release 17 -encoding UTF-8 -d "$tmp/classes" \
-        "$root/android/app/src/main/java/btools/router/PrioCarRouting.java" \
+        "$root"/android/app/src/main/java/btools/router/*.java \
         "$root/tools/brouter_test/BRouterCheck.java"
 mkdir "$tmp/empty"
 java -ea -cp "$tmp/classes" btools.router.BRouterCheck \

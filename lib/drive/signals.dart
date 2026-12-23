@@ -134,35 +134,6 @@ class History {
     return History(ordered.reversed.toList(), now);
   }
 
-  /// Apply a single live observation without letting duplicate or out-of-order
-  /// delivery refresh the age of a phase. A gap requires a new snapshot.
-  static History? withChange(
-    History? previous,
-    Map<String, dynamic> row,
-    DateTime now,
-  ) {
-    if (row.isEmpty) return null;
-    final History change;
-    try {
-      change = History.fromPoll({
-        'value': [row],
-      }, now);
-    } on FormatException {
-      return null;
-    }
-    final event = change.last;
-    if (!change.fresh(now) ||
-        now.difference(event.when) > const Duration(seconds: 8) ||
-        previous != null && !event.when.isAfter(previous.last.when)) {
-      return null;
-    }
-    if (previous == null || !previous.fresh(now)) return change;
-    return History([
-      ...previous.events.skip(math.max(0, previous.events.length - 23)),
-      event,
-    ], now);
-  }
-
   bool fresh(DateTime now) =>
       events.isNotEmpty &&
       !now.isBefore(checked) &&
@@ -236,6 +207,76 @@ class History {
       return null;
     }
     return GreenWindow(begin, end);
+  }
+}
+
+/// Merge the two transports for one stream. A duplicate push cannot refresh
+/// a phase. A contradiction between a snapshot and push invalidates the
+/// reading in either order until a fresh poll or a strictly newer event.
+class SignalSeries {
+  History? _history;
+  History? get current => _history;
+  DateTime? _latest;
+  bool _fromPoll = false;
+
+  // Retain the timestamp even when hiding the reading. Otherwise a late
+  // response could revive the preceding phase.
+  void clear() => _history = null;
+
+  bool push(Map<String, dynamic> row, DateTime now) {
+    if (row.isEmpty) return false;
+    final History change;
+    try {
+      change = History.fromPoll({
+        'value': [row],
+      }, now);
+    } on FormatException {
+      return false;
+    }
+    final event = change.last;
+    if (!change.fresh(now) ||
+        now.difference(event.when) > const Duration(seconds: 8)) {
+      return false;
+    }
+    final previous = _history;
+    if (_latest != null && !event.when.isAfter(_latest!)) {
+      if (_fromPoll &&
+          previous != null &&
+          event.when == _latest &&
+          event.phase != previous.last.phase) {
+        clear();
+        return true;
+      }
+      return false;
+    }
+    _latest = event.when;
+    _fromPoll = false;
+    _history = previous == null || !previous.fresh(now)
+        ? change
+        : History([
+            ...previous.events.skip(math.max(0, previous.events.length - 23)),
+            event,
+          ], now);
+    return true;
+  }
+
+  /// [before] is the reading when the request was sent. A poll already in
+  /// flight at the time of a conflict cannot confirm the disputed instant.
+  bool poll(History result, History? before) {
+    final event = result.last;
+    if (_latest != null && event.when.isBefore(_latest!)) return false;
+    if (event.when == _latest) {
+      final current = _history;
+      if (current == null && before != null) return false;
+      if (current != null && event.phase != current.last.phase) {
+        clear();
+        return true;
+      }
+    }
+    _latest = event.when;
+    _fromPoll = true;
+    _history = result;
+    return true;
   }
 }
 

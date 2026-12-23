@@ -79,6 +79,42 @@ void main() {
   }
 
   test(
+    'retry rebuilds the learning index after a committed merge failed to reload',
+    () async {
+      final old = _row(19800);
+      var merged = false, fail = true;
+      messenger.setMockMethodCallHandler(_database, (call) async {
+        switch (call.method) {
+          case 'open':
+            return true;
+          case 'merge':
+            if (merged) return 0;
+            merged = true;
+            return 1;
+          case 'page':
+            if (!merged || call.arguments != 0) return [];
+            if (fail) throw PlatformException(code: 'learning');
+            return [
+              [42, ...old],
+            ];
+          default:
+            throw StateError('Unexpected database write');
+        }
+      });
+      final learning = (await open(native: true)).learning;
+      incoming = _file([old]);
+      await expectLater(
+        learning.importBackup(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(learning.junctions, isEmpty);
+      fail = false;
+      expect(await learning.importBackup(), 0);
+      expect(learning.junctions.single.measured, 1);
+    },
+  );
+
+  test(
     'new installs learn by default, both choices survive restarts',
     () async {
       final first = await open();

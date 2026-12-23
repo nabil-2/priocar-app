@@ -133,8 +133,12 @@ class TripReport {
   ) {
     if (_lastFix != null) {
       final gap = now.difference(_lastFix!);
-      if (gap.isNegative || gap.inSeconds > 30) interrupted = true;
-      if (gap.isNegative || gap.inSeconds > 3) _near = null;
+      if (gap.isNegative || gap > const Duration(seconds: 30)) {
+        interrupted = true;
+      }
+      if (gap.isNegative || gap > const Duration(seconds: 3)) {
+        _near = _standing = null;
+      }
     }
     _lastFix = now;
     if (kmh >= 4) departure ??= now;
@@ -523,8 +527,11 @@ class TripReports extends ChangeNotifier {
     final trip = current;
     if (trip == null) return;
     final moving = trip.departure != null;
+    // Signal refreshes can reuse a GPS fix for up to 2.2 seconds. They
+    // still confirm transitions below, but cannot extend a stationary fix.
+    final measured = fix ?? now;
     final arrived = trip._fix(
-      now,
+      measured.isBefore(trip.started) ? trip.started : measured,
       kmh,
       accuracy,
       live,
@@ -533,12 +540,14 @@ class TripReports extends ChangeNotifier {
       approach,
     );
     if (!moving && trip.departure != null) _notify();
-    if (!live || progress?.offRoute == true) {
+    if (!live ||
+        progress?.offRoute == true ||
+        approach?.usesIndicator == true) {
       _notes?.interrupt();
     } else if (trip.departure != null) {
       _notes?.observe(
         now,
-        fix ?? now,
+        measured,
         approach,
         history,
         kmh,

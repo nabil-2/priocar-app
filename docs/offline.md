@@ -49,6 +49,8 @@ Die lokalen Abbiegehinweise nennen die Richtung. Die Straßendateien liefern daf
 
 ## Aktualisieren und löschen
 
+Bei überlappenden Ausschnitten prüft PrioCar zuerst die Karte mit dem jüngsten OpenFreeMap-Datum. Fehlt dort eine Kachel, sucht die App sie in den anderen gespeicherten Gebieten. Bei gleichem Datenstand entscheidet der letzte Download. Karten ohne erkennbares Ausgabedatum kommen zuletzt.
+
 **Nur über WLAN** ist voreingestellt und wartet auf eine von Android als ungetaktet eingestufte Verbindung. Ohne diese Einschränkung können große Mobilfunkübertragungen anfallen.
 
 Über **⋮** neben dem Namen kannst du eine Karte umbenennen, aktualisieren oder löschen. Um die Grenzen zu ändern, speichere einen neuen Bereich und entferne bei Bedarf die bisherige Karte. Bei einer Aktualisierung bleibt der bisherige Kartenausschnitt bis zum erfolgreichen Abschluss verfügbar. Abbrechen verwirft den angefangenen Auftrag. Pausieren erhält den Fortschritt. Android kann Hintergrundaufträge bei Verbindungsverlust oder Energiesparmaßnahmen unterbrechen.

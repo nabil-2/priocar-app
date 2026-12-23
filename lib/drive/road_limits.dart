@@ -146,25 +146,32 @@ class RoadLimits {
   RoadLimits(this._service);
   final RouteService _service;
   SpeedRoads? _roads;
-  DateTime? _expires, _retry;
+  DateTime? _loaded, _attempt, _retry;
   LatLng? _center;
   bool _busy = false;
   int _revision = 0;
+  bool _fresh(DateTime now) {
+    final loaded = _loaded;
+    return loaded != null &&
+        !now.isBefore(loaded) &&
+        now.difference(loaded) < const Duration(minutes: 15);
+  }
+
   int? match(LatLng p, double accuracy, double? heading, DateTime now) =>
-      _expires?.isAfter(now) == true
-      ? _roads?.match(p, accuracy, heading)
-      : null;
+      _fresh(now) ? _roads?.match(p, accuracy, heading) : null;
 
   void reset() {
     _revision++;
     _center = null;
-    _expires = null;
+    _loaded = null;
+    _attempt = null;
     _roads = null;
     _retry = null;
     _busy = false;
   }
 
   static List<LatLng> grid(LatLng p, List<LatLng>? route, double? course) {
+    if (!_valid(p)) return const [];
     final points = <LatLng>{};
     void add(LatLng p) {
       if (_valid(p)) {
@@ -213,10 +220,14 @@ class RoadLimits {
     double? course,
     DateTime now,
   ) async {
+    if (!_valid(p)) return false;
+    // A wall-clock correction must not extend an old limit or freeze
+    // refreshes until the previous time is reached again.
+    if (_attempt?.isAfter(now) == true) reset();
     if (_busy || _retry?.isAfter(now) == true) return false;
     final old = _center;
     final onRoute = route != null && route.length >= 2;
-    if (old != null && _expires?.isAfter(now) == true) {
+    if (old != null && _fresh(now)) {
       final moved = _roadDistance(old, p);
       if (moved < 65 ||
           (moved < (onRoute ? 420 : 165) && match(p, 8, course, now) != null)) {
@@ -225,6 +236,7 @@ class RoadLimits {
     }
     final revision = _revision;
     _busy = true;
+    _attempt = now;
     try {
       final locations = grid(p, route, course);
       await RouteService._routing.wait(() => revision == _revision);
@@ -260,7 +272,7 @@ class RoadLimits {
       if (_service._closed || revision != _revision) return false;
       _roads = roads;
       _center = p;
-      _expires = now.add(const Duration(minutes: 15));
+      _loaded = now;
       return true;
     } catch (_) {
       if (revision == _revision) _retry = now.add(const Duration(minutes: 1));

@@ -1,6 +1,8 @@
 package de.nabil.priocar
 
 import android.graphics.PointF
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import androidx.annotation.Keep
@@ -14,7 +16,8 @@ import org.maplibre.android.style.layers.CustomLayer
  * would contend with MapLibre. No CPU readback or surface switch is needed.
  */
 @Keep
-internal class TerrainSurface(private val view: View) {
+internal class TerrainSurface(private val view: View, private val reposition: () -> Unit) {
+    private val main = Handler(Looper.getMainLooper())
     private external fun create(): Long
     private data class Frame(val pose: TerrainMesh.Pose, val width: Int, val height: Int)
     private var enabled = false
@@ -82,10 +85,22 @@ internal class TerrainSurface(private val view: View) {
         if (old != null && frame.pose == old.pose && frame.width == old.width &&
             frame.height == old.height) return old
         val mesh = TerrainMesh(frame.pose, frame.width, frame.height)
-        if (requested === frame) shown = mesh
+        if (requested !== frame) return shown
+        shown = mesh
+        // MapLibre's camera-idle event can predate the final DEM tile. The
+        // signal and driver are separate Android views above the GL surface.
+        // Reproject them once when this exact mesh replaces the old one.
+        main.post {
+            if (requested === frame && shown === mesh && enabled) reposition()
+        }
         return mesh
     }
 
     fun project(p: PointF) = if (ready) shown?.project(p) ?: p else p
     fun original(p: PointF) = if (ready) shown?.original(p) ?: p else p
+
+    fun panTarget(focus: PointF, dx: Float, dy: Float): PointF {
+        val mesh = if (ready) shown else null
+        return mesh?.panTarget(focus, dx, dy) ?: PointF(focus.x + dx, focus.y + dy)
+    }
 }

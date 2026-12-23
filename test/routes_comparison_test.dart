@@ -36,6 +36,8 @@ class _Drive extends Drive {
   @override
   DateTime now = DateTime.utc(2026, 12, 22, 12);
   @override
+  bool get readyForRoute => true;
+  @override
   bool readyForComparison = true;
   void publish() => notifyListeners();
 }
@@ -130,6 +132,28 @@ void main() {
       expect(d.reports.current!.google, isNull);
     },
   );
+
+  testWidgets('a direct paid estimate cannot compare a multi-stop plan', (
+    tester,
+  ) async {
+    await start(tester);
+    final plan = PlannedTrip(
+      route: d.route!,
+      arrivals: const [550, 1100],
+      stops: [const Place('Stopp', LatLng(53.505, 10)), d.destination!],
+      origin: d.here!,
+      preferences: d.routePreferences,
+    );
+    d.destination = null;
+    d.route = null;
+    expect(await d.startPlan(plan), isNull);
+    await tester.pumpAndSettle();
+    expect(d.viaPoints, hasLength(1));
+    expect(d.reports.current!.detour, isFalse);
+    expect(find.text(ask), findsNothing);
+    expect(find.text('Routes-Schlüssel löschen'), findsOneWidget);
+    expect(sent(), isEmpty);
+  });
 
   testWidgets(
     'one request for coordinates only and never overwrites the baseline',

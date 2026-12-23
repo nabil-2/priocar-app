@@ -22,6 +22,10 @@ bool _ready(Drive d, TripReport? trip) {
       identical(trip, d.reports.current) &&
       route != null &&
       identical(route, trip.route) &&
+      // The one-off paid query sends only start and end. A direct ETA
+      // would silently omit the planned stops and any station detour.
+      d.viaPoints.isEmpty &&
+      route.station == null &&
       !d.working &&
       d.readyForComparison &&
       !d.demo &&

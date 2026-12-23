@@ -98,6 +98,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
     }
     private val markers = mutableMapOf<String, Pin>()
     private val choices = mutableMapOf<Polyline, Int>()
+    private val approach = mutableListOf<Polyline>()
     private val primary = mutableListOf<Polyline>()
     private var alternatives = emptyList<List<RoadPoint>>()
     private var route = emptyList<RoadPoint>()
@@ -307,6 +308,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
                 .startCap(RoundCap()).endCap(RoundCap()).jointType(JointType.ROUND)
                 .clickable(frame.alternatives.isNotEmpty())
         )
+        val hitTestingChanged = alternatives.isEmpty() != frame.alternatives.isEmpty()
         if (alternatives != frame.alternatives) {
             choices.keys.forEach { it.remove() }
             choices.clear()
@@ -320,14 +322,30 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         }
         // The primary is clickable during preview so that it takes precedence
         // over coincident alternatives. Only the grey lines map to choices.
-        primary.forEach { it.remove() }
-        primary.clear()
-        route = frame.route
-        if (route.size >= 2) {
-            val points = route.map { it.coords() }
-            primary += line(points, 0xff113f95.toInt(), 11f, 1f)
-            primary += line(points, if (night) 0xff439aff.toInt() else 0xff267bff.toInt(), 7.5f, 2f)
+        fun update(strokes: MutableList<Polyline>, path: List<RoadPoint>) {
+            if (path.size < 2) {
+                strokes.forEach { it.remove() }
+                strokes.clear()
+                return
+            }
+            val points = path.map { it.coords() }
+            if (strokes.isEmpty()) {
+                strokes += line(points, 0xff113f95.toInt(), 11f, 1f)
+                strokes += line(points, if (night) 0xff439aff.toInt() else 0xff267bff.toInt(), 7.5f, 2f)
+            } else {
+                for (stroke in strokes) {
+                    stroke.points = points
+                    if (hitTestingChanged) stroke.isClickable = frame.alternatives.isNotEmpty()
+                }
+            }
         }
+        // Only the first point advances between junctions. Rebuilding both
+        // full polylines on every GPS fix stalls long motorway routes.
+        val next = frame.route
+        val rest = next.routeRest()
+        if (hitTestingChanged || rest != route.routeRest()) update(primary, rest)
+        if (hitTestingChanged || next.take(2) != route.take(2)) update(approach, next.take(2))
+        route = next
     }
 
     private fun snapshot(): MapAim? {
@@ -467,6 +485,7 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         pendingCamera = null
         markers.clear()
         choices.clear()
+        approach.clear()
         primary.clear()
         descriptors.evictAll()
         native = null

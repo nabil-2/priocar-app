@@ -46,7 +46,7 @@ Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich Prio
 
 Bei aktiver Kameraquelle zeigen Vorschau und [Routenübersicht](navigation.md#zoom-und-routenübersicht) bekannte Standorte bis **350 m beiderseits** der angezeigten Wege. Dazu gehören Nebenstraßen und die Gegenrichtung. Die nächste Warnung prüft die App getrennt anhand von Strecke oder Fahrtrichtung.
 
-Die [Offline-Quelle](../README.md#kameras) enthält feste Kameras. Beim Direktabruf aktualisiert PrioCar die Daten am tatsächlichen Standort. Die Auswahl entlang der Strecke erfolgt auf dem Gerät. Mobile Punkte verschwinden zehn Minuten nach dem letzten erfolgreichen Mobilabruf. Die Abdeckung kann lückenhaft sein. [Hinweise zur Nutzung in Deutschland](../README.md#kameras)
+Die [Offline-Quelle](../README.md#kameras) enthält feste Kameras. Beim Direktabruf aktualisiert PrioCar die Daten am tatsächlichen Standort. Die Auswahl entlang der Strecke erfolgt auf dem Gerät. Beim Rückwärtsfahren, bei fehlender Ortung und in der Beispielfahrt pausiert der Direktabruf. In der Vorschau verschwinden dann die Punkte aus dieser Quelle. Mobile Punkte verfallen zehn Minuten nach dem letzten erfolgreichen Mobilabruf. Gibt es dort auch eine feste Kamera, bleibt diese sichtbar. Die Abdeckung kann lückenhaft sein. [Hinweise zur Nutzung in Deutschland](../README.md#kameras)
 
 ## Tempolimits
 

@@ -187,4 +187,42 @@ void main() {
     expect(hit?.camera.direction, 90);
     expect(hit?.camera.street, 'Am Markt');
   });
+
+  test(
+    'route keeps cameras at the outside corner without extending its endpoints',
+    () {
+      final corner = _point(0, 100);
+      final path = [_here, corner, corner, _point(130, 100)];
+      final onBend = _camera(-7, 106);
+      final outside = _camera(-15, 115);
+      final behind = _camera(-1, -3);
+      final pastEnd = _camera(133, 101);
+      final opposing = Camera(onBend.point, 'Gegenrichtung', direction: 180);
+      final others = [outside, behind, pastEnd, opposing];
+      expect(CameraIndex.ahead(others, _here, null, route: path), isNull);
+      final hit = CameraIndex.ahead(
+        [...others, onBend],
+        _here,
+        null,
+        route: path,
+      );
+      expect(hit?.camera, same(onBend));
+      expect(hit?.meters, closeTo(100, .01));
+    },
+  );
+
+  test('revisiting the starting point can still produce a future warning', () {
+    final here = _camera(0, 0);
+    final loop = [
+      _here,
+      _point(0, 100),
+      _point(100, 100),
+      _point(100, 0),
+      _here,
+    ];
+    expect(
+      CameraIndex.ahead([here], _here, null, route: loop)?.meters,
+      closeTo(400, .01),
+    );
+  });
 }

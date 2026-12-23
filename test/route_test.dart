@@ -440,4 +440,102 @@ void main() {
     );
     expect(count, 1);
   });
+
+  test(
+    'the turn at the second visit is matched to its own geometry and time',
+    () {
+      final path = [
+        [10, 53.5],
+        [10, 53.501],
+        [10, 53.502],
+        [10.002, 53.502],
+        [10.002, 53.501],
+        [10, 53.501],
+        [9.998, 53.501],
+      ];
+      final route = DriveRoute.fromOsrm(
+        _route(
+          coordinates: path,
+          steps: [
+            _step('depart', 'A', path.first)
+              ..['duration'] = 60
+              ..['geometry'] = {
+                'type': 'LineString',
+                'coordinates': path.take(6).toList(),
+              },
+            _step('turn', 'B', path[5], 'left')..['duration'] = 30,
+          ],
+        )..['routes'][0]['duration'] = 90,
+      );
+      final first = route.progress(intersection);
+      expect(first.street, 'A');
+      expect(first.instruction, 'Links abbiegen · B');
+      expect(first.turnMeters, greaterThan(450));
+      expect(first.turnSeconds, greaterThan(40));
+      expect(route.projectionSteps.last.first, greaterThan(560));
+    },
+  );
+
+  test(
+    'a valid line in the wrong city cannot become the requested route',
+    () async {
+      final service = RouteService(
+        client: MockClient((_) async => _json(_route())),
+      );
+      addTearDown(service.dispose);
+      await expectLater(
+        service.directions(start, const LatLng(53.6, 10.22)),
+        throwsA(isA<RouteException>()),
+      );
+      await expectLater(
+        service.directions(const LatLng(53.6, 10.22), end),
+        throwsA(isA<RouteException>()),
+      );
+    },
+  );
+
+  test('a displaced first alternative leaves valid offers available', () async {
+    final data = _route();
+    final lost = _route(
+      coordinates: [
+        [10, 53.5],
+        [10, 54.0],
+      ],
+      steps: [],
+    );
+    data['routes'].insert(0, lost['routes'].first);
+    final service = RouteService(client: MockClient((_) async => _json(data)));
+    addTearDown(service.dispose);
+    final choices = await service.alternatives(start, end);
+    expect(choices.single.points.last, end);
+  });
+
+  test(
+    'a completed empty suggestion can be retried on explicit submit',
+    () async {
+      var count = 0;
+      final service = RouteService(
+        client: MockClient(
+          (_) async => _json({
+            'features': [
+              if (count++ > 0)
+                {
+                  'properties': {'name': 'Hafen'},
+                  'geometry': {
+                    'coordinates': [10, 53.5],
+                  },
+                },
+            ],
+          }),
+        ),
+      );
+      addTearDown(service.dispose);
+      expect(
+        await service.suggest('Hafen', start, isCurrent: () => true),
+        isEmpty,
+      );
+      expect((await service.search('Hafen', start)).single.name, 'Hafen');
+      expect(count, 2);
+    },
+  );
 }

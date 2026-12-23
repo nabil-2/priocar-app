@@ -746,6 +746,41 @@ void main() {
     },
   );
 
+  for (final lost in [false, true]) {
+    testWidgets(
+      'a pending reroute cannot replace navigation after ${lost ? "GPS loss" : "leaving the proposed road"}',
+      (tester) async {
+        await start(tester);
+        await d.navigate(const Place('Aktiv', _goal));
+        final original = d.route;
+        routes.wait = Completer<void>();
+        final pending = d.navigate(const Place('Ersatz', _goal));
+        gps.emit(d.now, lat: lost ? double.nan : 53.55);
+        await tester.pump();
+        routes.wait!.complete();
+        expect(await pending, isNotNull);
+        expect(d.destination?.name, 'Aktiv');
+        expect(d.route, same(original));
+        expect(d.working, isFalse);
+        d.dispose();
+      },
+    );
+  }
+
+  testWidgets('a moving driver can accept a late response on the same road', (
+    tester,
+  ) async {
+    await start(tester);
+    routes.wait = Completer<void>();
+    final pending = d.navigate(const Place('Ersatz', _goal));
+    gps.emit(d.now, lat: 53.5008);
+    await tester.pump();
+    routes.wait!.complete();
+    expect(await pending, isNull);
+    expect(d.destination?.name, 'Ersatz');
+    d.dispose();
+  });
+
   testWidgets(
     'discarding the phone request keeps the active route and any car request',
     (tester) async {

@@ -75,6 +75,24 @@ void _test(String name, Future<void> Function(_Feed) run) {
 }
 
 void main() {
+  _test('conflicting push after a snapshot also needs a fresh poll', (f) async {
+    f.monitor.watch(2421);
+    final green = History([SignalEvent(f.now, Phase.green)], f.now);
+    await f.resolve(green);
+    await f.advance(500);
+    final push = f.sockets.single;
+    push.add(f.row(3, age: 500));
+    expect(f.changes, [green]);
+    push.add(f.row(1, age: 500));
+    expect(f.changes, [green, null]);
+    await f.resolve(green); // request made before the disagreement
+    expect(f.changes, [green, null]);
+    await f.advance(500);
+    final confirmed = f.red(age: 1000);
+    await f.resolve(confirmed);
+    expect(f.changes, [green, null, confirmed]);
+  });
+
   _test('fallback polls every 500 ms without overlapping loads', (f) async {
     f.monitor.watch(2421);
     expect(f.loads, [2421]);

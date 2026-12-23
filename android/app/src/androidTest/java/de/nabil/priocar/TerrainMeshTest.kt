@@ -54,6 +54,16 @@ class TerrainMeshTest {
         }
     }
 
+    @Test fun projectedPanDistanceTracksTheDisplayedRoadOnASlope() {
+        val surface = slope(.18)
+        val focus = PointF(625f, 290f)
+        val start = surface.project(focus)
+        val target = surface.panTarget(focus, 31f, -72f)
+        near(PointF(start.x + 31f, start.y - 72f), surface.project(target))
+        assertTrue(abs(target.y - (focus.y - 72f)) > 2f)
+        near(PointF(625f, 290f), focus)
+    }
+
     @Test fun inverseHitsTheDrawnTriangleOnSteepSlopes() {
         // Iteratively subtracting the displacement missed this sample by 8 px
         // at a 30% grade and by more than 70 px on a rock face.

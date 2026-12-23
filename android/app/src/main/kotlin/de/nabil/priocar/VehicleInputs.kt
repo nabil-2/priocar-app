@@ -77,7 +77,7 @@ internal class VehicleInputs(
             "projected" to projected,
             "automotive" to supported,
             "reverse" to current.reverse,
-            "night" to state.night,
+            "night" to current.night,
             "speedAge" to current.at?.let { now - it },
             "speedSource" to current.source,
             "can" to current.can,
@@ -172,7 +172,7 @@ internal class VehicleInputs(
             PackageManager.PERMISSION_GRANTED
         bus.enable(active && permitted && (activity != null || projected || TripService.requested),
             activity != null && !activity.isFinishing && !activity.isDestroyed)
-        if (projected || !supported) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || projected || !supported) return
         if (activity == null || !permitted) {
             if (port != null) reset()
             return
@@ -250,11 +250,15 @@ internal class VehicleReadings {
     fun speed(now: Long): Double? = value?.takeIf { age(now) != null }
 
     fun put(mps: Double?, timestamp: Long, now: Long): Boolean {
-        if (mps != null && (timestamp < measured || timestamp <= 0 ||
-                timestamp > now || now - timestamp >= MAX_AGE)) return false
-        if (mps == null || !mps.isFinite() || mps !in 0.0..(350.0 / 3.6)) {
+        // Preserve the timestamp of a fault just as we do for range. A late
+        // old fault must not hide a newer speed, and a delayed measurement
+        // must not bring a faulted or disconnected source back to life.
+        if (timestamp > now || timestamp > 0 && timestamp < measured) return false
+        if (mps == null || mps !in 0.0..(350.0 / 3.6)) {
             value = null
+            if (timestamp > 0) measured = timestamp
         } else {
+            if (timestamp <= 0 || timestamp <= measured || now - timestamp >= MAX_AGE) return false
             measured = timestamp
             value = mps
         }
@@ -265,7 +269,7 @@ internal class VehicleReadings {
     private var range: Double? = null
     private var rangeAt = -1L
     fun putRange(metres: Double?, timestamp: Long, now: Long): Boolean {
-        if (timestamp > 0 && timestamp < rangeAt) return false
+        if (timestamp > now || timestamp > 0 && timestamp < rangeAt) return false
         if (metres == null || metres !in 0.0..3000000.0) {
             range = null
             if (timestamp in 1..now) rangeAt = timestamp

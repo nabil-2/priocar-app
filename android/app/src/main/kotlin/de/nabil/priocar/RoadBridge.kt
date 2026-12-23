@@ -173,9 +173,19 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> start = null
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
-                val dx = event.x - x
-                val dy = event.y - y
-                if (dx * dx + dy * dy > slop * slop) start = null
+                // Android can batch an entire movement away from the press
+                // point and back into one packet. Check every sample before
+                // treating a stationary release as a destination request.
+                if (start != null) {
+                    for (i in 0..event.historySize) {
+                        val dx = (if (i == event.historySize) event.x else event.getHistoricalX(i)) - x
+                        val dy = (if (i == event.historySize) event.y else event.getHistoricalY(i)) - y
+                        if (!dx.isFinite() || !dy.isFinite() || dx * dx + dy * dy > slop * slop) {
+                            start = null
+                            break
+                        }
+                    }
+                }
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     val began = start
                     start = null
@@ -316,19 +326,29 @@ internal class RoadFrames {
             }
         }
         (data["path"] as? DoubleArray)?.let { coords ->
-            geometry = List(coords.size / 2) { RoadPoint(coords[2*it], coords[2*it + 1]) }
+            geometry = checkedPath(coords)
             remaining = geometry
         }
         if ("alternatives" in data) {
             // Preserve the channel index even if one of the paths is invalid.
-            alternatives = (data["alternatives"] as? List<*>)?.map(::alternativePath).orEmpty()
+            alternatives = (data["alternatives"] as? List<*>)?.map(::checkedPath).orEmpty()
         }
         (data["tail"] as? List<*>)?.let { tail ->
-            val count = tail[0] as Int
+            val count = tail.firstOrNull() as? Int ?: 0
+            val lat = (tail.getOrNull(1) as? Number)?.toDouble()
+            val lon = (tail.getOrNull(2) as? Number)?.toDouble()
             remaining = when {
-                count < 0 -> geometry
-                count < 2 -> emptyList()
-                else -> RouteTail(geometry, tail.point(1), count)
+                count == -1 -> geometry
+                // A just-attached display may have missed the complete path.
+                // Never build a list whose reads index before the first point.
+                count !in 2..geometry.size || lat == null || lat !in -90.0..90.0 ||
+                    lon == null || lon !in -180.0..180.0 -> emptyList()
+                else -> {
+                    val old = remaining as? RouteTail
+                    val rest = if (old != null && old.size == count) old.rest
+                        else geometry.subList(geometry.size - count + 1, geometry.size)
+                    RouteTail(RoadPoint(lat, lon), rest)
+                }
             }
         }
         if (camera != null) lastCamera = camera
@@ -382,7 +402,7 @@ internal class RoadFrames {
             tomTom = tomTom)
     }
 
-    private fun alternativePath(value: Any?): List<RoadPoint> {
+    private fun checkedPath(value: Any?): List<RoadPoint> {
         val coords = value as? DoubleArray ?: return emptyList()
         if (coords.size < 4 || coords.size % 2 != 0) return emptyList()
         return List(coords.size / 2) {
@@ -395,11 +415,17 @@ internal class RoadFrames {
 
     private fun List<*>.point(i: Int) = RoadPoint(get(i) as Double, get(i+1) as Double)
 
-    // The projected position is followed by unchanged vertices from the route.
-    private class RouteTail(
-        private val path: List<RoadPoint>, private val head: RoadPoint, override val size: Int
-    ) : AbstractList<RoadPoint>() {
-        override fun get(index: Int) = if (index == 0) head else path[path.size - size + index]
-    }
+}
 
+// Keep the unchanged suffix identical across fixes on the same road segment.
+// Both SDKs can then update just the short approach stroke at GPS frequency.
+private class RouteTail(private val head: RoadPoint, val rest: List<RoadPoint>) : AbstractList<RoadPoint>() {
+    override val size get() = 1 + rest.size
+    override fun get(index: Int) = if (index == 0) head else rest[index - 1]
+}
+
+internal fun List<RoadPoint>.routeRest(): List<RoadPoint> = when {
+    size <= 2 -> emptyList()
+    this is RouteTail -> rest
+    else -> subList(1, size)
 }

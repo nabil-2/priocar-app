@@ -429,4 +429,23 @@ void main() {
       expect(find.byTooltip('Route beenden').hitTestable(), findsOneWidget);
     }
   });
+
+  testWidgets('a final turn within 20 metres stays visible until passed', (
+    tester,
+  ) async {
+    d.progress = const RouteProgress(
+      remaining: [],
+      offRoute: false,
+      meters: 18,
+      turnMeters: 7,
+      instruction: 'Rechts abbiegen · Am Markt',
+      street: 'Kanalstraße',
+      type: 'turn',
+      modifier: 'right',
+    );
+    await render(tester, const Size(360, 720));
+    expect(find.text('Ziel erreicht'), findsNothing);
+    expect(find.text('Rechts'), findsOneWidget);
+    expect(find.byIcon(Icons.turn_right), findsOneWidget);
+  });
 }

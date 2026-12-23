@@ -90,6 +90,15 @@ void main() {
     },
   );
 
+  test('invalid GPS cannot initiate a route or nearby limit lookup', () {
+    const bad = LatLng(double.nan, 10);
+    expect(RoadLimits.grid(bad, null, null), isEmpty);
+    expect(
+      RoadLimits.grid(bad, [center, const LatLng(53.6, 10)], 104),
+      isEmpty,
+    );
+  });
+
   test(
     'one request per patch, in-flight resets discard stale replies and limits expire',
     () async {
@@ -147,6 +156,11 @@ void main() {
         isNull,
       );
       expect(calls, 2);
+      final before = now.subtract(const Duration(hours: 1));
+      expect(cache.match(center, 4, 104, before), isNull);
+      expect(await cache.refresh(center, null, 104, before), isTrue);
+      expect(cache.match(center, 4, 104, before), 50);
+      expect(calls, 3);
     },
   );
 }

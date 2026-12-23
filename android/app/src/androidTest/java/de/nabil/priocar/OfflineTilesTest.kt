@@ -6,6 +6,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -50,6 +52,43 @@ class OfflineTilesTest {
     private fun populate(dir: File, load: (String, Long) -> ByteArray,
                          progress: (Long, Long) -> Unit = { _, _ -> }) {
         OfflineTiles.populate(dir, 53.546, 9.986, 53.548, 9.988, false, load, progress)
+    }
+
+    @Test fun invalidRecordsDoNotHideOtherMapsOrTurnIntoPaths() {
+        val valid = Download(UUID.randomUUID().toString(), "Hafen", MapBounds(53.54, 9.98, 53.55, 9.99),
+            state = "downloading")
+        val installed = valid.ready().copy(id = UUID.randomUUID().toString(),
+            installed = UUID.randomUUID().toString(), updated = 123456L)
+        val data = JSONArray().put(JSONObject(valid.asMap())).put("invalid")
+            .put(JSONObject(valid.copy(id = UUID.randomUUID().toString(), staging = "../areas").asMap()))
+            .put(JSONObject(installed.asMap()).put("north", 53.0))
+            .put(JSONObject(installed.asMap())).put(JSONObject(valid.asMap()))
+        var errors = 0
+        assertEquals(listOf(valid.copy(state = "queued"), installed), readAreas(data.toString()) { errors++ })
+        assertEquals(4, errors)
+        assertTrue(readAreas("[{") { errors++ }.isEmpty())
+        assertEquals(5, errors)
+        assertEquals(emptyList<Download>(), readAreas("[]") { fail() })
+    }
+
+    @Test fun overlappingDownloadsPreferCurrentReleaseEvenWhenOldJobFinishesLater() = fixture { dir ->
+        val old = File(dir, "old")
+        val fresh = File(dir, "new")
+        fun fill(folder: File, date: String) = populate(folder, { url, _ -> when {
+            url.endsWith("/planet") -> zip(source.replace("/test/", "/${date}_080001_pt/").toByteArray())
+            url.contains("/fonts/") -> zip(byteArrayOf(42))
+            url.endsWith("/$tile") -> zip(layer("poi", "name", date))
+            else -> byteArrayOf()
+        } })
+        fill(old, "20260101")
+        fill(fresh, "20260202")
+        val copies = listOf(old to 100L, fresh to 50L)
+        assertArrayEquals(layer("poi", "name", "20260202"),
+            OfflineTiles.localBytes(orderedAreas(copies), "planet/current/$tile"))
+        File(old, "build-date").writeText("2026-02-02")
+        assertEquals(old, orderedAreas(copies.reversed()).first())
+        File(old, "build-date").writeText("invalid")
+        assertEquals(fresh, orderedAreas(copies).first())
     }
 
     @Test fun resumeRetainsTheReleaseIndexesActualGeometryAndSuppliesNewReleaseRequests() = fixture { dir ->

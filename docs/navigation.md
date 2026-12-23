@@ -67,7 +67,7 @@ Für weitere Regionen kannst du unter **Fahrt & Daten → Grafik & GPS → Verke
 
 Öffne mit aktueller Position [Routen vergleichen](planner.md#routen-vergleichen) in der Zielvorschau oder während der Navigation unter **⋮**. Tippe zur Auswahl auf eine graue Linie oder eine Fahrzeit. Die Starttaste übernimmt den Weg.
 
-Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren mit diesem Anbieter. Wenn du eine Google-Fahrzeit als Vergleich wünschst, kannst du sie von Hand eintragen. Für den optionalen [automatischen Abruf mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) ist ein separater Schlüssel nötig.
+Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren mit diesem Anbieter. Wenn du eine Google-Fahrzeit als Vergleich wünschst, kannst du sie von Hand eintragen. Den optionalen [Abruf mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) gibt es auf der Standardkarte für direkte Fahrten ohne Zwischen-, Tank- oder Ladestopp. Er benötigt einen separaten Schlüssel.
 
 <img src="screens/nav-drive.png" width="32%" alt="Die Karte folgt der Fahrtrichtung zur nächsten Abbiegung"> <img src="screens/nav-north.png" width="32%" alt="Dieselbe Route in der Nordansicht"> <img src="screens/nav-goal.png" width="32%" alt="Ausgewähltes Ziel mit zwei Startmöglichkeiten">
 

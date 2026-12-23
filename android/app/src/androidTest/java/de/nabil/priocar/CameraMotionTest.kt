@@ -108,6 +108,31 @@ class CameraMotionTest {
         images += rgba
     }
 
+    // Style loading and the first visible streets are separate events. The
+    // backgrounds of the offscreen display and MapLibre can both be solid.
+    private fun hasStreetDetail(frame: ByteArray): Boolean {
+        val shades = HashSet<Int>()
+        for (y in reader.height / 4 until 3 * reader.height / 4 step 8) {
+            for (x in reader.width / 4 until 3 * reader.width / 4 step 8) {
+                val i = (y * reader.width + x) * 4
+                shades.add((frame[i].toInt() shl 16) or
+                    ((frame[i + 1].toInt() and 255) shl 8) or (frame[i + 2].toInt() and 255))
+                if (shades.size >= 24) return true
+            }
+        }
+        return false
+    }
+
+    private fun awaitStreets() {
+        val deadline = now() + 12000
+        while (now() < deadline) {
+            main { road.view.invalidate() }
+            SystemClock.sleep(70)
+            if (pixels(true)?.let(::hasStreetDetail) == true) return
+        }
+        error("No street detail on the initial map")
+    }
+
     private fun save(name: String) {
         val dir = File(app.cacheDir, name)
         check(dir.isDirectory || dir.mkdirs())
@@ -152,8 +177,7 @@ class CameraMotionTest {
 
     private fun flight() {
         await("initial map", 30000) { loaded.get() && it.at(start) }
-        val warm = now() + 1200
-        await("map warmup") { now() >= warm }
+        awaitStreets()
         recording = true
         main { road.view.invalidate() }
         await("first composition") { images.isNotEmpty() }
@@ -405,10 +429,12 @@ class CameraMotionTest {
                 }
                 return angle
             }
+            awaitStreets()
             recording = true
             swipe(-90f, 0f, 5f)
             swipe(200f, 0f, -4f)
             recording = false
+            check(images.all(::hasStreetDetail)) { "Empty map during a two-finger tilt" }
             save("camera-tilt")
             val angle = swipe(-65f, 20f, 3f)
             twoFingers(0f, spread = 78f)

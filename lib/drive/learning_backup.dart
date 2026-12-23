@@ -144,7 +144,10 @@ extension _Backup on SignalLearning {
         final inserted = await db.invokeMethod<int>('merge', rows);
         if (inserted == null) throw StateError('Missing merge count');
         added = inserted;
-        if (added == 0) return 0;
+        // A previous merge may have committed before reading its pages
+        // failed. Retrying the same file then inserts zero new rows.
+        if (added == 0 && !_needsReload) return 0;
+        _needsReload = true;
         await for (final page in _readPages(db)) {
           for (final row in page) {
             rebuilt._restore(row, today);
@@ -180,6 +183,7 @@ extension _Backup on SignalLearning {
       _legacyRows
         ..clear()
         ..addAll(rebuilt._legacyRows);
+      _needsReload = false;
       return added;
     } finally {
       rebuilt.dispose();

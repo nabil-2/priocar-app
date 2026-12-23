@@ -356,7 +356,12 @@ class RouteService {
     final pending = _places(uri, budget, amenity: amenity, active: active);
     _searches[uri] = pending;
     try {
-      return await pending;
+      final places = await pending;
+      // Share a pending request, but let the user retry a completed miss.
+      if (places.isEmpty && identical(_searches[uri], pending)) {
+        _searches.remove(uri);
+      }
+      return places;
     } catch (_) {
       if (_searches[uri] == pending) _searches.remove(uri);
       rethrow;
@@ -562,7 +567,11 @@ class RouteService {
   Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) =>
       _directions(here, destination, alternatives: true);
 
-  List<DriveRoute> _choices(Map<String, dynamic> results) {
+  List<DriveRoute> _choices(
+    Map<String, dynamic> results,
+    LatLng here,
+    LatLng destination,
+  ) {
     if (results case {'code': 'Ok', 'routes': List rows}) {
       final choices = <DriveRoute>[];
       for (final row in rows.take(3)) {
@@ -572,6 +581,7 @@ class RouteService {
             'routes': [row],
             'offline': results['offline'] == true,
           });
+          _checkEndpoints(route, here, destination);
           if (!choices.any((prior) => prior.samePath(route))) {
             choices.add(route);
           }
@@ -616,9 +626,11 @@ class RouteService {
     List<DriveRoute> decode(Map<String, dynamic> data, {required bool local}) {
       final result = {...data, 'offline': local};
       if (!alternatives && !options.shortest) {
-        return [DriveRoute.fromOsrm(result)];
+        final route = DriveRoute.fromOsrm(result);
+        _checkEndpoints(route, here, destination);
+        return [route];
       }
-      final choices = _choices(result).toList();
+      final choices = _choices(result, here, destination);
       if (options.shortest) {
         choices.sort((a, b) => a.totalMeters.compareTo(b.totalMeters));
       } else if (options.bits != 0) {
@@ -686,6 +698,10 @@ class RouteProgress {
   final String type, modifier;
   final double? remainingSeconds, turnSeconds;
   final LaneGuidance? guidance;
+
+  /// On short last legs the arrival radius can include a turn or a stop.
+  bool get atDestination =>
+      !offRoute && meters < 20 && (type == 'arrive' || turnMeters >= meters);
 }
 
 typedef _Step = ({
@@ -733,6 +749,24 @@ double _wrap(double degrees) => degrees > 180
     : degrees < -180
     ? degrees + 360
     : degrees;
+
+/// The same junction can be passed straight through before a later turn.
+/// Anchor the next maneuver to the end of the provider's step if it matches
+/// the full overview, ignoring consecutive duplicate coordinates as above.
+int? _stepEnd(Map step, int start, List<LatLng> points) {
+  final geometry = step['geometry'];
+  if (geometry is! Map || geometry['coordinates'] is! List) return null;
+  final line = geometry['coordinates'] as List;
+  if (line.length < 2 || _point(line.first) != points[start]) return null;
+  var cursor = start;
+  for (final coordinate in line.skip(1)) {
+    final point = _point(coordinate);
+    if (point == null) return null;
+    if (point == points[cursor]) continue;
+    if (++cursor >= points.length || points[cursor] != point) return null;
+  }
+  return cursor > start ? cursor : null;
+}
 
 /// One active journey. Feed fixes in chronological order. A new route gets a
 /// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
@@ -895,6 +929,7 @@ class DriveRoute {
     final lanePoints = <_LanePoint>[];
     void Function(int)? pendingLanes;
     var index = 0;
+    int? expected;
     final times = <({double at, double seconds})>[];
     double elapsed = 0;
     bool complete = true;
@@ -904,6 +939,7 @@ class DriveRoute {
       for (final step in objects(leg['steps'])) {
         final maneuver = step['maneuver'];
         if (maneuver is! Map) {
+          expected = null;
           pendingLanes = null;
           complete = false;
           continue;
@@ -912,13 +948,20 @@ class DriveRoute {
         // Full OSRM overviews contain the maneuver vertices. Match in
         // order so repeated visits to a junction stay distinct.
         final p = _point(maneuver['location']);
-        final i = p == null ? -1 : points.indexOf(p, index);
+        final end = expected;
+        expected = null;
+        final i = p == null
+            ? -1
+            : end != null && points[end] == p
+            ? end
+            : points.indexOf(p, index);
         if (i < 0) {
           pendingLanes = null;
           complete = false;
           continue;
         }
         index = i + 1;
+        expected = _stepEnd(step, i, points);
         // The next maneuver bounds this step, including on repeated roads.
         pendingLanes?.call(i);
         pendingLanes = step['intersections'] is List
@@ -1078,7 +1121,7 @@ class DriveRoute {
         : math.max(0, secondsAt(along + distance)! - elapsed);
 
     LaneGuidance? guidance;
-    if (!offRoute && meters >= 20) {
+    if (!offRoute && (meters >= 20 || turnMeters < meters)) {
       while (_laneCursor < _lanePoints.length &&
           _lanePoints[_laneCursor].at <= along + .5) {
         _laneCursor++;

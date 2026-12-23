@@ -14,7 +14,12 @@ class _Drive extends Drive {
   @override
   DateTime now = DateTime.utc(2026, 1, 1);
   @override
-  bool get located => true;
+  bool get located => gps;
+  bool gps = true, reverse = false, stale = false;
+  @override
+  bool get reversing => reverse;
+  @override
+  bool get readyForRoute => !stale && super.readyForRoute;
   @override
   bool get warnings => enabled;
   bool enabled = true;
@@ -114,6 +119,88 @@ void main() {
       expect(preview.items, [side]);
     },
   );
+
+  test(
+    'stale GPS, demo and reverse immediately retire direct route snapshots and pending reads',
+    () async {
+      preview = RouteCameras(d, [route]);
+      for (final pause in <void Function(bool)>[
+        (value) => d.stale = value,
+        (value) => d.gps = !value,
+        (value) => d.demo = value,
+        (value) => d.reverse = value,
+      ]) {
+        d.request.complete(RouteCameraData([side, mobile], mobile: d.now));
+        await settle();
+        expect(preview.items, unorderedEquals([side, mobile]));
+        final stale = d.request = Completer();
+        d.tick(61);
+        expect(preview.busy, isTrue);
+        pause(true);
+        d.tick();
+        expect(preview.items, isEmpty);
+        expect(preview.busy, isFalse);
+        final count = d.refreshes.length;
+        d.tick(30);
+        expect(d.refreshes.length, count);
+        d.request = Completer();
+        pause(false);
+        d.tick();
+        expect(d.refreshes.length, count + 1);
+        expect(d.refreshes.last, isTrue);
+        stale.complete(RouteCameraData([mobile], mobile: d.now));
+        await settle();
+        expect(preview.items, isEmpty);
+        expect(preview.busy, isTrue);
+      }
+      d.request.complete(null);
+      await settle();
+    },
+  );
+
+  test(
+    'a mobile pin only hides a coincident fixed camera while current',
+    () async {
+      const fixed = Camera(LatLng(53.15, 10.0001), 'Fest');
+      preview = RouteCameras(d, [route]);
+      d.request.complete(RouteCameraData([mobile, fixed], mobile: d.now));
+      await settle();
+      expect(preview.items, [mobile]);
+      d.request = Completer();
+      d.tick(600);
+      expect(preview.items, [fixed]);
+      d.request.complete(null);
+      await settle();
+      expect(preview.items, [fixed]);
+    },
+  );
+
+  test(
+    'a clock rollback hides future mobile reports and refreshes the snapshot',
+    () async {
+      preview = RouteCameras(d, [route]);
+      d.request.complete(RouteCameraData([side, mobile], mobile: d.now));
+      await settle();
+      expect(preview.items, unorderedEquals([side, mobile]));
+      d.request = Completer();
+      d.tick(-10);
+      expect(preview.items, [side]);
+      expect(d.refreshes, [true, true]);
+      d.request.complete(null);
+      await settle();
+    },
+  );
+
+  test('offline pins do not require a live GPS fix', () async {
+    d.gps = false;
+    d.mode = CameraMode.offline;
+    d.index = CameraIndex([side, far]);
+    preview = RouteCameras(d, [route]);
+    await settle();
+    expect(preview.items, [side]);
+    expect(d.refreshes, isEmpty);
+  });
+
   test(
     'route channel uses measured fix independently of local bounding box',
     () async {

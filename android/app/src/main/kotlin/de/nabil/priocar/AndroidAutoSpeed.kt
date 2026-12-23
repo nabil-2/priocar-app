@@ -199,13 +199,15 @@ internal class AndroidAutoSpeed(
         val at = raw.timestampMillis
         if (at > 0L && at < latest) return
         if (at <= 0L || at > now || now - at >= VehicleReadings.MAX_AGE) {
-            output(null, now)
+            // An untrustworthy timestamp cannot establish a new cutoff
+            // against which the next legitimate host measurement is compared.
+            output(null, 0)
             return
         }
         val value = raw.value?.toDouble()?.let { abs(it) }
         if (raw.status != CarValue.STATUS_SUCCESS || value == null || value !in 0.0..(350.0 / 3.6)) {
             latest = at
-            output(null, now)
+            output(null, at)
             return
         }
         if (latest == at) return
@@ -221,7 +223,7 @@ internal class AndroidAutoSpeed(
         try { host.remove(current) } catch (_: RuntimeException) {
             // The old host may already be gone.
         }
-        output(null, clock())
+        output(null, 0)
     }
 
     fun close() {

@@ -20,8 +20,13 @@ class _JourneyPoint {
       'at': String stamp,
     }) {
       final time = DateTime.tryParse(stamp);
-      if (time == null || !time.isUtc || label.length > 512) return null;
-      final place = Place(label, LatLng(lat.toDouble(), lon.toDouble()));
+      if (time == null || !time.isUtc) return null;
+      // Older versions wrote full provider labels. Bound them by code point
+      // like the place library, without dropping the route for a long title.
+      final place = Place(
+        _clean(label, 512),
+        LatLng(lat.toDouble(), lon.toDouble()),
+      );
       if (!PlaceLibrary._valid(place)) return null;
       final via = <Place>[];
       if (raw.containsKey('via')) {
@@ -40,7 +45,7 @@ class _JourneyPoint {
   }
 
   Map<String, Object> json() => {
-    'name': goal.originalName ?? goal.name,
+    'name': _clean(goal.originalName ?? goal.name, 512),
     'lat': goal.point.latitude,
     'lon': goal.point.longitude,
     'at': time.toIso8601String(),
@@ -48,7 +53,7 @@ class _JourneyPoint {
       'via': [
         for (final p in via)
           {
-            'name': p.originalName ?? p.name,
+            'name': _clean(p.originalName ?? p.name, 512),
             'lat': p.point.latitude,
             'lon': p.point.longitude,
           },

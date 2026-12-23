@@ -36,20 +36,6 @@ typedef _Probe = ({
   int revision,
 });
 
-int? _cycle(History h) {
-  final starts = h.events.reversed
-      .where((e) => e.phase == Phase.green)
-      .take(4)
-      .toList();
-  if (starts.length < 3) return null;
-  final lengths = [
-    for (int i = 1; i < starts.length; i++)
-      starts[i - 1].when.difference(starts[i].when).inSeconds,
-  ];
-  if (lengths.reduce(math.max) - lengths.reduce(math.min) > 4) return null;
-  return lengths.first;
-}
-
 class JunctionLearning {
   JunctionLearning(this.id);
   final String id;
@@ -184,6 +170,7 @@ class SignalLearning extends ChangeNotifier {
   }
 
   bool _backupBusy = false;
+  bool _needsReload = false;
   bool get backupBusy => _backupBusy;
   List<(_Bucket, _Sample)>? _duringMerge;
 
@@ -362,7 +349,7 @@ class SignalLearning extends ChangeNotifier {
       kind: kind,
       lead: raw == null ? -1 : _lead(now, raw),
     );
-    final day = _day(now), cycle = _cycle(h);
+    final day = _day(now), cycle = observedCycle(h);
     final samples = (_rows[key] ?? const <_Sample>[])
         .where((s) => s.day < day)
         .toList();
@@ -425,16 +412,17 @@ class SignalLearning extends ChangeNotifier {
       _visit = null;
       return null;
     }
-    final key = _movement(a.lane, fix);
     final old = _visit;
-    // Signal updates can reach the trip recorder several times per GPS
-    // sample. They cannot extend a stop or confirm a second measurement.
-    if (old != null && old.move == key && old.last == fix) return null;
+    // Keep an uninterrupted visit in the time slot and day of approach,
+    // even if the car is waiting at the line when the clock crosses them.
     if (old == null ||
-        old.move != key ||
+        old.move != _movement(a.lane, old.start) ||
         fix.difference(old.last) > const Duration(seconds: 3) ||
         fix.isBefore(old.last)) {
-      _visit = a.meters >= 35 ? _StopVisit(key, fix) : null;
+      _visit = a.meters >= 35 ? _StopVisit(_movement(a.lane, fix), fix) : null;
+    } else if (old.last.isAtSameMomentAs(fix)) {
+      // Repeated signal reports cannot extend a stop on the same GPS fix.
+      return null;
     }
     final visit = _visit;
     if (visit == null) return null;
@@ -449,7 +437,8 @@ class SignalLearning extends ChangeNotifier {
     }
     final pass = (
       at: fix,
-      move: key,
+      day: _day(visit.start),
+      move: visit.move,
       wait: visit.wait,
       restart: visit.restart,
       first: visit.firstStop,
@@ -465,7 +454,7 @@ class SignalLearning extends ChangeNotifier {
 
   void _confirmPass(_RedPass pass, History h, {bool deferred = false}) {
     if (!_on || _revision != pass.revision) return;
-    final day = _day(pass.at);
+    final day = pass.day;
     final stop = pass.first?.confirmed(h, pass.at);
     if (deferred && stop == null) return;
     _record(
@@ -506,6 +495,7 @@ class SignalLearning extends ChangeNotifier {
 
 typedef _RedPass = ({
   DateTime at,
+  int day,
   _Movement move,
   double wait,
   double? restart,

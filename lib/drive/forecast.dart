@@ -143,6 +143,18 @@ class _Phases {
   }
 }
 
+/// Use the same uninterrupted, physically plausible cycles for the learning
+/// plan as for the forecast. Repeated green reports separated by outages
+/// can otherwise generate intervals outside the learning database's range.
+int? observedCycle(History h) {
+  if (h.events.isEmpty) return null;
+  final periods = _Phases(h).periods;
+  if (periods.length < 2) return null;
+  final recent = periods.reversed.take(3);
+  if (recent.reduce(math.max) - recent.reduce(math.min) > 4) return null;
+  return periods.last.round();
+}
+
 /// Only a validated correction in the conservative direction can change a
 /// displayed forecast. Clip the relevant edge of each arrival window without
 /// extending an expired phase or synthesizing a signal.

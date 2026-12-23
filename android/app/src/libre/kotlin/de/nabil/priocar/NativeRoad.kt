@@ -155,7 +155,9 @@ class NativeRoad(
             .camera(CameraPosition.Builder().target(initialCamera?.target?.let {
                 LatLng(it.lat, it.lon)
             } ?: LatLng(53.54753,9.98738)).zoom(13.0).build()))
-        relief = TerrainSurface(surface)
+        relief = TerrainSurface(surface) {
+            if (!destroyed && !paused && terrain) placeOverlays()
+        }
         host.addView(surface)
         host.addView(light.view, FrameLayout.LayoutParams(-2,-2))
         car.visibility = View.INVISIBLE
@@ -414,8 +416,7 @@ class NativeRoad(
         val road = map ?: return null
         val centre = road.cameraPosition.target ?: return null
         val focus = road.projection.toScreenLocation(centre)
-        focus.offset(dx, dy)
-        val p = road.projection.fromScreenLocation(focus)
+        val p = road.projection.fromScreenLocation(relief.panTarget(focus, dx, dy))
         return RoadPoint(p.latitude, p.longitude)
     }
 
@@ -475,7 +476,7 @@ class NativeRoad(
         updateAlternatives(style, frame.alternatives)
         val path = frame.route
         start.update(style, path.take(2))
-        rest.update(style, if (path.size > 2) path.subList(1,path.size) else emptyList())
+        rest.update(style, path.routeRest())
         val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
         if (markers != pins) {
             pins = markers

@@ -113,6 +113,19 @@ class AndroidAutoSpeedTest {
         }
     }
 
+    @Test fun delayedFaultDoesNotBlockTheNextGoodHostMeasurement() {
+        with(Fake()) {
+            speed.sync(false)
+            send(8f, 9000L)
+            send(null, 9200L, CarValue.STATUS_UNAVAILABLE)
+            send(7f, 9400L)
+            val state = VehicleReadings()
+            for ((value, at) in samples) state.put(value, at, now)
+            assertEquals(7.0, state.speed(now)!!, 0.0)
+            speed.close()
+        }
+    }
+
     @Test fun permissionOnlyWithLocationInResumedHostAndNeverReprompt() {
         with(Fake()) {
             allowed = false

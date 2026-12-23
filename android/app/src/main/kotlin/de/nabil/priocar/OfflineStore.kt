@@ -9,13 +9,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
 private fun token() = UUID.randomUUID().toString()
 
-private data class Download(
+internal data class Download(
     val id: String,
     val name: String,
     val bounds: MapBounds,
@@ -43,6 +44,47 @@ private data class Download(
             j.getString("state"), j.optString("error"), j.getLong("done"), j.getLong("total"), j.optBoolean("automatic"))
     }
 }
+
+/** Parse each entry independently. A damaged entry must never become a path,
+ * prevent startup, or cause the sweeper to erase an otherwise intact map. */
+internal fun readAreas(raw: String, onDamage: () -> Unit): List<Download> {
+    val array = runCatching { JSONArray(raw) }.getOrNull()
+    if (array == null) {
+        onDamage()
+        return emptyList()
+    }
+    fun valid(key: String) = runCatching { UUID.fromString(key).toString() == key }.getOrDefault(false)
+    val ids = mutableSetOf<String>()
+    val copies = mutableSetOf<String>()
+    val result = mutableListOf<Download>()
+    for (i in 0 until array.length()) {
+        val d = runCatching { Download.read(array.getJSONObject(i)) }.getOrNull()
+        if (d == null || !valid(d.id) || d.id in ids ||
+            d.state !in setOf("ready", "queued", "downloading", "paused", "error") ||
+            d.updated !in 0L..253402300799999L || minOf(d.size, d.done, d.total) < 0 ||
+            (d.updated > 0) != d.installed.isNotEmpty() ||
+            (d.state == "ready") != d.staging.isEmpty() ||
+            (d.installed.isNotEmpty() && (!valid(d.installed) || d.installed in copies)) ||
+            (d.staging.isNotEmpty() && (!valid(d.staging) || d.staging in copies)) ||
+            d.installed == d.staging) {
+            onDamage()
+            continue
+        }
+        ids.add(d.id)
+        copies.add(d.installed)
+        copies.add(d.staging)
+        result.add(if (d.active) d.copy(state = "queued") else d)
+    }
+    return result
+}
+
+/** Read the small release stamps only on changes to the installed set.
+ * A resumed old download can finish later than a newer release. */
+internal fun orderedAreas(copies: List<Pair<File, Long>>): List<File> = copies.map { (dir, updated) ->
+    val stamp = runCatching { LocalDate.parse(File(dir, "build-date").readText().trim()) }.getOrNull()
+    Triple(dir, stamp ?: LocalDate.MIN, updated)
+}.sortedWith(compareByDescending<Triple<File, LocalDate, Long>> { it.second }
+    .thenByDescending { it.third }).map { it.first }
 
 private fun File.bytesOnDisk(): Long = if (isDirectory) listFiles()?.sumOf { it.bytesOnDisk() } ?: 0 else length()
 
@@ -72,11 +114,28 @@ internal class OfflineStore private constructor(private val app: Context) {
     private val updateDays get() = prefs.getInt("updateDays", 30)
     private val preferOffline get() = prefs.getBoolean("preferOffline", false)
 
+    @Volatile private var directories = emptyList<File>()
+    private val preservedMaps: Set<String>
+    private val preservedRoads: Set<String>
+
     init {
-        val array = JSONArray(prefs.getString("areas", "[]"))
-        for (i in 0 until array.length()) {
-            val d = Download.read(array.getJSONObject(i))
-            records[d.id] = if (d.active) d.copy(state="queued") else d
+        val raw = (prefs.all["areas"] ?: "[]").toString()
+        var damaged = false
+        readAreas(raw) { damaged = true }.associateByTo(records) { it.id }
+        val spareMaps = prefs.getStringSet("spareMaps", null).orEmpty()
+        val spareRoads = prefs.getStringSet("spareRoads", null).orEmpty()
+        if (damaged) {
+            // Keep only pre-existing, unaccounted files out of normal cleanup.
+            // New downloads and deletions still work after a partial recovery.
+            preservedMaps = spareMaps + (maps.list().orEmpty().toSet() -
+                records.values.flatMap { listOf(it.staging, it.installed) }.toSet())
+            preservedRoads = spareRoads + (roads.dir.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet() -
+                records.values.flatMap { it.bounds.segments() }.toSet())
+            prefs.edit().putString("damagedAreas", raw)
+                .putStringSet("spareMaps", preservedMaps).putStringSet("spareRoads", preservedRoads).apply()
+        } else {
+            preservedMaps = spareMaps
+            preservedRoads = spareRoads
         }
         publish()
     }
@@ -89,7 +148,8 @@ internal class OfflineStore private constructor(private val app: Context) {
 
     @Synchronized private fun available() = records.values.filter { it.updated > 0 }
     private fun publish() {
-        OfflineTiles.installed(available().map { File(maps, it.installed) })
+        directories = orderedAreas(available().map { File(maps, it.installed) to it.updated })
+        OfflineTiles.installed(directories)
         changed?.invoke()
     }
 
@@ -241,12 +301,12 @@ internal class OfflineStore private constructor(private val app: Context) {
         synchronized(navigation) {
             synchronized(this) {
                 val retained = records.values.flatMap { listOf(it.staging,it.installed) }.toSet()
-                maps.listFiles()?.filter { it.name !in retained }?.forEach { it.deleteRecursively() }
+                maps.listFiles()?.filter { it.name !in retained && it.name !in preservedMaps }?.forEach { it.deleteRecursively() }
                 val shared = records.values.flatMap { it.bounds.segments() }.toSet()
                 val downloading = records.values.filter { it.state != "ready" }.flatMap { it.bounds.segments() }.toSet()
                 roads.dir.listFiles()?.forEach {
                     val keep = if (it.extension in listOf("part","tag","pending")) downloading else shared
-                    if (it.nameWithoutExtension !in keep) it.delete()
+                    if (it.nameWithoutExtension !in keep && it.nameWithoutExtension !in preservedRoads) it.delete()
                 }
             }
         }
@@ -326,7 +386,7 @@ internal class OfflineStore private constructor(private val app: Context) {
     }
 
     fun search(args: Map<*,*>): List<Map<String, Any>> = synchronized(navigation) {
-        OfflineTiles.search(available().map { File(maps, it.installed) },
+        OfflineTiles.search(directories,
             (args["query"] as? String).orEmpty().take(200),
             (args["lat"] as? Number)?.toDouble(), (args["lon"] as? Number)?.toDouble())
     }

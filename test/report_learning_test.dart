@@ -122,6 +122,63 @@ class _Storage {
 
 void main() {
   test(
+    'a new lead follows the actual movement sharing a signal group',
+    () async {
+      final storage = _Storage();
+      final r = await storage.open(1);
+      addTearDown(r.dispose);
+      final t = day(0);
+      final events = cycle(t).events;
+      for (final (second, movement) in [
+        (0, lane),
+        (12, catalog.lanes[2]),
+        (20, catalog.lanes[2]),
+      ]) {
+        final at = t.add(Duration(seconds: second));
+        r.observe(
+          at,
+          kmh: 20,
+          accuracy: 3,
+          approach: Approach(movement, 80),
+          history: History([
+            ...events,
+            if (second == 20) SignalEvent(at, Phase.green),
+          ], at),
+        );
+      }
+      await r.settled;
+      final rows = (jsonDecode(storage.records.values.single)['rows'] as List)
+          .cast<List>();
+      expect(rows.map((row) => (row[3], row[6])), [('2', 1), ('3', 0)]);
+    },
+  );
+
+  test(
+    'display-only indicator ties cannot train a personal correction',
+    () async {
+      final t = day(1);
+      final r = TripReports.memory(clock: () => t);
+      addTearDown(r.dispose);
+      await r.ready;
+      final events = cycle(t).events;
+      for (final second in [0, 20]) {
+        final at = t.add(Duration(seconds: second));
+        r.observe(
+          at,
+          kmh: 20,
+          accuracy: 3,
+          approach: Approach(lane, 80, usesIndicator: true),
+          history: History([
+            ...events,
+            if (second == 20) SignalEvent(at, Phase.green),
+          ], at),
+        );
+      }
+      expect(r.learning.junctions, isEmpty);
+    },
+  );
+
+  test(
     'validated shifts narrow phone and car windows and keep amber distinct from red',
     () async {
       final t = day(9);

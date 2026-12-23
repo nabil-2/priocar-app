@@ -152,7 +152,9 @@ class _SignalNotes {
       h.last.when.microsecondsSinceEpoch,
     );
     final w = _pending.putIfAbsent(id, () => _Watch(lane, h.last));
-    final probe = owner.learning._probe(w.lane, h, now);
+    // The light can be shared by multiple movements. Attribute each new
+    // prediction to the lane matched when it was made.
+    final probe = owner.learning._probe(lane, h, now);
     if (probe != null &&
         (probe.raw != null || w.probes.isEmpty) &&
         _tested.add((id, probe.key.lead))) {

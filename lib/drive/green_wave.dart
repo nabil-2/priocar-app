@@ -67,7 +67,7 @@ class WaveMonitor {
   final _live = <int, StreamSubscription<Map<String, dynamic>>>{};
   final Future<History> Function(int) _read;
   final void Function() _changed;
-  final _samples = <int, History>{};
+  final _samples = <int, SignalSeries>{};
   final _checked = <int, DateTime>{};
   final _busy = <int>{};
   final _failed = <int>{};
@@ -138,7 +138,7 @@ class WaveMonitor {
       // but is not a service error. Reacquire after a short jitter guard.
       final interval = _failed.contains(stream)
           ? 12
-          : _samples.containsKey(stream)
+          : _samples[stream]?.current != null
           ? 4
           : 1;
       final check = _checked[stream];
@@ -148,6 +148,7 @@ class WaveMonitor {
               now.difference(check).inSeconds < interval)) {
         continue;
       }
+      _samples.putIfAbsent(stream, SignalSeries.new);
       _checked[stream] = now;
       _busy.add(stream);
       // Only subscribe when this exact lane also warrants a snapshot.
@@ -168,14 +169,12 @@ class WaveMonitor {
       _live[stream] = connect(stream).listen(
         (row) {
           if (token != _revision || !_live.containsKey(stream)) return;
-          final changed = History.withChange(
-            _samples[stream],
+          final changed = _samples[stream]!.push(
             row,
             clock?.call() ?? DateTime.now().toUtc(),
           );
-          if (changed == null) return;
+          if (!changed) return;
           _failed.remove(stream);
-          _samples[stream] = changed;
           _changed();
         },
         onDone: ended,
@@ -188,7 +187,8 @@ class WaveMonitor {
   }
 
   Future<void> _poll(int stream, int token) async {
-    final previous = _samples[stream];
+    final series = _samples[stream]!;
+    final previous = series.current;
     History? value;
     try {
       value = await _read(stream);
@@ -197,21 +197,14 @@ class WaveMonitor {
     }
     _busy.remove(stream);
     if (token != _revision) return;
-    if (!_following.any((s) => s.lane?.stream == stream)) return;
-    final current = _samples[stream];
+    if (!identical(series, _samples[stream])) return;
     if (value == null) {
-      if (!identical(previous, current)) return;
+      if (!identical(previous, series.current)) return;
       _failed.add(stream);
-      _samples.remove(stream);
-    } else if (current != null &&
-        value.last.when == current.last.when &&
-        value.last.phase != current.last.phase) {
-      _samples.remove(stream);
-    } else if (current != null && value.last.when.isBefore(current.last.when)) {
-      return;
+      series.clear();
     } else {
+      if (!series.poll(value, previous)) return;
       _failed.remove(stream);
-      _samples[stream] = value;
     }
     _changed();
   }
@@ -230,7 +223,9 @@ class WaveMonitor {
     kmh: kmh,
     cap: cap,
     following: _following,
-    histories: _samples,
+    histories: {
+      for (final entry in _samples.entries) entry.key: ?entry.value.current,
+    },
     exclude: exclude,
   );
 }

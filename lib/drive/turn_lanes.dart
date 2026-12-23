@@ -95,10 +95,12 @@ void _collectLanes(
     final branch = at == start && maneuver['type'] != 'depart'
         ? LaneArrow._read(maneuver['modifier'], side)
         : null;
-    final angle = branch?.degrees.toDouble() ?? _junctionAngle(junction);
+    final measured = _junctionAngle(junction);
     // A provider can give the selected direction explicitly instead of
-    // supplying approach bearings. Never derive one from a malformed array.
-    if (angle == null && junction['bearings'] != null) continue;
+    // supplying approach bearings. Reject inconsistent data even if the
+    // turn modifier alone would have selected a lane.
+    if (measured == null && junction['bearings'] != null) continue;
+    final angle = branch?.degrees.toDouble() ?? measured;
     final lanes = _readLanes(marks, side, angle, branch == null);
     if (lanes != null) result.add((at: offsets[at], lanes: lanes));
   }

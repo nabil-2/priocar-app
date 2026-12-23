@@ -79,6 +79,16 @@ class TurnLanesTest {
         assertNull(CarTurn.read(nav + ("offRoute" to true)).lanes)
     }
 
+    @Test fun closeDestinationDoesNotHideLanesBeforeTheLastTurn() {
+        val steps = listOf(listOf(10, nav["cue"], "Neuer Wall", "turn", "right"))
+        val review = ReviewDrive(steps, 20, listOf(listOf(10, markings)))
+        val road = RoadFrame(null, emptyList(), listOf(RoadPoint(53.5, 10.0), RoadPoint(53.50018, 10.0)))
+        val short = nav + mapOf("remaining" to 20, "remainingSeconds" to 4, "turn" to 10)
+        assertEquals(markings, review.simulate(road, short)!!.second["lanes"])
+        repeat(2) { review.simulate(road, short) }
+        assertNull(review.simulate(road, short)!!.second["lanes"])
+    }
+
     @Test fun hostReviewAdvancesLaneGroupsIndependentlyAndClearsOldOnes() {
         val steps = listOf(listOf(160, nav["cue"], "Neuer Wall", "turn", "right"))
         val review = ReviewDrive(steps, 320, listOf(listOf(9, markings)))

@@ -112,11 +112,8 @@ internal class CarVoice(context: Context, private val onError: (String) -> Unit 
             silence()
             return
         }
-        // Distance decreases monotonically on a step. An increase can also
-        // distinguish two consecutive identical turns on an unnamed road.
         val old = previous
-        if (old == null || old.destination != turn.destination || old.kind != turn.kind ||
-            old.cue != turn.cue || turn.next > old.next) {
+        if (old == null || turn.newPromptAfter(old)) {
             silence()
             announced = false
         }

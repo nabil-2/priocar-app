@@ -49,6 +49,45 @@ void main() {
     lane(4, 3, 300),
   ]);
   test(
+    'a disputed lookahead cannot revive a previous green from a delayed poll',
+    () async {
+      final socket = StreamController<Map<String, dynamic>>(sync: true);
+      final snapshot = green();
+      var response = snapshot;
+      final monitor = WaveMonitor(
+        (_) async => response,
+        () {},
+        subscribe: (_) => socket.stream,
+        clock: () => now,
+      );
+      final lines = s.alongRoute(path).take(2).toList();
+      final head = Approach(lines.first.lane!, 80);
+      final route = Object();
+      Future<void> check(int seconds) async {
+        monitor.update(now.add(Duration(seconds: seconds)), route, head, lines);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      Wave? band() => monitor.band(now, const SpeedBand(20, 30), 3, 30, 30);
+      await check(0);
+      expect(band(), isNotNull);
+      socket.add({
+        'phenomenonTime': snapshot.last.when.toIso8601String(),
+        'resultTime': now.toIso8601String(),
+        'result': 1,
+      });
+      expect(band(), isNull);
+      response = green(age: 6);
+      await check(4);
+      expect(band(), isNull);
+      response = snapshot;
+      await check(5);
+      expect(band(), isNotNull);
+      monitor.reset();
+      await socket.close();
+    },
+  );
+  test(
     'ordered polyline stop lines, duplicate signals, exact search boundary, reverse direction',
     () {
       final lights = s.alongRoute(path);

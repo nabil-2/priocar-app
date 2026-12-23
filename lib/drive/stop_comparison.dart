@@ -34,6 +34,13 @@ double? observedStopShare(History sample, DateTime now) {
       if (events[i].phase == Phase.green) i,
   ];
   if (starts.length < 4) return null;
+  // The incomplete cycle must still follow the same plan. In particular,
+  // a switch to flashing or dark invalidates the historical stop ratio.
+  const phases = [Phase.green, Phase.amber, Phase.red, Phase.prepare];
+  for (int i = starts.last; i < events.length; i++) {
+    final index = i - starts.last;
+    if (index >= phases.length || events[i].phase != phases[index]) return null;
+  }
   final values = <double>[];
   for (int n = starts.length - 4; n < starts.length - 1; n++) {
     final start = starts[n], end = starts[n + 1];
@@ -135,6 +142,14 @@ Future<Map<int, History>> sampleForComparison(
       final key = (lane.junction, lane.group);
       if (!streams.containsKey(key)) selected.add(lane.stream);
       (streams[key] ??= <int>{}).add(lane.stream);
+    }
+  }
+  // The request limit applies to distinct signal groups. Later alternatives
+  // may use another stream for a group we already selected.
+  for (int i = 0; i < alternatives.length; i++) {
+    for (final light in alternatives[i].skip(indices[i])) {
+      final lane = light.lane;
+      if (lane != null) streams[(lane.junction, lane.group)]?.add(lane.stream);
     }
   }
   int index = 0;

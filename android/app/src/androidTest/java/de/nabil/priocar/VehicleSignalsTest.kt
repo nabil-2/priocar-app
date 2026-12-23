@@ -104,6 +104,24 @@ class VehicleSignalsTest {
         }
     }
 
+    @Test fun speedFaultsRespectMeasurementOrderAndCannotBeReplayed() {
+        val state = VehicleReadings()
+        assertTrue(state.put(12.5, 4000, 4100))
+        assertFalse(state.put(null, 3950, 4120))
+        assertFalse(state.put(0.0, 4000, 4130))
+        assertEquals(12.5, state.speed(4140)!!, 0.0)
+        assertTrue(state.put(null, 4200, 4300))
+        assertFalse(state.put(8.0, 4150, 4310))
+        assertFalse(state.put(8.0, 4200, 4320))
+        assertNull(state.speed(4320))
+        assertTrue(state.put(5.0, 4250, 4330))
+        assertFalse(state.put(null, 5000, 4340))
+        assertEquals(5.0, state.speed(4340)!!, 0.0)
+        assertTrue(state.put(null, 0, 4350))
+        assertFalse(state.put(5.0, 4250, 4360))
+        assertNull(state.speed(4360))
+    }
+
     @Test fun signedYawNeedsGoodCounterStatusAndChecksum() {
         for (i in 0..20) feed(i)
         fun rotation(i: Int, high: Int, bad: Boolean = false) {

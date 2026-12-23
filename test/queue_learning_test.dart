@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/lanes.dart';
+import 'package:priobike/drive/queue_delay.dart';
 import 'package:priobike/drive/reports.dart';
 import 'package:priobike/drive/signals.dart';
 
@@ -11,6 +12,7 @@ import 'report_learning_test.dart' show catalog, day, lane;
 void pass(
   TripReports r, {
   int n = 0,
+  DateTime? started,
   double accuracy = 3,
   List<double> samples = const [31, 32, 29, 34, 30],
   bool repeat = false,
@@ -21,7 +23,7 @@ void pass(
   bool creep = false,
   int green = 8,
 }) {
-  final start = day(n);
+  final start = started ?? day(n);
   DateTime at(int i) => start.add(Duration(seconds: i));
   for (int i = 0; i <= (incomplete ? 10 : 14); i++) {
     final sampling = i >= 3 && i < 8;
@@ -57,6 +59,25 @@ void pass(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'an uninterrupted queue across midnight belongs to the approach day',
+    () async {
+      final arrival = DateTime(2026, 1, 5, 23, 59, 55).toUtc();
+      final departure = arrival.add(const Duration(seconds: 15));
+      final r = TripReports.memory(clock: () => departure);
+      addTearDown(r.dispose);
+      await r.ready;
+      pass(r, started: arrival);
+      final stats = r.learning.junctions.single;
+      expect(stats.stopMeters, 31);
+      expect(stats.restart, 3);
+      QueueDelay? estimate(DateTime t) =>
+          r.queueEstimate(Approach(lane, 100), t, kmh: 30, stopped: false);
+      expect(estimate(arrival), isNotNull);
+      expect(estimate(departure), isNull);
+    },
+  );
 
   test(
     'a short queue is recovered only if delayed green covered the pass',

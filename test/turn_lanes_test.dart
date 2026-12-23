@@ -134,6 +134,30 @@ void main() {
     expect(route.projectionLanes, hasLength(2));
   });
 
+  test('lane arrows remain visible up to a turn beside the destination', () {
+    final route = _route(
+      points: const [
+        _start,
+        _junction,
+        _turn,
+        [10.0001, 53.002],
+      ],
+      after: [
+        _lanes(_turn, [
+          _lane(false, ['straight']),
+          _lane(true, ['right']),
+        ]),
+      ],
+    );
+    final approach = route.progress(const LatLng(53.00191, 10));
+    expect(approach.meters, lessThan(20));
+    expect(approach.atDestination, isFalse);
+    expect(approach.guidance?.lanes.last.recommended, LaneArrow.right);
+    final after = route.progress(route.points[2]);
+    expect(after.atDestination, isTrue);
+    expect(after.guidance, isNull);
+  });
+
   test('maneuver modifier does not leak into intermediate crossings', () {
     final route = _route(
       after: [
@@ -285,5 +309,18 @@ void main() {
       expect(p.guidance, isNull, reason: data.toString());
       expect(p.instruction, 'Rechts abbiegen · Neue Straße');
     }
+  });
+
+  test('a malformed declared bearing cannot be hidden by a turn modifier', () {
+    final guide = _route(
+      after: [
+        _lanes(_turn, [
+          _lane(true, ['right']),
+        ])..['bearings'] = [90, 45, 600],
+      ],
+    );
+    final path = guide.progress(guide.points.first);
+    expect(path.instruction, 'Rechts abbiegen · Neue Straße');
+    expect(path.guidance, isNull);
   });
 }

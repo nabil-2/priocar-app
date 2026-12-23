@@ -88,6 +88,7 @@ class Drive extends ChangeNotifier {
 
   String get sourceStatus {
     if (_useOriginal) {
+      if (demo) return 'Direktabruf im Beispiel pausiert';
       if (!located) return 'Blitzer.de · Warte auf GPS';
       if (hasDirectData) return _feed.status;
       if (_feed.busy) return 'Blitzer.de · Abruf …';
@@ -387,7 +388,9 @@ class Drive extends ChangeNotifier {
   int _routeId = 0;
   bool _routingFromCar = false;
   bool _active = true, _disposed = false, _requesting = false;
-  bool _retryGps = false;
+  bool _retryGps = false, _promptGps = false;
+  Timer? _gpsRetry;
+  int _gpsFailures = 0;
   bool _gettingStreet = false;
 
   bool demo = false, working = false, live = true;
@@ -396,7 +399,7 @@ class Drive extends ChangeNotifier {
   int cap = _defaultCap;
 
   late final _limits = RoadLimits(services);
-  bool _onlineLimits = true;
+  bool _onlineLimits = true, _limitsChosen = false;
   bool get onlineLimits => _onlineLimits;
   int? _limitKmh;
   int? get roadLimitKmh => _canReadLimit ? _limitKmh : null;
@@ -415,6 +418,8 @@ class Drive extends ChangeNotifier {
       _onlineLimits;
 
   void setOnlineLimits(bool enabled) {
+    if (_disposed) return;
+    _limitsChosen = true;
     _onlineLimits = enabled;
     _prefs?.setBool('roadLimits.v1', enabled);
     _limits.reset();
@@ -1104,7 +1109,11 @@ class Drive extends ChangeNotifier {
       } else {
         _performanceMode = _prefs!.get('performanceMode') != false;
       }
-      _onlineLimits = _prefs!.get('roadLimits.v1') != false;
+      if (_limitsChosen) {
+        _prefs!.setBool('roadLimits.v1', _onlineLimits);
+      } else {
+        _onlineLimits = _prefs!.get('roadLimits.v1') != false;
+      }
       garage._restore(_prefs!);
       if (_changedRouting) {
         _prefs!.setInt('routeOptions.v1', routePreferences.bits);
@@ -1280,6 +1289,9 @@ class Drive extends ChangeNotifier {
   }
 
   void _stopGps() {
+    _gpsRetry?.cancel();
+    _gpsRetry = null;
+    _requesting = _retryGps = _promptGps = false;
     _signalMonitor.reset();
     _wave.reset();
     motion.reset();
@@ -1512,10 +1524,27 @@ class Drive extends ChangeNotifier {
     _match();
   }
 
+  // A location provider may end its stream without sending a service
+  // change (e.g. after a receiver restart). Wait for a real fix before
+  // resetting backoff. A retry must never open a permission prompt.
+  void _recoverGps() {
+    if (_disposed || !_active || demo || needsService) return;
+    _gpsRetry?.cancel();
+    final delay = 1 << _gpsFailures;
+    if (_gpsFailures < 5) _gpsFailures++;
+    _gpsRetry = Timer(Duration(seconds: delay), () {
+      _gpsRetry = null;
+      if (_active && !_disposed && !demo && _gps == null && !_requesting) {
+        unawaited(startGps());
+      }
+    });
+  }
+
   Future<void> startGps({bool ask = false}) async {
     if (_disposed) return;
     if (_requesting) {
       _retryGps = true;
+      _promptGps = _promptGps || ask;
       return;
     }
     if (demo) {
@@ -1539,8 +1568,11 @@ class Drive extends ChangeNotifier {
       }
       var permission = await Geolocator.checkPermission();
       if (cancelled()) return;
-      if (ask && permission == LocationPermission.denied) {
+      if ((ask || _promptGps) && permission == LocationPermission.denied) {
+        _promptGps = false;
         permission = await Geolocator.requestPermission();
+        // Another tap during the system dialog belongs to the same request.
+        if (!cancelled()) _promptGps = false;
       }
       if (cancelled()) return;
       if (permission != LocationPermission.always &&
@@ -1567,6 +1599,7 @@ class Drive extends ChangeNotifier {
         if (cancelled()) return;
         _stopGps();
         _loseFix('GPS nicht verfügbar');
+        _recoverGps();
       }
 
       _gps =
@@ -1606,6 +1639,7 @@ class Drive extends ChangeNotifier {
                 return;
               }
               needsSettings = false;
+              _gpsFailures = 0;
               _fix = p.timestamp;
               here = LatLng(p.latitude, p.longitude);
               final speed = p.speed * 3.6;
@@ -1668,13 +1702,22 @@ class Drive extends ChangeNotifier {
             onDone: lost,
           );
     } catch (_) {
-      if (!cancelled()) _loseFix('Standort nicht verfügbar');
+      if (!cancelled()) {
+        _loseFix('Standort nicht verfügbar');
+        _recoverGps();
+      }
     } finally {
-      _requesting = false;
-      final retry = _retryGps && !_disposed && _active && !demo && _gps == null;
-      _retryGps = false;
-      if (retry) unawaited(startGps());
-      _emit();
+      // A detached activity can leave a platform permission request pending.
+      // Its late reply must not clear the new subscription's ownership.
+      if (_epoch == epoch) {
+        _requesting = false;
+        final retry =
+            _retryGps && !_disposed && _active && !demo && _gps == null;
+        final prompt = _promptGps;
+        _retryGps = _promptGps = false;
+        if (retry) unawaited(startGps(ask: prompt));
+        _emit();
+      }
     }
   }
 
@@ -1753,7 +1796,7 @@ class Drive extends ChangeNotifier {
       }
       return;
     }
-    if (_useOriginal) {
+    if (_useOriginal && !demo) {
       if (nearby.isNotEmpty &&
           (!_feed.fresh(here!, now) ||
               nearby.any(
@@ -1940,6 +1983,9 @@ class Drive extends ChangeNotifier {
     _emit();
     try {
       final origin = here!;
+      final settings = routePreferences.bits;
+      final simulation = demo;
+      final startStop = visitedStops;
       if (via != null) {
         final options = routePreferences;
         final result = await services.itinerary(origin, via);
@@ -1962,6 +2008,18 @@ class Drive extends ChangeNotifier {
           await services.directions(origin, goal.point);
       if (token != _routes || _disposed) return null;
       if (reversing) return 'Navigation beim Rückwärtsfahren pausiert.';
+      // A reply may arrive after a turn, GPS loss, or a switch to an
+      // external navigator. Preserve the active route on a stale reply.
+      bool validRoute() =>
+          readyForRoute &&
+          !_googleGuidance &&
+          settings == routePreferences.bits &&
+          simulation == demo &&
+          (via == null || visitedStops == startStop) &&
+          (CameraIndex.distance(origin, here!) <= 50 || result.passes(here!));
+      if (!validRoute()) {
+        return 'Standort oder Navigation geändert. Route erneut berechnen.';
+      }
       if (plan == null &&
           chosen == null &&
           !demo &&
@@ -1972,10 +2030,10 @@ class Drive extends ChangeNotifier {
             ? await _projection.lowRange(origin, goal, result, token)
             : await review!(origin, result);
         if (token != _routes || _disposed || reviewed == null) return null;
-        if (!readyForRoute || CameraIndex.distance(origin, here!) > 35) {
+        result = reviewed;
+        if (!validRoute() || CameraIndex.distance(origin, here!) > 35) {
           return 'Standort geändert. Route erneut berechnen.';
         }
-        result = reviewed;
       }
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.

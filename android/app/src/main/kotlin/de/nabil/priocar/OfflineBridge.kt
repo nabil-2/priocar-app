@@ -49,11 +49,16 @@ internal class OfflineBridge(app: Context, messenger: BinaryMessenger) {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = notifyMode()
     }
 
+    private val onChange: () -> Unit = ::notifyMode
+    private val watching: Boolean
+
     init {
-        store.changed = ::notifyMode
+        store.changed = onChange
         background.execute { store.restore() }
         cleanup.execute { store.sweep() }
-        store.connectivity.registerDefaultNetworkCallback(watcher)
+        // Some head units exhaust the per-UID callback limit. Explicit mode
+        // queries and downloads can still work without automatic refresh.
+        watching = runCatching { store.connectivity.registerDefaultNetworkCallback(watcher) }.isSuccess
         channel.setMethodCallHandler { call,result ->
             val args = call.arguments as? Map<*,*> ?: emptyMap<String,Any>()
             val action = call.method
@@ -93,8 +98,8 @@ internal class OfflineBridge(app: Context, messenger: BinaryMessenger) {
 
     fun close() {
         closed = true
-        store.changed = null
-        store.connectivity.unregisterNetworkCallback(watcher)
+        if (store.changed === onChange) store.changed = null
+        if (watching) runCatching { store.connectivity.unregisterNetworkCallback(watcher) }
         channel.setMethodCallHandler(null)
         background.shutdown()
         planner.shutdownNow()

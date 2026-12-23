@@ -100,7 +100,7 @@ class ManeuverBanner extends StatelessWidget {
     final compact = MediaQuery.sizeOf(context).height < 350;
     final p = path;
     final interrupted = p == null || p.offRoute;
-    final arrived = p != null && !p.offRoute && p.meters < 20;
+    final arrived = p?.atDestination == true;
     final parts = p?.instruction.split(' · ') ?? const <String>[];
     final action = p == null
         ? 'Route pausiert'

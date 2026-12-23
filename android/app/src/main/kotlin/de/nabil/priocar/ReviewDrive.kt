@@ -108,7 +108,11 @@ internal class ReviewDrive(
             override val size = points.size - head
             override fun get(index: Int) = if (index == 0) here else points[head + index]
         }
-        return road.copy(camera = camera, pins = pins, route = remaining, focus = false) to guidance()
+        // The review car advances at the simulated pace. A real stationary
+        // vehicle's open doors, brake lights or approach zoom do not apply.
+        return road.copy(camera = camera, pins = pins, route = remaining, focus = false,
+            speedMps = pace, vehicleDoors = 0, vehicleLights = 0, approachingStop = false,
+            slowOrbit = false, alternatives = emptyList()) to guidance()
     }
 
     private fun guidance(): Map<*, *> {
@@ -157,7 +161,7 @@ internal class ReviewDrive(
             remove("lanes")
             remove("laneMeters")
             remove("laneSeconds")
-            if (laneIndex < lanePoints.size && left >= 20) {
+            if (laneIndex < lanePoints.size && (left >= 20 || turn < left)) {
                 val (at, lanes) = lanePoints[laneIndex]
                 val distance = at - along
                 if (distance <= turn && distance <= 400) {

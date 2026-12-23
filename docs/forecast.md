@@ -30,7 +30,7 @@ Die Zeit von Rot bis Grün lag in diesem Beispiel trotzdem wiederholt zwischen 3
 
 Seit 2.22.1 empfängt PrioCar Änderungen an der erkannten Zufahrt über [MQTT](../lib/drive/signal_push.dart). Zusätzlich prüft die App für **diese eine Signalgruppe** alle 500 ms bis zu 24 Meldungen per HTTPS. Läuft eine Abfrage noch, wartet die nächste. Nach Fehlern wächst die Pause von einer auf bis zu acht Sekunden. Die [Grüne Welle](route-options.md#grüne-welle) hat einen eigenen, langsameren Abfragetakt.
 
-Der [Abgleich](../lib/drive/signal_monitor.dart) schützt vor verspäteten Antworten. Eine ältere Meldung kann den angezeigten Wechsel weder zurücknehmen noch seine Gültigkeit verlängern. Bei einem Widerspruch zum selben Schaltzeitpunkt wartet PrioCar auf Bestätigung. Nach einem Fehler entfällt die Schätzung, sofern inzwischen kein neuerer Wechsel eingetroffen ist. Ohne erneute Bestätigung verfallen die Daten nach neun Sekunden.
+Der [Abgleich](../lib/drive/signal_monitor.dart) schützt vor verspäteten Antworten. Eine ältere Meldung kann den angezeigten Wechsel weder zurücknehmen noch seine Gültigkeit verlängern. Melden HTTPS und MQTT zum selben Schaltzeitpunkt verschiedene Farben, blendet PrioCar die Phase aus. Erst eine danach gestartete Abfrage oder ein neuerer Wechsel kann die Anzeige wieder freigeben. Nach einem Fehler entfällt die Schätzung, sofern inzwischen kein neuerer Wechsel eingetroffen ist. Ohne erneute Bestätigung verfallen die Daten nach neun Sekunden.
 
 Zwischen den Meldungen zählt die App lokal weiter. Die Stadt kann einen Wechsel erst Sekunden nach der Schaltung melden. Der [Ton bei Grün](arrival.md#optionaler-ton-bei-grün) erfordert eine bestätigte Grünmeldung, die noch keine drei Sekunden alt ist.
 

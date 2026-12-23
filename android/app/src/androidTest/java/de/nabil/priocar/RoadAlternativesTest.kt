@@ -31,6 +31,23 @@ class RoadAlternativesTest {
         assertSame(switched.route, frames.fullRoute)
     }
 
+    @Test fun movingHeadReusesOnlyTheSuffixOfTheSameRoute() {
+        val frames = RoadFrames()
+        fun tail(n: Int, x: Double) = frames.decode(mapOf("tail" to listOf(n, 53.5, x))).route
+        assertTrue(tail(3, 9.91).isEmpty())
+        frames.decode(mapOf("path" to west))
+        val first = tail(3, 9.91)
+        val second = tail(3, 9.92)
+        assertSame(first.routeRest(), second.routeRest())
+        assertNotEquals(first.first(), second.first())
+        assertEquals(2, tail(2, 9.93).size)
+        assertTrue(tail(4, 9.92).isEmpty())
+        assertTrue(tail(3, Double.NaN).isEmpty())
+        frames.decode(mapOf("path" to east))
+        assertEquals(RoadPoint(53.55, 10.1), tail(3, 9.92)[1])
+        assertTrue(frames.decode(mapOf("path" to east.copyOf(5))).route.isEmpty())
+    }
+
     @Test fun malformedOptionDoesNotShiftTheTapIndexOrLeakBetweenViews() {
         val frames = RoadFrames()
         val bad = listOf(null, "old", doubleArrayOf(1.0, 2.0), east.copyOf(5),

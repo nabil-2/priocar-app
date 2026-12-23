@@ -81,6 +81,17 @@ class RoadTouchTest {
         }
     }
 
+    @Test fun batchedDragReturningToStartDoesNotDropAPin() {
+        instrumentation.runOnMainSync {
+            val input = Input()
+            input.focused = false
+            input.send(MotionEvent.ACTION_DOWN, 0)
+            input.send(MotionEvent.ACTION_MOVE, 25, 100f + 2 * input.slop, returnToStart = true)
+            input.send(MotionEvent.ACTION_UP, ViewConfiguration.getLongPressTimeout().toLong() + 1)
+            assertEquals(0, input.choices)
+        }
+    }
+
     @Test fun dragsTrackPixelsContinuouslyIncludingBatchedMovesAndFinalLift() {
         instrumentation.runOnMainSync {
             val input = Input()

@@ -98,10 +98,11 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             override fun onResume(owner: LifecycleOwner) { speed.sync(mayAsk = true) }
             override fun onPause(owner: LifecycleOwner) { map.dismissFocus() }
         })
+        // Retire the earlier surface and navigation callbacks before binding
+        // their replacements on a reconnect using the same host services.
+        runtime.attach(this)
         navigation.setNavigationManagerCallback(this)
         app.setSurfaceCallback(map)
-        runtime.attach(this)
-        // attach() retires any previous session and clears its speed first.
         speed.sync(mayAsk = false)
         main.postDelayed(expiry, 12000)
     }

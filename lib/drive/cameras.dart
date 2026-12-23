@@ -140,6 +140,7 @@ class CameraIndex {
         if (forward > 0 && offset < 14 + forward * .035) meters = p.magnitude;
       } else if (route.isNotEmpty) {
         var travelled = 0.0;
+        var beyondIncoming = false;
         var a = plane.xy(route.first);
         for (final waypoint in route.skip(1)) {
           final b = plane.xy(waypoint);
@@ -148,8 +149,20 @@ class CameraIndex {
           if (len > 0) {
             final ap = p - a;
             final t = (ap.x * ab.x + ap.y * ab.y) / (len * len);
+            // The outside of a bend can project beyond the incoming
+            // segment and before the outgoing one. Its closest road point
+            // is then the shared vertex. Never extend the route endpoints.
+            if (beyondIncoming && t < 0 && ap.magnitude <= 18) {
+              meters = travelled;
+              break;
+            }
+            beyondIncoming =
+                t > 1 &&
+                (p - b).magnitude <= 18 &&
+                !opposite(math.atan2(ab.x, ab.y) * 180 / math.pi);
             if (t >= 0 &&
                 t <= 1 &&
+                travelled + t * len > 0 &&
                 (ap - ab * t).magnitude <= 18 &&
                 !opposite(math.atan2(ab.x, ab.y) * 180 / math.pi)) {
               meters = travelled + t * len;

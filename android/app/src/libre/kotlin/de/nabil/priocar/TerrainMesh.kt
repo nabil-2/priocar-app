@@ -111,6 +111,13 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
         return PointF(p.x + sample(dx), p.y + sample(dy))
     }
 
+    // Android Auto reports the drag in display pixels. Use the same mesh
+    // for both operations, including when a new height tile arrives mid-drag.
+    fun panTarget(focus: PointF, dx: Float, dy: Float): PointF {
+        val origin = project(focus)
+        return original(PointF(origin.x + dx, origin.y + dy))
+    }
+
     /** Invert the rendered triangles directly. Near steep slopes the displacement
      * need not be a contraction, so iteratively subtracting it can miss the tap.
      * The last triangle drawn owns a pixel where foreshortened faces overlap. */

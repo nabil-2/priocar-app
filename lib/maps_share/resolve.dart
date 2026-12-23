@@ -161,23 +161,28 @@ MapsDestination? _mapsUrl(Uri uri) {
     return stops.length < 2 ? null : _value(stops.last);
   }
   final search = params['query'] ?? params['q'];
-  if (search != null) return _value(search);
-  if (kind != 'place' && kind != 'search') return null;
+  if (kind != 'place' && kind != 'search') return _value(search);
 
   final name = segments.length > 1 ? segments[1] : '';
   final label = name.startsWith('@') || name.startsWith('data=') ? '' : name;
   if (kind == 'place') {
     // A selected place can be far from the @lat,lng camera position.
     // Take only explicit, unambiguous place coordinates.
-    for (final section in segments.where((s) => s.startsWith('data='))) {
-      final markers = _pin.allMatches(section);
-      if (markers.length == 1) {
-        final marker = markers.single;
-        return _point(marker[1]!, marker[2]!, label);
-      }
+    // A residual search query can describe the category originally typed
+    // in Maps. An explicit selected pin is more precise. Check all data
+    // sections together so two conflicting pins never select the first one.
+    final markers = segments
+        .where((s) => s.startsWith('data='))
+        .expand(_pin.allMatches)
+        .take(2)
+        .toList();
+    if (markers.length == 1) {
+      final marker = markers.single;
+      return _point(marker[1]!, marker[2]!, label);
     }
+    if (markers.length > 1) return _value(label);
   }
-  return _value(label);
+  return _value(search ?? label);
 }
 
 MapsDestination? _value(String? raw) {

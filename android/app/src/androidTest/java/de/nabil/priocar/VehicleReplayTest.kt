@@ -63,6 +63,7 @@ class VehicleReplayTest {
             inst.runOnMainSync {
                 assertEquals("USB", vehicle.status()["speedSource"])
                 assertEquals(13, vehicle.status()["lights"])
+                assertEquals(true, vehicle.status()["night"])
                 assertEquals(1, vehicle.status()["doors"])
                 assertEquals(1, vehicle.status()["indicators"])
                 assertEquals(0.0, vehicle.status()["yaw"] as Double, 0.00001)

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/reports.dart';
+import 'package:priobike/drive/lanes.dart';
+import 'package:priobike/drive/signals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'report_learning_test.dart' show cycle, day, lane, observe;
@@ -35,6 +37,44 @@ void main() {
     });
   });
   tearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+
+  test('an out-of-range cycle cannot block later SQLite writes', () async {
+    respond = (call) {
+      if (call.method == 'open') return true;
+      if (call.method == 'page') return [];
+      if (call.method == 'append') {
+        final row = (call.arguments as List).single as List;
+        final cycle = row.last as int?;
+        if (cycle != null && (cycle <= 0 || cycle > 300)) {
+          throw PlatformException(code: 'learning');
+        }
+      }
+      return null;
+    };
+    final reports = await _open();
+    final t = day(1);
+    final events = [
+      for (final seconds in [800, 400, 0])
+        SignalEvent(t.subtract(Duration(seconds: seconds)), Phase.green),
+    ];
+    for (final seconds in [0, 10]) {
+      final now = t.add(Duration(seconds: seconds));
+      reports.observe(
+        now,
+        accuracy: 3,
+        kmh: 20,
+        approach: Approach(lane, 50),
+        history: History([
+          ...events,
+          if (seconds > 0) SignalEvent(now, Phase.amber),
+        ], now),
+      );
+    }
+    reports.learning.clear();
+    await reports.settled;
+    expect(reports.learning.failed, isFalse);
+    expect(calls.last.method, 'clear');
+  });
 
   test(
     'migrates v1, pages by row ID and persists toggles and both clears',

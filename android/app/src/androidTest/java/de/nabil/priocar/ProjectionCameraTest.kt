@@ -83,13 +83,40 @@ class ProjectionCameraTest {
     @Test fun reviewKeepsPlacesAndNumberedStopsWithoutLiveWarnings() {
         fun pin(icon: String) = RoadPin(icon, here, icon, 1, 0.0)
         val road = RoadFrame(first, listOf("home", "work", "via1", "via8", "light", "camera").map(::pin),
-            listOf(start, here, goal))
+            listOf(start, here, goal), vehicleDoors = 31, vehicleLights = 5, approachingStop = true)
         val review = ReviewDrive()
         val firstFrame = review.simulate(road, mapOf("remaining" to 1800))!!
         val nextFrame = review.simulate(firstFrame.first, firstFrame.second)!!
         for (frame in listOf(firstFrame.first, nextFrame.first)) {
             assertEquals(listOf("home", "work", "via1", "via8", "goal", "car"), frame.pins.map { it.id })
+            assertEquals(12.5, frame.speedMps, 0.0)
+            assertEquals(0, frame.vehicleDoors)
+            assertEquals(0, frame.vehicleLights)
+            assertFalse(frame.approachingStop)
         }
+    }
+
+    @Test fun clusterKeepsTheCarWithoutWarningsOrCloseUpsAndDropsEndedRoutes() {
+        fun pin(icon: String) = RoadPin(icon, here, icon, 1, 0.0)
+        val frame = RoadFrame(first, listOf("home", "goal", "camera", "light", "car").map(::pin),
+            listOf(start, goal), avatar = "golf6r", focus = true, approachingStop = true)
+        val active = frame.forCluster(true)
+        assertEquals(listOf("home", "goal", "car"), active.pins.map { it.id })
+        assertEquals("arrow", active.avatar)
+        assertFalse(active.focus)
+        assertFalse(active.approachingStop)
+        assertEquals(frame.route, active.route)
+        val inactive = frame.forCluster(false)
+        assertEquals(listOf("home", "car"), inactive.pins.map { it.id })
+        assertTrue(inactive.route.isEmpty())
+    }
+
+    @Test fun smallGpsChangesDoNotRetriggerAnAnnouncedTurn() {
+        val cue = CarTurn("Büro", "Links abbiegen", 1, 100, 550, null, null, false)
+        assertFalse(cue.copy(next = 110).newPromptAfter(cue))
+        assertFalse(cue.copy(next = 95).newPromptAfter(cue))
+        assertTrue(cue.copy(next = 80).newPromptAfter(cue.copy(next = 6)))
+        assertTrue(cue.copy(cue = "Rechts abbiegen").newPromptAfter(cue))
     }
 
     @Test fun changingZoomKeepsTheNextFixAndDoesNotFreezeTheBearingOrTilt() {

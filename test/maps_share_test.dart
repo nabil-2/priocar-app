@@ -185,4 +185,27 @@ void main() {
       );
     }
   });
+
+  test(
+    'a selected place overrides a residual query, keeping map centres out',
+    () async {
+      final result = await resolveMapsShare(
+        'https://www.google.de/maps/place/Hafen/@51,10,12z/data=!3d53.54!4d9.982!16s%2Fg%2F123?q=Cafe',
+      );
+      expect(result?.waypoint?.lat, 53.54);
+      expect(result?.waypoint?.lon, 9.982);
+      expect(result?.waypoint?.address, 'Hafen');
+    },
+  );
+
+  test(
+    'conflicting place pins cannot silently select the first coordinates',
+    () async {
+      final result = await resolveMapsShare(
+        'https://www.google.de/maps/place/Park/data=!3d53.54!4d9.982/data=!3d52.0!4d10.0',
+      );
+      expect(result?.waypoint, isNull);
+      expect(result?.query, 'Park');
+    },
+  );
 }

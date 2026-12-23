@@ -77,6 +77,13 @@ internal data class CarTurn(
                 .setRemainingTimeSeconds(s).build()
     }
 
+    /** GPS jitter can bounce a rounded turn distance across the 100 m
+     * boundary. A genuine new step with identical wording resets it by more
+     * than a single 5/10 m display increment near the maneuver. */
+    fun newPromptAfter(previous: CarTurn): Boolean =
+        destination != previous.destination || kind != previous.kind ||
+            cue != previous.cue || next - previous.next > 15
+
     // Keep the original phrasing for CarVoice. The cue suffix is the road
     // after the turn. The separate GNSS street field describes the current road.
     private fun step(): Step {

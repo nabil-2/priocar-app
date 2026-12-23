@@ -11,16 +11,34 @@ import 'route.dart';
 
 typedef _Selection = (List<Camera>, List<List<LatLng>>);
 
-List<Camera> _select(_Selection input) {
+typedef _Matches = ({List<Camera> live, List<Camera> fixed});
+
+_Matches _select(_Selection input) {
+  LatLng key(Camera camera) {
+    final point = camera.point;
+    return point.longitude == 180 ? LatLng(point.latitude, -180) : point;
+  }
+
   final result = <LatLng, Camera>{};
   for (final path in input.$2) {
     for (final camera in CameraIndex.alongRoute(input.$1, path)) {
-      if (camera.mobile || !result.containsKey(camera.point)) {
-        result[camera.point] = camera;
+      final point = key(camera);
+      if (camera.mobile || !result.containsKey(point)) {
+        result[point] = camera;
       }
     }
   }
-  return result.values.toList(growable: false);
+  final live = result.values.toList(growable: false);
+  if (!live.any((camera) => camera.mobile)) return (live: live, fixed: live);
+  // A mobile report wins the pin at a shared site only until its expiry.
+  // Keep the underlying fixed pins even if the next refresh fails.
+  final fixed = <LatLng, Camera>{};
+  for (final camera in input.$1) {
+    if (camera.mobile) continue;
+    final point = key(camera);
+    if (result.containsKey(point)) fixed.putIfAbsent(point, () => camera);
+  }
+  return (live: live, fixed: fixed.values.toList(growable: false));
 }
 
 /// One subscription per preview or active trip. Bounds are for local
@@ -40,9 +58,12 @@ class RouteCameras extends ChangeNotifier {
   bool _closed = false;
   int _revision = 0;
   bool _busy = false;
-  String? _status;
-  List<Camera> _items = const [];
-  DateTime? _next, _expires;
+  String? _status, _paused;
+  List<Camera> _items = const [], _fixed = const [];
+  DateTime? _next, _mobile;
+  static const _lifetime = Duration(minutes: 10);
+  static bool _fresh(DateTime? stamp, DateTime now) =>
+      stamp != null && !stamp.isAfter(now) && now.difference(stamp) < _lifetime;
   bool _retryLocal = false;
   bool get busy => _busy;
   String? get status => _status;
@@ -85,22 +106,34 @@ class RouteCameras extends ChangeNotifier {
     final mode = d.warnings ? d.cameraMode : null;
     final offline = mode == CameraMode.offline;
     final index = offline ? d.cameraIndex : null;
-    if (mode != _source || index != _index) {
+    // Loss of the measured fix invalidates a direct request even if it
+    // completes after GPS recovers. Offline pins are independent of GPS.
+    final paused = mode != CameraMode.direct
+        ? null
+        : d.demo
+        ? 'Direktabruf im Beispiel pausiert'
+        : d.reversing
+        ? 'Direktabruf beim Rückwärtsfahren pausiert'
+        : !d.readyForRoute
+        ? 'Warte auf GPS für Kameras'
+        : null;
+    if (mode != _source || index != _index || _paused != paused) {
+      _paused = paused;
       _source = mode;
       _index = index;
       _revision++;
-      _next = _expires = null;
+      _next = _mobile = null;
       _retryLocal = false;
-      _items = const [];
+      _items = _fixed = const [];
       _busy = false;
-      _status = null;
+      _status = paused;
       _notify();
     }
-    if (mode == null || _paths.isEmpty) return;
+    if (mode == null || paused != null || _paths.isEmpty) return;
     final at = d.now;
-    if (_expires != null && !at.isBefore(_expires!)) {
-      _items = _items.where((camera) => !camera.mobile).toList(growable: false);
-      _expires = null;
+    if (_mobile != null && !_fresh(_mobile, at)) {
+      _items = _fixed;
+      _mobile = null;
       _status = 'Keine aktuellen mobilen Meldungen';
       _next = null;
       _notify();
@@ -115,17 +148,8 @@ class RouteCameras extends ChangeNotifier {
         return;
       }
       if (_next != null) return;
-    } else {
-      if (!d.located || d.demo || d.reversing) {
-        if (_status == null) {
-          _status = d.demo
-              ? 'Direktabruf im Beispiel pausiert'
-              : 'Warte auf GPS für Kameras';
-          _notify();
-        }
-        return;
-      }
-      if (_next?.isAfter(at) == true) return;
+    } else if (_next?.isAfter(at) == true) {
+      return;
     }
     _busy = true;
     unawaited(_load(_revision, index));
@@ -136,6 +160,7 @@ class RouteCameras extends ChangeNotifier {
       RouteCameraData? data;
       if (index == null) {
         data = await _drive.routeCameraLookup(_bounds, refresh: !_retryLocal);
+        _check();
         if (_closed || revision != _revision) return;
         if (data == null) {
           _next = _drive.now.add(const Duration(seconds: 15));
@@ -148,16 +173,14 @@ class RouteCameras extends ChangeNotifier {
       final result = input.$1.length > 2000 || _paths.any((p) => p.length > 500)
           ? await compute(_select, input)
           : _select(input);
+      _check();
       if (_closed || revision != _revision) return;
       final at = _drive.now;
       final stamp = data?.mobile;
-      final expires = stamp?.add(const Duration(minutes: 10));
-      final live =
-          expires != null && !stamp!.isAfter(at) && expires.isAfter(at);
-      _expires = live ? expires : null;
-      _items = live
-          ? result
-          : result.where((c) => !c.mobile).toList(growable: false);
+      final live = _fresh(stamp, at);
+      _mobile = live ? stamp : null;
+      _fixed = result.fixed;
+      _items = live ? result.live : _fixed;
       _retryLocal = data?.busy == true;
       _status = _retryLocal
           ? 'Mobile Meldungen werden aktualisiert …'

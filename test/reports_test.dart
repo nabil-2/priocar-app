@@ -41,6 +41,34 @@ DriveRoute route([double bend = 10]) => DriveRoute.fromOsrm({
 });
 
 void main() {
+  test('refreshing a GPS fix cannot finish the six-second arrival hold', () {
+    final r = TripReports.memory();
+    addTearDown(r.dispose);
+    final path = route();
+    r.start(day, route: path);
+    r.observe(day, accuracy: 3, kmh: 20);
+    final end = path.points.last;
+    for (final (second, fix) in [(1, 1), (3, 3), (5, 5), (7, 5)]) {
+      r.observe(
+        at(second),
+        fix: at(fix),
+        accuracy: 3,
+        progress: path.progress(end),
+        here: end,
+      );
+    }
+    expect(r.last, isNull);
+    r.observe(
+      at(8),
+      fix: at(7),
+      accuracy: 3,
+      progress: path.progress(end),
+      here: end,
+    );
+    expect(r.last!.arrived, isTrue);
+    expect(r.last!.elapsed, 1);
+  });
+
   test('a stale final position cannot produce a comparable journey', () async {
     final r = TripReports.memory();
     await r.ready;

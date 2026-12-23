@@ -52,8 +52,7 @@ class _Watch {
   bool _loading = false;
   int _connectFailures = 0, _loadFailures = 0;
   int _retryAt = 0, _loadAt = 0;
-  History? _history;
-  DateTime? _latest;
+  final _series = SignalSeries();
 
   bool get active => identical(owner._current, this);
 
@@ -98,57 +97,31 @@ class _Watch {
   }
 
   void _receive(Map<String, dynamic> row) {
-    if (!active) return;
-    if (row.isEmpty) return; // SUBACK is not evidence of a current phase.
-    final change = History.withChange(_history, row, owner.clock());
-    if (change == null ||
-        _latest != null && !change.last.when.isAfter(_latest!)) {
-      return;
-    }
+    if (!active || !_series.push(row, owner.clock())) return;
     _connectFailures = 0;
-    _accept(change);
-  }
-
-  void _accept(History sample) {
-    _history = sample;
-    _latest = sample.last.when;
-    owner.onChange(sample);
+    owner.onChange(_series.current);
   }
 
   Future<void> _poll() async {
     _loading = true;
-    final previous = _history;
+    final previous = _series.current;
     try {
       final result = await owner.load(stream);
       if (!active) return;
       _loadFailures = 0;
       _loadAt = 0;
-      final current = _history?.last;
-      if (current != null &&
-          result.last.when == current.when &&
-          result.last.phase != current.phase) {
-        // Two sources disagree about the same switch. Require confirmation
-        // before restoring the signal or re-arming the green reminder.
-        _history = null;
+      if (_series.poll(result, previous)) {
+        owner.onChange(_series.current);
+      } else if (_series.current?.fresh(owner.clock()) == false) {
+        _series.clear();
         owner.onChange(null);
-        return;
       }
-      if (_latest != null && result.last.when.isBefore(_latest!)) {
-        // A request sent before the change can return after the push.
-        // An older result must neither rewind nor refresh the signal.
-        if (_history == null || !_history!.fresh(owner.clock())) {
-          _history = null;
-          owner.onChange(null);
-        }
-        return;
-      }
-      _accept(result);
     } catch (_) {
       if (!active) return;
       _loadAt = timer.tick + (2 << _loadFailures.clamp(0, 3));
       _loadFailures++;
       // A late HTTP failure cannot invalidate a newer pushed observation.
-      if (identical(_history, previous)) {
+      if (identical(_series.current, previous)) {
         // Hide the failed reading, but a strictly newer push can still
         // extend the last valid history within its original expiry.
         owner.onChange(null);

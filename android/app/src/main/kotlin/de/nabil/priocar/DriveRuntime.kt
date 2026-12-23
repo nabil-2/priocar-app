@@ -122,6 +122,9 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     fun attach(owner: ClusterSession) {
+        // A replaced session can outlive the new one. Retire its display
+        // before the new callback is bound, not on its eventual onDestroy.
+        if (cluster !== owner) cluster?.close()
         cluster = owner
         connect()
     }

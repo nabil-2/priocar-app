@@ -9,6 +9,18 @@ import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
+/** Never drop the vehicle along with the camera and traffic light pins. Keep
+ * the cluster at road scale even when a phone close-up is in progress. */
+internal fun RoadFrame.forCluster(active: Boolean) = copy(
+    pins = pins.filter { it.id == "car" || it.savedPlace || (active && it.routePlace) },
+    route = if (active) route else emptyList(),
+    alternatives = emptyList(),
+    avatar = "arrow",
+    focus = false,
+    slowOrbit = false,
+    approachingStop = false
+)
+
 /** A host can keep the instrument cluster alive after the center display is gone.
  * No warning card, camera markers, actions or turn text are painted on this map. */
 internal class ClusterSession : Session() {
@@ -21,16 +33,16 @@ internal class ClusterSession : Session() {
         val app = ctx.getCarService(AppManager::class.java)
         val surface = ProjectionMap(ctx)
         map = surface
+        runtime.attach(this)
         app.setSurfaceCallback(surface)
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
-                map = null
-                runCatching { app.setSurfaceCallback(null) }
-                surface.close()
-                runtime.detach(this@ClusterSession)
+                if (map === surface) {
+                    close()
+                    runtime.detach(this@ClusterSession)
+                }
             }
         })
-        runtime.attach(this)
         return object : Screen(ctx) {
             override fun onGetTemplate(): Template = NavigationTemplate.Builder()
                 .setActionStrip(ActionStrip.Builder().addAction(Action.Builder()
@@ -39,13 +51,19 @@ internal class ClusterSession : Session() {
         }
     }
 
+    fun close() {
+        val surface = map ?: return
+        map = null
+        runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(null) }
+        surface.close()
+    }
+
     fun sample(data: Map<*, *>) {
         val change = data["road"] as? Map<*, *>
         val active = data["activeRoute"] == true
         val road = if (change != null && data["located"] == true && data["google"] != true &&
             data["demo"] != true) {
-            val frame = frames.decode(change, retainCamera = true)
-            frame.copy(pins = frame.pins.filter { it.savedPlace || (active && it.routePlace) })
+            frames.decode(change, retainCamera = true).forCluster(active)
         } else null
         map?.update(road, null, carContext.isDarkMode)
     }
