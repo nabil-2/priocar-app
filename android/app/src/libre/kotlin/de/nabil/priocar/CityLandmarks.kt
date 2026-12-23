@@ -1,8 +1,12 @@
 package de.nabil.priocar
 
+import android.animation.ValueAnimator
 import android.content.res.AssetManager
 import android.util.Log
+import android.view.Choreographer
+import android.view.View
 import androidx.annotation.Keep
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CustomLayer
 
@@ -10,7 +14,7 @@ import org.maplibre.android.style.layers.CustomLayer
 @Keep
 internal object CityLandmarks {
     const val ID = "hamburg-landmarks"
-    private external fun create(assets: AssetManager, night: Boolean): Long
+    private external fun create(assets: AssetManager, night: Boolean, callback: Runnable): Long
     @Volatile private var ids: Set<Long> = emptySet()
 
     fun replaces(id: String?) = id?.toLongOrNull() in ids
@@ -38,12 +42,87 @@ internal object CityLandmarks {
         base
     }
 
-    fun install(style: Style, assets: AssetManager, night: Boolean) {
-        if (ids.isEmpty()) return
-        val host = create(assets, night)
-        if (host == 0L) return
+    fun install(style: Style, surface: View, road: MapLibreMap, night: Boolean): FlagFrames? {
+        if (ids.isEmpty()) return null
+        val frames = FlagFrames(surface, road)
+        val host = create(surface.context.assets, night, frames)
+        if (host == 0L) return null
         // Map annotations are distinct from the names painted along streets.
         val anchor = if (style.getLayer("elevation-labels") != null) "elevation-labels" else "route-border"
         style.addLayerBelow(CustomLayer(ID, host), anchor)
+        return frames
+    }
+}
+
+/** Only a visible flag requests another map frame. The GL thread holds
+ * a weak reference to this callback, scoped to one map and style. */
+internal class FlagFrames(private val surface: View, private val road: MapLibreMap) :
+    Runnable, Choreographer.FrameCallback {
+    // Capture the UI thread's clock here, never in the GL callback.
+    private val clock = Choreographer.getInstance()
+    private var active = false
+    private var closed = false
+    private var posted = false
+    private var drawnAt = 0L
+    private var requestedAt = 0L
+    private var interval = 0L
+
+    @Synchronized
+    fun update(enabled: Boolean, performanceMode: Boolean) {
+        if (closed) return
+        // Every vsync in performance mode, every other at 60 Hz in low mode.
+        interval = if (performanceMode) 0L else 30_000_000L
+        if (active == enabled) return
+        active = enabled
+        if (!enabled) cancel() else if (drawnAt != 0L) schedule()
+    }
+
+    // JNI calls run() after drawing the cloth. Never touch a View or the
+    // MapLibre map here. Choreographer accepts posts from other threads.
+    @Keep
+    @Synchronized
+    override fun run() {
+        if (closed) return
+        drawnAt = System.nanoTime()
+        if (active) schedule()
+    }
+
+    private fun schedule() {
+        if (posted) return
+        posted = true
+        clock.postFrameCallback(this)
+    }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        synchronized(this) {
+            if (!active || !posted) return
+            posted = false
+            if (!surface.isShown || surface.windowVisibility != View.VISIBLE ||
+                !ValueAnimator.areAnimatorsEnabled()) {
+                drawnAt = 0L
+                return
+            }
+            // Camera motion and incoming tiles can already have painted
+            // this vsync. Keep one pending request until the map is idle.
+            if (drawnAt >= frameTimeNanos || frameTimeNanos - requestedAt < interval) {
+                schedule()
+                return
+            }
+            drawnAt = 0L
+            requestedAt = frameTimeNanos
+        }
+        road.triggerRepaint()
+    }
+
+    private fun cancel() {
+        if (posted) clock.removeFrameCallback(this)
+        posted = false
+    }
+
+    @Synchronized
+    fun close() {
+        closed = true
+        active = false
+        cancel()
     }
 }

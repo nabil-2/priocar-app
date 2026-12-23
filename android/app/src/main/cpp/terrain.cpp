@@ -2,7 +2,7 @@
 // it, so there is no framebuffer feedback loop or CPU pixel readback.
 #include <GLES3/gl3.h>
 #include <android/log.h>
-#include <jni.h>
+#include "jni_thread.hpp"
 #include <mln/style/layers/custom_layer_host.hpp>
 #include <memory>
 
@@ -47,21 +47,6 @@ GLuint linkProgram() {
     }
     return program;
 }
-
-// MapLibre can render and dispose a layer on different threads. Never save a
-// JNIEnv across frames, or detach a thread that the SDK already attached.
-class Env {
-    JavaVM* vm;
-    bool attached = false;
-public:
-    JNIEnv* env = nullptr;
-    explicit Env(JavaVM* java) : vm(java) {
-        if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
-            attached = vm->AttachCurrentThread(&env, nullptr) == JNI_OK;
-        }
-    }
-    ~Env() { if (attached) vm->DetachCurrentThread(); }
-};
 
 // Save every binding and raster state this pass changes, including independent
 // ES3 read/draw framebuffer bindings and the sampler override on texture unit 0.

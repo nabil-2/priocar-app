@@ -4,7 +4,8 @@
 #include <GLES3/gl3.h>
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
-#include <jni.h>
+#include "jni_thread.hpp"
+#include "town_flags_gl.hpp"
 #include <mln/style/layers/custom_layer_host.hpp>
 #include <algorithm>
 #include <cmath>
@@ -72,6 +73,46 @@ GLuint compile(GLenum type, const char* text) {
     return shader;
 }
 
+GLuint linkShaders(const char* vert, const char* frag) {
+    GLuint vs = compile(GL_VERTEX_SHADER, vert);
+    GLuint fs = compile(GL_FRAGMENT_SHADER, frag);
+    GLuint program = 0;
+    if (vs && fs) {
+        program = glCreateProgram();
+        glAttachShader(program, vs);
+        glAttachShader(program, fs);
+        glLinkProgram(program);
+        GLint ok = 0;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "Could not link shaders");
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    if (vs) glDeleteShader(vs);
+    if (fs) glDeleteShader(fs);
+    return program;
+}
+
+// Reject the cloth separately. A tall spire can leave the viewport
+// while most of the facade remains visible, and vice versa.
+bool flagVisible(const float* m, const town::Mount& flag) {
+    auto c = flag.hoist + flag.wind*(flag.length*.46f);
+    c.z -= flag.length*.31f;
+    const auto at = [&](int i) {
+        return m[i]*c.x+m[4+i]*c.y+m[8+i]*c.z+m[12+i];
+    };
+    float w = at(3);
+    for (int i=0; i<3; ++i) for (float sign : {-1.f,1.f}) {
+        float a=m[3]+sign*m[i], b=m[7]+sign*m[4+i], z=m[11]+sign*m[8+i];
+        float support = .56f*std::abs(a*flag.wind.x+b*flag.wind.y) +
+                        .43f*std::abs(a*flag.wind.y-b*flag.wind.x) + .43f*std::abs(z);
+        if (w+sign*at(i)+flag.length*support < 0) return false;
+    }
+    return true;
+}
+
 // Packed little-endian data in tools/landmarks/export.py. All Android ABIs
 // supported by Flutter use IEEE754 and little-endian order.
 struct Entry {
@@ -83,6 +124,7 @@ static_assert(sizeof(Entry) == 48);
 
 struct Batch {
     Entry entry{};
+    const town::Mount* flag = nullptr;
     GLuint vao{}, vbo{}, ebo{};
     uint32_t seen{};
     double x{}, y{}, unit{};
@@ -139,6 +181,25 @@ struct Batch {
 
 class City final : public mln::style::CustomLayerHost {
     bool night;
+    town::FlagPass flags;
+    JavaVM* vm;
+    jweak frames;
+    jmethodID request;
+
+    void nextFrame() const {
+        Env thread(vm);
+        auto env = thread.env;
+        if (!env || env->ExceptionCheck()) return;
+        if (jobject owner = env->NewLocalRef(frames)) {
+            env->CallVoidMethod(owner, request);
+            env->DeleteLocalRef(owner);
+        }
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            __android_log_print(ANDROID_LOG_WARN, "PrioCity", "Could not request flag frame");
+        }
+    }
+
     AAsset* asset = nullptr;
     const uint8_t* data = nullptr;
     std::vector<Batch> batches;
@@ -148,8 +209,13 @@ class City final : public mln::style::CustomLayerHost {
     bool attempted = false, inRange = false;
     double west = 180, east = -180, south = 90, north = -90;
 public:
-    explicit City(bool dark) : night(dark) {}
-    ~City() override { if (asset) AAsset_close(asset); }
+    City(bool dark, JavaVM* java, jweak callback, jmethodID run)
+        : night(dark), vm(java), frames(callback), request(run) {}
+    ~City() override {
+        if (asset) AAsset_close(asset);
+        Env thread(vm);
+        if (thread.env) thread.env->DeleteWeakGlobalRef(frames);
+    }
 
     bool read(AAssetManager* manager) {
         if (!manager) return false;
@@ -169,6 +235,8 @@ public:
             memcpy(&e, data+16+i*sizeof(Entry), sizeof(Entry));
             if (e.vertices > 65535 || e.coarse > e.total || e.total > 2000000 ||
                 e.offset + e.vertices*10ULL + e.total*2ULL > bytes) return false;
+            batch.flag = town::find(e.lon,e.lat);
+            if (batch.flag) e.height = std::max(e.height,batch.flag->hoist.z+1.f);
             west = std::min(west, e.lon);
             east = std::max(east, e.lon);
             south = std::min(south, e.lat);
@@ -185,27 +253,11 @@ public:
 
     void prepare() {
         attempted = true;
-        GLuint vs = compile(GL_VERTEX_SHADER, vertex);
-        GLuint fs = compile(GL_FRAGMENT_SHADER, fragment);
-        if (vs && fs) {
-            program = glCreateProgram();
-            glAttachShader(program, vs);
-            glAttachShader(program, fs);
-            glLinkProgram(program);
-            GLint ok = 0;
-            glGetProgramiv(program, GL_LINK_STATUS, &ok);
-            if (!ok) {
-                __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "Could not link shaders");
-                glDeleteProgram(program);
-                program = 0;
-            } else {
-                matrix = glGetUniformLocation(program, "clip");
-                light = glGetUniformLocation(program, "lighting");
-                eye = glGetUniformLocation(program, "eye");
-            }
-        }
-        if (vs) glDeleteShader(vs);
-        if (fs) glDeleteShader(fs);
+        program = linkShaders(vertex, fragment);
+        if (!program) return;
+        matrix = glGetUniformLocation(program, "clip");
+        light = glGetUniformLocation(program, "lighting");
+        eye = glGetUniformLocation(program, "eye");
     }
 
     void render(const Camera& camera) override {
@@ -224,7 +276,8 @@ public:
         const double scale = 512. * std::exp2(camera.zoom);
         const double t = std::clamp((camera.zoom - 13.) / 1.1, 0., 1.);
         const double rise = t*t*(3.-2.*t);
-        bool bound = false;
+        bool bound = false, waving = false;
+        double seconds = 0;
         GLint previousVao = 0, previousBuffer = 0, previousProgram = 0;
         for (auto& b : batches) {
             float m[16];
@@ -258,7 +311,7 @@ public:
                 glUniform3f(eye, -sin(yaw)*sin(camera.pitch), -cos(yaw)*sin(camera.pitch),
                             cos(camera.pitch));
                 const auto now = std::chrono::steady_clock::now().time_since_epoch();
-                double seconds = std::chrono::duration<double>(now).count();
+                seconds = std::chrono::duration<double>(now).count();
                 float flash = std::pow(.5+.5*std::cos(seconds*3.14), 6.);
                 glUniform3f(light, night ? 1.f : 0.f, flash,
                             .69f+.31f*std::clamp(float(camera.zoom-15),0.f,1.f));
@@ -270,6 +323,14 @@ public:
             glUniformMatrix4fv(matrix, 1, GL_FALSE, m);
             glDrawElements(GL_TRIANGLES, camera.zoom >= 15.4 ? b.entry.total : b.entry.coarse,
                            GL_UNSIGNED_SHORT, nullptr);
+            if (b.flag && camera.zoom >= 14.1 && flagVisible(m,*b.flag)) {
+                if (!flags.attempted) flags.init(linkShaders(town::flagVertex,town::flagFragment));
+                if (flags.program) {
+                    flags.draw(*b.flag,m,seconds,night);
+                    glUseProgram(program);
+                    waving = true;
+                }
+            }
         }
         if (bound) {
             glBindVertexArray(previousVao);
@@ -277,15 +338,18 @@ public:
             glUseProgram(previousProgram);
             // The SDK marks the render state dirty after CustomLayerHost::render.
         }
+        if (waving) nextFrame();
     }
 
     void contextLost() override {
+        flags.reset(true);
         for (auto& b : batches) b.reset(true);
         program = 0;
         attempted = false;
     }
 
     void deinitialize() override {
+        flags.reset(false);
         for (auto& b : batches) b.reset(false);
         if (program) glDeleteProgram(program);
         program = 0;
@@ -295,8 +359,16 @@ public:
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets, jboolean night) {
-    auto city = std::make_unique<City>(night);
+Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets, jboolean night, jobject callback) {
+    JavaVM* vm = nullptr;
+    if (env->GetJavaVM(&vm) != JNI_OK) return 0;
+    auto cls = env->GetObjectClass(callback);
+    if (!cls) return 0;
+    auto run = env->GetMethodID(cls,"run","()V");
+    if (!run) return 0;
+    auto frames = env->NewWeakGlobalRef(callback);
+    if (!frames) return 0;
+    auto city = std::make_unique<City>(night,vm,frames,run);
     if (!city->read(AAssetManager_fromJava(env, assets))) return 0;
     // The SDK takes ownership in CustomLayer's constructor.
     return reinterpret_cast<jlong>(city.release());

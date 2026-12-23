@@ -1,5 +1,12 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.28.0
+
+* [test_flags.cpp](../tools/landmarks/test_flags.cpp) prüft für beide Stoffmodelle jeweils 6.001 Zeitpunkte über 100 Sekunden einschließlich des Übergangs zum nächsten Zyklus. Die Kante am Mast bleibt fest. Die Streifen behalten ihre Länge. Die freie untere Ecke bewegt sich in Hamburg über einen Höhenbereich von 2,20 Metern, in Harburg über 1,67 Meter.
+* [FlagMotionTest](../android/app/src/androidTest/java/de/nabil/priocar/FlagMotionTest.kt) prüft mit `-e flags true` die tatsächlich gezeichneten [Rathausansichten](hamburg-3d.md#flaggen-an-den-rathäusern) auf einer stillstehenden Karte. Im Android-16-Emulator bewegten sich beide Flaggen bei Tag und bei Nacht. An der Elbphilharmonie kam die Karte wieder zur Ruhe. Die Hamburger Nahaufnahme erreichte im Emulator rund sechs Bilder pro Sekunde. Die Bildrate auf einem physischen Gerät ist offen.
+* Die zehn Tests für die Gebäudedaten und ihre Aufbereitung bestanden. Beide Flutter-Konfigurationen bestanden jeweils 707 Tests, die statische Analyse lief ohne Befund. Die Android-Kernserie sowie die separaten Tests für Kartenwechsel, Licht an Fassaden und die Rathausgalerie bestanden.
+* Die signierte APK mit Buildnummer `22800` ließ sich über 2.27.0 installieren. Im Emulator bestanden die [Projektionstests](../tools/projection_test/) mit Golf 6 R und Pfeil in 800 × 480 und 1280 × 720 Pixeln sowie der [Medientest](../tools/auto_test/). Die Projektion zeigte die Elbphilharmonie. Die beiden Rathausanimationen wurden separat auf der Android-Karte geprüft.
+
 ## Version 2.27.0
 
 * [RoadIconsTest](../android/app/src/androidTest/java/de/nabil/priocar/RoadIconsTest.java) prüft unter anderem die Form des Dreiecks, den weißen Stern mit rotem Rand, die Verankerung an der Spitze und die kleinere Zeichnung auf der Medienkarte.

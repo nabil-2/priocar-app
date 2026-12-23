@@ -1,6 +1,6 @@
 # Hamburg in 3D
 
-PrioCar 2.26.0 zeigt [520 Orte in allen 104 Hamburger Stadtteilen](#alle-orte). Zoome auf der Karte an die Spitze der HafenCity und neige den Blick mit zwei Fingern. Beim Drehen erkennst du das gewellte Dach der Elbphilharmonie über dem roten Backsteinsockel. In der Tour kannst du direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen.
+PrioCar 2.28.0 zeigt [520 Orte in allen 104 Hamburger Stadtteilen](#alle-orte). Zoome auf der Karte an die Spitze der HafenCity und neige den Blick mit zwei Fingern. Beim Drehen erkennst du das gewellte Dach der Elbphilharmonie über dem roten Backsteinsockel. In der Tour kannst du direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen.
 
 [![Die Elbphilharmonie am Wasser, mit dem Backsteinsockel, der Glasfassade und dem gewellten Dach](screens/city-harbour.png)](screens/city-harbour.png)
 
@@ -20,7 +20,17 @@ Zurück zur ganzen Stadt kommst du über die Lupe. Tippe auf den Bezirksnamen, w
 | [![Chilehaus mit beleuchteten Fenstern](screens/city-kontor.png)](screens/city-kontor.png) | [![Elbphilharmonie bei Nacht](screens/city-dusk.png)](screens/city-dusk.png) |
 | Chilehaus bei Nacht | Elbphilharmonie bei Nacht |
 
-Die Aufnahmen zeigen die Kartenfläche von Version 2.25.0 im Android-Emulator. Die Kamerapositionen sind simuliert. Die Beleuchtung ist eine gestalterische Annäherung. Sie zeigt weder die aktuelle Gebäudenutzung noch den tatsächlichen Lichtzustand.
+Das Rathaus zeigt Version 2.28.0, die übrigen Aufnahmen zeigen Version 2.25.0 im Android-Emulator. Die Kamerapositionen sind simuliert. Die Beleuchtung ist eine gestalterische Annäherung. Sie zeigt weder die aktuelle Gebäudenutzung noch den tatsächlichen Lichtzustand.
+
+## Flaggen an den Rathäusern
+
+Suche in der Tour nach **Hamburger Rathaus** oder **Rathaus Harburg**. Tippe einmal auf die Karte und zoome mit zwei Fingern an die Spitze heran. Auch wenn die Kamera stillsteht, wandern Falten vom Mast zur freien Kante. Drehst du die Karte, siehst du die Rückseite des Tuchs.
+
+| Hamburger Rathaus am Tag | Rathaus Harburg bei Nacht |
+| --- | --- |
+| [![Palästinensische Flagge oben am Rathausturm](screens/hamburg-flag.webp)](screens/hamburg-flag.webp) | [![Beleuchtete Flagge auf dem Harburger Rathausgiebel](screens/harburg-flag.webp)](screens/harburg-flag.webp) |
+
+Die Aufnahmen stammen aus PrioCar 2.28.0 im Android-16-Emulator. Die Flaggen gehören zur Gestaltung der virtuellen Stadt. Der Wind ist simuliert. Die Karte gibt keine Auskunft über die tatsächliche Beflaggung oder das Wetter vor Ort.
 
 ## Aus den sieben Bezirken
 

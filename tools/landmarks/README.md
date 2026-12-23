@@ -1,6 +1,6 @@
 # Hamburg landmark assets
 
-PrioCar 2.26.0 ships **520 locations in all 104 Hamburg quarters and seven districts**. Android builds use the checked-in assets and need no Python or geodata download. The [German guide](../../docs/hamburg-3d.md) covers the viewer, map settings and [tour order](../../docs/hamburg-3d.md#alle-orte).
+PrioCar 2.28.0 ships **520 locations in all 104 Hamburg quarters and seven districts**. Android builds use the checked-in assets and need no Python or geodata download. The [German guide](../../docs/hamburg-3d.md) covers the viewer, map settings and [tour order](../../docs/hamburg-3d.md#alle-orte).
 
 ## Rebuild offline
 
@@ -59,6 +59,28 @@ The tests check the source registries and the **checked-in** pack. For an intent
 * [label_clearance.py](label_clearance.py) samples high points in the packed meshes for `clearance.json`. Together with collision boxes along building outlines they help MapLibre fit street names into visible gaps. Regenerate just this file with `python tools/landmarks/label_clearance.py`. Navigation and the tour share the same camera depth range, so nearer buildings can occlude the selected site.
 * `hamburg.pc3` is an uncompressed, memory-mapped Android asset. The 16-byte header contains the eight-byte signature, batch count and total bytes. Each 48-byte entry carries a double-precision origin, four bounds, vertex count, coarse and total index counts, and byte offset. Each 10-byte vertex stores signed centimetres, RGB and a light flag. Indices are local unsigned 16-bit integers. All fields are little-endian.
 * [city.cpp](../../android/app/src/main/cpp/city.cpp) culls batches in clip space before upload, selects full detail at zoom 15.4 and reclaims unused GPU buffers. The C++ layer host headers must match the pinned MapLibre OpenGL AAR.
+
+### Town hall flags
+
+The Hamburg tower and Harburg gable carry animated Palestinian flags from version 2.28.0. The flags are artistic additions to the map. The model data contains the original Hamburg mast. The renderer adds the Harburg staff. Keep the old static pennant out of `icons.py`. Each mount in [town_flags.hpp](../../android/app/src/main/cpp/town_flags.hpp) uses a model origin and local metre offsets. Check these offsets when rebuilding either roof. The 2:1 fabric and the triangle extending one third along it follow the [flag construction drawing](https://commons.wikimedia.org/wiki/File%3AFlag_of_Palestine_%28construction_sheet%29.svg).
+
+The cloth simulation advances on a monotonic clock. The GPU shades both sides in the same depth buffer as the buildings. While a flag is in view, the renderer requests new frames even with a stationary map. Pan away or pause the map to stop those requests.
+
+Run the simulation checks from the repository root with assertions enabled.
+
+```sh
+g++ -std=c++17 -O2 tools/landmarks/test_flags.cpp -o "$WORK/test_flags"
+"$WORK/test_flags"
+```
+
+With the debug and test packages installed, enable Android animations and run the render check on a device with map tiles available.
+
+```sh
+adb shell am instrument -w -e class de.nabil.priocar.FlagMotionTest -e flags true \
+  de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+This checks moving cloth on a stationary map at both sites by day and night, then checks that the renderer can go idle at the Elbphilharmonie. Stills are under `cache/flag-motion`. Pass `-e flagFilm true` to capture a timed image sequence and a concat manifest.
 
 ## Review on the map
 

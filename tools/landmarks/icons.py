@@ -1105,7 +1105,6 @@ def build_rathaus(m):
         u = t.turn(0, 0, i * 45)
         u.cone(0, -1.34, 90.05, 94.7, 0.155, 0.15, bronze, 6)
         u.cone(0, -3.47, 79, 83.5, 0.27, 0.25, bronze, 6)
-    t.panel(1.37, 0, 109.23, 111.77, 2.61, GOLD)
 
 
 # https://www.deutschebahn.com/de/presse/presse-regional/pr-hamburg-de/DB-im-Norden-1/Hamburg-Hauptbahnhof-8857550

@@ -88,6 +88,7 @@ class NativeRoad(
     private val light = RoadLight(context, icons)
     private var map: MapLibreMap? = null
     private var style: Style? = null
+    private var flagFrames: FlagFrames? = null
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
     private var satellite = false
@@ -112,7 +113,7 @@ class NativeRoad(
     private var headlights: FacadeGlow? = null
     private val heading = VehicleHeading()
     private var destroyed = false
-    private var paused = false
+    private var paused = true
     private var turning = false
     private val turnFrame = Runnable {
         turning = false
@@ -286,6 +287,8 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        flagFrames?.close()
+        flagFrames = null
         cameraSymbols = null
         cameraBob.update(false)
         cameraLocations = emptyList()
@@ -317,7 +320,7 @@ class NativeRoad(
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
-            CityLandmarks.install(loaded, host.context.assets, night)
+            flagFrames = CityLandmarks.install(loaded, surface, road, night)
             alternatives = emptyList()
             pins = emptyList()
             images.clear()
@@ -341,7 +344,7 @@ class NativeRoad(
             streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
             if (night) headlights = FacadeGlow(loaded)
-            latest?.let { paint(loaded, it) }
+            latest?.let { paint(loaded, it) } ?: refreshFlags()
             placeOverlays()
         }
     }
@@ -506,6 +509,7 @@ class NativeRoad(
             style.showBuildings3d(buildings3d)
             map?.cameraPosition?.let { streetLabels?.update(buildings3d, it.tilt, it.target?.latitude ?: 0.0) }
         }
+        refreshFlags()
         if (frame.satellite && buildings3d) {
             if (roofs == null) roofs = PhotoRoofs(style, night)
             map?.let { roofs?.update(it, frame) }
@@ -534,6 +538,10 @@ class NativeRoad(
             style.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(FeatureCollection.fromFeatures(data))
         }
         if (pinsChanged || detailedMotion != frame.performanceMode) refreshCameraMotion()
+    }
+
+    private fun refreshFlags() {
+        flagFrames?.update(!paused && !destroyed && buildings3d, latest?.performanceMode != false)
     }
 
     private var detailedMotion = true
@@ -617,6 +625,7 @@ class NativeRoad(
         paused = false
         surface.onResume()
         avatar.resume()
+        refreshFlags()
         refreshCameraMotion()
         refreshTraffic()
         if (resumeCommand && !avatar.active) camera?.let { position(it.copy(animate = true)) }
@@ -625,6 +634,7 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        refreshFlags()
         cameraBob.update(false)
         host.removeCallbacks(trafficUpdate)
         host.removeCallbacks(turnFrame)
@@ -640,6 +650,8 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        flagFrames?.close()
+        flagFrames = null
         cameraSymbols = null
         cameraBob.destroy()
         contours?.close()
