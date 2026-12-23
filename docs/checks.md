@@ -1,5 +1,11 @@
 # Prüfstand vom 23. Dezember 2026
 
+## Version 2.29.0
+
+* [LandCruiserRoof](../android/app/src/androidTest/java/de/nabil/priocar/LandCruiserRoof.kt) wertete die gezeichnete [Dachschrift](vehicles.md#dachschrift-des-land-cruiser) im Android-16-Emulator aus. Die Helligkeitsunterschiede zwischen Schrift und Lack hatten bei allen sechs Farben, beiden Lichtverhältnissen und beiden Displayausrichtungen das erwartete Vorzeichen. Auch bei geöffneten Türen blieb die Schrift an derselben Stelle.
+* Die Lichttests im WebGL-Renderer bestanden für alle zehn Modelle. Auf Android bestanden die Kernserie, die Kartenwechsel und die Fassadenbeleuchtung. Beide Flutter-Konfigurationen bestanden jeweils 707 Tests. Die statische Analyse meldete keine Probleme.
+* Im Android-16-Emulator ließ sich die signierte Version 2.29.0 (Build 22900) über 2.28.0 installieren. Die [Android-Auto-Projektion](../tools/projection_test/) zeigte den roten Land Cruiser mit heller Schrift bei Tag (800 × 480 Pixel) und bei Nacht (1280 × 720 Pixel). Ein physisches Autoradio war an diesem Test nicht beteiligt.
+
 ## Version 2.28.0
 
 * [test_flags.cpp](../tools/landmarks/test_flags.cpp) prüft für beide Stoffmodelle jeweils 6.001 Zeitpunkte über 100 Sekunden einschließlich des Übergangs zum nächsten Zyklus. Die Kante am Mast bleibt fest. Die Streifen behalten ihre Länge. Die freie untere Ecke bewegt sich in Hamburg über einen Höhenbereich von 2,20 Metern, in Harburg über 1,67 Meter.

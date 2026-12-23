@@ -7,12 +7,13 @@ const { chromium } = require(process.env.PW || 'playwright');
 const assets = path.resolve(__dirname, '../../android/app/src/main/assets/garage');
 const shader = ext => fs.readFileSync(path.join(assets,'body.' + ext), 'utf8');
 
-function checkLights({data, id, vs, fs}) {
+function checkLights({data, id, roof, vs, fs}) {
   const size = 640;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const model = vehicleStudio(canvas,vs,fs);
-  model.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)),id);
+  const lettering = roof && Uint8Array.from(atob(roof), c=>c.charCodeAt(0));
+  model.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)),id,lettering);
   const gl = canvas.getContext('webgl');
   function render(yaw,mask,night=0,tilt=72,powers=null,extent=night?2.45:1) {
     model.draw(yaw,tilt,night,.105,0,mask,extent,powers);
@@ -67,7 +68,32 @@ function checkLights({data, id, vs, fs}) {
   }
   const spill=[white,red,strong,amber,rampAmber,rampRed];
   if(Math.min(...spill)<75) throw Error(id+' missing spill or fade '+spill);
-  return counts;
+  let overlap;
+  if (lettering) {
+    // At zero tilt the bonnet points up. Compare the actual ink footprint
+    // with the source in reading order, independent of the shader's UVs.
+    function top(paint) {
+      model.draw(0,0,0,0,0,0,1,null,paint,[0,0,0,0,0],true);
+      const pixels = new Uint8Array(size*size*4);
+      gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      return pixels;
+    }
+    const black = top(0x14161b), sand = top(0);
+    const pixelsPerMetre = size * 3 * .815 / (2 * 2.544);
+    let common=0, union=0;
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+      const i = 4*((size-1-y)*size+x)+1; // readPixels starts at the bottom
+      const u = Math.floor(512+(x+.5-size/2)*960/(1.32*pixelsPerMetre));
+      const v = Math.floor(256+(y+.5-size/2)*960/(1.32*pixelsPerMetre));
+      const expected = u>=0 && u<1024 && v>=0 && v<512 && lettering[1024*v+u]>127;
+      const printed = black[i]-sand[i]>35;
+      if(expected && printed) common++;
+      if(expected || printed) union++;
+    }
+    if (!union || common/union < .76) throw Error('Roof registration or reading direction: '+common+'/'+union);
+    overlap = common/union;
+  }
+  return {counts,overlap};
 }
 (async()=>{
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
@@ -78,8 +104,10 @@ function checkLights({data, id, vs, fs}) {
       const page = await browser.newPage();
       await page.addScriptTag({path:path.join(__dirname,'studio.js')});
       const data = zlib.gunzipSync(fs.readFileSync(path.join(assets,filename))).toString('base64');
-      const counts=await page.evaluate(checkLights,{data,id,vs:shader('vert'),fs:shader('frag')});
+      const roof=id==='lc70' ? zlib.gunzipSync(fs.readFileSync(path.join(assets,'lc70-roof.a8z'))).toString('base64') : null;
+      const {counts,overlap}=await page.evaluate(checkLights,{data,id,roof,vs:shader('vert'),fs:shader('frag')});
       console.log(id,counts);
+      if (overlap) console.log('LC70 roof footprint overlap', (100*overlap).toFixed(1)+'%');
       const [left,right,brake,head]=counts;
       if(left[0]<5 || left[1] || right[0] || right[1]<5 || Math.min(...brake,...head)<5) bad = true;
       await page.close();

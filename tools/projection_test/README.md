@@ -12,6 +12,8 @@ Unter `build/projection_test/run.*/` liegen die Aufnahmen der Kartenfläche bei 
 
 Mit `PRIOCAR_TEST_VEHICLE=1 tools/projection_test/run.sh` wählst du den roten 458 Spider. Für den blauen Golf 6 R verwende `PRIOCAR_TEST_VEHICLE=golf6r tools/projection_test/run.sh`. Mit `PRIOCAR_TEST_VEHICLE=golf6r-red tools/projection_test/run.sh` prüfst du denselben Golf in Rot auf der Karte und in der Nahansicht. Der Test prüft die jeweilige Karosseriefarbe an der erwarteten Position im unteren Kartenbereich bei beiden Bildschirmgrößen. Standardmäßig bleibt der Navigationspfeil ausgewählt.
 
+Mit `PRIOCAR_TEST_VEHICLE=lc70-red tools/projection_test/run.sh` prüfst du den roten Land Cruiser bei Tag und Nacht. Die Dachschrift kannst du in den Bildern mit der Endung `-focus.png` kontrollieren. Für den automatischen Farbvergleich aller sechs Lackierungen verwende den [Test der Dachschrift](../garage/README.md#schrift-auf-dem-dach-des-land-cruiser).
+
 Mit `PRIOCAR_TEST_LANDMARKS=1 tools/projection_test/run.sh` prüfst du ab Version 2.24.0 auch die Elbphilharmonie. Die Aufnahmen `-harbour.png` zeigen die normale Karte bei Tag und die Geländeansicht bei Nacht. Ein Farbtest prüft Backsteinsockel und beleuchtete Fenster. Die Aufnahmen dienen zusätzlich der Sichtkontrolle.
 
 Der Fahrzeugtest schaltet außerdem über die Routentaste von der Fahransicht zur gesamten Strecke, dann zur Reststrecke und zurück. Er prüft für beide Displaygrößen, dass die beiden Übersichten unterschiedliche Bilder liefern. Die Dateien tragen die Endungen `-full.png` und `-remaining.png`. Die Strecke vor dem aktuellen Fahrzeugpunkt ist simuliert.

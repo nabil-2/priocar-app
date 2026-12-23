@@ -15,6 +15,9 @@ uniform float night;
 uniform vec4 vehicleLights;
 uniform float lampsKnown;
 uniform float lampLayout;
+// Local metre scale for the printed roof. Zero disables it on other cars.
+uniform vec3 roofScale;
+uniform sampler2D roofMask;
 
 float sq(float x) { return x*x; }
 float lobe(float v, float k) { return 1. / (1. + k*sq(1.-clamp(v,0.,1.))); }
@@ -219,6 +222,18 @@ void main() {
         color += (.07+.12*spec)*sun;
         color += vec3(.71,.87,1.)*(sweep*.092+lip*.074)*mix(.44,1.,day);
         color += (.15+base*.27)*vec3(.84,.95,1.)*shine*mix(.46,1.,day);
+        if (roofScale.y > 0.) {
+            // Centre of the LC76 roof, after the mesh origin moves back by
+            // half the vehicle length. Project onto both skin and pressed ribs.
+            vec3 local = vWorld * roofScale;
+            vec2 uv = (local.xz - vec2(0.,.706)) / vec2(1.408,.704) + .5;
+            float coverage = texture2D(roofMask,uv).a * step(1.90,local.y);
+            // Use the unlit finish so a passing reflection never flips ink.
+            float pale = step(.34,dot(base,vec3(.2126,.7152,.0722)));
+            vec3 ivory = vec3(1.,.976,.91)*(.49+.55*light+.10*day);
+            vec3 ink = mix(ivory,vec3(.006,.009,.014)*(.54+light),pale);
+            color = mix(color,ink,coverage);
+        }
     } else if (glass) {
         // Preserve the cabin visible through the tinted glass. The
         // reflected sky takes over at grazing angles.

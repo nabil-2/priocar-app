@@ -20,6 +20,14 @@ Der [Farbkatalog](../../lib/drive/paint_catalog.dart) liefert die sechs Lackieru
 
 Karosserieteile mit `body_paint` behalten beim Schattieren ihre Kennung. Der Vertex-Shader ändert nur deren RGB-Werte. Die Materialeigenschaften bleiben erhalten. Ein Farbwert von null stellt die ursprüngliche Lackierung wieder her. Beim Wechsel der Farbe bleibt das Modell im Grafikspeicher.
 
+### Schrift auf dem Dach des Land Cruiser
+
+Die [Schahāda](shahada.svg) stammt aus der [gemeinfreien Vektorgrafik der saudi-arabischen Regierung auf Wikimedia Commons](https://commons.wikimedia.org/wiki/File:الشهادة_في_علم_السعودية.svg). Die 32 Pfade enthalten die Schriftzeichen und diakritischen Zeichen. Das Motiv ist 1,32 m breit und 44 cm hoch. Über den lokalen Koordinaten X und Z liegt seine Mitte bei (0, 0,706) Metern. Der Fragment-Shader projiziert die Schrift nur auf lackierte Flächen oberhalb von 1,90 m. So folgen die Zeichen auch den sieben Rippen des Dachs.
+
+`bash tools/garage/roof.sh` erzeugt mit librsvg, ImageMagick und gzip die gepackte Alphamaske `lc70-roof.a8z` mit 1024 × 512 Texeln. Die App bringt diese Datei mit. Der zweite Texturkanal ist vom Bodenschatten getrennt. Beim ersten Laden des Land Cruiser entstehen die Mipmap-Stufen für kleine Maßstäbe und schräge Blickwinkel. Der Shader wählt die Tintenfarbe anhand der Grundfarbe vor der Beleuchtung. Bei einem Modellwechsel setzen beide Renderer die Projektion zurück. Erneuere die sechs Vorschauen nach einer Änderung mit `THUMB=1 OUT="$PWD/assets/garage" node tools/garage/render.cjs lc70`.
+
+[AvatarFilmTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) prüft mit `-e roofPreview true` den Rundblick, die sechs Lackierungen, die Helligkeitsunterschiede zwischen Schrift und Dach sowie die geöffneten Türen. Ergänze für das Querformat `-e landscape true`. Die Aufnahmen liegen in `cache/roof-preview/`.
+
 ## Geometrie und Dateiformat
 
 Eine Einheit entspricht einem Meter. Die Y-Achse zeigt nach oben, das Auto fährt in Richtung −Z. Die Baupläne messen Z ab der Fahrzeugfront. [models.py](models.py) verschiebt die Geometrie einschließlich aller Scharniere vor dem Speichern um die halbe Modelllänge. Der Ursprung liegt dann mittig auf der Fahrbahn.
@@ -57,13 +65,13 @@ POSES='[[-90,79,0,0],[38,54,0,0.1,0,0,1.46,null,0,[1,1,1,1,1]],[-35,64,1,0.1,0,2
 printf '%s\n' "$OUT"
 ```
 
-Jeder Eintrag in `POSES` entspricht den Argumenten von `draw` in [studio.js](studio.js). Der letzte Parameter enthält die Öffnungsgrade in der Reihenfolge vorn links, vorn rechts, hinten links, hinten rechts, Heck. Bei direkter WebGL-Nutzung erhält `load(bytes, id)` die entpackte Datei als `Uint8Array` und die Modell-ID für die Lampenanordnung.
+Jeder Eintrag in `POSES` entspricht den Argumenten von `draw` in [studio.js](studio.js). Der letzte Parameter enthält die Öffnungsgrade in der Reihenfolge vorn links, vorn rechts, hinten links, hinten rechts, Heck. Bei direkter WebGL-Nutzung erhält `load(bytes, id, roof)` das entpackte Fahrzeug als `Uint8Array` und die Modell-ID für die Lampenanordnung. Für den Land Cruiser ist zusätzlich die entpackte Alphamaske als `Uint8Array` erforderlich.
 
 [AvatarViewTest](../../android/app/src/androidTest/java/de/nabil/priocar/AvatarViewTest.kt) prüft unter anderem die Scheibenreihenfolge, die beweglichen Teile aller zehn Netze und das Öffnen und Schließen im Android-Renderer. [RoadAvatarTest](../../android/app/src/androidTest/java/de/nabil/priocar/RoadAvatarTest.kt) prüft Modellwechsel und Übergänge. [garage_test.dart](../../test/garage_test.dart) prüft, wann die Karte Türmeldungen übernimmt und wieder verwirft.
 
 ## Leuchten prüfen
 
-`node tools/garage/check-lights.cjs` rendert alle zehn Modelle mit und ohne Blinklicht, Bremslicht und Abblendlicht. Der Test prüft die jeweilige Fahrzeugseite und die Rückkehr zur ursprünglichen Darstellung. Zusätzlich prüft er das automatische Nachtlicht, gemeldetes Ausschalten, den Lichtschein auf der Fahrbahn, Übergänge und transparente Ränder. Die Instrumentierung `FacadeGlowTest` prüft die Wandgeometrie. `FacadeMapTest` verwendet mit `-e facadeMap true` geladene Hamburger Gebäude im Emulator. Die [Quelle der Lampensignale](../../docs/vehicle-inputs.md) wird unabhängig davon getestet.
+`node tools/garage/check-lights.cjs` rendert alle zehn Modelle mit und ohne Blinklicht, Bremslicht und Abblendlicht. Beim Land Cruiser vergleicht der Test außerdem die gerenderten Schriftzeichen mit der Alphamaske in Leserichtung. Der Test prüft die jeweilige Fahrzeugseite und die Rückkehr zur ursprünglichen Darstellung. Zusätzlich prüft er das automatische Nachtlicht, gemeldetes Ausschalten, den Lichtschein auf der Fahrbahn, Übergänge und transparente Ränder. Die Instrumentierung `FacadeGlowTest` prüft die Wandgeometrie. `FacadeMapTest` verwendet mit `-e facadeMap true` geladene Hamburger Gebäude im Emulator. Die [Quelle der Lampensignale](../../docs/vehicle-inputs.md) wird unabhängig davon getestet.
 
 ## Aufnahmen für die Website
 

@@ -6,11 +6,12 @@ const { chromium } = require(process.env.PW || 'playwright');
 const assets = path.resolve(__dirname, '../../android/app/src/main/assets/garage');
 const shader = ext => fs.readFileSync(path.join(assets,'body.' + ext), 'utf8');
 
-function render({id, data, vs, fs, poses, length, thumbnail}) {
+function render({id, data, roof, vs, fs, poses, length, thumbnail}) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = length * 2;
   const vehicle=vehicleStudio(canvas,vs,fs);
-  vehicle.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)),id);
+  vehicle.load(Uint8Array.from(atob(data), c=>c.charCodeAt(0)),id,
+    roof && Uint8Array.from(atob(roof), c=>c.charCodeAt(0)));
   return poses.map(pose=>{
     vehicle.draw(...pose);
     const out=document.createElement('canvas');
@@ -35,7 +36,8 @@ async function main(){
       const poses=thumbnail ? catalog[id].map(({rgb},i)=>[
         id==='lc70'?125:-125,72,0,.105,0,0,1,null,i===0?0:rgb
       ]) : JSON.parse(process.env.POSES || '[[-130,70],[45,65],[90,78],[0,16]]');
-      const result=await page.evaluate(render,{id,vs:shader('vert'),fs:shader('frag'),data:mesh.toString('base64'),poses,
+      const roof=id==='lc70' ? zlib.gunzipSync(fs.readFileSync(path.join(assets,'lc70-roof.a8z'))).toString('base64') : null;
+      const result=await page.evaluate(render,{id,roof,vs:shader('vert'),fs:shader('frag'),data:mesh.toString('base64'),poses,
         length:thumbnail?256:Number(process.env.SIZE||512),thumbnail});
       result.forEach((v,i)=>fs.writeFileSync(path.join(process.env.OUT||'/tmp',thumbnail?catalog[id][i].image:id+'-'+i+'.png'),Buffer.from(v,'base64')));
       console.log(id,mesh.length/96,'triangles');

@@ -8,6 +8,10 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## Neu in 2.29.0
+
+Der Toyota Land Cruiser 70 trägt die [Schahāda auf dem Dach](docs/vehicles.md#dachschrift-des-land-cruiser). Beim Wechsel der Lackierung passt sich die Schriftfarbe automatisch an. Öffne **Fahrzeug ansehen** und ziehe mit einem Finger nach unten, um das Dach von oben zu sehen.
+
 ## Neu in 2.28.0
 
 Am Turm des Hamburger Rathauses und auf dem Giebel des Rathauses Harburg weht im [3D-Modell die palästinensische Flagge](docs/hamburg-3d.md#flaggen-an-den-rathäusern). Öffne **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** und suche nach **Rathaus**. Tippe auf die Karte, um die Kamerafahrt anzuhalten. Die Flagge bewegt sich weiter.

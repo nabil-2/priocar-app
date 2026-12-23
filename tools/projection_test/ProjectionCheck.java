@@ -52,8 +52,8 @@ public final class ProjectionCheck extends Instrumentation {
         String selection = args == null ? null : args.getString("vehicle");
         if ("1".equals(selection)) vehicle = "spider";
         if ("golf6r".equals(selection)) vehicle = "golf6r";
-        if ("golf6r-red".equals(selection)) {
-            vehicle = "golf6r";
+        if ("golf6r-red".equals(selection) || "lc70-red".equals(selection)) {
+            vehicle = selection.substring(0, selection.indexOf('-'));
             bodyColor = 0xed1120;
         }
         start();

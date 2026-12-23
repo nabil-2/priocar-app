@@ -58,6 +58,11 @@ import kotlin.math.abs
  * Substitute -e touchPreview true for the one-finger orbit preview in
  * cache/touch-preview/. Frames 002..005 are the automatic angle, two
  * separate drags and a hands-off hold. Frames 006..011 show tap to return.
+ *
+ * -e roofPreview true captures the Land Cruiser's orbit, a high rear view
+ * in all six paints and an open-door comparison in cache/roof-preview/.
+ * Runs day and night unless restricted with -e film day or -e film night.
+ *
  * Label this as a demo with map
  * attribution on the publishing page. Vehicle movement and the
  * phases are scripted. No live signal, GPS, Flutter controls or screen capture.
@@ -81,7 +86,8 @@ class AvatarFilmTest {
     private var junctionPreview = false
     private var zoomPreview = false
     private var touchPreview = false
-    private val preview get() = zoomPreview || touchPreview
+    private var roofPreview = false
+    private val preview get() = zoomPreview || touchPreview || roofPreview
     private val touchTimes = longArrayOf(0, 200, 2300, 2580, 2860, 3760, 4000, 4200, 4400, 4600, 4800, 5500)
     private val touchPoses = mutableListOf<CameraPosition>()
     private var dismissals = 0
@@ -217,7 +223,7 @@ class AvatarFilmTest {
         private val width = reader.width
         private val height = reader.height
         private val packed = ByteBuffer.allocateDirect(width * height * 4)
-        private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         var count = 0
             private set
 
@@ -256,13 +262,13 @@ class AvatarFilmTest {
             return hash
         }
 
-        fun write(dir: File, number: Int) {
+        fun write(dir: File, number: Int, label: String = number.toString().padStart(3, '0')) {
             check(count > 0)
             val tmp = File(dir, ".frame")
             tmp.outputStream().buffered().use {
                 check(bitmap.compress(Bitmap.CompressFormat.JPEG, 97, it))
             }
-            check(tmp.renameTo(File(dir, number.toString().padStart(3, '0') + ".jpg")))
+            check(tmp.renameTo(File(dir, "$label.jpg")))
         }
     }
 
@@ -304,10 +310,12 @@ class AvatarFilmTest {
 
     private fun take(road: NativeRoad, frames: Frames, dir: File, id: String, wait: Long, from: Int, step: Int) {
         warmup(road, frames)
+        val roof = if (roofPreview) LandCruiserRoof() else null
         val pick = if (preview) null else InstrumentationRegistry.getArguments().getString("pick")?.split(',')
             ?.map { it.trim().toInt().also { n -> require(n in 315..812) } }?.toSet()
         var lastRoad: Int? = null
         val count = when {
+            roof != null -> roof.shots.size
             junctionPreview -> junctions.size
             zoomPreview -> zoomLevels.size
             touchPreview -> touchTimes.size
@@ -333,20 +341,35 @@ class AvatarFilmTest {
             } else if ((index < from || index % step != 0) && index != 24 && index != 240 && index != 816) continue
             var previousMap = 0L
             var previousCar = 0L
+            val shot = roof?.shots?.get(index)
             instrumentation.runOnMainSync {
                 previousMap = mapTexture.get()
                 previousCar = carFrame.get()
-                if (touchPreview) touchFrame(road, id, index) else {
+                if (shot != null) {
+                    if (shot.label == "sand") {
+                        // Drag down once after the complete orbit. All subsequent
+                        // paints share this same manual high rear viewing angle.
+                        val height = road.view.height.toFloat()
+                        val drag = minOf(height, 440f * road.view.resources.displayMetrics.density)
+                        finger(road, shot.ms, dy = .49f * drag / height)
+                    }
+                    road.avatar.frameTimeMillis = shot.ms
+                    road.render(follow(id, zoomLevels.first()).copy(focus = true,
+                        vehiclePaint = shot.paint, vehicleDoors = shot.doors))
+                } else if (touchPreview) touchFrame(road, id, index) else {
                     road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
                     road.render(if (zoomPreview) zoomShot(id, index) else scene(id, ms))
                 }
                 map.triggerRepaint()
             }
-            val minimum = now() + wait
+            val minimum = now() + if (shot != null && shot.doors != 0) maxOf(wait, 1300L) else wait
             // Stationary bookends and the last sub-tenth-degree change may
             // have no new SurfaceTexture buffer because poses are quantised.
-            val moving = if (touchPreview) index in 2..4 || index in 7..10 else if (zoomPreview) index != 0 else
-                ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
+            val moving = when {
+                roofPreview || zoomPreview -> index != 0
+                touchPreview -> index in 2..4 || index in 7..10
+                else -> ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
+            }
             var afterTextures = -1
             var confirmed = false
             while (true) {
@@ -390,6 +413,17 @@ class AvatarFilmTest {
                 SystemClock.sleep(8)
             }
             check(!failed.get() && road.avatar.hasPixels) { "Renderer failed at frame " + index }
+            if (roof != null && shot != null) {
+                if (index == 0) continue // begin orbit
+                frames.write(dir, index, shot.label)
+                check(carFrame.get() > previousCar) { "Stale vehicle texture at ${shot.label}" }
+                instrumentation.runOnMainSync {
+                    check(road.avatar.active)
+                    roof.observe(shot, map.cameraPosition, child<AvatarView>(road))
+                }
+                roof.sample(shot, frames.bitmap)
+                continue
+            }
             if (touchPreview) {
                 instrumentation.runOnMainSync {
                     val camera = map.cameraPosition
@@ -421,6 +455,7 @@ class AvatarFilmTest {
             if (pick?.contains(index) ?: (index >= from && index % step == 0)) frames.write(dir, index)
             if (index % 20 == 0) Log.i("AvatarFilm", id + " frame " + index + "/960")
         }
+        roof?.verify()
         if (touchPreview) verifyTouch()
     }
 
@@ -430,8 +465,20 @@ class AvatarFilmTest {
         junctionPreview = args.getString("junctionPreview") == "true"
         zoomPreview = junctionPreview || args.getString("zoomPreview") == "true"
         touchPreview = args.getString("touchPreview") == "true"
-        require(!(zoomPreview && touchPreview)) { "Select one preview per run" }
+        roofPreview = args.getString("roofPreview") == "true"
+        require(listOf(zoomPreview, touchPreview, roofPreview).count { it } <= 1) { "Select one preview per run" }
         assumeTrue(preview || mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
+        val wide = args.getString("landscape") == "true"
+        if (roofPreview) {
+            require(mode == null || mode == "day" || mode == "night")
+            for (theme in listOf("day", "night")) {
+                if (mode != null && mode != theme) continue
+                loaded.set(0)
+                mapFrame.set(0)
+                record("lc70", theme == "night", wide, 500L)
+            }
+            return
+        }
         brakePreview = when (args.getString("brakePreview")) {
             "on" -> 4
             "off" -> 0
@@ -450,12 +497,17 @@ class AvatarFilmTest {
             else -> "spider"
         }
         val defaultWait = if (zoomPreview) 900L else if (touchPreview) 550L else 110L
+        record(id, night, wide, defaultWait)
+    }
+
+    private fun record(id: String, night: Boolean, wide: Boolean, defaultWait: Long) {
+        val args = InstrumentationRegistry.getArguments()
         val wait = (args.getString("settleMs")?.toLongOrNull() ?: defaultWait).coerceIn(65L, 3000L)
-        val wide = args.getString("landscape") == "true"
         val dir = if (preview) {
             val theme = if (night) "night" else "day"
             val aspect = if (wide) "landscape" else "portrait"
             val kind = when {
+                roofPreview -> "roof-preview"
                 junctionPreview -> "junction-preview"
                 touchPreview -> "touch-preview"
                 else -> "zoom-preview"
@@ -466,9 +518,9 @@ class AvatarFilmTest {
         val displays = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        val width = if (wide) 1280 else 720
-        val height = if (wide) 720 else 1344
-        val dpi = if (wide) 240 else 304
+        val width = if (wide) 1280 else if (roofPreview) 1024 else 720
+        val height = if (wide) 720 else if (roofPreview) 1280 else 1344
+        val dpi = if (wide) 240 else if (roofPreview) 368 else 304
         ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3).use { reader ->
             val display = checkNotNull(displays.createVirtualDisplay(
                 "PrioCar film", width, height, dpi, reader.surface, flags

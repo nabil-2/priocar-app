@@ -7,6 +7,7 @@ import android.opengl.EGLConfig
 import android.opengl.GLES20.*
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.GZIPInputStream
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -64,6 +65,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private val mapWidth = 256
     private val mapHeight = 512
     private val textures = IntArray(2)
+    private val roofMask = IntArray(1)
     private val framebuffer = IntArray(1)
     private val depth = IntArray(1)
     private var canProject = false
@@ -217,8 +219,36 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glDeleteShader(shader)
     }
 
+    // The alpha-only texture is shared across all paints in this GL context.
+    // Keep unit zero for the projected shadow and all the framebuffer passes.
+    private fun configureRoof(id: String, mesh: AvatarMesh) {
+        val scale = glGetUniformLocation(program, "roofScale")
+        if (id != "lc70") {
+            glUniform3f(scale, 0f, 0f, 0f)
+            return
+        }
+        if (roofMask[0] == 0) {
+            val mask = GZIPInputStream(assets.open("garage/lc70-roof.a8z")).use { it.readBytes() }
+            require(mask.size == 1024 * 512)
+            val pixels = ByteBuffer.allocateDirect(mask.size)
+            pixels.put(mask).rewind()
+            glGenTextures(1, roofMask, 0)
+            glActiveTexture(GL_TEXTURE1)
+            glBindTexture(GL_TEXTURE_2D, roofMask[0])
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, 1024, 512, 0, GL_ALPHA, GL_UNSIGNED_BYTE, pixels)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            filter(roofMask[0])
+            glUniform1i(glGetUniformLocation(program, "roofMask"), 1)
+            glActiveTexture(GL_TEXTURE0)
+        }
+        glUniform3f(scale, mesh.widthRadius, mesh.midHeight, mesh.lengthRadius)
+    }
+
     private fun upload(id: String) {
         val mesh = AvatarMesh.load(assets,id)
+        configureRoof(id, mesh)
         glBindBuffer(GL_ARRAY_BUFFER,buffers[1])
         glBufferData(GL_ARRAY_BUFFER,mesh.bytes.limit(),mesh.bytes,GL_STATIC_DRAW)
         glUniform3fv(glGetUniformLocation(program, "sideHinges"), 1, mesh.sideHinges, 0)

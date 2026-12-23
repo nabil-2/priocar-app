@@ -1,4 +1,4 @@
-# Fahrzeuge in PrioCar 2.21.0
+# Fahrzeuge in PrioCar 2.29.0
 
 Öffne über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 
@@ -46,6 +46,20 @@ Aufnahmen aus PrioCar 2.19.0 im Android-16-Emulator. Die erste Farbe in jeder Re
 | Audi RS 6 | <img src="../assets/garage/rs6.webp" width="116" alt="Audi RS 6 in Tiefblau"><br>Tiefblau | <img src="../assets/garage/rs6-black.webp" width="116" alt="Audi RS 6 in Schwarz"><br>Schwarz | <img src="../assets/garage/rs6-white.webp" width="116" alt="Audi RS 6 in Weiß"><br>Weiß | <img src="../assets/garage/rs6-red.webp" width="116" alt="Audi RS 6 in Rot"><br>Rot | <img src="../assets/garage/rs6-silver.webp" width="116" alt="Audi RS 6 in Silber"><br>Silber | <img src="../assets/garage/rs6-green.webp" width="116" alt="Audi RS 6 in Grün"><br>Grün |
 | Audi RS 7 | <img src="../assets/garage/rs7.webp" width="116" alt="Audi RS 7 in Violett"><br>Violett | <img src="../assets/garage/rs7-black.webp" width="116" alt="Audi RS 7 in Schwarz"><br>Schwarz | <img src="../assets/garage/rs7-white.webp" width="116" alt="Audi RS 7 in Weiß"><br>Weiß | <img src="../assets/garage/rs7-red.webp" width="116" alt="Audi RS 7 in Rot"><br>Rot | <img src="../assets/garage/rs7-blue.webp" width="116" alt="Audi RS 7 in Blau"><br>Blau | <img src="../assets/garage/rs7-green.webp" width="116" alt="Audi RS 7 in Grün"><br>Grün |
 | VW Golf 6 R | <img src="../assets/garage/golf6r.webp" width="116" alt="VW Golf 6 R in Blau"><br>Blau | <img src="../assets/garage/golf6r-black.webp" width="116" alt="VW Golf 6 R in Schwarz"><br>Schwarz | <img src="../assets/garage/golf6r-white.webp" width="116" alt="VW Golf 6 R in Weiß"><br>Weiß | <img src="../assets/garage/golf6r-red.webp" width="116" alt="VW Golf 6 R in Rot"><br>Rot | <img src="../assets/garage/golf6r-silver.webp" width="116" alt="VW Golf 6 R in Silber"><br>Silber | <img src="../assets/garage/golf6r-green.webp" width="116" alt="VW Golf 6 R in Grün"><br>Grün |
+
+## Dachschrift des Land Cruiser
+
+Wähle unter **Fahrt & Daten → Fahrzeug** den **Toyota Land Cruiser 70**. Der arabische Schriftzug ist die [Schahāda von der saudi-arabischen Flagge](https://commons.wikimedia.org/wiki/File:الشهادة_في_علم_السعودية.svg). Die Schrift liegt mittig auf dem gerippten Dach. Auf Sand und Weiß ist sie anthrazitfarben, auf Schwarz, Rot, Tiefblau und Grün warmweiß. Das funktioniert auch offline.
+
+Tippe auf **Fahrzeug ansehen** und ziehe mit einem Finger nach unten. Die Schrift steht aufrecht, wenn die Motorhaube nach oben zeigt. In Android Auto öffnet **360°** die Nahansicht.
+
+<img src="screens/lc70-roof-sand.jpg" width="46%" alt="Sandfarbener Land Cruiser mit dunkler Schahāda, von hinten und oben gesehen."> <img src="screens/lc70-roof-green.jpg" width="46%" alt="Grüner Land Cruiser mit heller Schrift und eingeschalteten Scheinwerfern bei Nacht.">
+
+PrioCar 2.29.0 im Android-16-Emulator. Die Aufnahmen zeigen die Kartenfläche mit simuliertem Standort und Licht. [Alle sechs Dachfarben bei Tag und bei Nacht vergleichen](screens/lc70-roof-comparison.jpg).
+
+<img src="screens/lc70-roof-auto.png" width="82%" alt="Der rote Land Cruiser mit der hellen Schahāda auf dem Dach bei einem Ampelstopp in der Android-Auto-Karte.">
+
+Android-Auto-Kartenfläche der signierten Version 2.29.0 im [Projektionstest](../tools/projection_test/). Der Halt an der Ampel und die Meldungen sind simuliert.
 
 ## Licht bei Nacht
 

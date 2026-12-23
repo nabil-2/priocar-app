@@ -23,7 +23,8 @@ function vehicleStudio(canvas,vs,fs){
   let lenses=[];
   const dims = [0,0,0];
   const axles = [null,null];
-  function load(bytes, id='') {
+  let roofMask;
+  function load(bytes, id='', roof) {
     gl.uniform1f(u('lampLayout'), id==='lc70' ? 1 : id==='g63' ? 2 : 0);
     if(bytes[31]===64) {
       const mount = new Float32Array(bytes.buffer,bytes.byteOffset,24);
@@ -52,6 +53,20 @@ function vehicleStudio(canvas,vs,fs){
       }
     }
     dims[1]*=.91/2;
+    if (id === 'lc70' && !roofMask) {
+      if (roof?.length !== 1024*512) throw Error('Missing Land Cruiser roof print');
+      roofMask=gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D,roofMask);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.ALPHA,1024,512,0,gl.ALPHA,gl.UNSIGNED_BYTE,roof);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      filter(roofMask);
+      gl.uniform1i(u('roofMask'),1);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.uniform3fv(u('roofScale'),id==='lc70' ? dims : [0,0,0]);
     lenses=centres.filter(c=>c[3]).map(([x,y,z,n])=>[x/n,y/n,z/n]);
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
     gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
@@ -66,7 +81,7 @@ function vehicleStudio(canvas,vs,fs){
   }
   // Cache GL locations. Reflection and error polling during drag can force
   // a round trip to the GPU process on every single frame.
-  const uniforms = Object.fromEntries(['orbit','bounds','perspective','night','shadow','frontAxle','rearAxle','extent','lens','lampsKnown','vehicleLights','bodyColor','lampLayout','footprint','doorOpening','hatchOpening','sideHinges','tailHinge']
+  const uniforms = Object.fromEntries(['orbit','bounds','perspective','night','shadow','frontAxle','rearAxle','extent','lens','lampsKnown','vehicleLights','bodyColor','lampLayout','roofMask','roofScale','footprint','doorOpening','hatchOpening','sideHinges','tailHinge']
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const attributes = Object.fromEntries(['position','normal','paint','finish']
     .map(name=>[name,gl.getAttribLocation(program,name)]));
@@ -143,7 +158,7 @@ function vehicleStudio(canvas,vs,fs){
     gl.uniform4f(u(name),radius,z,Math.cos(angle),Math.sin(angle));
   }
   // powers overrides the mask for continuous fades: left, right, brake, dipped (0..1).
-  function draw(yaw,tilt,night,perspective=.105,distance=0,mask=0,extent=night?2.45:1,powers=null,paint=0,doors=[0,0,0,0,0]) {
+  function draw(yaw,tilt,night,perspective=.105,distance=0,mask=0,extent=night?2.45:1,powers=null,paint=0,doors=[0,0,0,0,0],roofDetail=false) {
     const rad=Math.PI/180;
     gl.uniform4f(u('orbit'),Math.cos(yaw*rad),Math.sin(yaw*rad),Math.cos(tilt*rad),Math.sin(tilt*rad));
     gl.uniform4f(u('bounds'),...dims,.815);
@@ -168,7 +183,13 @@ function vehicleStudio(canvas,vs,fs){
       bakeShadow();
       shadowKey=key;
     }
-    gl.viewport(0,0,canvas.width,canvas.height);
+    if (roofDetail) {
+      // Off-centre orthographic crop. Magnify the real mesh and keep the
+      // roof centre (Z = .706 m) at the centre of the web preview.
+      const size=Math.min(canvas.width*3, ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+      const offset=(canvas.width-size)/2;
+      gl.viewport(offset,offset+size*.815*.706/(2*dims[2]),size,size);
+    } else gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(u('shadow'),1);
     gl.bindBuffer(gl.ARRAY_BUFFER,floor);
