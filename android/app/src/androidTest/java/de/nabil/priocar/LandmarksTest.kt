@@ -111,7 +111,7 @@ class LandmarksTest {
                     val host = road.view as ViewGroup
                     (0 until host.childCount).map(host::getChildAt).filterIsInstance<MapView>()
                         .single().also { mapView ->
-                            if (webGallery) mapView.addOnDidBecomeIdleListener { idle.set(true) }
+                            if (webGallery || sheet) mapView.addOnDidBecomeIdleListener { idle.set(true) }
                         }.getMapAsync { map = it }
                     presentation.setContentView(road.view)
                     presentation.show()
@@ -134,7 +134,7 @@ class LandmarksTest {
                         // A loaded style may still show low-detail parent tiles
                         // or labels from the previous camera. Allow MapLibre
                         // to finish layout without hanging on a slow source.
-                        if (webGallery && !idle.get() && SystemClock.elapsedRealtime() < tileDeadline) {
+                        if ((webGallery || sheet) && !idle.get() && SystemClock.elapsedRealtime() < tileDeadline) {
                             return@waitFor false
                         }
                         val layer = style.getLayer(CityLandmarks.ID) ?: return@waitFor false
@@ -181,7 +181,9 @@ class LandmarksTest {
                         }
                         return
                     }
-                    repeat(poses.length()) { i ->
+                    val subset = InstrumentationRegistry.getArguments().getString("cityIndices")
+                        ?.split(',')?.map { it.toInt() - 1 }
+                    for (i in subset ?: (0 until poses.length()).toList()) {
                         val p = poses.getJSONArray(i)
                         check(p.getDouble(3) == places.getJSONObject(i).getDouble("bearing"))
                         view("sheet-" + (i + 1).toString().padStart(2, '0'),
@@ -250,6 +252,30 @@ class LandmarksTest {
                         view(id, lat, lon, zoom, angle, tilt = pitch)
                         view("$id-off", lat, lon, zoom, angle, enabled = false, tilt = pitch)
                         view("$id-night", lat, lon, zoom, angle, night = true, tilt = pitch)
+                    }
+                    // Capture chosen tour stops at full resolution in the
+                    // same three states as the headline landmarks.
+                    val ids = InstrumentationRegistry.getArguments().getString("cityIndices")
+                    if (ids != null) {
+                        val places = app.assets.open("flutter_assets/assets/hamburg.json")
+                            .bufferedReader().use { org.json.JSONArray(it.readText()) }
+                        for (id in ids.split(',').map(String::toInt)) {
+                            val p = places.getJSONObject(id - 1)
+                            val angle = p.getDouble("bearing")
+                            val height = p.getDouble("height")
+                            val width = p.getDouble("width")
+                            val tilt = 55.0
+                            val pitch = Math.toRadians(tilt)
+                            val lat = p.getDouble("lat")
+                            val scale = cos(Math.toRadians(lat))
+                            val shift = .49 * height * tan(pitch) / 111319.49
+                            val span = maxOf(width / 710, (height * sin(pitch) + .58 * width * cos(pitch)) / 363)
+                            val zoom = kotlin.math.log2(156543.03393 * scale /
+                                (span + .49 * height / (cos(pitch) * 939))).coerceIn(15.6, 22.5)
+                            gallery("place-$id", lat + shift * cos(Math.toRadians(angle)),
+                                p.getDouble("lon") + shift * sin(Math.toRadians(angle)) / scale, zoom, angle, tilt)
+                        }
+                        return
                     }
                     gallery("kontor", 53.5485, 10.00145, 18.22, 303.0, 54.0)
                     gallery("harbour", 53.54186, 9.98472, 18.0, 29.0, 56.0)

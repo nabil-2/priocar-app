@@ -23,13 +23,21 @@ class LandmarkTour extends StatefulWidget {
 class _Landmark {
   _Landmark(Map<String, dynamic> row)
     : name = row['name'] as String,
+      district = (row['district'] as String? ?? '').trim(),
+      quarter = (row['quarter'] as String? ?? '').trim(),
       lat = (row['lat'] as num).toDouble(),
       lon = (row['lon'] as num).toDouble(),
       height = (row['height'] as num).toDouble(),
       width = (row['width'] as num).toDouble(),
       start = (row['bearing'] as num).toDouble();
 
-  final String name;
+  final String name, district, quarter;
+  late final location = {
+    quarter,
+    district,
+  }.where((s) => s.isNotEmpty).join(' · ');
+  late final searchName = _simplify(name);
+  late final searchArea = _simplify(location);
   final double lat, lon, height, width, start;
 
   List<Object> camera(
@@ -70,10 +78,17 @@ class _Landmark {
   }
 }
 
+// An empty district denotes the full tour. Keep the same relative order in
+// each borough so the list numbers and the two map arrows always agree.
+typedef _Catalog = Map<String, List<_Landmark>>;
+typedef _Selection = ({String district, int index});
+
 class _LandmarkTourState extends State<LandmarkTour>
     with SingleTickerProviderStateMixin {
   late final Ticker _orbit;
-  List<_Landmark> _places = [];
+  _Catalog _catalog = {'': []};
+  String _district = '';
+  List<_Landmark> get _places => _catalog[_district]!;
   MethodChannel? _map;
   AssetBundle? _bundle;
   Timer? _flight, _watchdog;
@@ -135,8 +150,15 @@ class _LandmarkTourState extends State<LandmarkTour>
       return;
     }
     if (!mounted || _bundle != source) return;
+    final catalog = {'': places};
+    for (final place in places) {
+      if (place.district.isNotEmpty) {
+        (catalog[place.district] ??= []).add(place);
+      }
+    }
     setState(() {
-      _places = places;
+      _catalog = catalog;
+      _district = '';
       _index = 0;
       _bearing = places.first.start;
       _catalogFailed = false;
@@ -248,8 +270,9 @@ class _LandmarkTourState extends State<LandmarkTour>
     _lastFrame = elapsed;
   }
 
-  void _moveTo(int index) {
+  void _moveTo(int index, {String? district}) {
     setState(() {
+      _district = district ?? _district;
       _index = index % _places.length;
       _bearing = _places[_index].start;
       _tilt = 57;
@@ -298,17 +321,26 @@ class _LandmarkTourState extends State<LandmarkTour>
   Future<void> _choose() async {
     _choosing = true;
     _sync();
-    final selected = await Navigator.of(context).push<int>(
+    final catalog = _catalog;
+    final selected = _places[_index];
+    final district = _district;
+    final choice = await Navigator.of(context).push<_Selection>(
       MaterialPageRoute(
         builder: (_) => Theme(
           data: driveTheme(_dark! ? Brightness.dark : Brightness.light),
-          child: _Directory(places: _places, selected: _index),
+          child: _Directory(
+            catalog: catalog,
+            district: district,
+            selected: selected,
+          ),
         ),
       ),
     );
     if (!mounted) return;
     _choosing = false;
-    if (selected != null) _moveTo(selected);
+    if (choice != null && _catalog == catalog) {
+      _moveTo(choice.index, district: choice.district);
+    }
     _sync();
   }
 
@@ -415,12 +447,14 @@ class _LandmarkTourState extends State<LandmarkTour>
 
   Widget _selector(ThemeData theme) {
     final compact = _size.height < 330;
+    final scope = _district.isEmpty ? 'Hamburg in 3D' : 'Bezirk $_district';
+    final canStep = _places.length > 1;
     final label = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!compact)
+        if (!compact || _district.isNotEmpty)
           Text(
-            'Hamburg in 3D  ·  ${_index + 1} / ${_places.length}',
+            '$scope  ·  ${_index + 1} / ${_places.length}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
@@ -457,7 +491,7 @@ class _LandmarkTourState extends State<LandmarkTour>
             IconButton(
               tooltip: 'Vorheriger Ort',
               icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: () => _moveTo(_index - 1),
+              onPressed: canStep ? () => _moveTo(_index - 1) : null,
             ),
             Expanded(
               child: Tooltip(
@@ -476,7 +510,7 @@ class _LandmarkTourState extends State<LandmarkTour>
             IconButton(
               tooltip: 'Nächster Ort',
               icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: () => _moveTo(_index + 1),
+              onPressed: canStep ? () => _moveTo(_index + 1) : null,
             ),
           ],
         ),
@@ -494,70 +528,228 @@ class _LandmarkTourState extends State<LandmarkTour>
   );
 }
 
+final _marks = RegExp(r'[\u0300-\u036f]');
+final _separator = RegExp('[^a-z0-9]+');
+const _accents = 'àáâãäåçèéêëìíîïñòóôõöøùúûü';
+const _plain = 'aaaaaaceeeeiiiinoooooouuuu';
+final _accent = RegExp('[$_accents]');
+
 String _simplify(String value) => value
     .toLowerCase()
+    .replaceAll(_marks, '')
     .replaceAll('ß', 'ss')
-    .replaceAll(RegExp('ä|ae'), 'a')
-    .replaceAll(RegExp('ö|oe'), 'o')
-    .replaceAll(RegExp('ü|ue'), 'u')
-    .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+    .replaceAllMapped(_accent, (m) => _plain[_accents.indexOf(m[0]!)])
+    .replaceAll('ae', 'a')
+    .replaceAll('oe', 'o')
+    .replaceAll('ue', 'u')
+    .replaceAll(_separator, ' ')
     .trim();
 
 class _Directory extends StatefulWidget {
-  const _Directory({required this.places, required this.selected});
-  final List<_Landmark> places;
-  final int selected;
+  const _Directory({
+    required this.catalog,
+    required this.district,
+    required this.selected,
+  });
+  final _Catalog catalog;
+  final String district;
+  final _Landmark selected;
 
   @override
   State<_Directory> createState() => _DirectoryState();
 }
 
 class _DirectoryState extends State<_Directory> {
-  String _query = '';
+  final _search = TextEditingController();
+  late String _district = widget.district;
+  late final _districts = widget.catalog.keys.toList()..sort();
+  List<_Landmark> get _places => widget.catalog[_district]!;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  // Include neighbourhood matches without letting every landmark in a
+  // district outrank the building a user actually typed. Preserve ties.
+  List<int> _matches(String query) {
+    final places = _places;
+    if (query.isEmpty) return List.generate(places.length, (i) => i);
+    final words = query.split(' ');
+    final exact = <int>[], names = <int>[], areas = <int>[];
+    for (final (i, place) in places.indexed) {
+      final name = place.searchName;
+      if (name == query) {
+        exact.add(i);
+      } else if (words.every(name.contains)) {
+        names.add(i);
+      } else if (words.every(
+        (word) => name.contains(word) || place.searchArea.contains(word),
+      )) {
+        areas.add(i);
+      }
+    }
+    return [...exact, ...names, ...areas];
+  }
+
+  void _pick(int i) =>
+      Navigator.pop<_Selection>(context, (district: _district, index: i));
+
+  Widget _filter(int count) {
+    String label(String area) => area.isEmpty ? 'Alle Bezirke' : area;
+    final style = Theme.of(context).textTheme;
+    return Material(
+      color: context.ink,
+      child: PopupMenuButton<String>(
+        tooltip: 'Bezirk wählen',
+        initialValue: _district,
+        onOpened: () => FocusScope.of(context).unfocus(),
+        onSelected: (area) => setState(() => _district = area),
+        itemBuilder: (context) => [
+          for (final area in _districts)
+            PopupMenuItem(
+              value: area,
+              child: Row(
+                children: [
+                  Expanded(child: Text(label(area))),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${widget.catalog[area]!.length}',
+                    style: TextStyle(color: context.muted),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label(_district),
+                          overflow: TextOverflow.ellipsis,
+                          style: style.titleSmall?.copyWith(
+                            color: context.accent,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.expand_more_rounded, color: context.accent),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  count == 1 ? '1 Ort' : '$count Orte',
+                  style: style.labelLarge?.copyWith(color: context.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final words = _simplify(_query).split(' ');
-    final indices = [
-      for (final (i, place) in widget.places.indexed)
-        if (words.every(_simplify(place.name).contains)) i,
-    ];
+    final query = _simplify(_search.text);
+    final indices = _matches(query);
+    final grouped = _districts.length > 1;
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Ort suchen',
-            border: InputBorder.none,
+        title: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: TextField(
+            controller: _search,
+            autofocus: MediaQuery.sizeOf(context).height >= 540,
+            decoration: InputDecoration(
+              hintText: grouped ? 'Gebäude oder Stadtteil' : 'Ort suchen',
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Suche löschen',
+                      onPressed: () => setState(_search.clear),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+            ),
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (value) {
+              final first = _matches(_simplify(value)).firstOrNull;
+              if (first != null) _pick(first);
+            },
           ),
-          textInputAction: TextInputAction.search,
-          onChanged: (value) => setState(() => _query = value),
-          onSubmitted: (_) {
-            if (indices.isNotEmpty) Navigator.pop(context, indices.first);
-          },
         ),
       ),
       body: SafeArea(
         top: false,
-        child: indices.isEmpty
-            ? const Center(child: Text('Keine Treffer'))
-            : ListView.builder(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+        child: CustomScrollView(
+          key: ValueKey((_district, query)),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            if (grouped) PinnedHeaderSliver(child: _filter(indices.length)),
+            if (indices.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Keine Treffer'),
+                      if (_district.isNotEmpty)
+                        TextButton(
+                          onPressed: () => setState(() => _district = ''),
+                          child: const Text('In allen Bezirken suchen'),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              SliverList.builder(
                 itemCount: indices.length,
                 itemBuilder: (context, position) {
                   final i = indices[position];
+                  final place = _places[i];
+                  final selected = place == widget.selected;
+                  final style = Theme.of(context).textTheme;
                   return ListTile(
-                    selected: i == widget.selected,
-                    leading: Text('${i + 1}'),
-                    title: Text(widget.places[i].name),
-                    trailing: i == widget.selected
-                        ? const Icon(Icons.check_rounded)
-                        : null,
-                    onTap: () => Navigator.pop(context, i),
+                    titleTextStyle: style.titleMedium,
+                    subtitleTextStyle: style.bodyMedium?.copyWith(
+                      color: context.muted,
+                    ),
+                    selected: selected,
+                    selectedColor: context.accent,
+                    leading: SizedBox(
+                      width: 36,
+                      child: Text(
+                        '${i + 1}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: style.labelLarge?.copyWith(
+                          color: selected ? context.accent : context.muted,
+                        ),
+                      ),
+                    ),
+                    title: Text(place.name),
+                    subtitle: place.location.isEmpty
+                        ? null
+                        : Text(place.location),
+                    trailing: selected ? const Icon(Icons.check_rounded) : null,
+                    onTap: () => _pick(i),
                   );
                 },
               ),
+          ],
+        ),
       ),
     );
   }

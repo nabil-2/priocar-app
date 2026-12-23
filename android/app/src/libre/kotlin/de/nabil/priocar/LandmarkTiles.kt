@@ -46,13 +46,19 @@ internal class LandmarkTiles(stream: InputStream) {
         return area
     }
 
-    private fun covered(path: Path, mask: Region): Boolean {
+    private fun covered(path: Path, mask: Region, generalized: Boolean): Boolean {
         val polygon = region(path)
         if (polygon.isEmpty || polygon.quickReject(mask)) return false
         val total = area(polygon)
         polygon.op(mask, Region.Op.INTERSECT)
-        // Allow setbacks and differences between survey and OSM ground outlines.
-        return area(polygon) * 4 >= total * 3
+        val overlap = area(polygon)
+        // The unmeasured z13 parent can weld a row of houses to a landmark.
+        // Its default 8 m extrusion would cover the model while z14 loads.
+        // Keep this coarse component flat on a substantial intersection. A
+        // shared edge, a few rounded vertices or a detached neighbour do not
+        // suppress the rest of the block. The fine polygons remain independent.
+        if (generalized && overlap >= 16 && overlap * 100L >= total) return true
+        return overlap * 4 >= total * 3
     }
 
     fun apply(key: String, data: ByteArray): ByteArray {
@@ -63,7 +69,7 @@ internal class LandmarkTiles(stream: InputStream) {
             when (val tag = tile.int()) {
                 26 -> {
                     val layer = tile.slice()
-                    val changed = buildings(layer, mask) ?: continue
+                    val changed = buildings(layer, mask, key.startsWith("13/")) ?: continue
                     return ByteArrayOutputStream(data.size).apply {
                         write(data, 0, start)
                         field(26, changed)
@@ -76,7 +82,7 @@ internal class LandmarkTiles(stream: InputStream) {
         return data
     }
 
-    private fun buildings(layer: Proto, mask: Region): ByteArrayOutputStream? {
+    private fun buildings(layer: Proto, mask: Region, parent: Boolean): ByteArrayOutputStream? {
         val start = layer.pos
         var name = ""
         var keys = 0
@@ -109,7 +115,7 @@ internal class LandmarkTiles(stream: InputStream) {
                 layer.skip(tag)
                 continue
             }
-            val changed = split(layer.slice(), mask, hidden, keys, values) ?: continue
+            val changed = split(layer.slice(), mask, hidden, keys, values, parent) ?: continue
             result.write(layer.bytes, copied, pos - copied)
             changed.writeTo(result)
             copied = layer.pos
@@ -125,7 +131,7 @@ internal class LandmarkTiles(stream: InputStream) {
         return result
     }
 
-    private fun split(feature: Proto, mask: Region, hidden: Int, keys: Int, values: Int): ByteArrayOutputStream? {
+    private fun split(feature: Proto, mask: Region, hidden: Int, keys: Int, values: Int, parent: Boolean): ByteArrayOutputStream? {
         val start = feature.pos
         var type = 0
         var tags: Proto? = null
@@ -152,7 +158,7 @@ internal class LandmarkTiles(stream: InputStream) {
         if (type != 3 || geometry == null) return null
         val shown = Geometry()
         val replaced = Geometry()
-        partition(geometry, mask, shown, replaced)
+        partition(geometry, mask, shown, replaced, parent && tags?.more() != true)
         if (replaced.size() == 0) return null
         val result = ByteArrayOutputStream()
         for (part in listOf(shown, replaced)) {
@@ -185,7 +191,7 @@ internal class LandmarkTiles(stream: InputStream) {
         var y = 0
     }
 
-    private fun partition(data: Proto, mask: Region, visible: Geometry, hidden: Geometry) {
+    private fun partition(data: Proto, mask: Region, visible: Geometry, hidden: Geometry, generalized: Boolean) {
         val polygon = Path().apply { fillType = Path.FillType.EVEN_ODD }
         val ring = Path()
         var x = 0
@@ -194,7 +200,7 @@ internal class LandmarkTiles(stream: InputStream) {
         var x0 = 0
         var y0 = 0
         fun emit(end: Int, lastX: Int, lastY: Int) {
-            val part = if (covered(polygon, mask)) hidden else visible
+            val part = if (covered(polygon, mask, generalized)) hidden else visible
             part.write(9)
             part.uint(zigzag(x0 - part.x))
             part.uint(zigzag(y0 - part.y))

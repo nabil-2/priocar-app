@@ -18,11 +18,11 @@ import java.util.zip.GZIPOutputStream
 class LandmarkTilesTest {
     private val key = "14/8647/5295.pbf"
 
-    private fun mask(): LandmarkTiles {
+    private fun mask(zoom: Int = 14): LandmarkTiles {
         val stream = ByteArrayOutputStream()
         // 30 × 30 mvt units, courtyard from (10,10) to (20,20).
         DataOutputStream(stream).use { out ->
-            listOf(1, 14, 8647, 5295, 2, 4, 0, 0, 30, 0, 30, 30, 0, 30,
+            listOf(1, zoom, 8647, 5295, 2, 4, 0, 0, 30, 0, 30, 30, 0, 30,
                 4, 10, 10, 20, 10, 20, 20, 10, 20).forEach(out::writeShort)
         }
         return LandmarkTiles(stream.toByteArray().inputStream())
@@ -68,6 +68,26 @@ class LandmarkTilesTest {
         assertArrayEquals(expected, actual)
         assertSame(actual, masks.apply(key, actual))
         assertSame(source, masks.apply("14/1/1.pbf", source))
+    }
+
+    @Test fun lowDetailParentCannotExtrudeAnUnmeasuredBlockAcrossTheModel() {
+        val parent = mask(13)
+        val coarse = "13/8647/5295.pbf"
+        // A merged block overlaps 10 × 30 units but continues far past the model.
+        // A separate neighbour touches only its boundary. Both share one ID.
+        val merged = square(20, 0, 40)
+        val adjacent = square(10, -38, 6)
+        fun bare(rings: ByteArray) = field(18, bytes(8, 172, 2, 24, 3) + field(34, rings))
+        val source = tile(bare(merged + adjacent))
+        val visible = field(18, bytes(8, 172, 2, 24, 3, 18, 0) + field(34, square(30, 2, 6)))
+        val flat = field(18, bytes(8, 172, 2, 24, 3, 18, 2, 1, 1) + field(34, merged))
+        val result = parent.apply(coarse, source)
+        assertArrayEquals(tile(visible + flat, true), result)
+        assertSame(result, parent.apply(coarse, result))
+        // Preserve the detailed tile and any already measured parts.
+        assertSame(source, mask().apply(key, source))
+        val tagged = tile(feature(merged + adjacent))
+        assertSame(tagged, parent.apply(coarse, tagged))
     }
 
     @Test fun compressedResponsesAndOfflineBytesUseTheSameGeometry() {

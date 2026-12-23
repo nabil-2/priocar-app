@@ -22,35 +22,38 @@ def pack(m):
     assert np.abs(pts).max() <= 32767
     lo = p.min(axis=(0, 1))
     hi = p.max(axis=(0, 1))
-    verts = {}
-    indices = []
-    coarse = 0
-
-    def block():
-        body = b"".join(verts) + np.asarray(indices, dtype="<u2").tobytes()
-        return (
+    # Resolve equal positions with different materials as separate vertices.
+    # np.unique sorts byte strings. Restore insertion order for bit-for-bit
+    # compatibility with the earlier streaming encoder.
+    raw = np.empty((len(pts), 3, 10), dtype="u1")
+    raw[:, :, :6] = pts.astype("<i2").view("u1")
+    raw[:, :, 6:] = colors[:, None, :]
+    packed = raw.view("V10").reshape(-1)
+    first = 0
+    while first < len(packed):
+        chunk = packed[first:]
+        _, starts, inverse = np.unique(chunk, return_index=True, return_inverse=True)
+        order = np.argsort(starts)
+        if len(order) > 65535:
+            # Keep entire triangles in each batch, never split a face.
+            end = (starts[order[65535]] // 3) * 3
+            chunk = chunk[:end]
+            order = order[starts[order] < end]
+        table = np.empty(len(starts), dtype="<u2")
+        table[order] = np.arange(len(order), dtype="<u2")
+        indices = table[inverse.reshape(-1)[: len(chunk)]]
+        body = chunk[starts[order]].tobytes() + indices.tobytes()
+        coarse = max(0, min(m.coarse * 3 - first, len(indices)))
+        yield (
             m.lon,
             m.lat,
             *np.maximum(abs(lo), abs(hi)),
             float(lo[2]),
-            len(verts),
+            len(order),
             coarse,
             len(indices),
         ), body
-
-    for ix in sorted(range(len(m.tris)), key=lambda i: m.tris[i][-1]):
-        if len(verts) > 65532:
-            yield block()
-            indices.clear()
-            verts.clear()
-            coarse = 0
-        for xyz in pts[ix]:
-            key = struct.pack("<hhhBBBB", *map(int, xyz), *colors[ix])
-            indices.append(verts.setdefault(key, len(verts)))
-        if not m.tris[ix][-1]:
-            coarse += 3
-    if indices:
-        yield block()
+        first += len(indices)
 
 
 def write(models, assets):
@@ -58,7 +61,7 @@ def write(models, assets):
     records = []
     for name, m in models.items():
         records.extend(pack(m))
-        print(f"{name:30} {len(m.tris):6d} tris")
+        print(f"{name:30} {len(m.arrays()[0]):6d} tris")
     offset = HEADER.size + ENTRY.size * len(records)
     index = bytearray()
     for fields, body in records:
@@ -81,20 +84,26 @@ if __name__ == "__main__":
     parser.add_argument("osm", type=Path)
     parser.add_argument("--assets", type=Path, default=ASSETS)
     parser.add_argument("--tour", type=Path, default=ROOT / "assets/hamburg.json")
-    parser.add_argument("--modules", nargs="*", default=["icons", "signature"])
+    parser.add_argument("--modules", nargs="*", default=["icons", "signature", "neuwerk"])
+    parser.add_argument(
+        "--workers", type=int, default=1, help="parallel survey and footprint workers"
+    )
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     from survey import load
 
-    models = load(args.survey)
+    models = load(args.survey, args.workers)
     for module in args.modules:
         for name, build in importlib.import_module(module).MODELS.items():
             assert name not in models
             models[name] = m = Mesh()
             build(m)
+            m.freeze()
     write(models, args.assets)
     from tour import catalog
 
     catalog(models, args.tour)
     from mask import mask
 
-    mask(models, args.osm, args.assets)
+    mask(models, args.osm, args.assets, args.workers)

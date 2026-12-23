@@ -59,7 +59,23 @@ def _covered(candidate, tree, part):
     return True
 
 
-def mask(models, osm, assets):
+def _roof(model):
+    triangles = shapely.polygons(model.arrays(detail=False)[0][:, :, :2])
+    roof = union_all(triangles[shapely.area(triangles) > 0.01], grid_size=0.03)
+    return affinity.affine_transform(
+        roof,
+        [
+            1 / (111319.49 * math.cos(math.radians(model.lat))),
+            0,
+            0,
+            1 / 111319.49,
+            model.lon,
+            model.lat,
+        ],
+    )
+
+
+def mask(models, osm, assets, workers=1):
     """Write unique numeric tile IDs from explicit OSM references and footprints.
 
     The OSM catalogue is one JSON object per line, with id (w…/r…), tags
@@ -87,25 +103,19 @@ def mask(models, osm, assets):
 
     # The survey ground outlines omit arcades and public passages. Their
     # upper storeys still occlude the street (notably at the Sprinkenhof).
-    roofs = []
-    for model in models.values():
-        if hasattr(model, "arrays") and getattr(model, "footprint", None) is not None:
-            triangles = shapely.polygons(model.arrays(detail=False)[0][:, :, :2])
-            roof = union_all(triangles[shapely.area(triangles) > 0.01], grid_size=0.03)
-            if not roof.is_empty:
-                roofs.append(
-                    affinity.affine_transform(
-                        roof,
-                        [
-                            1 / (111319.49 * math.cos(math.radians(model.lat))),
-                            0,
-                            0,
-                            1 / 111319.49,
-                            model.lon,
-                            model.lat,
-                        ],
-                    )
-                )
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        roofs = list(
+            pool.map(
+                _roof,
+                [
+                    m
+                    for m in models.values()
+                    if hasattr(m, "arrays") and getattr(m, "footprint", None) is not None
+                ],
+            )
+        )
     write_coverage([*outlines, *roofs], assets)
 
     if outlines:

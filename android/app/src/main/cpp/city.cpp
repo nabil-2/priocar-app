@@ -145,7 +145,8 @@ class City final : public mln::style::CustomLayerHost {
     GLuint program = 0;
     GLint matrix = -1, light = -1, eye = -1;
     uint32_t frame = 0;
-    bool attempted = false;
+    bool attempted = false, inRange = false;
+    double west = 180, east = -180, south = 90, north = -90;
 public:
     explicit City(bool dark) : night(dark) {}
     ~City() override { if (asset) AAsset_close(asset); }
@@ -159,7 +160,7 @@ public:
         uint32_t count, bytes;
         memcpy(&count, data+8, 4);
         memcpy(&bytes, data+12, 4);
-        if (bytes != AAsset_getLength64(asset) || !count || count > 512 ||
+        if (bytes != AAsset_getLength64(asset) || !count || count > 4096 ||
             16 + count*sizeof(Entry) > bytes) return false;
         batches.resize(count);
         for (uint32_t i=0; i<count; ++i) {
@@ -168,6 +169,10 @@ public:
             memcpy(&e, data+16+i*sizeof(Entry), sizeof(Entry));
             if (e.vertices > 65535 || e.coarse > e.total || e.total > 2000000 ||
                 e.offset + e.vertices*10ULL + e.total*2ULL > bytes) return false;
+            west = std::min(west, e.lon);
+            east = std::max(east, e.lon);
+            south = std::min(south, e.lat);
+            north = std::max(north, e.lat);
             double lat = e.lat * M_PI / 180.;
             batch.x = (180. + e.lon) / 360.;
             batch.y = (1. - std::asinh(std::tan(lat)) / M_PI) / 2.;
@@ -204,9 +209,17 @@ public:
     }
 
     void render(const Camera& camera) override {
-        const bool near = camera.zoom > 13 && std::abs(camera.latitude - 53.55) < .24
-            && std::abs(camera.longitude - 10.) < .37;
-        if (!near && !attempted) return;
+        // The catalogue spans the entire city. Allow room for the visible
+        // horizon when the map is tilted and the camera is outside its bounds.
+        const bool near = camera.zoom > 13 && camera.latitude >= south - .18 &&
+            camera.latitude <= north + .18 && camera.longitude >= west - .30 &&
+            camera.longitude <= east + .30;
+        if (!near) {
+            if (inRange) for (auto& b : batches) b.reset(false);
+            inRange = false;
+            return;
+        }
+        inRange = true;
         ++frame;
         const double scale = 512. * std::exp2(camera.zoom);
         const double t = std::clamp((camera.zoom - 13.) / 1.1, 0., 1.);
@@ -215,8 +228,8 @@ public:
         GLint previousVao = 0, previousBuffer = 0, previousProgram = 0;
         for (auto& b : batches) {
             float m[16];
-            if (!near || !b.project(m, camera, scale, rise)) {
-                if (b.vao && (!near || frame - b.seen > 90)) b.reset(false);
+            if (!b.project(m, camera, scale, rise)) {
+                if (b.vao && frame - b.seen > 90) b.reset(false);
                 continue;
             }
             // Only pay for the shader on a visible landmark. The data file is

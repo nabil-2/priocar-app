@@ -12,7 +12,9 @@ Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Kart
 | **Satellit** | Ein weltweites Mosaik aus Satellitenaufnahmen mit Straßen und Namen. In Hamburg erscheinen beim Hineinzoomen höher aufgelöste Luftbilder. Das Aufnahmejahr kann vom heutigen Straßenverlauf abweichen. |
 | **Gelände** | Höhenlinien und Schattierung zeigen Hügel und Täler. Bei passenden Kartenmaßstäben siehst du die Höhe von Gipfeln und Pässen in Metern. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
 
-**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. Die PrioCar-Karte enthält [94 Hamburger Wahrzeichen](hamburg-3d.md) mit eigenen Dächern und Fassaden. Die Tour unter **Grafik & GPS → Hamburg in 3D** lässt sich auch ohne aktive Route öffnen.
+**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. In Hamburg siehst du beim Hineinzoomen [520 Orte in allen sieben Bezirken und 104 Stadtteilen](hamburg-3d.md#alle-orte) mit eigenen Modellen. Neige die Karte, um zum Beispiel die Flügel der Reitbrooker Mühle oder die Solaranlage am Energiebunker in Wilhelmsburg zu sehen.
+
+Auf dem Handy und Android-Radio kannst du unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** eine [Tour](hamburg-3d.md#rundblick-ohne-aktive-route) öffnen. Tippe auf die Lupe und suche nach einem Bauwerk oder Stadtteil. Über **Alle Bezirke** kannst du die Tour auf einen Bezirk eingrenzen. Die Modelle sind in der App enthalten. Für die Umgebung brauchst du eine Verbindung oder eine [Offlinekarte](offline.md).
 
 Straßen und Verkehrsfarben liegen unter den Gebäuden. Straßennamen brauchen ausreichend Platz zwischen den Häusern. In engen Straßen siehst du deshalb in der geneigten Ansicht weniger Namen. Die aktive Route und die Markierungen bleiben über den Gebäuden sichtbar.
 

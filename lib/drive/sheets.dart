@@ -693,7 +693,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 ListTile(
                   title: const Text('Hamburg in 3D'),
-                  subtitle: const Text('Wahrzeichen aus der Luft entdecken'),
+                  subtitle: const Text('Nach Bauwerk oder Stadtteil suchen'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(ctx).push<void>(
                     MaterialPageRoute(
@@ -1001,6 +1001,14 @@ class _DataSources extends StatelessWidget {
           const _Link(
             'Hamburg in 3D · LoD3.0-HH · Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung · Geometrien und Farben bearbeitet',
             'https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17',
+          ),
+          const _Link(
+            'Stadtteile und Bezirke · ALKIS-Verwaltungsgrenzen · Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung',
+            'https://suche.transparenz.hamburg.de/dataset/alkis-verwaltungsgrenzen-hamburg31',
+          ),
+          const _Link(
+            'Auswahl der Bauwerke · Denkmalliste · Freie und Hansestadt Hamburg, Kulturbehörde, Denkmalschutzamt, 2013',
+            'https://suche.transparenz.hamburg.de/dataset/denkmalliste-hamburg17',
           ),
           const _Link(
             'Datenlizenz Deutschland · Namensnennung 2.0',

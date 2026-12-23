@@ -12,13 +12,17 @@ import 'preview_platform.dart';
 class _Bundle extends CachingAssetBundle {
   _Bundle(this.data);
   final String data;
+
+  // AssetBundle.loadString moves UTF-8 decoding to an isolate above 50 KiB.
+  // The fake test clock cannot wait for an isolate. The fixture is text.
   @override
-  Future<ByteData> load(String key) async {
-    if (key == 'assets/hamburg.json') {
-      return ByteData.sublistView(utf8.encode(data));
-    }
-    return rootBundle.load(key);
-  }
+  Future<String> loadString(String key, {bool cache = true}) =>
+      key == 'assets/hamburg.json'
+      ? Future.value(data)
+      : super.loadString(key, cache: cache);
+
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
 }
 
 void main() {
@@ -142,6 +146,100 @@ void main() {
         places.firstWhere((e) => e['name'] == 'Tanzende Türme')['bearing'],
       );
       expect(platform.channels, hasLength(1));
+      await stop(t);
+    },
+  );
+
+  testWidgets(
+    'Borough filters apply to the arrows and can be reset from an empty search',
+    (t) async {
+      final data = jsonEncode([
+        {...places.first, 'district': 'Hamburg-Mitte', 'quarter': 'HafenCity'},
+        {...places[1], 'name': 'Haus 1', 'district': 'Altona'},
+        {...places[2], 'name': 'Haus 2', 'district': 'Harburg'},
+        {...places[3], 'name': 'Haus 3', 'district': 'Altona'},
+      ]);
+      await start(t, reduced: true, data: data, size: const Size(568, 280));
+      await platform.send('loaded');
+      await t.tap(find.byTooltip('Ort suchen'));
+      await t.pumpAndSettle();
+      expect(find.text('HafenCity · Hamburg-Mitte'), findsOneWidget);
+      expect(find.text('4 Orte'), findsOneWidget);
+      await t.tap(find.byTooltip('Bezirk wählen'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'Altona'));
+      await t.pumpAndSettle();
+      expect(find.text('2 Orte'), findsOneWidget);
+      expect(find.text('Haus 2'), findsNothing);
+      await t.tap(find.text('Haus 3'));
+      await t.pumpAndSettle();
+      expect(find.text('Bezirk Altona  ·  2 / 2'), findsOneWidget);
+      expect(camera()[3], places[3]['bearing']);
+      await t.tap(find.byTooltip('Nächster Ort'));
+      await t.pumpAndSettle();
+      expect(find.text('Haus 1'), findsOneWidget);
+      await t.tap(find.byTooltip('Vorheriger Ort'));
+      await t.pumpAndSettle();
+      expect(find.text('Haus 3'), findsOneWidget);
+
+      await t.tap(find.byTooltip('Ort suchen'));
+      await t.pumpAndSettle();
+      expect(find.text('2 Orte'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'hafencity');
+      await t.pumpAndSettle();
+      await t.tap(find.text('In allen Bezirken suchen'));
+      await t.pumpAndSettle();
+      expect(find.text('1 Ort'), findsOneWidget);
+      await t.tap(find.text(elphi));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Vorheriger Ort'));
+      await t.pumpAndSettle();
+      expect(find.text('Haus 3'), findsOneWidget);
+      expect(platform.channels, hasLength(1));
+      await stop(t);
+    },
+  );
+
+  testWidgets(
+    'Local search ranks titles, matches neighbourhoods and handles a long list',
+    (t) async {
+      final data = jsonEncode([
+        for (var i = 1; i <= 500; i++)
+          {
+            ...places.first,
+            'name': 'Ort $i',
+            'district': 'Hamburg-Nord',
+            'quarter': 'Groß Borstel',
+          },
+        {...places[1], 'name': 'Groß Borstel', 'district': 'Hamburg-Nord'},
+        {
+          ...places[2],
+          'name': 'Café Große Freiheit',
+          'district': 'Hamburg-Mitte',
+          'quarter': 'St. Pauli',
+        },
+      ]);
+      await start(t, reduced: true, data: data, size: const Size(320, 610));
+      await platform.send('loaded');
+      await t.tap(find.byTooltip('Ort suchen'));
+      await t.pumpAndSettle();
+      expect(find.text('502 Orte'), findsOneWidget);
+      expect(find.byType(ListTile).evaluate().length, lessThan(30));
+      await t.drag(find.byType(CustomScrollView), const Offset(0, -450));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'mitte grosse cafe\u0301');
+      await t.pump();
+      expect(find.text('Café Große Freiheit'), findsOneWidget);
+      await t.tap(find.byTooltip('Suche löschen'));
+      await t.pump();
+      expect(find.text('502 Orte'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'gross borstel');
+      await t.pump();
+      expect(find.text('501 Orte'), findsOneWidget);
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      expect(find.text('Groß Borstel'), findsOneWidget);
+      expect(camera()[3], places[1]['bearing']);
       await stop(t);
     },
   );

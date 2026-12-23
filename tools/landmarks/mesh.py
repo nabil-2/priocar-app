@@ -87,7 +87,20 @@ class Mesh:
         for a, b, c in triangles(rings):
             self.tri(pts[a], pts[b], pts[c], roof if roof is not None else rgb)
 
+    def freeze(self):
+        # A city of Python objects is expensive to send between workers.
+        # Keep the buffers in drawing order so the exporter and map mask
+        # can read the same geometry without materializing triangles again.
+        self.tris.sort(key=lambda t: t[5])
+        self.coarse = sum(not t[5] for t in self.tris)
+        self._arrays = self.arrays()
+        del self.tris
+
     def arrays(self, detail=True):
+        if hasattr(self, "_arrays"):
+            if detail:
+                return self._arrays
+            return tuple(buf[: self.coarse] for buf in self._arrays)
         t = [r for r in self.tris if detail or not r[5]]
         pos = np.asarray([r[:3] for r in t], dtype="f8")
         rgb = np.asarray([(*r[3], r[4]) for r in t])

@@ -1,46 +1,95 @@
 # Hamburg landmark assets
 
-The Android build uses the checked-in assets. It does not need a geodata download or a Python environment. See the [German guide, location list and credits](../../docs/hamburg-3d.md) for user-facing instructions and source licences.
+PrioCar 2.26.0 ships **520 locations in all 104 Hamburg quarters and seven districts**. Android builds use the checked-in assets and need no Python or geodata download. The [German guide](../../docs/hamburg-3d.md) covers the viewer, map settings and [tour order](../../docs/hamburg-3d.md#alle-orte).
 
-## Regenerating the models
+## Rebuild offline
 
-Use a Python 3.11 environment with `numpy`, `mapbox-earcut`, `shapely>=2.1`, `pyproj`, `lxml`, `Pillow`, `osmium`, `requests` and `inflate64`. The optional model preview also uses `moderngl` with headless EGL. Work from the repository root and keep downloaded files outside the checkout. The original build used the Hamburg Geofabrik OSM extract from 20 December 2026. A later extract can change the matching IDs.
+Run from the repository root with Python 3.11. Keep source data and generated comparisons outside the checkout. The two inputs to `export.py` are the colour-sampled CityGML records (`details.jsonl`) and OSM building outlines (`osm.jsonl`). Once prepared, they suffice for repeated builds without network access.
+
+The following versions match the modelling environment. For offline installation, supply a local wheel directory with `--no-index --find-links /path/to/wheels`.
 
 ```sh
-WORK=$(mktemp -d)
+python -m pip install numpy==1.26.3 mapbox-earcut==2.1.0 shapely==2.2.0 pyproj==3.7.2 \
+  lxml==5.1.0 Pillow==12.3.0 osmium==4.4.0 requests inflate64==1.0.4
 T=tools/landmarks
-python "$T/footprints.py" /path/to/hamburg-latest.osm.pbf "$WORK/osm.jsonl"
-python "$T/city.py" "$WORK/cache" "$T/catalog.json" "$WORK/survey" --download --colors
-python "$T/export.py" "$WORK/survey/details.jsonl" "$WORK/osm.jsonl"
-python -m unittest tools.landmarks.test_sources tools.landmarks.test_pack
-python "$T/preview.py" icons elphi "$WORK/elbphilharmonie.png" --night
+DATA=/path/to/landmark-inputs
+WORK=$(mktemp -d)
 ```
 
-For a comparison build pass both `--assets "$WORK/models"` and `--tour "$WORK/hamburg.json"` to the exporter. Use `cmp` on all generated assets and the tour catalog. The source importer can instead read unpacked official CityGML and texture directories without `--download`. The range reader caches the required files from the municipal archives. The official files are large. Reuse the cache between runs.
-
-## Geometry and IDs
-
-* `icons.py`, `signature.py`, `stadium.py`, `marco.py` and `water.py` build 21 landmarks with local geometry in metres. The last five structures use the survey footprint for placement. Reference photographs are not distributed. `survey.py` builds the other 73 models from the selected CityGML records, using the dominant plane for each surface, retaining holes and mapping wall openings to local planes. Façade decoration and lighting are illustrative.
-* The catalog keys refer to the LGV release in [city.py](city.py). Update `city_tiles.json` if changing the set of records. Its area and tile numbers locate the source files. A reissue may change the cadastral identifiers. The tile loader fails on missing IDs.
-* Navigation and the orbit viewer share the same camera depth range. The map draws roads, traffic and names first, then the building surfaces, and finally route guidance and markers. When the map tilts, transparent collision boxes along building outlines help MapLibre place complete road names in visible gaps.
-* `label_clearance.py` samples the heights of towers and stepped roofs from `hamburg.pc3`. The exporter includes these extra collision points in `clearance.json`. To regenerate them independently, run `python3 tools/landmarks/label_clearance.py`.
-* `mask.py` matches single-building IDs to OSM features in `replaced.txt`. The extract preserves negative levels and layers that are unavailable on the finished vector tile. Only the matching IDs are excluded for underground structures, so the land above them remains available for other buildings. A merged ID ending in zero can cover a whole neighborhood. Never suppress it by ID. The exporter also writes `coverage.bin` from the matched footprints and the projected survey meshes, including upper storeys over street passages. On zoom 13/14 OpenFreeMap tiles, `LandmarkTiles` separates each covered polygon and its holes from the rest of the feature, assigning the existing `hide_3d` property when at least 75% of the polygon is covered. This preserves the footprint on flat maps. The same transform runs on network responses and previously downloaded areas. Recheck the MVT schema and increment `OfflineTiles.LANDMARK_CACHE` when changing the transform or the footprints, so the MapLibre cache picks up the changes.
-* The model file is an uncompressed, memory-mappable Android asset. Its 16-byte header contains the eight-byte signature, batch count and total number of bytes. Each 48-byte entry carries a double-precision origin, four bounds, vertex count, coarse and total index counts, and byte offset. Each 10-byte vertex stores signed centimetres, RGB and a light flag. Indices are local unsigned 16-bit integers. All fields are little-endian. The renderer culls in clip space before uploading geometry, selects detail by zoom and reclaims buffers when they leave the view. The C++ layer host headers must match the pinned MapLibre OpenGL AAR.
-* Check the actual map using the Android instrumentation class `de.nabil.priocar.LandmarksTest` with `-e landmarks true`. The test writes `cache/city-*.png` on a debug emulator with live map tiles. Add `-e cityFilm true` to sample three camera orbits to `cache/city-film/`. Review the skyline, directional lighting, daylight and night façades, and street, label and route ordering after any change. The 60 fps export time base measures the sampling interval, not device performance.
-
-## Reviewing every tour stop
-
-The widget test can record the exact initial camera for every location at 640 × 320 dp. On an isolated emulator with the debug app and its instrumentation installed, run the following from the repository root.
+Skip this step if you already have both JSONL files. For an offline import, use the five LGV releases listed in [city_zip.py](city_zip.py). Unpack them under `$DATA/cache/1` through `$DATA/cache/5`. Preserve the tile folders, for example `1/6434/6434.gml` with its sibling `images/` directory. Missing source images can silently remove surface tints.
 
 ```sh
-WORK=$(mktemp -d)
+python "$T/footprints.py" "$DATA/hamburg-latest.osm.pbf" "$DATA/osm.jsonl"
+python "$T/city.py" "$DATA/cache" "$T/catalog.json" "$DATA/survey" --colors
+```
+
+For a first import with network access, append `--download` to the `city.py` command. [city_zip.py](city_zip.py) reads the central directories of the pinned LGV releases and fetches the necessary ZIP entries by range. The 232 selected tiles alone contain about 12 GB of uncompressed GML. Reusing the cache saves downloading those files again. The importer fails if it cannot find a required building. Keep both generated JSONL inputs and record their source versions when making a release.
+
+### Compare a build with the shipped assets
+
+Build into a temporary directory first. The default is one worker. `--workers 4` builds survey meshes in four processes and later projects roof outlines using four threads. Reduce the count on machines with less RAM.
+
+```sh
+python "$T/export.py" "$DATA/survey/details.jsonl" "$DATA/osm.jsonl" \
+  --workers 4 --assets "$WORK/models" --tour "$WORK/hamburg.json"
+(
+  set -e
+  for file in hamburg.pc3 coverage.bin clearance.json replaced.txt
+  do
+    cmp "$WORK/models/$file" "android/app/src/libre/assets/landmarks/$file"
+  done
+  cmp "$WORK/hamburg.json" assets/hamburg.json
+)
+python -m unittest tools.landmarks.test_sources tools.landmarks.test_pack
+```
+
+The tests check the source registries and the **checked-in** pack. For an intentional update, omit both `--assets` and `--tour` to write the app assets, rerun the tests and review the map. A newer OSM extract can change both the coverage mask and the replacement IDs. The reference Hamburg Geofabrik extract has replication timestamp `2026-12-20T21:21:20Z` and SHA-256 `bd893e5a3b30ec06057faf723fc27a51571847c6db132d458b42d392688b708c`.
+
+## How the models are built
+
+* [catalog.json](catalog.json) groups 706 municipal building IDs into 503 sites. Each ID must occur exactly once in [city_tiles.json](city_tiles.json), under its area and tile. A new survey release may change these IDs. Related wings share a local origin. `style`, optional wall and roof colours in `finish`, and optional floor spacing in `storey` control the appearance.
+* [survey.py](survey.py) builds 498 of these sites from the measured walls and roofs. It triangulates each face on its dominant plane and retains interior rings. [facades.py](facades.py) fits windows, arches and sills to the wall planes. [mills.py](mills.py) adds the upper works of three windmills, [storage.py](storage.py) reconstructs the shafts and galleries of two water towers, and [bunker.py](bunker.py) adds the solar collectors, steelwork and glazing of the Energiebunker. [signal_box.py](signal_box.py) reconstructs the glazed control decks and the service wing of Stellwerk Alte Süderelbe from the measured roof outlines and [Christoph Bellin’s photographs](https://bildarchiv-hamburg.com/photo/gebaeude-stellwerk-europas-groesstem-containerbahnhof-alte-suederelbe-hamburg-71drYn16F7).
+* The other five sites use survey footprints to place custom geometry from [stadium.py](stadium.py), [marco.py](marco.py) and [water.py](water.py). The registries in [icons.py](icons.py), [signature.py](signature.py) and [neuwerk.py](neuwerk.py) contribute 17 independent models. This makes 22 hand-built models in total. The island of Neuwerk lies outside the municipal survey.
+* [stops.json](stops.json) sets the tour order, model key, optional display title, district, quarter and initial bearing. Keep one entry per model. [tour.py](tour.py) derives camera centres, widths and heights from the finished geometry and writes `assets/hamburg.json`. Tour numbers follow this file's order. Mesh batch order differs.
+
+## Map integration
+
+* [mask.py](mask.py) writes individual OSM way and relation IDs to `replaced.txt`. The PBF extract preserves negative levels and layers that are missing from finished vector tiles. Underground features are suppressed by individual ID only. Never suppress a merged ID ending in zero, which can cover a whole neighbourhood.
+* `coverage.bin` combines the ground outlines with projected survey meshes, including upper storeys over street passages. On zoom 13 and 14 OpenFreeMap tiles, `LandmarkTiles` tests each polygon and its holes separately. At 75% coverage it marks the polygon `hide_3d`, retaining the flat footprint. Untagged zoom 13 parent polygons can fuse a whole row of houses. For these, an overlap of at least 1% and 16 square tile units also keeps that component flat while finer tiles load. This applies to network responses and previously downloaded areas. Recheck the vector tile schema and increment `OfflineTiles.LANDMARK_CACHE` when changing the transform or the footprints.
+* [label_clearance.py](label_clearance.py) samples high points in the packed meshes for `clearance.json`. Together with collision boxes along building outlines they help MapLibre fit street names into visible gaps. Regenerate just this file with `python tools/landmarks/label_clearance.py`. Navigation and the tour share the same camera depth range, so nearer buildings can occlude the selected site.
+* `hamburg.pc3` is an uncompressed, memory-mapped Android asset. The 16-byte header contains the eight-byte signature, batch count and total bytes. Each 48-byte entry carries a double-precision origin, four bounds, vertex count, coarse and total index counts, and byte offset. Each 10-byte vertex stores signed centimetres, RGB and a light flag. Indices are local unsigned 16-bit integers. All fields are little-endian.
+* [city.cpp](../../android/app/src/main/cpp/city.cpp) culls batches in clip space before upload, selects full detail at zoom 15.4 and reclaims unused GPU buffers. The C++ layer host headers must match the pinned MapLibre OpenGL AAR.
+
+## Review on the map
+
+For a quick model-only preview install `moderngl` with headless EGL and run `python "$T/preview.py" icons elphi "$WORK/elbphilharmonie.png" --night`. Check the actual map on an isolated emulator with the matching debug app and instrumentation installed. These captures use the normal map tiles and omit Flutter controls. Look for clipped roofs, duplicate buildings, street names crossing façades and incorrect day or night lighting. Check route overlays and [Android Auto projection](../projection_test/README.md) separately.
+
+The widget test exports the initial camera for every stop at 640 × 320 dp. Send those poses to the emulator before running `citySheet`. Both `citySheet` and `cityGallery` accept `-e cityIndices 95,140` with **one-based** stop numbers separated by commas. In 2.26.0 these select Altes Fährterminal Altona and Christianeum.
+
+```sh
 PRIOCAR_TOUR_POSES="$WORK/poses.json" flutter test test/landmark_tour_test.dart
 adb shell -T "run-as de.nabil.priocar sh -c 'cat > cache/tour-poses.json'" < "$WORK/poses.json"
-adb shell am instrument -w -e class de.nabil.priocar.LandmarksTest \
-  -e landmarks true -e citySheet true de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
-adb shell -T "run-as de.nabil.priocar sh -c 'cd cache && tar cf - city-sheet-*.png'" | tar -x -C "$WORK"
+RUNNER=de.nabil.priocar.test/androidx.test.runner.AndroidJUnitRunner
+CLASS=de.nabil.priocar.LandmarksTest
+adb shell am instrument -w -e class "$CLASS" -e landmarks true \
+  -e citySheet true -e cityIndices 95,140 "$RUNNER"
+adb shell am instrument -w -e class "$CLASS" -e landmarks true \
+  -e cityGallery true -e cityIndices 95,140 "$RUNNER"
+adb shell -T "run-as de.nabil.priocar sh -c 'cd cache && tar cf - city-sheet-*.png city-place-*.png'" | tar -xf - -C "$WORK"
 ```
 
-The PNG numbers follow the [location list](../../docs/hamburg-3d.md#die-94-orte). Check framing, rooflines and the surrounding map. The exported images show the map without the Flutter controls. Use the [projection tests](../projection_test/README.md) to check the signed Android Auto map separately.
+Always include `-e landmarks true` and choose one capture mode per command. Use a fresh cache or pull only the requested filenames to avoid mixing in earlier runs.
 
-To compare five other starting angles for selected stops, add `-e cityAngles 14,22` to the sheet command and pull `cache/city-angles-*.png`. The filenames give the stop number and the number of 60° steps from its original bearing.
+| Mode | Output under the debug app's `cache/` |
+| --- | --- |
+| `-e landmarks true` alone | Standard map and style checks in `city-*.png` |
+| `-e citySheet true` | `city-sheet-95.png` etc. Omitting `cityIndices` captures all 520 stops. |
+| `-e citySheet true -e cityAngles 14,22` | Five additional bearings per stop in `city-angles-14-1.png` etc. The last number counts 60° steps. This replaces the normal sheet selection. |
+| `-e cityGallery true` | At 1440 × 900, `city-place-95.png`, `city-place-95-off.png` and `city-place-95-night.png` show the same camera in daylight, with buildings off and at night. Without indices this runs the preset gallery. The gallery reads the packaged tour directly. |
+| `-e cityFilm true` | Three simulated camera orbits in `city-film/`. The 60 fps time base describes the export sampling interval. Device frame rate must be measured separately. |
+
+## Sources and limits
+
+The [Hamburg LoD3.0-HH city model](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17) and [orthophotos](https://geodienste.hamburg.de/wms_dop_zeitreihe_unbelaubt?SERVICE=WMS&REQUEST=GetCapabilities) are from Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung, under [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). The 2020 survey supplies geometry and colour samples. The 2026 imagery helped check proportions and details. We simplified and supplemented geometry, adjusted colours and modelled architectural details. The pack contains no photographs. Later alterations can be missing. Façade openings, lighting and mill sail positions are illustrative. Heights are relative to the local building base. See [visual and architectural references](../../docs/hamburg-3d.md#details-nach-fotos-und-bauzeichnungen).
+
+Building matching uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Geofabrik Hamburg](https://download.geofabrik.de/europe/germany/hamburg.html). The derived [replacement ID list](../../android/app/src/libre/assets/landmarks/replaced.txt) is under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The map uses [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) and [MapLibre Native](https://github.com/maplibre/maplibre-native/tree/android-v13.8.0) ([BSD-2-Clause](../../android/app/src/libre/assets/landmarks/maplibre-LICENSE.md)).

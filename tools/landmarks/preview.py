@@ -37,7 +37,7 @@ def render(mesh, angles=(25, 125, 215, 305), size=480, tilt=28, night=False):
     p, colors = mesh.arrays()
     pts = p.reshape(-1, 3)
     print(
-        len(mesh.tris),
+        len(p),
         "triangles",
         np.round(np.min(pts, axis=0), 1),
         np.round(np.max(pts, axis=0), 1),

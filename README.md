@@ -1,12 +1,22 @@
 # PrioCar für Android
 
-[Routenplanung](docs/planner.md) · [Kartenansichten](docs/map-layers.md) · [Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md)
+[Routenplanung](docs/planner.md) · [Kartenansichten](docs/map-layers.md) · [Hamburg in 3D](docs/hamburg-3d.md) · [Offlinekarten](docs/offline.md) · [Fahransicht](docs/design.md) · [Funktionen](docs/ideas.md) · [Testprotokoll](docs/checks.md)
 
 PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in Android Auto. In Hamburg schätzt die App, wann die nächste Ampel umschaltet und welches Tempo zum Grünfenster passt. In der Vorschau siehst du bekannte [Blitzer entlang der Route](#kameras). Für die **freie Fahrt** brauchst du kein Ziel.
 
 <img src="docs/screens/phone-navigation.png" width="31%" alt="Abbiegehinweis zum Hauptbahnhof mit geneigter Karte und grüner Ampel"> <img src="docs/screens/phone-night.png" width="31%" alt="Dieselbe Route im dunklen Android-Design"> <img src="docs/screens/phone-preview.png" width="31%" alt="Rote Zielnadel am Hamburger Hauptbahnhof mit Tasten zum Starten der Route">
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+## Neu in 2.26.0
+
+**[Hamburg in 3D](docs/hamburg-3d.md)** wächst um 426 Orte. Die Karte zeigt jetzt [520 Orte in allen 104 Stadtteilen](docs/hamburg-3d.md#alle-orte), vom Bergedorfer Schloss über den Energiebunker in Wilhelmsburg bis zum Leuchtturm auf Neuwerk.
+
+Öffne **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** und tippe unten auf die Lupe. Suche nach einem Bauwerk oder Stadtteil. Wähle zum Beispiel **Bergedorf** als Bezirk und öffne einen Ort. Mit den Pfeilen erkundest du dann die 43 Stationen im Bezirk.
+
+<img src="docs/screens/bezirke/johanna.webp" width="49%" alt="Windmühle Johanna in Wilhelmsburg am Tag"> <img src="docs/screens/bezirke/mundsburg.webp" width="49%" alt="Die drei Mundsburg-Türme in Barmbek-Süd bei Nacht">
+
+[Aufnahmen aus allen sieben Bezirken](docs/hamburg-3d.md#aus-den-sieben-bezirken) · [Prüfungen und Grenzen der Tests](docs/checks.md#version-2260)
 
 ## Neu in 2.25.0
 
@@ -24,7 +34,7 @@ Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf ein
 
 ## Neu in 2.24.0
 
-**[Hamburg in 3D](docs/hamburg-3d.md)** zeigt 94 Wahrzeichen auf der Karte, unter anderem die Elbphilharmonie, das Rathaus und beide Fußballstadien. Unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** kannst du die Bauwerke auch ohne aktive Route umkreisen.
+Die erste Version von **Hamburg in 3D** zeigte [94 Wahrzeichen](docs/hamburg-3d.md#die-94-orte) auf der Karte, unter anderem die Elbphilharmonie, das Rathaus und beide Fußballstadien. Unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** kannst du die Bauwerke auch ohne aktive Route umkreisen.
 
 <img src="docs/screens/city-harbour.png" width="49%" alt="Die Elbphilharmonie auf der PrioCar-Karte"> <img src="docs/screens/city-kontor.png" width="49%" alt="Das Chilehaus im Nachtmodus">
 

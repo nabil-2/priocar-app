@@ -11,18 +11,45 @@ from PIL import Image, ImageDraw
 from shapely.geometry import MultiPolygon, box, mapping
 
 if __package__:
-    from . import city, mask
+    from . import city, icons, mask, neuwerk, signature
 else:
     import city
+    import icons
     import mask
+    import neuwerk
+    import signature
+
+
+HERE = Path(__file__).parent
 
 
 class LandmarkTest(unittest.TestCase):
+    def test_tour_has_one_stop_per_model(self):
+        catalog = json.loads((HERE / "catalog.json").read_text())
+        stops = json.loads((HERE / "stops.json").read_text())
+        # The exporter combines the survey and three independent model registries.
+        # Check keys before display aliases are applied or a dict hides duplicates.
+        keys = [row["name"] for row in catalog]
+        for module in (icons, signature, neuwerk):
+            keys.extend(module.MODELS)
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertCountEqual([row["key"] for row in stops], keys)
+        osm = [row["osm"] for row in catalog if row["osm"]]
+        self.assertEqual(len(osm), len(set(osm)))
+        for ref in osm:
+            self.assertRegex(ref, r"^[wr][1-9][0-9]*$")
+
     def test_catalog_tiles(self):
-        catalog = json.loads(Path(__file__).with_name("catalog.json").read_text())
-        ids = {key for row in catalog for key in row["gml"]}
+        catalog = json.loads((HERE / "catalog.json").read_text())
+        directory = json.loads((HERE / "city_tiles.json").read_text())
+        self.assertTrue(all(row["gml"] for row in catalog))
+        ids = [key for row in catalog for key in row["gml"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertCountEqual([key for records in directory.values() for key in records], ids)
+        ids = set(ids)
         all_tiles = city.catalog_paths(ids)
-        self.assertTrue(all_tiles)
+        self.assertEqual(len(all_tiles), len(directory))
+        self.assertEqual({area for area, _ in all_tiles}, {1, 2, 3, 4, 5})
         first = city.catalog_paths(set(catalog[0]["gml"]))
         self.assertTrue(first and set(first).issubset(all_tiles))
         with self.assertRaises(ValueError):

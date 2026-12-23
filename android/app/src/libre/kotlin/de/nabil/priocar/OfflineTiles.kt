@@ -44,7 +44,7 @@ internal object OfflineTiles {
     private const val HOST = "tiles.openfreemap.org"
     private const val ORIGIN = "https://$HOST/"
     private const val APP = "PrioCar/Android (de.nabil.priocar)"
-    const val LANDMARK_CACHE = "priocar_landmarks=1"
+    const val LANDMARK_CACHE = "priocar_landmarks=3"
     private const val DB = "tiles.db"
     private const val MAX_BYTES = 50_000_000L
     private const val MAX_REQUESTS = 3000
