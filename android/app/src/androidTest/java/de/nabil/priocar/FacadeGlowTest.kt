@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 import org.maplibre.geojson.Feature
@@ -26,6 +27,36 @@ class FacadeGlowTest {
         assertFalse(FacadeGlow.dipped(16))
         assertFalse(FacadeGlow.dipped(23))
         assertFalse(FacadeGlow.dipped(-1))
+    }
+
+    @Test fun measuredDistrictWallsReceiveLightWithoutBaseMapGeometry() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        assertNull(DistrictWalls.near(RoadPoint(52.52, 13.41), assets))
+        val origin = RoadPoint(53.576, 9.951)
+        val district = checkNotNull(DistrictWalls.near(origin, assets))
+        val metres = 111320 * cos(Math.toRadians(origin.lat))
+        var candidates = 0
+        var illuminated = false
+        district.visit(origin, metres, 60.0) { x, y, u, v, bottom, top ->
+            val length = hypot(u - x, v - y)
+            if (illuminated || length < 4.0 || bottom > .25 || top < 1.8) return@visit
+            // A simulated stop six metres in front of this surveyed wall.
+            val nx = (v - y) / length
+            val ny = (x - u) / length
+            val at = RoadPoint(origin.lat + ((y + v) * .5 + ny * 6) / 111320,
+                origin.lon + ((x + u) * .5 + nx * 6) / metres)
+            val bearing = Math.toDegrees(atan2(-nx, -ny))
+            val patches = FacadeGlow.cast(at, bearing, size, emptyList(), districts = district)
+            candidates++
+            illuminated = patches.any {
+                val p = (it.geometry() as Polygon).coordinates()[0][0]
+                val a = (p.longitude() - at.lon) * metres
+                val b = (p.latitude() - at.lat) * 111320
+                abs(a * nx + b * ny + 6.0) < .15
+            }
+        }
+        assertTrue("No measurable facade in test neighbourhood", candidates > 0)
+        assertTrue("No lit patch on a measured wall", illuminated)
     }
 
     @Test fun headingTakesTheShortArcAndRetargetsFromTheRenderedPose() {

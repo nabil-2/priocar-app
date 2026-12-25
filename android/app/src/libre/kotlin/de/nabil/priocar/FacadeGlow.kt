@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import android.content.res.AssetManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -42,7 +43,7 @@ internal class VehicleHeading {
 
 /** Only MapLibre operations run on the UI thread. The two displays share one
  * worker, each with at most one active cast and a single latest pending pose. */
-internal class FacadeGlow(private val style: Style) {
+internal class FacadeGlow(private val style: Style, private val assets: AssetManager?) {
     private data class Beam(val point: RoadPoint, val heading: Double, val size: VehicleCamera.Dimensions)
     private var source: GeoJsonSource? = null
     private val ui = Handler(Looper.getMainLooper())
@@ -133,8 +134,10 @@ internal class FacadeGlow(private val style: Style) {
         previous = beam
         running = true
         worker.execute {
-            val patches = runCatching { cast(p, beam.heading, beam.size, tiles, highBeam = true) }
-                .getOrDefault(emptyList())
+            val patches = runCatching {
+                val local = assets?.let { DistrictWalls.near(p, it) }
+                cast(p, beam.heading, beam.size, tiles, highBeam = true, districts = local)
+            }.getOrDefault(emptyList())
             ui.post {
                 running = false
                 val current = requested ?: return@post
@@ -214,7 +217,8 @@ internal class FacadeGlow(private val style: Style) {
         }
 
         internal fun cast(origin: RoadPoint, bearing: Double, size: VehicleCamera.Dimensions,
-                          buildings: List<Feature>, highBeam: Boolean = false): List<Feature> {
+                          buildings: List<Feature>, highBeam: Boolean = false,
+                          districts: DistrictWalls? = null): List<Feature> {
             if (!safe(origin) || !bearing.isFinite() || buildings.size > 8000) return emptyList()
             val east = 111320 * cos(Math.toRadians(origin.lat))
             val s = sin(Math.toRadians(bearing))
@@ -233,6 +237,26 @@ internal class FacadeGlow(private val style: Style) {
             val offset = size.bodyWidth * .38
             val lamps = listOf(V(-offset, nose), V(offset, nose))
             val walls = linkedSetOf<Wall>()
+            // These wall segments have the actual survey positions. Keep
+            // their lower and upper bounds for passages and raised wings.
+            districts?.visit(origin, east, reach + 2) { x, y, u, v, base, height ->
+                val a = V(x * c - y * s, x * s + y * c)
+                val b = V(u * c - v * s, u * s + v * c)
+                // A segmented curtain wall behind the car cannot receive
+                // light or cast a shadow in front of either lamp.
+                if (max(a.y, b.y) < nose || min(a.y, b.y) > reach) return@visit
+                val width = max(offset, 1.2) + .31 * (min(reach, max(a.y, b.y)) - nose)
+                if (max(a.x, b.x) < -width || min(a.x, b.x) > width) return@visit
+                val d = b - a
+                val length = d.length
+                if (length < .05 || base >= maxHeight) return@visit
+                val axis = d * (1 / length)
+                val nearest = a + axis * (-a.dot(axis)).coerceIn(0.0, length)
+                if (nearest.length <= reach + 2) {
+                    walls.add(Wall(a, axis, V(axis.y, -axis.x), length, base, height))
+                }
+            }
+            if (walls.size > 320) return emptyList()
             val dx = (reach + 2) / east
             val dy = (reach + 2) / 111320
             var scanned = 0

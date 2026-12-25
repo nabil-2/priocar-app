@@ -44,7 +44,8 @@ internal object OfflineTiles {
     private const val HOST = "tiles.openfreemap.org"
     private const val ORIGIN = "https://$HOST/"
     private const val APP = "PrioCar/Android (de.nabil.priocar)"
-    const val LANDMARK_CACHE = "priocar_landmarks=3"
+    const val TOUR_CACHE = "priocar_landmarks=3"
+    const val LANDMARK_CACHE = "priocar_landmarks=4"
     private const val DB = "tiles.db"
     private const val MAX_BYTES = 50_000_000L
     private const val MAX_REQUESTS = 3000
@@ -452,7 +453,11 @@ internal object OfflineTiles {
         TerrainGrid.prepare(context.applicationContext)
         PhotoRoofs.prepare(context.applicationContext)
         val app = context.applicationContext
-        val landmarks = lazy { runCatching { LandmarkTiles(app.assets.open("landmarks/coverage.bin")) }.getOrNull() }
+        val landmarks = lazy {
+            runCatching {
+                LandmarkTiles(app.assets.open("landmarks/coverage.bin"), CityLandmarks.coverage(app.assets))
+            }.getOrNull()
+        }
         val client = OkHttpClient.Builder().addInterceptor { serve(it, app, landmarks) }
             .build()
         client.dispatcher.maxRequestsPerHost = if (BuildConfig.OPENFREEMAP_BULK) 2 else 3
@@ -510,23 +515,23 @@ internal object OfflineTiles {
             return response
         }
         if (!url.isHttps || url.host != HOST) return chain.proceed(request)
-        val namespaced = url.encodedQuery == LANDMARK_CACHE
+        val namespaced = url.encodedQuery == LANDMARK_CACHE || url.encodedQuery == TOUR_CACHE
         val path = url.pathSegments.joinToString("/")
         val online = request.newBuilder().header("User-Agent", APP).apply {
             if (namespaced) url(request.url.newBuilder().query(null).build())
         }.build()
         val response = streets(chain, context, online, path)
         if (!namespaced || response.code != 200) return response
-        return landmarkResponse(path, response, landmarks)
+        return landmarkResponse(path, response, landmarks, url.encodedQuery!!)
     }
 
-    private fun versionedTileJson(data: ByteArray): ByteArray {
+    private fun versionedTileJson(data: ByteArray, version: String): ByteArray {
         val json = JSONObject(data.toString(Charsets.UTF_8))
         val templates = json.getJSONArray("tiles")
         for (i in 0 until templates.length()) {
             val template = templates.getString(i)
             if (template.startsWith(ORIGIN) && source.matches(template.removePrefix(ORIGIN))) {
-                templates.put(i, "$template?$LANDMARK_CACHE")
+                templates.put(i, "$template?$version")
             }
         }
         return json.toString().toByteArray()
@@ -534,14 +539,16 @@ internal object OfflineTiles {
 
     // MapLibre stores the decoded response against the versioned URL. The
     // regional SQLite copy stays byte-for-byte identical to the download.
-    internal fun landmarkResponse(path: String, response: Response, landmarks: Lazy<LandmarkTiles?>): Response {
+    internal fun landmarkResponse(path: String, response: Response, landmarks: Lazy<LandmarkTiles?>,
+                                  version: String = LANDMARK_CACHE): Response {
         val key = resource.matchEntire(path)?.groupValues?.get(1)
         if (path != "planet" && key == null) return response
         val masks = if (key == null) null else landmarks.value
         if (key != null && (masks == null || key !in masks)) return response
         return try {
             val data = decode(response.peekBody(MAX_DECODED + 1L).bytes())
-            val result = if (key == null || masks == null) versionedTileJson(data) else masks.apply(key, data)
+            val result = if (key == null || masks == null) versionedTileJson(data, version)
+                else masks.apply(key, data, version == LANDMARK_CACHE)
             if (result === data) return response
             val updated = response.newBuilder()
                 .removeHeader("Content-Encoding").removeHeader("Content-Length")

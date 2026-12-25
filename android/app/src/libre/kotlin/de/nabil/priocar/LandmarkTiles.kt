@@ -15,7 +15,8 @@ import java.io.InputStream
  * tiles, mark only the covered components hide_3d, keeping their 2D footprints.
  * Work happens on an OkHttp worker. No changes to downloaded files.
  */
-internal class LandmarkTiles(stream: InputStream) {
+internal class LandmarkTiles(stream: InputStream, private val districts: DistrictCoverage? = null) {
+    private data class Mask(val tour: Region?, val district: DistrictRows?)
     private val masks = mutableMapOf<String, Region>()
 
     init {
@@ -34,24 +35,29 @@ internal class LandmarkTiles(stream: InputStream) {
         }
     }
 
-    operator fun contains(key: String) = masks.containsKey(key)
+    operator fun contains(key: String) = masks.containsKey(key) || districts?.contains(key) == true
 
     private fun region(path: Path) = Region().apply { setPath(path, Region(-1024, -1024, 5120, 5120)) }
 
-    private fun area(region: Region): Int {
+    private fun uncovered(region: Region, district: DistrictRows?): Int {
         val it = RegionIterator(region)
         val rect = Rect()
         var area = 0
-        while (it.next(rect)) area += rect.width() * rect.height()
+        while (it.next(rect)) {
+            area += rect.width() * rect.height() - (district?.overlap(rect) ?: 0)
+        }
         return area
     }
 
-    private fun covered(path: Path, mask: Region, generalized: Boolean): Boolean {
+    private fun covered(path: Path, mask: Mask, generalized: Boolean): Boolean {
         val polygon = region(path)
-        if (polygon.isEmpty || polygon.quickReject(mask)) return false
-        val total = area(polygon)
-        polygon.op(mask, Region.Op.INTERSECT)
-        val overlap = area(polygon)
+        if (polygon.isEmpty) return false
+        val tour = mask.tour?.takeUnless { polygon.quickReject(it) }
+        if (tour == null && mask.district == null) return false
+        val total = uncovered(polygon, null)
+        // Remove the tour first. Overlapping eaves must count only once.
+        if (tour != null) polygon.op(tour, Region.Op.DIFFERENCE)
+        val overlap = total - uncovered(polygon, mask.district)
         // The unmeasured z13 parent can weld a row of houses to a landmark.
         // Its default 8 m extrusion would cover the model while z14 loads.
         // Keep this coarse component flat on a substantial intersection. A
@@ -61,8 +67,9 @@ internal class LandmarkTiles(stream: InputStream) {
         return overlap * 4 >= total * 3
     }
 
-    fun apply(key: String, data: ByteArray): ByteArray {
-        val mask = masks[key] ?: return data
+    fun apply(key: String, data: ByteArray, extended: Boolean = true): ByteArray {
+        val mask = Mask(masks[key], if (extended) districts?.get(key) else null)
+        if (mask.tour == null && mask.district == null) return data
         val tile = Proto(data)
         while (tile.more()) {
             val start = tile.pos
@@ -82,7 +89,7 @@ internal class LandmarkTiles(stream: InputStream) {
         return data
     }
 
-    private fun buildings(layer: Proto, mask: Region, parent: Boolean): ByteArrayOutputStream? {
+    private fun buildings(layer: Proto, mask: Mask, parent: Boolean): ByteArrayOutputStream? {
         val start = layer.pos
         var name = ""
         var keys = 0
@@ -131,7 +138,7 @@ internal class LandmarkTiles(stream: InputStream) {
         return result
     }
 
-    private fun split(feature: Proto, mask: Region, hidden: Int, keys: Int, values: Int, parent: Boolean): ByteArrayOutputStream? {
+    private fun split(feature: Proto, mask: Mask, hidden: Int, keys: Int, values: Int, parent: Boolean): ByteArrayOutputStream? {
         val start = feature.pos
         var type = 0
         var tags: Proto? = null
@@ -191,7 +198,7 @@ internal class LandmarkTiles(stream: InputStream) {
         var y = 0
     }
 
-    private fun partition(data: Proto, mask: Region, visible: Geometry, hidden: Geometry, generalized: Boolean) {
+    private fun partition(data: Proto, mask: Mask, visible: Geometry, hidden: Geometry, generalized: Boolean) {
         val polygon = Path().apply { fillType = Path.FillType.EVEN_ODD }
         val ring = Path()
         var x = 0

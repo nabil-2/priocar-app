@@ -1,5 +1,7 @@
 # Offlinekarten in PrioCar
 
+Die Modelle für [Hamburg in 3D](hamburg-3d.md) sind bereits in der App gespeichert. Für Straßen und Ortsnamen vor Ort brauchst du die jeweilige Offlinekarte. Das Löschen eines Kartenbereichs lässt die Gebäudemodelle in der App.
+
 ## Einen Bereich speichern
 
 1. Im Stand das Reglersymbol öffnen. Unter **Fahrt & Daten → Offlinekarten** auf **Bereich auswählen** tippen. Bei einem ausgewählten Ziel führt das Downloadsymbol in der Zielvorschau direkt zur Auswahl.

@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -24,6 +25,7 @@ class Stream {
     std::condition_variable changed;
     std::thread worker;
     bool stop = false;
+    bool engaged = false, disabled = false; // Render thread only.
     std::deque<uint32_t> jobs;
     std::deque<Detail> ready;
     std::vector<uint8_t> wanted;
@@ -69,11 +71,21 @@ public:
         worker.join();
     }
 
+    bool available() const { return !disabled; }
+
     // Called only on the renderer. Never wait here for disk or decompression.
     std::vector<Detail> request(const std::vector<uint32_t>& missing) {
+        if (disabled || (missing.empty() && !engaged)) return {};
+        engaged = !missing.empty();
         if (!worker.joinable()) {
-            if (missing.empty()) return {};
-            worker = std::thread(&Stream::run, this);
+            try {
+                worker = std::thread(&Stream::run, this);
+            } catch (const std::system_error&) {
+                // Thread creation can fail under system resource pressure.
+                // The overview remains complete without a decoder.
+                disabled = true;
+                return {};
+            }
         }
         std::vector<Detail> uploads;
         size_t bytes = 0;
@@ -98,7 +110,7 @@ public:
             jobs.clear();
             for (auto id : missing) if (wanted[id] && id != loading) jobs.push_back(id);
         }
-        changed.notify_one();
+        if (engaged) changed.notify_one();
         return uploads;
     }
 };

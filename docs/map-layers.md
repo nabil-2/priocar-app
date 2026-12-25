@@ -36,7 +36,7 @@ Auf der Standardkarte können Gebäude das [3D-Fahrzeug](vehicles.md#größe-auf
 
 Auf der Geländekarte nimmt die Überhöhung am Rand und bei kurzen Sichtweiten ab. In Hamburg prüft die App die Höhendaten entlang des 10. Längengrads auf einen schmalen, wiederkehrenden Einbruch. Erkennt sie das Muster, interpoliert sie die betroffenen Höhen für Schattierung und Gelände aus den Nachbarwerten.
 
-**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. In Hamburg siehst du beim Hineinzoomen [520 Orte in allen sieben Bezirken und 104 Stadtteilen](hamburg-3d.md#alle-orte) mit eigenen Modellen. Neige die Karte, um zum Beispiel die Flügel der Reitbrooker Mühle oder die Solaranlage am Energiebunker in Wilhelmsburg zu sehen.
+**3D-Gebäude** zeigt die in der Karte erfassten Baukörper. In Hamburg siehst du beim Hineinzoomen [520 Tourstationen in allen sieben Bezirken und 104 Stadtteilen](hamburg-3d.md#alle-orte) und [50.000 weitere Gebäude](hamburg-3d.md) mit eigenen Modellen. Neige die Karte, um zum Beispiel die Flügel der Reitbrooker Mühle oder die Solaranlage am Energiebunker in Wilhelmsburg zu sehen.
 
 Auf dem Handy und Android-Radio kannst du unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** eine [Tour](hamburg-3d.md#rundblick-ohne-aktive-route) öffnen. Tippe auf die Lupe und suche nach einem Bauwerk oder Stadtteil. Über **Alle Bezirke** kannst du die Tour auf einen Bezirk eingrenzen. Die Modelle sind in der App enthalten. Für die Umgebung brauchst du eine Verbindung oder eine [Offlinekarte](offline.md).
 

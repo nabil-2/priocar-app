@@ -14,8 +14,25 @@ import org.maplibre.android.style.layers.CustomLayer
 @Keep
 internal object CityLandmarks {
     const val ID = "hamburg-landmarks"
-    private external fun create(assets: AssetManager, night: Boolean, callback: Runnable): Long
+    private external fun create(assets: AssetManager, night: Boolean, callback: Runnable, extended: Boolean): Long
+    private external fun hasDistricts(assets: AssetManager): Boolean
     @Volatile private var ids: Set<Long> = emptySet()
+    private var checked = false
+    private var districts: DistrictCoverage? = null
+
+    // The mask and renderer are one layer. If either resource is missing,
+    // keep the standard extrusions and the original landmark tour.
+    @Synchronized
+    fun coverage(assets: AssetManager): DistrictCoverage? {
+        if (!checked) {
+            districts = runCatching {
+                System.loadLibrary("priocar_city")
+                if (hasDistricts(assets)) DistrictCoverage.open(assets) else null
+            }.onFailure { Log.w("PrioCity", "Keeping standard district blocks", it) }.getOrNull()
+            checked = true
+        }
+        return districts
+    }
 
     fun replaces(id: String?) = id?.toLongOrNull() in ids
 
@@ -32,10 +49,11 @@ internal object CityLandmarks {
         val filter = """["!has","hide_3d"]"""
         val exclude = """["!in","${'$'}id",${replaced.joinToString(",")}]"""
         ids = replaced
+        val cache = if (coverage(assets) != null) OfflineTiles.LANDMARK_CACHE else OfflineTiles.TOUR_CACHE
         // Older MapLibre caches still contain the combined extrusions.
         // Keep versioning internal to the app (stripped by OfflineTiles).
         base.replace("https://tiles.openfreemap.org/planet",
-            "https://tiles.openfreemap.org/planet?${OfflineTiles.LANDMARK_CACHE}")
+            "https://tiles.openfreemap.org/planet?$cache")
             .replace(filter, """["all",$filter,$exclude]""")
     }.getOrElse {
         Log.w("PrioCity", "Keeping standard buildings", it)
@@ -45,7 +63,8 @@ internal object CityLandmarks {
     fun install(style: Style, surface: View, road: MapLibreMap, night: Boolean): FlagFrames? {
         if (ids.isEmpty()) return null
         val frames = FlagFrames(surface, road)
-        val host = create(surface.context.assets, night, frames)
+        val assets = surface.context.assets
+        val host = create(assets, night, frames, coverage(assets) != null)
         if (host == 0L) return null
         // Map annotations are distinct from the names painted along streets.
         val anchor = if (style.getLayer("elevation-labels") != null) "elevation-labels" else "route-border"
@@ -54,7 +73,7 @@ internal object CityLandmarks {
     }
 }
 
-/** Only a visible flag requests another map frame. The GL thread holds
+/** A visible flag or a pending detail upload can request another map frame. The GL thread holds
  * a weak reference to this callback, scoped to one map and style. */
 internal class FlagFrames(private val surface: View, private val road: MapLibreMap) :
     Runnable, Choreographer.FrameCallback {
@@ -63,6 +82,7 @@ internal class FlagFrames(private val surface: View, private val road: MapLibreM
     private var active = false
     private var closed = false
     private var posted = false
+    private var upload = false
     private var drawnAt = 0L
     private var requestedAt = 0L
     private var interval = 0L
@@ -87,6 +107,16 @@ internal class FlagFrames(private val surface: View, private val road: MapLibreM
         if (active) schedule()
     }
 
+    // Finishing visible building data must also work with reduced motion.
+    @Keep
+    @Synchronized
+    fun requestTiles() {
+        if (closed) return
+        upload = true
+        drawnAt = System.nanoTime()
+        if (active) schedule()
+    }
+
     private fun schedule() {
         if (posted) return
         posted = true
@@ -98,7 +128,8 @@ internal class FlagFrames(private val surface: View, private val road: MapLibreM
             if (!active || !posted) return
             posted = false
             if (!surface.isShown || surface.windowVisibility != View.VISIBLE ||
-                !ValueAnimator.areAnimatorsEnabled()) {
+                (!upload && !ValueAnimator.areAnimatorsEnabled())) {
+                upload = false
                 drawnAt = 0L
                 return
             }
@@ -109,6 +140,7 @@ internal class FlagFrames(private val surface: View, private val road: MapLibreM
                 return
             }
             drawnAt = 0L
+            upload = false
             requestedAt = frameTimeNanos
         }
         road.triggerRepaint()

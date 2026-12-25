@@ -70,6 +70,32 @@ void testPanning() {
     source.wait(10);
 }
 
+void testIndexFormats() {
+    // Both narrow and wide indices can follow an odd vertex count.
+    for (uint32_t vertices : {3u, 65537u}) {
+        Entry entry{};
+        entry.walls = vertices;
+        entry.triangles = 3;
+        std::vector<uint8_t> raw(entry.detailSize(), 0), encoded, decoded;
+        auto encode = [&](uint32_t last) {
+            std::memcpy(raw.data() + vertices*10 + (entry.wide() ? 8 : 4),
+                        &last, entry.wide() ? 4 : 2);
+            uLongf size = compressBound(raw.size());
+            encoded.resize(size);
+            assert(compress(encoded.data(), &size, raw.data(), raw.size()) == Z_OK);
+            entry.length = size;
+            encoded.resize(size);
+        };
+        encode(vertices - 1);
+        assert(decode(entry, encoded, decoded) && decoded == raw);
+        encoded.push_back(1);
+        entry.length++;
+        assert(!decode(entry, encoded, decoded)); // Trailing bytes after the zlib stream.
+        encode(vertices);
+        assert(!decode(entry, encoded, decoded)); // Valid stream, invalid GPU index.
+    }
+}
+
 void testFiles(const std::string& root, uint32_t expected) {
     std::ifstream file(root + "/blocks.pc3", std::ios::binary | std::ios::ate);
     assert(file && file.tellg() > 0 && file.tellg() <= maxOverview);
@@ -139,5 +165,6 @@ void testFiles(const std::string& root, uint32_t expected) {
 int main(int argc, char** argv) {
     assert(argc == 2 || argc == 3);
     testPanning();
+    testIndexFormats();
     testFiles(argv[1], argc == 3 ? std::stoul(argv[2]) : 50000);
 }

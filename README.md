@@ -8,7 +8,11 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## In Entwicklung für 2.30.0
+## In Entwicklung für 2.31.0
+
+Auf der PrioCar-Karte stehen neben den 520 Stationen der [Hamburg-Tour](docs/hamburg-3d.md) jetzt **50.000 weitere Gebäude**. Zoome zum Beispiel in Ottensen an eine Häuserzeile und neige die Karte. Aus der Nähe siehst du die vermessenen Dachformen, Fenster und nachts beleuchtete Fassaden. Die Modelle gehören zur App und funktionieren auch mit [Offlinekarten](docs/offline.md).
+
+## Änderungen für 2.30.0
 
 * **[Karte](docs/map-layers.md)** · Die Kompassnadel richtet den Ausschnitt nach Norden aus. Mit dem Ebenensymbol kannst du auch während der Fahrt die Ansicht wechseln. Beim Herauszoomen in der freien Karte siehst du die Erde bei Tag oder Nacht.
 * **[Navigation](docs/navigation.md#zoom-und-routenübersicht)** · Die Navigation beginnt in 3D. Zwei Tasten zeigen den gesamten oder den verbleibenden Weg. Hinter Gebäuden verschwindet das Fahrzeug auf der Standardkarte, die Route bleibt gestrichelt sichtbar.
