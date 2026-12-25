@@ -7,12 +7,14 @@ import json
 import zipfile
 from collections import Counter
 from contextlib import closing
+from itertools import batched
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 import numpy as np
 import shapely
 
+from region import BUILDINGS
 from region.pack import DEFAULT_TABLE
 from region.rank import read_only
 
@@ -64,6 +66,32 @@ def atlas(wards, shapes, coordinates, ids):
     return sorted(result, key=lambda a: a["name"])
 
 
+def assign(footprints, shapes, tree):
+    """Locate a point inside each footprint and its assigned quarter.
+
+    A building can cross Hamburg's border. If the representative point is
+    outside the city or exactly on a shared edge, use the largest measured
+    intersection. Never move a building to an unrelated nearby district.
+    """
+    points = shapely.point_on_surface(footprints)
+    a, b = tree.query(points, predicate="covered_by")
+    ids = np.full(len(points), -1, dtype=int)
+    ids[a] = b
+    unusual = np.flatnonzero(np.bincount(a, minlength=len(points)) != 1)
+    for i in unusual:
+        footprint = footprints[i]
+        if not footprint.is_valid:
+            footprint = footprint.buffer(0)
+        candidates = np.sort(tree.query(footprint))
+        parts = shapely.intersection(shapes[candidates], footprint)
+        if not len(parts) or not np.any(shapely.area(parts) > 0):
+            raise ValueError(f"No Hamburg footprint at {points[i]}")
+        best = shapely.area(parts).argmax()
+        ids[i] = candidates[best]
+        points[i] = shapely.point_on_surface(parts[best])
+    return shapely.get_coordinates(points), ids, len(unusual)
+
+
 def distribution(archive, scores, table, web=None):
     with archive.open("rb") as src:
         if hashlib.file_digest(src, "sha256").hexdigest() != BOUNDARIES:
@@ -74,25 +102,31 @@ def distribution(archive, scores, table, web=None):
     names = [w["properties"]["stadtteil_name"] for w in wards]
     shapes = np.array([shapely.geometry.shape(w["geometry"]) for w in wards])
     shapely.prepare(shapes)
+    tree = shapely.STRtree(shapes)
+    cells = Counter()
+    locations = []
+    assignments = []
+    clipped = 0
     with closing(read_only(scores)) as db, table.open() as selected:
-        rows = [
-            db.execute(
-                "SELECT cellX,cellY,footprint FROM candidates WHERE uid=?", (r["id"],)
-            ).fetchone()
-            for r in csv.DictReader(selected, delimiter="\t")
-        ]
-    # Use an interior point for attribution. A centroid may be in a courtyard.
-    points = shapely.point_on_surface(shapely.from_wkb([w[2] for w in rows]))
-    a, b = shapely.STRtree(shapes).query(points)
-    inside = shapely.covers(shapes[b], points[a])
-    if len(rows) != 50000 or not np.array_equal(np.sort(a[inside]), np.arange(len(points))):
-        raise ValueError("Each selected building needs exactly one quarter")
-    districts = Counter(wards[j]["properties"]["bezirk_name"] for j in b[inside])
-    quarters = Counter(names[j] for j in b[inside])
+        for batch in batched(csv.DictReader(selected, delimiter="\t"), 4096):
+            rows = [
+                db.execute(
+                    "SELECT cellX,cellY,footprint FROM candidates WHERE uid=?", (r["id"],)
+                ).fetchone()
+                for r in batch
+            ]
+            cells.update((x, y) for x, y, _ in rows)
+            xy, ids, n = assign(shapely.from_wkb([w[2] for w in rows]), shapes, tree)
+            locations.append(xy)
+            assignments.append(ids)
+            clipped += n
+    if sum(cells.values()) != BUILDINGS:
+        raise ValueError("Incomplete building selection")
+    ids = np.concatenate(assignments)
+    districts = Counter(wards[j]["properties"]["bezirk_name"] for j in ids)
+    quarters = Counter(names[j] for j in ids)
     if web is not None:
-        ids = np.empty(len(points), dtype=int)
-        ids[a[inside]] = b[inside]
-        data = atlas(wards, shapes, shapely.get_coordinates(points), ids)
+        data = atlas(wards, shapes, np.concatenate(locations), ids)
         web.write_text(
             json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
         )
@@ -103,7 +137,7 @@ def distribution(archive, scores, table, web=None):
         "without additional buildings",
         sorted(set(names) - set(quarters)),
     )
-    cells = Counter((x, y) for x, y, _ in rows)
+    print("Border footprints assigned by area", clipped)
     return areas, cells, districts, len(quarters)
 
 
@@ -117,9 +151,10 @@ def xy(x, y):
 
 
 def diagram(areas, cells, counts, quarters):
+    title = f"{number(sum(counts.values()))} zusätzliche Gebäude in Hamburg"
     svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="958" viewBox="0 0 1300 958" role="img" aria-labelledby="title description">',
-        '<title id="title">50.000 zusätzliche Gebäude in Hamburg</title>',
+        f'<title id="title">{title}</title>',
         f'<desc id="description">Verteilung auf {quarters} Stadtteile. Dunklere Felder stehen für mehr Gebäude. Die 520 Stationen der Tour sind separat erfasst.</desc>',
         '<rect width="1300" height="958" fill="#fcfcfa"/>',
         '<g font-family="DejaVu Sans, sans-serif">',
@@ -130,11 +165,11 @@ def diagram(areas, cells, counts, quarters):
             f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" font-weight="{weight}" text-anchor="{anchor}" {extra}>{escape(value)}</text>'
         )
 
-    text(40, 54, "50.000 zusätzliche Gebäude in Hamburg", 36, 700)
+    text(40, 54, title, 36, 700)
     text(
         42,
         86,
-        f"PrioCar 2.31  ·  {quarters} Stadtteile  ·  {number(len(cells))} Rasterfelder mit Modellen  ·  ohne die 520 Tourstationen",
+        f"PrioCar 2.33 Full  ·  {quarters} Stadtteile  ·  {number(len(cells))} Rasterfelder mit Modellen  ·  ohne die 520 Tourstationen",
         18,
         color="#426575",
     )
@@ -147,7 +182,7 @@ def diagram(areas, cells, counts, quarters):
             paths.append("M" + " ".join(f"{x:.1f},{y:.1f}" for x, y in points) + "Z")
     outline = " ".join(paths)
     svg.append(f'<path fill="#e7edec" fill-rule="evenodd" d="{outline}"/>')
-    ranges = [(1, 4), (5, 14), (15, 39), (40, 99), (100, max(cells.values()))]
+    ranges = [(1, 14), (15, 49), (50, 99), (100, 199), (200, max(cells.values()))]
     for index, (lo, hi) in enumerate(ranges):
         marks = []
         for (i, j), n in sorted(cells.items()):

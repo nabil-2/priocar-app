@@ -15,6 +15,7 @@ import shapely
 from export import ASSETS
 from shapely import STRtree
 
+from region import BUILDINGS
 from region.streets import TO_GRID, Cue
 
 LANDMARKS = Path(__file__).resolve().parents[1]
@@ -311,7 +312,7 @@ if __name__ == "__main__":
     cli.add_argument("streets", type=Path)
     cli.add_argument("database", type=Path)
     cli.add_argument("selection", type=Path)
-    cli.add_argument("--total", type=int, default=50000)
+    cli.add_argument("--total", type=int, default=BUILDINGS)
     cli.add_argument("--reuse-scores", action="store_true")
     args = cli.parse_args()
     if not args.reuse_scores:

@@ -32,7 +32,7 @@ function interactive(rows) {
   const boroughs = names(wards.map(w => w.borough));
   const hover = get("hover");
   let active = city;
-  if (!ctx || total(wards) !== 50000 || city.length !== 103 || boroughs.length !== 7) {
+  if (!ctx || total(wards) !== 250000 || city.length !== 103 || boroughs.length !== 7) {
     throw new Error("Unvollständige Kartendaten");
   }
   options(borough, "Ganz Hamburg", boroughs);

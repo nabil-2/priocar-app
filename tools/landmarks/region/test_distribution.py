@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-from region.distribution import atlas
+from region.distribution import assign, atlas
 
 GALLERY = Path(__file__).resolve().parents[3] / "docs" / "gallery"
 
@@ -39,6 +39,21 @@ class AtlasTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 atlas(self.wards, self.shapes, self.points, np.array(ids))
 
+    def test_straddling_buildings_are_counted_once_and_keep_an_inside_point(self):
+        bounds = np.array([shapely.box(0, 0, 10, 10), shapely.box(10, 0, 20, 10)])
+        tree = shapely.STRtree(bounds)
+        # City border, shared edge, and an ordinary interior property.
+        cases = np.array(
+            [shapely.box(-10, 0, 1, 2), shapely.box(9, 0, 11, 1), shapely.box(12, 0, 13, 1)]
+        )
+        xy, ids, clipped = assign(cases, bounds, tree)
+        self.assertEqual((ids.tolist(), clipped), ([0, 0, 1], 2))
+        self.assertTrue(shapely.contains(bounds[ids], shapely.points(xy)).all())
+        self.assertTrue(shapely.contains(cases, shapely.points(xy)).all())
+        for outside in (shapely.box(-2, 0, -1, 2), shapely.box(-2, 0, 0, 2)):
+            with self.assertRaisesRegex(ValueError, "No Hamburg footprint"):
+                assign(np.array([outside]), bounds, tree)
+
     def test_site_contains_one_position_per_model_and_correct_totals(self):
         wards = json.loads((GALLERY / "stadtteile.json").read_text(encoding="utf-8"))
         self.assertEqual(len({w["name"] for w in wards}), 104)
@@ -50,18 +65,18 @@ class AtlasTest(unittest.TestCase):
             xy = w["points"]
             points.update(zip(xy[::2], xy[1::2], strict=True))
             counts[w["borough"]] += len(xy) // 2
-        self.assertEqual(len(points), 50000)
-        self.assertEqual(sum(counts.values()), 50000)
+        self.assertEqual(len(points), 250_000)
+        self.assertEqual(sum(counts.values()), 250_000)
         self.assertEqual(
             counts,
             {
-                "Hamburg-Mitte": 10685,
-                "Hamburg-Nord": 9829,
-                "Eimsbüttel": 8331,
-                "Wandsbek": 7860,
-                "Altona": 7425,
-                "Harburg": 3502,
-                "Bergedorf": 2368,
+                "Hamburg-Mitte": 29595,
+                "Hamburg-Nord": 26212,
+                "Eimsbüttel": 31044,
+                "Wandsbek": 70299,
+                "Altona": 36752,
+                "Harburg": 29398,
+                "Bergedorf": 26700,
             },
         )
         self.assertEqual(

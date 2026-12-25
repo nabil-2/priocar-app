@@ -42,9 +42,16 @@ IDs resolve to the larger footprint. The result has 283,734 candidates.
   building must cover over 45% of it. Points in a courtyard do not count.
 * Reserve the highest-scoring candidate with at least 24 points per 500 m
   square, then fill by score citywide. Skip overlaps above 70% of the smaller
-  footprint. The selected 50,000 span 2,461 squares and 796 tiles. 30,009 are
+  footprint. The selected 250,000 span 2,571 squares and 822 tiles. 72,591 are
   within 50 m of an indexed road. This is a driving-oriented heuristic.
   It does not use customer locations, route history or live popularity.
+
+The original 50,000 IDs are a subset of this selection. The releases use
+identical inventory, source tile ordinals, facade families, scoring and
+neighbourhood reservations. The larger selection rejects 87 substantial
+overlaps before reaching 250,000. The final numeric rank sorts all accepted
+buildings by score and ID, so a reserved local leader can move down the
+list. Use `--total 50000` to reproduce the earlier selection.
 
 ## Reproduce the input
 
@@ -88,7 +95,10 @@ the [20 May 2026 Hamburg ALKIS boundaries](https://suche.transparenz.hamburg.de/
 Download the archived [GeoJSON ZIP](https://archiv.transparenz.hamburg.de/hmbtgarchive/HMDK/verwaltungsgrenzen_json_255585_snap_14.zip)
 as `$DATA/administration.zip`. [distribution.py](distribution.py) checks its
 SHA-256, assigns exactly one quarter to each footprint using an interior
-point, and draws the density grid from the original ranking cells. The 50,000
+point, and draws the density grid from the original ranking cells. Five
+buildings cross the city border with that point outside Hamburg. For these,
+the atlas uses a point inside the largest in-city intersection. The model
+keeps its entire surveyed geometry. The 250,000
 buildings cover seven boroughs and 103 quarters. Neuwerk lies outside this
 survey. District boundaries are simplified, © Freie und Hansestadt Hamburg,
 LGV, dl-de/by-2-0.
@@ -101,7 +111,7 @@ cp docs/screens/hamburg-model-coverage.svg docs/gallery/media/abdeckung.svg
 
 The optional [gallery](../../gallery/README.md) display uses a metre grid.
 Coordinates are eastings minus 548000 and 5956000 minus northings, in
-EPSG:25832. The 50,000 points are interior points, rounded to the nearest
+EPSG:25832. The 250,000 points are interior points, rounded to the nearest
 metre after assigning their quarters. The outlines use a 22 m simplification
 tolerance. Keep the two map copies identical so the gallery can be served
 as a self-contained directory. The derived points use the same source

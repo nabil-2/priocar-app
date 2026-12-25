@@ -22,11 +22,11 @@ class SelectionTest(unittest.TestCase):
     def test_selected_units_are_unique_and_outside_tour_catalogue(self):
         path = Path(__file__).with_name("selection.tsv")
         tiles = selection(path)
-        self.assertEqual(len(tiles), 796)
+        self.assertEqual(len(tiles), 822)
         self.assertEqual({area for area, _ in tiles}, {1, 2, 3, 4, 5})
         rows = [r for key in tiles for r in tiles[key].values()]
-        self.assertEqual(len(rows), 50000)
-        self.assertEqual(sorted(int(r["rank"]) for r in rows), list(range(1, 50001)))
+        self.assertEqual(len(rows), 250_000)
+        self.assertEqual(sorted(int(r["rank"]) for r in rows), list(range(1, 250_001)))
         old = {
             key
             for row in json.loads((LANDMARKS / "catalog.json").read_text())
@@ -35,7 +35,7 @@ class SelectionTest(unittest.TestCase):
         self.assertTrue(old.isdisjoint(row["id"] for row in rows))
         self.assertEqual(
             hashlib.sha256(path.read_bytes()).hexdigest(),
-            "d122726dd13d3e26bc3b42547908760f6bf04c8a24198e20b62ebdaa7cd2b16c",
+            "240eb57f27527aa7bec020ed6ca8ac92e4bd57cf355c65b3365006a5ea4f0530",
         )
 
     def test_tour_mask_covers_hand_model_and_survey(self):

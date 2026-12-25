@@ -141,13 +141,16 @@ async function visit(browser, width) {
   await press("#atlas");
   assert.notEqual(await page.locator("#quarter").inputValue(), "");
   await press("#reset");
+  assert.equal(await page.textContent("#number"), "250.000");
+  await page.selectOption("#borough", "Wandsbek");
+  assert.equal(await page.textContent("#number"), "70.299");
   await page.selectOption("#borough", "Hamburg-Mitte");
-  assert.equal(await page.textContent("#number"), "10.685");
+  assert.equal(await page.textContent("#number"), "29.595");
   await page.selectOption("#quarter", "Neuwerk");
   assert.equal(await page.textContent("#number"), "0");
   assert.equal(await page.isVisible("#example"), false);
   await page.selectOption("#quarter", "St. Georg");
-  assert.equal(await page.textContent("#number"), "845");
+  assert.equal(await page.textContent("#number"), "979");
   await press("#example");
   await ready(page, "st-georg", "night");
   await page.locator("#verteilung").evaluate(e => e.scrollIntoView());
