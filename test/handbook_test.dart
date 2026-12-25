@@ -4,6 +4,26 @@ import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/handbook.dart';
 
 void main() {
+  testWidgets('Hamburg help separates map buildings from the searchable tour', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(320, 480));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      MaterialApp(theme: driveTheme(Brightness.light), home: const Handbook()),
+    );
+    await t.enterText(find.byType(TextField), 'Hamburg in 3D');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Karte & Ansicht'));
+    await t.pumpAndSettle();
+    final paragraph = find.textContaining('50.000 weitere Gebäude');
+    await t.scrollUntilVisible(paragraph, 160);
+    final text = t.widget<Text>(paragraph).data!;
+    expect(text, contains('520 Stationen'));
+    expect(text, contains('Offlinekarte'));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a keyword opens the matching chapter and readable calculation', (
     t,
   ) async {

@@ -47,8 +47,15 @@ internal class StreetLabelOcclusion(private val style: Style, private val assets
             // A church spire can rise much higher than the vector building.
             // Include the actual high points of the shipped 3D meshes.
             if (style.getLayer(CityLandmarks.ID) != null) {
-                val data = clearance ?: assets.open("landmarks/clearance.json")
-                    .bufferedReader().use { it.readText() }.also { clearance = it }
+                val data = clearance ?: run {
+                    // The extended pack includes the same tour anchors and
+                    // sparsely sampled rooflines of buildings above 40 m.
+                    val enhanced = if (CityLandmarks.coverage(assets) != null) {
+                        runCatching { assets.open("landmarks/region/clearance.json") }.getOrNull()
+                    } else null
+                    (enhanced ?: assets.open("landmarks/clearance.json"))
+                        .bufferedReader().use { it.readText() }.also { clearance = it }
+                }
                 style.addSource(GeoJsonSource(LANDMARKS, data))
                 install(SymbolLayer(LANDMARKS, LANDMARKS))
             }

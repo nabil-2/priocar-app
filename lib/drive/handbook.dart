@@ -18,6 +18,14 @@ enum Chapter {
       'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. EOX und der Hamburger LGV liefern Satelliten- und Luftbilder. Mapzen liefert Höhendaten über AWS.',
     ),
     _Entry(
+      'Hamburg in 3D',
+      'Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Neben den 520 Stationen der Tour siehst du 50.000 weitere Gebäude. Sie sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
+    ),
+    _Entry(
+      'Wie die Häuser entstehen',
+      'Wände und Dachformen stammen aus dem Hamburger Stadtmodell von 2020. Die Auswahl berücksichtigt unter anderem Größe, Straßennähe und öffentliche Orte. Beim Heranzoomen kommen Fassaden und Fenster hinzu. Fensterteilung und Beleuchtung sind gestaltet. Die Tour bleibt auf die 520 ausgewählten Orte beschränkt.',
+    ),
+    _Entry(
       'Nachtlichter und Globus',
       'Zoome auf der Standardkarte ganz heraus. Die Erdkugel zeigt Aufnahmen von NASA Earth Observatory. Blue Marble stammt von 2004, Black Marble mit Nachtlichtern von 2016. Beim Hineinzoomen zeigen Lichtpunkte Städte, Straßen und beleuchtete Fenster. Die Beleuchtung ist eine Annäherung.',
     ),

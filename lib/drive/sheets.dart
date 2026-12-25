@@ -753,7 +753,9 @@ class SettingsPage extends StatelessWidget {
                 ),
                 ListTile(
                   title: const Text('Hamburg in 3D'),
-                  subtitle: const Text('Nach Bauwerk oder Stadtteil suchen'),
+                  subtitle: const Text(
+                    '520 Tourstopps · 50.000 weitere Gebäude auf der Karte',
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(ctx).push<void>(
                     MaterialPageRoute(
@@ -1110,7 +1112,7 @@ class _DataSources extends StatelessWidget {
             'https://creativecommons.org/licenses/by/4.0/',
           ),
           const _Link(
-            'Straßennamen · Geofabrik Hamburg · ODbL',
+            'Straßennamen und Gebäudeauswahl · Geofabrik Hamburg · ODbL',
             'https://download.geofabrik.de/europe/germany/hamburg.html',
           ),
           const Text(

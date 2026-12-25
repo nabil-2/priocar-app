@@ -1,5 +1,6 @@
 package de.nabil.priocar
 
+import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import okhttp3.Protocol
@@ -12,11 +13,86 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.nio.ByteBuffer
 import java.util.zip.GZIPOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class LandmarkTilesTest {
     private val key = "14/8647/5295.pbf"
+
+    // Also exercised on disposable APKs with one of the model packs removed.
+    @Test fun styleUsesOnlyRenderableBuildingPacks() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        val prepared = CityLandmarks.prepare(base, assets)
+        val expected = InstrumentationRegistry.getArguments().getString("landmarkPack", "district")
+        val enabled = CityLandmarks.coverage(assets) != null
+        assertEquals(expected == "district", enabled)
+        if (expected == "none") {
+            assertEquals(base, prepared)
+        } else {
+            val cache = if (enabled) OfflineTiles.LANDMARK_CACHE else OfflineTiles.TOUR_CACHE
+            assertTrue(prepared.contains("https://tiles.openfreemap.org/planet?$cache"))
+            assertTrue(prepared.contains("""["!in","${'$'}id","""))
+        }
+    }
+
+    @Test fun districtSpansPreserveCourtyardsNeighboursAndTileBuffers() {
+        val buf = ByteBuffer.allocate(64)
+        // Three rows, including one in the neighbour's tile buffer.
+        listOf(-1, 2, 1, 2, 2, -3, 10, -3, 2, 7, 10, -3, 2, 7, 10)
+            .forEach { buf.putShort(it.toShort()) }
+        buf.flip()
+        val rows = DistrictRows(buf)
+        assertEquals(29, rows.overlap(Rect(-3, -5, 12, 3)))
+        assertEquals(0, rows.overlap(Rect(2, 0, 7, 2)))
+        assertEquals(0, rows.overlap(Rect(10, -1, 20, 2)))
+        assertEquals(4, rows.overlap(Rect(1, 0, 8, 2)))
+        assertEquals(2, rows.overlap(Rect(8, 1, 11, 2)))
+        assertEquals(3, rows.overlap(Rect(-6, -1, 0, 0)))
+    }
+
+    @Test fun packagedDistrictDataCoversTheCityAndLeavesOtherCitiesAlone() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val data = checkNotNull(CityLandmarks.coverage(assets))
+        val masks = LandmarkTiles(byteArrayOf(0, 0).inputStream(), data)
+        for (tile in listOf("14/8644/5293.pbf", "14/8643/5295.pbf", "14/8649/5292.pbf",
+                "14/8646/5302.pbf", "14/8656/5299.pbf", "13/4322/2646.pbf")) {
+            assertTrue(tile, tile in masks)
+            val rows = checkNotNull(data[tile])
+            assertSame(rows, data[tile])
+            assertTrue(tile, rows.overlap(Rect(0, 0, 4096, 4096)) in 10000..15000000)
+        }
+        assertFalse("14/8800/5380.pbf" in masks)
+        // Find an interior patch and a clear patch on an actual Hamburg tile.
+        val rows = checkNotNull(data[key])
+        fun patch(inside: Boolean): Pair<Int, Int> {
+            for (y in 1..4000 step 19) for (x in 1..4000 step 19) {
+                if (rows.overlap(Rect(x, y, x + 8, y + 8)) == (if (inside) 64 else 0)) return x to y
+            }
+            error("Missing test patch")
+        }
+        fun at(p: Pair<Int, Int>): ByteArray {
+            val out = ByteArrayOutputStream()
+            out.write(9)
+            for (n in listOf(p.first, p.second)) {
+                if (n < 64) out.write(2 * n)
+                else {
+                    out.write((2 * n and 127) or 128)
+                    out.write(n ushr 6)
+                }
+            }
+            out.write(square(0, 0, 8).drop(3).toByteArray())
+            return out.toByteArray()
+        }
+        val covered = at(patch(true))
+        val open = at(patch(false))
+        val input = tile(feature(covered) + feature(open))
+        assertSame(input, masks.apply(key, input, extended = false))
+        val updated = masks.apply(key, input)
+        assertArrayEquals(tile(feature(covered, true) + feature(open), true), updated)
+        assertSame(updated, masks.apply(key, updated))
+    }
 
     private fun mask(zoom: Int = 14): LandmarkTiles {
         val stream = ByteArrayOutputStream()

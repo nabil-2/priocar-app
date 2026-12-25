@@ -1,5 +1,13 @@
 # Prüfstand vom 25. Dezember 2026
 
+## Version 2.31
+
+* **Daten** · Die [Prüfung der Gebäudedaten](../tools/landmarks/region/README.md) las alle 5.691 Blöcke mit 50.000 zusätzlichen Modellen aus elf Teildateien. Der native Test mit AddressSanitizer und UndefinedBehaviorSanitizer entpackte die Blöcke einzeln. Der größte Block umfasste 1.617.262 Byte. Der Test prüfte auch ungültige Indizes, beschädigte Daten, schnell wechselnde Kartenpositionen und das Beenden bei voller Warteschlange.
+* **Karte** · Der [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) zeigte dieselbe Stelle in Eimsbüttel mit und ohne 3D, wechselte mehrfach den Kartenausschnitt und erfasste Ottensen, Barmbek, Harburg und Bergedorf. In der Nachtübersicht von Eimsbüttel bei 960 × 600 Pixeln meldete die neue Kartenebene 3.397 Gebäude und 43.355 Lichtpunkte. Bereits beim Wechsel in diese Übersicht wurden die Fassadenpuffer freigegeben. Nach dem Herauszoomen auf Stufe 11 waren die Grafikspeicher für beide Detailstufen leer. Bei der Rückkehr wurden die Modelle wieder gezeichnet.
+* **Verdeckung** · An der Brandstwiete in der Altstadt stand das simulierte Fahrzeug hinter einem 47,8 m hohen Gebäude aus der neuen Auswahl. Bei identischer Kamera verschwand es hinter der Fassade, während die Route gestrichelt sichtbar blieb. Beim Abschalten der 3D-Gebäude erschien das Fahrzeug wieder.
+* **Speicher** · Für die detaillierten Modelle gilt eine Grenze von 24 MiB je Kartenansicht. Die größte während der 1.920 × 1.200 Pixel großen Stadtaufnahmen beobachtete Belegung blieb darunter. Die Zahlen beziehen sich ausschließlich auf die neuen Detailpuffer. Die Messung im Android-16-Emulator liefert keine Bildraten für ein bestimmtes Telefon oder Autoradio.
+* **Galerie** · Die [Browserprüfung](../tools/gallery/check.cjs) verglich alle 132 ausgelieferten Dateien mit der lokalen Fassung. Chromium prüfte alle 57 Kartenaufnahmen bei 390 und 1.440 Pixeln Breite, darunter zwölf Straßenansichten, fünf Übersichten und vier Globusperspektiven in mehreren Darstellungen. Geprüft wurden auch Wischen, Tastatur, Schieberegler, Direktlinks, Vollbild und die Zuordnung der 50.000 Punkte auf der [Stadtteilkarte](hamburg-3d.md#häuser-zwischen-den-tourstationen).
+
 ## Version 2.30
 
 Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) verwendet eine simulierte Position auf der Außenalster, eine künstliche Route und eine 26 m hohe Testwand. So lassen sich die Pixel von Fahrzeug, Weg und Gebäude bei identischer Kameraposition vergleichen. Die Aufnahmen stammen aus dem Android-16-Emulator. Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).

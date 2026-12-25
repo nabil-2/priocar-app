@@ -379,7 +379,7 @@ class NativeRoad(
             style = loaded
             streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
-            if (night) headlights = FacadeGlow(loaded)
+            if (night) headlights = FacadeGlow(loaded, if (flagFrames != null) host.context.assets else null)
             latest?.let { paint(loaded, it) } ?: refreshFlags()
             placeOverlays()
         }

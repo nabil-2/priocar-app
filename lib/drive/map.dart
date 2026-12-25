@@ -1057,6 +1057,11 @@ void showMapCredits(BuildContext context) {
                 'https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17',
               ),
               (
+                'Gebäudeauswahl Hamburg',
+                '© OpenStreetMap-Mitwirkende · Auszug von Geofabrik · ODbL 1.0',
+                'https://github.com/nabil-2/priocar-app/tree/dev/tools/landmarks/region',
+              ),
+              (
                 'Datenlizenz Deutschland',
                 'Namensnennung 2.0',
                 'https://www.govdata.de/dl-de/by-2-0',

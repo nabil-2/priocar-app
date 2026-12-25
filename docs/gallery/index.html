@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0e141e">
+  <meta name="description" content="Vom Globus bis zur Hamburger Häuserzeile. Vergleiche die Karten von PrioCar bei Tag, bei Nacht und ohne 3D. Finde die 50.000 neuen Modelle in deinem Stadtteil.">
+  <title>Hamburg in 3D · PrioCar</title>
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="gallery.css">
+  <script type="module" src="gallery.js"></script>
+</head>
+<body>
+  <a class="skip" href="#ansichten">Zu den Kartenansichten</a>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13A9 9 0 0 1 11 3a9 9 0 1 0 9.9 10Z"/></symbol>
+    <symbol id="flat" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/></symbol>
+    <symbol id="compare" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5m8-14h5v14h-5M8 10l-2 2 2 2m8-4 2 2-2 2"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m-14 0L19 5"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 14 4-4M7.5 11 6 12.5a4 4 0 0 0 5.5 5.8l2-2M16.5 13l1.6-1.6a4 4 0 1 0-5.7-5.7l-2 2"/></symbol>
+    <symbol id="open" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
+  </svg>
+  <header id="oben">
+    <div class="wrap bar">
+      <a class="brand" href="#oben"><img src="mark.svg" width="36" height="36" alt="">PrioCar</a>
+      <nav aria-label="Seitennavigation">
+        <a href="#ansichten">Galerie</a>
+        <a href="#verteilung">Stadtteile</a>
+        <a href="#anleitung">In der App</a>
+        <a href="#quellen">Quellen</a>
+      </nav>
+      <span class="release">Android · 2.31.0</span>
+    </div>
+  </header>
+  <main>
+    <section class="wrap intro" aria-labelledby="heading">
+      <div class="headline">
+        <h1 id="heading">Hamburg in 3D</h1>
+        <a class="numbers" href="#verteilung"><strong>50.000</strong> neue Gebäude <i></i><strong>103</strong> Stadtteile <i></i><strong>7</strong> Bezirke</a>
+      </div>
+      <div class="gallery" id="ansichten">
+        <div id="home">
+          <div class="viewer" id="viewer" role="region" aria-label="Kartenansicht">
+            <div class="stage">
+              <div id="layers" aria-live="off"><img class="primary" src="media/st-georg-night.webp" width="1920" height="1200" fetchpriority="high" alt="Lichter in den Häusern zwischen Koppel und Außenalster in St. Georg"></div>
+              <div class="compareTools" hidden>
+                <span id="leftMode"></span><span id="rightMode"></span>
+                <div class="split"><span><svg aria-hidden="true"><use href="#prev"/></svg><svg aria-hidden="true"><use href="#next"/></svg></span></div>
+                <input type="range" min="0" max="100" value="50" aria-label="Trennlinie verschieben">
+              </div>
+              <button id="enlarge" class="icon" type="button" aria-label="Vollbild" title="Vollbild"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+              <p id="loadError" role="status" hidden>Das Bild konnte nicht geladen werden. <button id="retry" type="button">Erneut versuchen</button></p>
+            </div>
+            <div class="controls">
+              <div class="switch" id="modes" role="group" aria-label="Darstellung">
+                <button type="button" data-mode="day" aria-pressed="false"><svg aria-hidden="true"><use href="#sun"/></svg>Tag</button>
+                <button type="button" data-mode="night" aria-pressed="true"><svg aria-hidden="true"><use href="#moon"/></svg>Nacht</button>
+                <button type="button" data-mode="flat" aria-pressed="false"><svg aria-hidden="true"><use href="#flat"/></svg>Ohne 3D</button>
+              </div>
+              <button id="toggle" type="button" aria-pressed="false" title="Bilder vergleichen"><svg aria-hidden="true"><use href="#compare"/></svg><span>Vergleichen</span></button>
+              <div class="tools">
+                <a class="icon" id="original" aria-label="Originalbild öffnen" title="Originalbild öffnen" href="media/st-georg-night.webp" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#open"/></svg></a>
+                <button type="button" id="copy" class="icon" aria-label="Direktlink kopieren" title="Direktlink kopieren"><svg aria-hidden="true"><use href="#link"/></svg></button>
+              </div>
+            </div>
+            <div class="description">
+              <div id="caption" aria-live="polite" aria-atomic="true">
+                <h2 id="place">St. Georg</h2>
+                <p id="summary">Zwischen Koppel und Außenalster leuchten einzelne Fenster in den Innenhöfen.</p>
+              </div>
+              <div class="step">
+                <button class="icon" id="back" type="button" aria-label="Vorherige Ansicht"><svg aria-hidden="true"><use href="#prev"/></svg></button>
+                <span id="counter">01 / 12</span>
+                <button class="icon" id="forward" type="button" aria-label="Nächste Ansicht"><svg aria-hidden="true"><use href="#next"/></svg></button>
+              </div>
+            </div>
+            <p class="notice" role="status" hidden></p>
+          </div>
+        </div>
+        <aside aria-label="Orte und Maßstäbe">
+          <div class="switch" id="groups" role="group" aria-label="Bildauswahl">
+            <button type="button" data-group="streets" aria-pressed="true">Straßen</button>
+            <button type="button" data-group="overview" aria-pressed="false">Übersicht</button>
+            <button type="button" data-group="globe" aria-pressed="false"><svg aria-hidden="true"><use href="#world"/></svg>Globus</button>
+          </div>
+          <div class="list" id="locations"></div>
+        </aside>
+      </div>
+      <dialog id="large" aria-label="Vergrößerte Kartenansicht"></dialog>
+      <noscript><p>Weitere Aufnahmen ohne JavaScript</p>
+        <a href="media/st-georg-day.webp">St. Georg am Tag</a> · <a href="media/innenstadt-night.webp">Hamburg bei Nacht</a> ·
+        <a href="media/globus-day.webp">Globus am Tag</a> · <a href="media/globus-night.webp">Globus bei Nacht</a>
+      </noscript>
+      <p class="credit"><svg aria-hidden="true"><use href="#compare"/></svg> Mit dem Schieberegler vergleichst du Tag und Nacht. Wähle vorher „Ohne 3D“, um die Gebäude ein- und auszublenden.</p>
+      <p class="credit">Android-Karte mit simulierten Kamerapositionen · <a href="#quellen">Kartendaten und Bildquellen</a></p>
+    </section>
+    <section class="area" id="verteilung" aria-labelledby="areaTitle">
+      <div class="wrap coverage">
+        <div class="areaCopy">
+          <h2 id="areaTitle">Wo stehen die neuen Gebäude?</h2>
+          <p>Jeder Punkt steht für eines der 50.000 zusätzlichen Modelle. Wähle einen Bezirk oder tippe auf einen Stadtteil, um ihn näher anzusehen.</p>
+          <div class="selectors">
+            <label>Bezirk<select id="borough" disabled><option value="">Ganz Hamburg</option></select></label>
+            <label>Stadtteil<select id="quarter" disabled><option value="">Alle Stadtteile</option></select></label>
+          </div>
+          <div class="total" aria-live="polite"><strong id="number">50.000</strong><span id="unit">zusätzliche Gebäude in Hamburg</span></div>
+          <div class="areaLinks"><button id="reset" type="button" disabled>Ganz Hamburg</button><a id="example" href="#st-georg/nacht">St. Georg ansehen</a></div>
+          <p class="small">Die 520 Stationen der Hamburg-Tour kommen dazu. Auf Neuwerk gehört der Leuchtturm zur Tour. Für die Insel gibt es keine zusätzlichen Modelle.</p>
+        </div>
+        <figure>
+          <div class="atlas">
+            <a href="media/abdeckung.svg" id="fallback"><img loading="lazy" src="media/abdeckung.svg" alt="Verteilung der neuen Modelle auf alle sieben Bezirke. Hamburg-Mitte hat mit 10.685 die meisten."></a>
+            <canvas id="atlas" hidden role="img" aria-label="Dichte der Gebäudemodelle in Hamburg. Zum Erkunden dienen auch die Auswahllisten."></canvas>
+            <span id="hover" hidden></span>
+          </div>
+          <figcaption><span>© Freie und Hansestadt Hamburg, LGV · © OpenStreetMap</span><a href="media/abdeckung.svg" target="_blank" rel="noopener">500-Meter-Raster <svg aria-hidden="true"><use href="#open"/></svg></a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section id="anleitung" class="wrap guide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">In der App</h2>
+      <div class="how">
+        <div id="instructions">
+          <details open>
+            <summary>Gebäude einblenden</summary>
+            <p>Tippe am Kartenrand auf das Ebenensymbol und aktiviere auf der Standardkarte <b>3D-Gebäude</b>. Neige die Karte mit zwei Fingern. Beim Hineinzoomen werden aus einfachen Umrissen einzelne Dächer, Fenster und Fassaden.</p>
+          </details>
+          <details>
+            <summary>Den Globus drehen</summary>
+            <p>Zoome auf dem Handy in der freien Karte ganz heraus. Verschiebe die Erde mit dem Finger. Bei einem gewählten Ziel oder einer Route siehst du die ganze Strecke auf der flachen Karte.</p>
+            <p><a href="#globus/tag">Erde bei Tag</a> · <a href="#globus/nacht">Erde bei Nacht</a></p>
+          </details>
+          <details>
+            <summary>Die Hamburg-Tour starten</summary>
+            <p>Unter <b>Fahrt &amp; Daten → Grafik &amp; GPS → Hamburg in 3D</b> erreichst du die Tour mit 520 Stationen in allen 104 Stadtteilen. Über die Lupe findest du ein Bauwerk oder einen Stadtteil.</p>
+          </details>
+          <details>
+            <summary>Start und Ziel selbst wählen</summary>
+            <p>Tippe im Planer auf <b>Start</b> oder <b>Ziel</b> und wähle einen Kartenpunkt. Du kannst beide Punkte ohne Standortfreigabe festlegen. Bei der Suche erreichst du gespeicherte Orte und Verlauf getrennt.</p>
+          </details>
+          <details>
+            <summary>Welche Details wurden vermessen?</summary>
+            <p>Wände und Dachflächen stammen aus dem Hamburger Stadtmodell. Bei der Auswahl zählen unter anderem Gebäudegröße, markante Dächer, öffentliche Orte und die Nähe zu wichtigen Straßen. Auch in weniger dicht bebauten Gebieten wurden Gebäude ausgewählt.</p>
+            <p>Fenster, Gliederung und Licht sind gestalterische Ergänzungen. Die Beleuchtung ist simuliert. Die Vermessung stammt aus dem Jahr 2020, spätere Umbauten können fehlen.</p>
+          </details>
+          <details>
+            <summary>Wie viel Speicher braucht die Karte?</summary>
+            <p>Die neuen Gebäudedaten belegen in der Android-Installationsdatei rund <b>424 MB</b>. Sie sind in der App enthalten. PrioCar lädt nahe Fassaden nach Bedarf. Für die Grundkarte ohne Netz brauchst du zusätzlich eine Offlinekarte.</p>
+          </details>
+        </div>
+        <div class="phones">
+          <a href="info/picker-layers.png" target="_blank" rel="noopener"><img src="info/picker-layers.png" loading="lazy" width="720" height="1440" alt="Ebenenauswahl mit geneigter Karte und eingeschalteten Gebäuden">Kartenebenen</a>
+          <a href="info/manual-preview.png" target="_blank" rel="noopener"><img src="info/manual-preview.png" loading="lazy" width="720" height="1440" alt="Vorschau einer zwei Kilometer langen Route zwischen zwei gewählten Punkten">Freie Planung</a>
+        </div>
+      </div>
+      <div class="extras">
+        <h3>Weitere App-Ansichten</h3>
+        <div>
+          <a href="info/destination-search.png">Zielsuche</a>
+          <a href="info/manual-points.png">Kartenpunkte</a>
+          <a href="info/allowed-roads.png">Routenoptionen</a>
+          <a href="info/camera-browser.png">Blitzerkarte</a>
+          <a href="info/guide-chapters.png">Dokumentation</a>
+          <a href="info/guide-learning.png">Lokales Lernen</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="quellen">
+    <div class="wrap">
+      <div class="footline"><h2>Quellen und Aufnahmen</h2><a href="#oben">Nach oben</a></div>
+      <div class="sources">
+        <p>PrioCar 2.31.0 auf Android 16, 25. Dezember 2026. Die Aufnahmen zeigen die echte Kartenansicht mit simulierten Positionen. Die Bedienbeispiele unter „In der App“ stammen aus Version 2.30.0 vom selben Tag. <a href="https://github.com/nabil-2/priocar-app">App und Dokumentation</a>.</p>
+        <p>Grundkarte von <a href="https://openfreemap.org/">OpenFreeMap</a>, © <a href="https://openmaptiles.org/">OpenMapTiles</a> und © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Auswahl unter Verwendung von OpenStreetMap über <a href="https://download.geofabrik.de/europe/germany/hamburg.html">Geofabrik</a>. <a href="stadtteile.json">Abgeleitete Punktdaten</a> unter <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
+        <p>© Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung. <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17">3D-Gebäudemodell LoD3.0-HH</a> und <a href="https://suche.transparenz.hamburg.de/dataset/alkis-verwaltungsgrenzen-hamburg31">ALKIS-Verwaltungsgrenzen</a> unter <a href="https://www.govdata.de/dl-de/by-2-0">DL-DE/BY 2.0</a>. Geometrie vereinfacht, Farben angepasst und Fassaden ergänzt.</p>
+        <p>Erdbilder von NASA Earth Observatory. <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">Blue Marble, August 2004</a> und <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble, 2016</a>. Die Lichter zeigen keine aktuellen Messwerte. Schrift <a href="Manrope-Lizenz.txt">Manrope</a>.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

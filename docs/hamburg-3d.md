@@ -1,8 +1,32 @@
 # Hamburg in 3D
 
-PrioCar 2.28.0 zeigt [520 Orte in allen 104 Hamburger Stadtteilen](#alle-orte). Zoome auf der Karte an die Spitze der HafenCity und neige den Blick mit zwei Fingern. Beim Drehen erkennst du das gewellte Dach der Elbphilharmonie über dem roten Backsteinsockel. In der Tour kannst du direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen.
+Auf der Karte zeigt PrioCar 2.31.0 die [520 Stationen der Tour in allen 104 Hamburger Stadtteilen](#alle-orte) und **50.000 weitere Gebäude**. Zoome in Ottensen oder Eimsbüttel bis auf Straßenniveau und neige die Karte mit zwei Fingern. Beim Drehen erkennst du einzelne Dachformen, Fassaden und Innenhöfe. In der Tour kannst du direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen.
 
 [![Die Elbphilharmonie am Wasser, mit dem Backsteinsockel, der Glasfassade und dem gewellten Dach](screens/city-harbour.png)](screens/city-harbour.png)
+
+## Häuser zwischen den Tourstationen
+
+| Ansichten bei Tag | Ansichten bei Nacht |
+| --- | --- |
+| [![Fassaden und Innenhöfe an der Außenalster](gallery/media/small/st-georg-day.webp)](gallery/media/st-georg-day.webp) | [![Leuchtende Fenster über den Straßen von St. Georg](gallery/media/small/st-georg-night.webp)](gallery/media/st-georg-night.webp) |
+| [![Rote Speichergebäude am Wasser in der HafenCity](gallery/media/small/hafencity-day.webp)](gallery/media/hafencity-day.webp) | [![Kirchturm und Häuser am Bergedorfer Hafen](gallery/media/small/bergedorf-night.webp)](gallery/media/bergedorf-night.webp) |
+| [![Rund um die Binnenalster bei Tageslicht](gallery/media/small/innenstadt-day.webp)](gallery/media/innenstadt-day.webp) | [![Dieselbe Übersicht mit Straßen- und Fensterbeleuchtung](gallery/media/small/innenstadt-night.webp)](gallery/media/innenstadt-night.webp) |
+
+Tippe auf ein Bild für die volle Auflösung. Die [Galerie](../tools/gallery/README.md) zeigt zwölf Straßenansichten, fünf Übersichten und vier Ansichten der Erde. Du kannst dieselbe Stelle bei Tag und Nacht vergleichen und in der Stadt die Gebäude ausblenden. Die interaktive Karte zeigt für jeden Stadtteil, wie viele neue Modelle er enthält.
+
+PrioCar 2.31.0, Android-16-Emulator, simulierte Kamerapositionen vom 25. Dezember 2026. Grundkarte von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright). Wände und Dachflächen aus dem [Hamburger 3D-Stadtmodell](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17) mit Vermessungsstand 2020. Die Anordnung der Fenster und die Beleuchtung sind simuliert.
+
+Auf der Übersicht siehst du vereinfachte Baukörper und nachts einzelne Lichtpunkte. Beim Hineinzoomen lädt PrioCar die detaillierten Modelle aus der App. Die Karte bevorzugt nahe Häuser im Blickfeld. Verschiebst du die Karte schnell, können die Fenster und Dachformen einen Moment später erscheinen. Mit **3D-Gebäude** im Ebenenmenü wechselst du zu den Grundrissen.
+
+Für die [Auswahl](../tools/landmarks/region/README.md) zählen unter anderem die Nähe zu wichtigen Straßen, Größe und Höhe, öffentliche Einrichtungen und Sehenswürdigkeiten. Auch am Stadtrand wurden Gebäude ausgewählt. Die 50.000 zusätzlichen Häuser erscheinen direkt auf der Karte. Die Suche der Tour führt zu den 520 Stationen mit eigenen Kamerapositionen.
+
+Die Auswahl verteilt sich auf alle sieben Bezirke und 103 Stadtteile. Nur Neuwerk liegt außerhalb des städtischen 3D-Datensatzes. Dort zeigt die Tour weiterhin den von Hand modellierten Leuchtturm.
+
+Die zusätzlichen Gebäudedaten belegen in der APK rund **424 MB**. Für die feinen Details hält jede Kartenansicht höchstens 24 MiB an Geometrie im Grafikspeicher. Dazu kommen unter anderem die vereinfachten Baukörper, die 520 Tourstationen und die Grundkarte.
+
+[![Verteilung der neuen Gebäude pro 500-Meter-Quadrat. Hamburg-Mitte hat mit 10.685 die meisten, Bergedorf mit 2.368 die wenigsten zusätzlichen Modelle.](screens/hamburg-model-coverage.svg)](screens/hamburg-model-coverage.svg)
+
+Die [Auswertung](../tools/landmarks/region/distribution.py) ordnet jedes Gebäude über einen Punkt im Grundriss einem Stadtteil zu. Die Rasterfelder verwenden den Schwerpunkt. Stadtmodell und vereinfachte Bezirksgrenzen von der Freien und Hansestadt Hamburg, LGV, [DL-DE/BY 2.0](https://www.govdata.de/dl-de/by-2-0). Auswahl mit © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 ## Rundblick ohne aktive Route
 
@@ -64,7 +88,7 @@ Die Modelle sind in der App enthalten. Für Straßen, Wasser und die übrige Umg
 
 ## Herkunft und Genauigkeit
 
-Für **498 Orte** bilden die vermessenen Dächer, Außenwände und Innenhöfe der Stadt die Grundlage. Die Geometrie beruht auf einer Befliegung von 2020. Luftbilder von 2026 dienten zum Abgleich zahlreicher Grundrisse und Details. Spätere Änderungen können fehlen. Für **22 Orte** entstanden die Modelle von Hand, darunter die fünf historischen Hauptkirchen, der Hauptbahnhof und beide Fußballstadien. Auch der Leuchtturm Neuwerk gehört dazu. Die Insel liegt außerhalb des städtischen 3D-Datensatzes.
+Für die **50.000 zusätzlichen Gebäude** und **498 Stationen** der Tour bilden die vermessenen Dächer, Außenwände und Innenhöfe der Stadt die Grundlage. Die Geometrie beruht auf einer Befliegung von 2020. Bei der Tour dienten Luftbilder von 2026 zum Abgleich zahlreicher Grundrisse und Details. Spätere Änderungen können fehlen. Für **22 Orte** entstanden die Modelle von Hand, darunter die fünf historischen Hauptkirchen, der Hauptbahnhof und beide Fußballstadien. Auch der Leuchtturm Neuwerk gehört dazu. Die Insel liegt außerhalb des städtischen 3D-Datensatzes.
 
 Die Modelle zeigen typische Fenster, Materialien und Lichtstimmungen. Die Höhen beziehen sich auf den jeweiligen Gebäudegrund. Stehen mehrere Gebäude in einem gemeinsamen Kartenobjekt, prüft PrioCar die Überdeckung für jeden Grundriss einzeln. Nahe Häuser können in der Tour wie in der Navigation die Sicht verdecken. Bei abweichenden Grundrissen oder ungenauen Gebäudehöhen sind Überschneidungen möglich.
 
@@ -81,6 +105,7 @@ Die Modelle zeigen typische Fenster, Materialien und Lichtstimmungen. Die Höhen
 * Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Geometrien und Farben aus dem [3D-Gebäudemodell LoD3.0-HH](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17) wurden angepasst und mit [Luftbildern des LGV](https://suche.transparenz.hamburg.de/dataset/luftbilder-hamburg-dop-zeitreihe-unbelaubt7) verglichen. Die [ALKIS-Verwaltungsgrenzen vom 20. Mai 2026](https://suche.transparenz.hamburg.de/dataset/alkis-verwaltungsgrenzen-hamburg31) ordnen jeden Standort einem Stadtteil und Bezirk zu. Die Modelle enthalten keine Luftbildtexturen.
 * Die [Denkmalliste Hamburg](https://suche.transparenz.hamburg.de/dataset/denkmalliste-hamburg17) half bei der Auswahl der Alten Schule Francop und der Hofanlage im Lemsahler Dorfkern. Freie und Hansestadt Hamburg, Kulturbehörde, Denkmalschutzamt, 2013, [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 * Gebäudeabgleich und Grundkarte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). [Hamburg-Auszug von Geofabrik](https://download.geofabrik.de/europe/germany/hamburg.html), [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/). Die abgeleitete Liste der [ersetzten Gebäude-IDs](../android/app/src/libre/assets/landmarks/replaced.txt) steht unter ODbL 1.0.
+* Die [Auswahl der zusätzlichen Gebäude](../tools/landmarks/region/selection.tsv) mit den Kennungen der Stadt und Hinweisen für die Fassadengestaltung steht unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Daten vom LGV und von © OpenStreetMap-Mitwirkenden über Geofabrik.
 * [MapLibre Native](https://github.com/maplibre/maplibre-native/tree/android-v13.8.0), [BSD-2-Clause](../android/app/src/libre/assets/landmarks/maplibre-LICENSE.md). [Modellbau und Prüfungen](../tools/landmarks/README.md).
 
 ## Alle Orte
