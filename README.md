@@ -8,9 +8,15 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## In Entwicklung für 2.32.0
+## Neu in 2.33.0
 
-* **[Lite und Full](docs/hamburg-3d.md)** enthalten beide die ursprünglichen 520 Hamburger 3D-Modelle und die komplette Tour. Full enthält zusätzlich 50.000 Gebäude. Lite spart rund 424 MB beim Download. Routenplanung, Verkehr, Offlinekarten und Android Auto stehen in beiden Ausgaben zur Verfügung.
+**[PrioCar Full](docs/hamburg-3d.md)** zeigt 200.000 weitere Hamburger Gebäude. Die bisherigen 50.000 sind weiterhin dabei. Insgesamt siehst du damit **250.000 zusätzliche Modelle** in 103 Stadtteilen. Schalte **3D-Gebäude** ein, neige die Karte und zoome zum Beispiel an den Fehnweg in Langenhorn oder den Ginsterstieg in Rissen.
+
+**PrioCar Lite** enthält die ursprünglichen 520 Tourstationen mit ihren 3D-Modellen. Die Tour, Routenplanung, Verkehrsdaten und Offlinekarten funktionieren in beiden Ausgaben. [Lite und Full bauen](#lite-und-full-bauen)
+
+## Änderungen in 2.32.0
+
+* Mit **[Lite und Full](docs/hamburg-3d.md)** gab es erstmals zwei APKs mit derselben Tour. Der Unterschied durch die damals 50.000 zusätzlichen Gebäude betrug rund 424 MB.
 * **[Abfahrt planen](docs/planner.md#abfahrt-planen)** vergleicht jetzt, in 15 und in 30 Minuten. Rechne Aufenthalte, Parkplatzsuche, Fußweg und Puffer ein. Für gespeicherte Ziele öffnet die Uhr neben Zuhause oder Arbeit den Vergleich.
 * **[Verkehr & Routes API](docs/navigation.md#verkehr-und-routes-api-einrichten)** aktiviert nach der Schlüsseleingabe Google-Prognosen. Ohne Schlüssel nutzt PrioCar die eigene Route, frühere Fahrten und passende Verkehrsmeldungen der Städte. Eine andere Strecke übernimmt PrioCar bei Stau erst nach deiner Bestätigung.
 * **[Unterwegs](docs/android-auto.md)** bleiben die eigene 3D-Karte, Ampelanzeige und Abbiegehinweise auf Handy und Android Auto erhalten. Die frühere eingebettete Google-Navigation entfällt. Du kannst dein Ziel weiter in der externen Google-Maps-App öffnen.

@@ -2,8 +2,8 @@
 
 Beide Ausgaben von PrioCar enthalten die [520 Stationen der Tour in allen 104 Hamburger Stadtteilen](#alle-orte) mit ihren 3D-Modellen. Du kannst direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen. Unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** siehst du, welche Ausgabe installiert ist.
 
-* **Lite** spart rund 424 MB in der APK. Außerhalb der Tourmodelle zeigt die Karte die üblichen Gebäude der Grundkarte.
-* **Full** enthält **50.000 weitere Gebäude**. Zoome in Ottensen oder Eimsbüttel bis auf Straßenniveau und neige die Karte mit zwei Fingern. Beim Drehen erkennst du einzelne Dachformen, Fassaden und Innenhöfe.
+* **Lite** enthält die Tourmodelle. Außerhalb der Tour zeigt die Karte die üblichen Gebäude der Grundkarte.
+* **Full** enthält **250.000 weitere Gebäude**. Zu den bisherigen 50.000 kommen 200.000 weitere hinzu. Zoome in Rahlstedt oder Langenhorn bis auf Straßenniveau und neige die Karte mit zwei Fingern. Beim Drehen erkennst du einzelne Dachformen, Fassaden und Innenhöfe.
 
 Die Auswahl gilt auch für das Android-Radio und Android Auto. Beim [Wechsel zwischen den Ausgaben](../README.md#lite-und-full-bauen) per Update bleiben die Einstellungen und gespeicherten Orte erhalten.
 
@@ -25,13 +25,13 @@ PrioCar 2.31.0, Android-16-Emulator, simulierte Kamerapositionen vom 25. Dezembe
 
 Auf der Übersicht siehst du vereinfachte Baukörper und nachts einzelne Lichtpunkte. Beim Hineinzoomen lädt PrioCar die detaillierten Modelle aus der App. Die Karte bevorzugt nahe Häuser im Blickfeld. Verschiebst du die Karte schnell, können die Fenster und Dachformen einen Moment später erscheinen. Mit **3D-Gebäude** im Ebenenmenü wechselst du zu den Grundrissen.
 
-Für die [Auswahl](../tools/landmarks/region/README.md) zählen unter anderem die Nähe zu wichtigen Straßen, Größe und Höhe, öffentliche Einrichtungen und Sehenswürdigkeiten. Auch am Stadtrand wurden Gebäude ausgewählt. Die 50.000 zusätzlichen Häuser erscheinen direkt auf der Karte. Die Suche der Tour führt zu den 520 Stationen mit eigenen Kamerapositionen.
+Für die [Auswahl](../tools/landmarks/region/README.md) zählen unter anderem die Nähe zu wichtigen Straßen, Größe und Höhe, öffentliche Einrichtungen und Sehenswürdigkeiten. Auch am Stadtrand wurden Gebäude ausgewählt. Die 250.000 zusätzlichen Häuser erscheinen direkt auf der Karte. Die Suche der Tour führt zu den 520 Stationen mit eigenen Kamerapositionen.
 
 Die Auswahl verteilt sich auf alle sieben Bezirke und 103 Stadtteile. Nur Neuwerk liegt außerhalb des städtischen 3D-Datensatzes. Dort zeigt die Tour weiterhin den von Hand modellierten Leuchtturm.
 
-Die zusätzlichen Gebäudedaten belegen in der APK rund **424 MB**. Für die feinen Details hält jede Kartenansicht höchstens 24 MiB an Geometrie im Grafikspeicher. Dazu kommen unter anderem die vereinfachten Baukörper, die 520 Tourstationen und die Grundkarte.
+Für die feinen Details hält jede Kartenansicht höchstens 24 MiB an Geometrie im Grafikspeicher. Dazu kommen die vereinfachten Baukörper im Bild, bis zu 8 MiB für kürzlich verlassene Kartenausschnitte, die 520 Tourstationen und die Grundkarte.
 
-[![Verteilung der neuen Gebäude pro 500-Meter-Quadrat. Hamburg-Mitte hat mit 10.685 die meisten, Bergedorf mit 2.368 die wenigsten zusätzlichen Modelle.](screens/hamburg-model-coverage.svg)](screens/hamburg-model-coverage.svg)
+[![Verteilung der zusätzlichen Gebäude pro 500-Meter-Quadrat. Wandsbek hat mit 70.299 die meisten, Hamburg-Nord mit 26.212 die wenigsten Modelle.](screens/hamburg-model-coverage.svg)](screens/hamburg-model-coverage.svg)
 
 Die [Auswertung](../tools/landmarks/region/distribution.py) ordnet jedes Gebäude über einen Punkt im Grundriss einem Stadtteil zu. Die Rasterfelder verwenden den Schwerpunkt. Stadtmodell und vereinfachte Bezirksgrenzen von der Freien und Hansestadt Hamburg, LGV, [DL-DE/BY 2.0](https://www.govdata.de/dl-de/by-2-0). Auswahl mit © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
@@ -95,7 +95,7 @@ Die Modelle sind in der App enthalten. Für Straßen, Wasser und die übrige Umg
 
 ## Herkunft und Genauigkeit
 
-Für die **50.000 zusätzlichen Gebäude** und **498 Stationen** der Tour bilden die vermessenen Dächer, Außenwände und Innenhöfe der Stadt die Grundlage. Die Geometrie beruht auf einer Befliegung von 2020. Bei der Tour dienten Luftbilder von 2026 zum Abgleich zahlreicher Grundrisse und Details. Spätere Änderungen können fehlen. Für **22 Orte** entstanden die Modelle von Hand, darunter die fünf historischen Hauptkirchen, der Hauptbahnhof und beide Fußballstadien. Auch der Leuchtturm Neuwerk gehört dazu. Die Insel liegt außerhalb des städtischen 3D-Datensatzes.
+Für die **250.000 zusätzlichen Gebäude** und **498 Stationen** der Tour bilden die vermessenen Dächer, Außenwände und Innenhöfe der Stadt die Grundlage. Die Geometrie beruht auf einer Befliegung von 2020. Bei der Tour dienten Luftbilder von 2026 zum Abgleich zahlreicher Grundrisse und Details. Spätere Änderungen können fehlen. Für **22 Orte** entstanden die Modelle von Hand, darunter die fünf historischen Hauptkirchen, der Hauptbahnhof und beide Fußballstadien. Auch der Leuchtturm Neuwerk gehört dazu. Die Insel liegt außerhalb des städtischen 3D-Datensatzes.
 
 Die Modelle zeigen typische Fenster, Materialien und Lichtstimmungen. Die Höhen beziehen sich auf den jeweiligen Gebäudegrund. Stehen mehrere Gebäude in einem gemeinsamen Kartenobjekt, prüft PrioCar die Überdeckung für jeden Grundriss einzeln. Nahe Häuser können in der Tour wie in der Navigation die Sicht verdecken. Bei abweichenden Grundrissen oder ungenauen Gebäudehöhen sind Überschneidungen möglich.
 

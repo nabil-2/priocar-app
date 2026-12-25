@@ -756,7 +756,7 @@ class SettingsPage extends StatelessWidget {
                   subtitle: const Text(
                     liteEdition
                         ? 'PrioCar Lite · 520 Tourstopps mit 3D-Modellen'
-                        : '520 Tourstopps · 50.000 weitere Gebäude auf der Karte',
+                        : '520 Tourstopps · 250.000 weitere Gebäude auf der Karte',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(ctx).push<void>(

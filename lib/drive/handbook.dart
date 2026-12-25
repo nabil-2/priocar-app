@@ -23,7 +23,7 @@ enum Chapter {
       'Hamburg in 3D',
       liteEdition
           ? 'PrioCar Lite enthält die 520 Stationen der Tour als 3D-Modelle. Schalte die 3D-Gebäude ein und neige die Karte. Die übrigen Häuser siehst du als Baukörper der Grundkarte. Für Straßen ohne Internet brauchst du die Offlinekarte.'
-          : 'Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Neben den 520 Stationen der Tour siehst du 50.000 weitere Gebäude. Sie sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
+          : 'PrioCar Full enthält neben den 520 Stationen der Tour 250.000 weitere Gebäude. Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Die Modelle sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
     ),
     _Entry(
       'Wie die Häuser entstehen',
