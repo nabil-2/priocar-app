@@ -47,6 +47,8 @@ Die [Auswertung](../tools/landmarks/region/distribution.py) ordnet jedes Gebäud
 2. Tippe auf **Alle Bezirke**, um die Auswahl auf einen der sieben Bezirke zu begrenzen. Wähle einen Treffer. Mit den Pfeilen wechselst du danach zwischen den Orten dieses Bezirks. Der Suchtext filtert nur die Trefferliste.
 3. Tippe auf die Karte, um die Drehung anzuhalten oder fortzusetzen. Ziehe seitlich zum Drehen, nach oben oder unten zum Neigen. Mit zwei Fingern kannst du zoomen. Oben rechts wechselst du zwischen Tag und Nacht.
 
+Die Wiedergabetaste steuert die Drehung am Ziel. Die Kamerafahrt von Gebäude zu Gebäude bleibt beim Pausieren und nach der Auswahl aus der Liste erhalten. Wenn du während des Übergangs erneut einen Pfeil antippst, fliegt die Kamera von ihrer aktuellen Position zum neuen Ort. Bei deaktivierten Android-Animationen siehst du den Zielort direkt.
+
 Zurück zur ganzen Stadt kommst du über die Lupe. Tippe auf den Bezirksnamen, wähle **Alle Bezirke** und öffne einen Ort. Eine laufende Fahrt behält ihr Ziel. Die Tour lässt deine Kartenquelle und die gespeicherten Anzeigeoptionen unverändert.
 
 | Rathaus und Börse | Volksparkstadion |

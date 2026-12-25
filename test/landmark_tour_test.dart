@@ -37,6 +37,7 @@ void main() {
   Future<void> start(
     WidgetTester t, {
     bool reduced = false,
+    bool accessible = false,
     bool fast = true,
     Size size = const Size(1000, 626),
     String? data,
@@ -46,7 +47,11 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         home: MediaQuery(
-          data: MediaQueryData(size: size, disableAnimations: reduced),
+          data: MediaQueryData(
+            size: size,
+            disableAnimations: reduced,
+            accessibleNavigation: accessible,
+          ),
           child: DefaultAssetBundle(
             bundle: _Bundle(data ?? source),
             child: LandmarkTour(performanceMode: fast),
@@ -160,6 +165,113 @@ void main() {
         places.firstWhere((e) => e['name'] == 'Tanzende Türme')['bearing'],
       );
       expect(platform.channels, hasLength(1));
+      await stop(t);
+    },
+  );
+
+  for (final paused in [false, true]) {
+    testWidgets(
+      'List selection, Play/Pause and both arrows preserve each flight (paused=$paused)',
+      (t) async {
+        await start(t, fast: !paused);
+        await platform.send('loaded');
+        await t.pump();
+        if (paused) {
+          await t.tap(find.byTooltip('Drehung pausieren'));
+          await t.pump();
+        }
+        await t.tap(find.byTooltip('Ort suchen'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField), 'tuerme tanz');
+        await t.pump();
+        final before = platform.frames.length;
+        await t.tap(find.text('Tanzende Türme'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 80));
+        expect(
+          platform.frames,
+          hasLength(before),
+          reason: 'The list still covers the map',
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Tanzende Türme'), findsOneWidget);
+        int request() {
+          expect(camera().last, isTrue);
+          return platform.frames.last['tourFlight'] as int;
+        }
+
+        final selected = request();
+        for (final action
+            in paused
+                ? ['Drehung starten', 'Drehung pausieren']
+                : ['Drehung pausieren', 'Drehung starten']) {
+          await t.tap(find.byTooltip(action));
+          await t.pump();
+        }
+        final during = platform.frames.length;
+        await t.pump(const Duration(seconds: 3));
+        await t.pump(const Duration(milliseconds: 60));
+        expect(
+          platform.frames,
+          hasLength(during),
+          reason: 'Orbit must wait even for a slow map',
+        );
+        await t.tap(find.byTooltip('Nächster Ort'));
+        await t.pump();
+        final next = request();
+        expect(next, greaterThan(selected));
+        await platform.send('tourArrived', selected);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 90));
+        expect(
+          request(),
+          next,
+          reason: 'An old arrival cannot start the orbit',
+        );
+        await t.tap(find.byTooltip('Vorheriger Ort'));
+        await t.pump();
+        final previous = request();
+        expect(previous, greaterThan(next));
+        expect(find.text('Tanzende Türme'), findsOneWidget);
+        await platform.send('tourArrived', next);
+        await platform.send('tourArrived', previous);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 80));
+        if (paused) {
+          expect(request(), previous);
+          await t.tap(find.byTooltip('Drehung starten'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 80));
+        }
+        expect(camera().last, isFalse);
+        expect(platform.frames.last.containsKey('tourFlight'), isFalse);
+        for (int i = 0; i < 24; i++) {
+          await t.tap(
+            find.byTooltip(i % 3 == 0 ? 'Vorheriger Ort' : 'Nächster Ort'),
+          );
+          await t.pump();
+          final id = request();
+          expect(id, greaterThan(previous));
+          await platform.send('tourArrived', id);
+          await t.pump();
+        }
+        expect(platform.channels, hasLength(1));
+        await stop(t);
+      },
+    );
+  }
+
+  testWidgets(
+    'Accessible navigation pauses automatic rotation but preserves manual flights',
+    (t) async {
+      await start(t, accessible: true);
+      await platform.send('loaded');
+      await t.pump();
+      expect(find.byTooltip('Drehung starten'), findsOneWidget);
+      await t.tap(find.byTooltip('Nächster Ort'));
+      await t.pump();
+      expect(camera().last, isTrue);
+      expect(platform.frames.last['tourFlight'], isA<int>());
       await stop(t);
     },
   );

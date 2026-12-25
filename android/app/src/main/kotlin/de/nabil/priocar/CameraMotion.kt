@@ -83,11 +83,17 @@ internal class FollowTiming {
 }
 
 /** One camera writer per map, always starting at the pose actually on screen. */
-internal class CameraMotion(private val host: View, private val apply: (MapAim) -> Unit) {
+internal class CameraMotion(
+    private val host: View,
+    private val apply: (MapAim) -> Unit,
+    private val repaint: () -> Unit
+) {
     private val cadence = FollowTiming()
     private var animator: ValueAnimator? = null
+    private var tour: TourFlight? = null
+    @Volatile private var rendered = false
     private var target: MapAim? = null
-    val running get() = animator != null
+    val running get() = animator != null || tour != null
     var travelling = false
         private set
 
@@ -97,6 +103,8 @@ internal class CameraMotion(private val host: View, private val apply: (MapAim) 
     }
 
     private fun stopAnimator() {
+        tour?.let { host.removeCallbacks(it) }
+        tour = null
         val old = animator
         animator = null
         target = null
@@ -104,13 +112,58 @@ internal class CameraMotion(private val host: View, private val apply: (MapAim) 
         old?.cancel()
     }
 
-    fun move(from: MapAim?, to: MapAim, animate: Boolean, tracking: Boolean = false) {
-        if (from == null || !animate || !ValueAnimator.areAnimatorsEnabled() || !host.isAttachedToWindow) {
+    fun renderedFrame() { rendered = true }
+
+    // A landmark transfer is independent of the automatic orbit. Advance on
+    // presented frames so a covered view, expensive tile or late UI callback
+    // cannot consume the entire journey while the user sees the start pose.
+    private inner class TourFlight(val path: CameraPath, val arrived: () -> Unit) : Runnable {
+        private var last = 0L
+        private var elapsed = 0L
+        private var requested = 0L
+
+        override fun run() {
+            if (tour !== this) return
+            val now = SystemClock.uptimeMillis()
+            if (!host.isShown || host.windowVisibility != View.VISIBLE) {
+                last = 0L
+            } else if (last == 0L) {
+                last = now
+            } else if (rendered) {
+                if (elapsed == path.durationMs) {
+                    // Wait for the final frame before allowing Flutter to orbit.
+                    tour = null
+                    target = null
+                    travelling = false
+                    arrived()
+                    return
+                }
+                elapsed = (elapsed + (now - last).coerceIn(0L, 80L)).coerceAtMost(path.durationMs)
+                last = now
+                requested = now
+                val t = elapsed.toDouble() / path.durationMs
+                rendered = false
+                apply(path.at(t * t * (3 - 2 * t)))
+            } else if (now - requested >= 200L) {
+                // MapLibre can coalesce nearly identical poses. Ask for the
+                // same pose again without consuming any of the flight.
+                requested = now
+                repaint()
+            }
+            if (tour === this) host.postOnAnimation(this)
+        }
+    }
+
+    fun move(from: MapAim?, to: MapAim, animate: Boolean, tracking: Boolean = false,
+             tourArrived: (() -> Unit)? = null) {
+        if (from == null || !animate || !ValueAnimator.areAnimatorsEnabled() ||
+                (tourArrived == null && !host.isAttachedToWindow)) {
             cancel()
             apply(to)
+            tourArrived?.invoke()
             return
         }
-        if (target == to) return
+        if (target == to && tourArrived == null && tour == null) return
         val extent = (.7 * min(host.width, host.height) + .3 * max(host.width, host.height)) /
             host.resources.displayMetrics.density
         val path = CameraPath(from, to, extent)
@@ -124,12 +177,20 @@ internal class CameraMotion(private val host: View, private val apply: (MapAim) 
         stopAnimator()
         if (from == to) {
             apply(to)
+            tourArrived?.invoke()
             return
         }
         val follow = tracking && !continuing && path.smallStep
         if (!follow) cadence.reset()
         travelling = !follow
         target = to
+        if (tourArrived != null) {
+            rendered = true
+            val flight = TourFlight(path, tourArrived)
+            tour = flight
+            host.postOnAnimation(flight)
+            return
+        }
         val next = ValueAnimator.ofFloat(0f, 1f)
         animator = next
         next.duration = when {

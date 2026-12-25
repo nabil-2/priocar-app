@@ -30,9 +30,9 @@ data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val l
     }
     val anchor: RoadAnchor get() = if (savedPlace || routePlace || isCamera) RoadAnchor.BOTTOM else RoadAnchor.CENTER
 }
-data class RoadCamera(
+data class RoadCamera @JvmOverloads constructor(
     val target: RoadPoint, val zoom: Double, val bearing: Double, val tilt: Double,
-    val ahead: Boolean, val animate: Boolean
+    val ahead: Boolean, val animate: Boolean, val tourFlight: Int? = null
 )
 data class RoadFrame @JvmOverloads constructor(
     val camera: RoadCamera?, val pins: List<RoadPin>, val route: List<RoadPoint>,
@@ -54,6 +54,7 @@ data class RoadFrame @JvmOverloads constructor(
 
 interface RoadEvents {
     fun gesture()
+    fun tourArrived(flight: Int) {}
     fun bearing(degrees: Double) {}
     val watchBounds: Boolean get() = false
     fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) {}
@@ -279,6 +280,7 @@ private class RoadBridge(
     override fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) =
         send("bounds", listOf(south, west, north, east, zoom))
     override fun gesture() = send("gesture")
+    override fun tourArrived(flight: Int) = send("tourArrived", flight)
     override fun zoom(delta: Double) = send("zoom", delta)
     override fun tilt(degrees: Double) = send("tilt", degrees)
     override fun alternative(index: Int) = send("alternative", index)
@@ -341,7 +343,7 @@ internal class RoadFrames {
     fun decode(data: Map<*, *>, retainCamera: Boolean = false): RoadFrame {
         val camera = (data["camera"] as? List<*>)?.let {
             RoadCamera(it.point(0), it[2] as Double, it[3] as Double, it[4] as Double,
-                it[5] as Boolean, it[6] as Boolean)
+                it[5] as Boolean, it[6] as Boolean, (data["tourFlight"] as? Int)?.takeIf { id -> id > 0 })
         }
         (data["pins"] as? List<*>)?.let { list ->
             pins = list.map {

@@ -8,7 +8,11 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.33.0
+## Neu in 2.33.1
+
+In der [Hamburg-Tour](docs/hamburg-3d.md#rundblick-ohne-aktive-route) fliegt die Kamera auch nach einer Listenauswahl und bei pausierter Drehung weiter von Ort zu Ort.
+
+## Änderungen in 2.33.0
 
 **[PrioCar Full](docs/hamburg-3d.md)** zeigt 200.000 weitere Hamburger Gebäude. Die bisherigen 50.000 sind weiterhin dabei. Insgesamt siehst du damit **250.000 zusätzliche Modelle** in 103 Stadtteilen. Schalte **3D-Gebäude** ein, neige die Karte und zoome zum Beispiel an den Fehnweg in Langenhorn oder den Ginsterstieg in Rissen.
 

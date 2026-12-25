@@ -91,11 +91,14 @@ class _LandmarkTourState extends State<LandmarkTour>
   List<_Landmark> get _places => _catalog[_district]!;
   MethodChannel? _map;
   AssetBundle? _bundle;
-  Timer? _flight, _watchdog;
+  Timer? _watchdog;
+  int _lastFlight = 0;
+  int? _flight;
   Size _size = Size.zero;
   int _revision = 0, _index = 0;
   bool _catalogFailed = false, _ready = false, _failed = false;
-  bool _reduced = false, _playing = true, _choosing = false;
+  bool _reduced = false, _accessible = false;
+  bool _playing = true, _choosing = false;
   bool? _dark;
   double _bearing = 0, _tilt = 57, _zoom = 0, _initialZoom = 0;
   Duration? _lastFrame;
@@ -111,12 +114,18 @@ class _LandmarkTourState extends State<LandmarkTour>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dark ??= context.night;
-    final reduce =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    if (_reduced != reduce) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final accessible = MediaQuery.accessibleNavigationOf(context);
+    if (_reduced != reduce || _accessible != accessible) {
       _reduced = reduce;
-      if (reduce) _playing = false;
+      _accessible = accessible;
+      // Avoid automatic rotation with assistive navigation. Only an explicit
+      // motion preference disables a user-requested transfer between stops.
+      if (reduce || accessible) _playing = false;
+      if (reduce && _flight != null) {
+        _flight = null;
+        _render();
+      }
       _sync();
     }
     final source = DefaultAssetBundle.of(context);
@@ -169,7 +178,6 @@ class _LandmarkTourState extends State<LandmarkTour>
   @override
   void dispose() {
     _map?.setMethodCallHandler(null);
-    _flight?.cancel();
     _watchdog?.cancel();
     _orbit.dispose();
     super.dispose();
@@ -188,6 +196,10 @@ class _LandmarkTourState extends State<LandmarkTour>
           _ready = true;
           _failed = false;
         });
+        _sync();
+      } else if (call.method == 'tourArrived' && call.arguments == _flight) {
+        // A previous arrival may race a second tap on either arrow.
+        _flight = null;
         _sync();
       } else if (call.method == 'failed') {
         _failure(channel);
@@ -228,7 +240,7 @@ class _LandmarkTourState extends State<LandmarkTour>
     }
   }
 
-  Future<void> _render({bool animate = false}) async {
+  Future<void> _render() async {
     if (_places.isEmpty || _size.isEmpty) return;
     await _send('render', {
       'camera': _places[_index].camera(
@@ -236,8 +248,9 @@ class _LandmarkTourState extends State<LandmarkTour>
         _bearing,
         _tilt,
         _zoom,
-        animate && !_reduced,
+        _flight != null,
       ),
+      if (_flight != null) 'tourFlight': _flight!,
       'performanceMode': widget.performanceMode,
       'buildings3d': true,
     });
@@ -282,17 +295,11 @@ class _LandmarkTourState extends State<LandmarkTour>
   }
 
   void _fly() {
-    // Native CameraPath already handles zooming out, the shortest bearing
-    // and interrupted flights. Keep the orbit from cancelling that animation.
-    _flight?.cancel();
-    _flight = _reduced
-        ? null
-        : Timer(const Duration(milliseconds: 1700), () {
-            _flight = null;
-            _sync();
-          });
+    // The map owns the duration. Never let a timer or Play replace a flight
+    // in progress with an unanimated orbit frame at the destination.
+    _flight = _reduced ? null : ++_lastFlight;
     _sync();
-    _render(animate: true);
+    _render();
   }
 
   void _toggle() {
@@ -324,18 +331,20 @@ class _LandmarkTourState extends State<LandmarkTour>
     final catalog = _catalog;
     final selected = _places[_index];
     final district = _district;
-    final choice = await Navigator.of(context).push<_Selection>(
-      MaterialPageRoute(
-        builder: (_) => Theme(
-          data: driveTheme(_dark! ? Brightness.dark : Brightness.light),
-          child: _Directory(
-            catalog: catalog,
-            district: district,
-            selected: selected,
-          ),
+    final page = MaterialPageRoute<_Selection>(
+      builder: (_) => Theme(
+        data: driveTheme(_dark! ? Brightness.dark : Brightness.light),
+        child: _Directory(
+          catalog: catalog,
+          district: district,
+          selected: selected,
         ),
       ),
     );
+    final choice = await Navigator.of(context).push(page);
+    // Navigator.pop returns the selection before the directory has actually
+    // left the screen. Wait until the embedded map is visible again.
+    await page.completed;
     if (!mounted) return;
     _choosing = false;
     if (choice != null && _catalog == catalog) {
