@@ -8,6 +8,14 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## In Entwicklung für 2.30.0
+
+* **[Karte](docs/map-layers.md)** · Die Kompassnadel richtet den Ausschnitt nach Norden aus. Mit dem Ebenensymbol kannst du auch während der Fahrt die Ansicht wechseln. Beim Herauszoomen in der freien Karte siehst du die Erde bei Tag oder Nacht.
+* **[Navigation](docs/navigation.md#zoom-und-routenübersicht)** · Die Navigation beginnt in 3D. Zwei Tasten zeigen den gesamten oder den verbleibenden Weg. Hinter Gebäuden verschwindet das Fahrzeug auf der Standardkarte, die Route bleibt gestrichelt sichtbar.
+* **[Start und Ziel](docs/planner.md)** · Wähle im Planer deinen Standort, einen anderen Ort oder einen Punkt auf der Karte. Unter **Ziel suchen** erreichst du Orte und Verlauf getrennt. Es gibt keine automatische Löschung nach 24 oder 48 Stunden mehr.
+* **[Fahrt & Daten](docs/route-options.md)** · Öffne die **Dokumentation**, um nach Funktionen, Datenquellen und Berechnungen zu suchen. Bei den Routenoptionen bedeutet ein eingeschalteter Schalter, dass die Straße oder Fähre erlaubt ist. Deine gespeicherte Auswahl bleibt erhalten.
+* **[Kameras](#kameras)** · Im Stand kannst du die Karte mit Kamerastandorten auch ohne Route ansehen.
+
 ## Neu in 2.29.1
 
 Die [Schahāda auf dem Toyota Land Cruiser 70](docs/vehicles.md#dachschrift-des-land-cruiser) verläuft jetzt längs über fast das gesamte Dach. Die Schriftfarbe passt sich der Lackierung an. Öffne **Fahrzeug ansehen**, ziehe mit einem Finger nach unten und drehe die Ansicht, bis die Motorhaube nach links zeigt.
@@ -154,9 +162,11 @@ Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest
 
 Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** ein eigener Schlüssel einfügen. Die [integrierte Google-Navigation](docs/navigation.md) braucht einen für das **Navigation SDK for Android** freigeschalteten Schlüssel. Google erlaubt das SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies) und [kann pro Ziel abrechnen](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing). Ohne Schlüssel bleiben die Standardkarte mit OSRM oder Valhalla und die Übergabe an die separate Google-Maps-App verfügbar.
 
-Die 3D-Karte zeigt zunächst nach Norden. Sobald die Fahrtrichtung bekannt ist, dreht sich die Karte mit und die Positionsmarkierung rückt in den unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebst du die Karte in der Fahransicht, pausiert das Folgen. Das Fadenkreuz zentriert wieder.
+Auf dem Handy startet die Navigation in **3D**. Sobald die Fahrtrichtung bekannt ist, dreht sich die Karte mit und die Positionsmarkierung rückt in den unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht.
 
-Während der Navigation öffnet das Routensymbol die **Routenübersicht**. Wähle **Gesamte Route** ab dem Start oder **Restliche Route** ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
+Mit **2D** wechselst du beim Folgen zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebe oder drehe die Karte zum Erkunden. Das Fadenkreuz folgt wieder deinem Standort. Die Kompassnadel richtet den Ausschnitt nach Norden aus. Über das Ebenensymbol änderst du die [Kartenansicht](docs/map-layers.md) auch während der Navigation.
+
+Die beiden Tasten **Gesamte Route** und **Restliche Route** zeigen die Strecke ab dem Start oder ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
 
 **In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und wähle [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten). [Details zu den Karten und zur Einrichtung](docs/navigation.md)
 

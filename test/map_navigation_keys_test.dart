@@ -183,6 +183,7 @@ void main() {
       await t.tap(find.text('3D'));
       await t.pump();
       expect(orientation.last, {'north': false, 'tilt': 50.0});
+      expect(find.byTooltip('Karte von oben'), findsOneWidget);
       expect(cameras, isEmpty);
       await t.tap(find.byTooltip('Zentrieren'));
       await t.pump();

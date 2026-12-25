@@ -984,11 +984,19 @@ class _DrivingGuide extends StatelessWidget {
         children: const [
           SectionLabel('Karte bedienen'),
           Text(
-            'Über „Route planen“ neben der Suche kannst du bis zu neun Ziele anordnen. Vergleiche die Linien auf der Karte. Während der Navigation findest du „Routen vergleichen“ und deine Stopps unter „Routenoptionen“. Das Fadenkreuz führt die Karte zurück zu deinem Standort. 2D zeigt Norden oben, 3D neigt die Karte auch im Stand.',
+            'Verschiebe oder drehe die Karte zum Erkunden. Das Fadenkreuz folgt wieder deinem Standort. Tippe auf die Kompassnadel, um Norden nach oben zu drehen.',
           ),
           SizedBox(height: 12),
           Text(
-            'Wische mit zwei Fingern nach oben für mehr Neigung oder nach unten bis zur 2D-Ansicht. Beim Zoomen und Neigen folgt die Karte deinem Standort. Verschieben pausiert die Verfolgung. Über das Routensymbol siehst du die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
+            'Neige die Karte mit zwei Fingern. Über das Ebenensymbol wechselst du auch während der Fahrt zwischen Standard, Satellit und Gelände und schaltest 3D-Gebäude ein oder aus.',
+          ),
+          SectionLabel('Route planen'),
+          Text(
+            'Wähle einen Start und bis zu neun Ziele. Vergleiche die Linien auf der Karte. Während der Navigation findest du „Routen vergleichen“ und deine Stopps unter „Routenoptionen“.',
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Die beiden Routentasten zeigen die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
           Text(

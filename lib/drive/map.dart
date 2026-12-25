@@ -693,7 +693,11 @@ class _RoadMapState extends State<RoadMap> {
         ),
       if (scene.overview == null)
         IconButton(
-          tooltip: scene.northUp ? 'Karte in 3D neigen' : 'Nordansicht',
+          tooltip: scene.northUp
+              ? 'Karte in 3D neigen'
+              : scene.follow
+              ? 'Nordansicht'
+              : 'Karte von oben',
           onPressed: scene.focused ? () => _center(toggle: true) : _orient,
           icon: Text(
             scene.northUp ? '3D' : '2D',

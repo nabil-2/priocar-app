@@ -103,8 +103,20 @@ enum Chapter {
       'Hamburg meldet den Zustand einzelner Signalgruppen. PrioCar ordnet deine Zufahrt zu und gleicht MQTT mit HTTPS ab. Widersprüche oder zu alte Daten blenden den Zustand aus.',
     ),
     _Entry(
+      'Nächster Wechsel',
+      'Bei Rot vergleicht PrioCar zwei Zeitreihen aus bis zu fünf Messungen. Wie lange blieb es rot? Wie viel Zeit lag zwischen zwei Grünanfängen? Die regelmäßigere Reihe zählt. Meist gilt der mittlere Wert der sortierten Zeiten.',
+    ),
+    _Entry(
+      'Wechselnder Takt',
+      'Folgen abwechselnd kurze und lange Phasen, mittelt die App die beiden passenden Werte. Auf 36, 42, 36 und 42 Sekunden folgen so geschätzt 36 Sekunden. Stark schwankende Zeiten können die Schätzung verhindern.',
+    ),
+    _Entry(
       'Grünfenster',
       'Für eine engere Schätzung müssen mindestens drei vollständige Umläufe vorliegen. Umlauf und Grünzeit dürfen höchstens vier Sekunden schwanken. Die Rechnung lässt vier Sekunden nach Grünbeginn und fünf vor Grünende frei.',
+    ),
+    _Entry(
+      'Überlappung',
+      'Fehlt ein stabiler Takt, prüft die App den gemeinsamen Teil der beobachteten Grünzeiten. Vom spätesten Beginn bis zum frühesten geschätzten Ende müssen nach den Zeitpuffern noch mindestens drei Sekunden bleiben. Die Anzeige bleibt unsicher.',
     ),
     _Entry(
       'Durchschnitt mit Halt',
