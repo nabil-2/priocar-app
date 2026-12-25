@@ -252,6 +252,33 @@ void main() {
       expect(drive.routing.offer, isNull);
     });
   }
+  test(
+    'a preview with tunnel avoidance selects the verified clear alternative',
+    () async {
+      final roads = _Delayed(),
+          original = road(),
+          other = road(const [start, LatLng(53.555, 9.991), end]);
+      roads.results.complete([original, other]);
+      final drive = _Drive(api, roads: roads);
+      addTearDown(drive.dispose);
+      api.stored = true;
+      api.choices = [
+        matched,
+        GoogleTrip(points: other.points, meters: 1112, seconds: 190),
+      ];
+      await drive.routing.restore(prefs);
+      final previous = drive.routing.revision;
+      drive.routing.configure(tunnels: true);
+      expect(drive.routing.revision, isNot(previous));
+      final plan = await drive.planTrip([goal], from: start);
+      expect(plan.customOrigin, isTrue);
+      expect(plan.route, same(other));
+      expect(drive.routing.hasTunnel(original), isTrue);
+      expect(drive.routing.hasTunnel(other), isFalse);
+      expect(api.queries, 1);
+    },
+  );
+
   test('a jam beyond the next visit does not change the first leg', () {
     final data = CityTraffic(start, [
       flow(2, line: [53.556, 9.99, 53.56, 9.99]),

@@ -11,9 +11,11 @@ import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/cameras.dart';
 import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/journey_planner.dart';
 import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/route_preview.dart';
 import 'package:priobike/drive/signals.dart';
 import 'package:priobike/drive/stop_comparison.dart';
 
@@ -57,9 +59,11 @@ class TestService extends RouteService {
 
 class LegService extends RouteService {
   final visits = <LatLng>[];
+  bool failLeg = false;
   @override
   Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
     visits.add(destination);
+    if (failLeg) throw const RouteException('Keine Route.');
     final mid = (here.latitude + destination.latitude) / 2;
     return [
       for (final lon in [10.001, 9.999])
@@ -407,6 +411,32 @@ void main() {
     },
   );
 
+  for (final failLeg in [false, true]) {
+    test(
+      'cancelled comparison stops before another request (failed leg: $failLeg)',
+      () async {
+        final service = LegService()..failLeg = failLeg;
+        final d = TestDrive(service);
+        addTearDown(d.dispose);
+        final request = d.compareRoutes(start, const [
+          Place('A', LatLng(53.002, 10)),
+          target,
+        ], current: () => service.visits.isEmpty);
+        await expectLater(
+          request,
+          throwsA(
+            isA<RouteException>().having(
+              (error) => error.message,
+              'message',
+              contains('abgebrochen'),
+            ),
+          ),
+        );
+        expect(service.visits, [const LatLng(53.002, 10)]);
+      },
+    );
+  }
+
   testWidgets(
     'multi-stop alternatives preserve via pins and reveal the selected maneuvers',
     (tester) async {
@@ -419,6 +449,15 @@ void main() {
         Place('A', LatLng(53.002, 10)),
         Place('B', LatLng(53.004, 10)),
       ];
+      final draft = JourneyDraft(
+        [
+          for (final p in via) JourneyVisit(p, minutes: 25),
+          JourneyVisit(target),
+        ],
+        deadline: DateTime(2030, 3, 5, 12),
+        extras: (parking: 5, walking: 15, reserve: 10),
+        cautious: true,
+      );
       final navigator = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -429,7 +468,8 @@ void main() {
       );
       final future = navigator.currentState!.push<DriveRoute>(
         MaterialPageRoute(
-          builder: (_) => AlternativesPage(d, start, target, via: via),
+          builder: (_) =>
+              AlternativesPage(d, start, target, via: via, draft: draft),
         ),
       );
       await tester.pumpAndSettle();
@@ -445,6 +485,10 @@ void main() {
       await platform.send('alternative', 2);
       await tester.pumpAndSettle();
       expect(find.text('Route 4 starten'), findsOneWidget);
+      expect(
+        tester.widget<RoutePreview>(find.byType(RoutePreview)).draft,
+        same(draft),
+      );
       expect(frames.last['path'][11], 9.999);
       expect(frames.last.keys, unorderedEquals(['path', 'alternatives']));
       final strip = tester.widget<SingleChildScrollView>(

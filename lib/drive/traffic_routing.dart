@@ -26,6 +26,8 @@ class TrafficRouting {
   final Drive _d;
   final RoutesApi _api;
   int _revision = 0;
+  int get revision => _revision;
+  bool get preferAlternatives => avoidTunnels || sideOfRoad || pickup;
   int _keyEdit = 0;
   SharedPreferences? _storage;
   final _pendingSettings = <String, Object>{};
@@ -871,7 +873,11 @@ class TrafficRouting {
         return;
       }
       _lastOfferCheck = at;
-      final options = await _d.services.tripChoices(origin, stops);
+      final options = await _d.services.tripChoices(
+        origin,
+        stops,
+        current: valid,
+      );
       if (!valid()) return;
       final forks = <DriveRoute, double>{};
       for (final item in options) {

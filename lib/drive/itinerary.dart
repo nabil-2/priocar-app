@@ -70,6 +70,7 @@ extension TripPlanning on Drive {
     LatLng origin,
     List<Place> stops, {
     bool Function()? current,
+    bool traffic = true,
   }) async {
     final ordered = List<Place>.unmodifiable(stops);
     final options = routePreferences;
@@ -77,12 +78,22 @@ extension TripPlanning on Drive {
     final revision = routing._revision;
     bool valid() =>
         !_disposed && revision == routing._revision && current?.call() != false;
-    final candidates = await services.tripChoices(origin, ordered);
+    final candidates = await services.tripChoices(
+      origin,
+      ordered,
+      current: valid,
+    );
     final routes = [for (final c in candidates) c.route];
     if (!_disposed &&
         simulated == demo &&
         routePreferences.bits == options.bits) {
-      await routing.check(origin, ordered, routes, current: valid);
+      await routing.check(
+        origin,
+        ordered,
+        routes,
+        current: valid,
+        traffic: traffic,
+      );
       routing.rank(routes, goal: ordered.last.point);
     }
     if (!valid() ||

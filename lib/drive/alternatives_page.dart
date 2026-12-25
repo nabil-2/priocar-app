@@ -8,6 +8,7 @@ import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'fuel.dart';
+import 'journey_planner.dart';
 import 'route_fuel_stop.dart';
 import 'signals.dart';
 import 'lanes.dart';
@@ -25,11 +26,13 @@ class AlternativesPage extends StatefulWidget {
     this.goal, {
     super.key,
     this.via = const [],
+    this.draft,
   });
   final Drive drive;
   final LatLng origin;
   final Place goal;
   final List<Place> via;
+  final JourneyDraft? draft;
 
   @override
   State<AlternativesPage> createState() => _AlternativesState();
@@ -497,6 +500,7 @@ class _AlternativesState extends State<AlternativesPage> {
         routes: routes,
         origin: _origin,
         stops: [...widget.via, widget.goal],
+        draft: widget.draft,
         selected: _selected,
         onSelected: _select,
         startLabel: _valid

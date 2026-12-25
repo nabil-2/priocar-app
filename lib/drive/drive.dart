@@ -624,6 +624,23 @@ class Drive extends ChangeNotifier {
   Place? destination;
   _StopProgress? _stops;
 
+  Future<({DriveRoute route, List<double> arrivals})> _preferredTrip(
+    LatLng from,
+    List<Place> stops,
+    bool traffic,
+    bool Function() current,
+  ) async {
+    final choices = await compareRoutes(
+      from,
+      stops,
+      current: current,
+      traffic: traffic,
+    );
+    if (choices.isEmpty) throw const RouteException('Keine passende Route.');
+    final plan = planForChoice(choices.first)!;
+    return (route: plan.route, arrivals: plan.arrivals);
+  }
+
   Future<PlannedTrip> planTrip(
     List<Place> stops, {
     LatLng? from,
@@ -638,8 +655,14 @@ class Drive extends ChangeNotifier {
     final revision = routing._revision;
     bool valid() =>
         !_disposed && revision == routing._revision && current?.call() != false;
-    final result = await services.itinerary(start, points);
-    if (!_disposed &&
+    final rank =
+        routing.preferAlternatives ||
+        (traffic && routing.available && points.length == 1);
+    final result = rank
+        ? await _preferredTrip(start, points, traffic, valid)
+        : await services.itinerary(start, points);
+    if (!rank &&
+        !_disposed &&
         options.bits == routePreferences.bits &&
         simulated == demo) {
       await routing.check(
@@ -1991,7 +2014,17 @@ class Drive extends ChangeNotifier {
       final startStop = visitedStops;
       if (via != null) {
         final options = routePreferences;
-        final result = await services.itinerary(origin, via);
+        final result = routing.preferAlternatives
+            ? await _preferredTrip(
+                origin,
+                via,
+                true,
+                () =>
+                    token == _routes &&
+                    readyForRoute &&
+                    visitedStops == startStop,
+              )
+            : await services.itinerary(origin, via);
         if (token != _routes || _disposed) return null;
         if (!readyForRoute ||
             CameraIndex.distance(origin, here!) > 50 &&

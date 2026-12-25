@@ -10,6 +10,7 @@ import 'drive/dashboard_panel.dart';
 import 'drive/drive.dart';
 import 'drive/maneuver.dart';
 import 'drive/itinerary_page.dart';
+import 'drive/journey_planner.dart';
 import 'drive/map.dart';
 import 'drive/places.dart';
 import 'drive/route.dart';
@@ -358,8 +359,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   Future<PlannedTrip?> _chooseRoute(
     BuildContext page,
-    List<Place> stops,
+    JourneyDraft draft,
   ) async {
+    final stops = [for (final visit in draft.visits) visit.place];
     if (stops.isEmpty || !d.canCompare) return null;
     final origin = d.here!;
     final selected = await Navigator.push<DriveRoute>(
@@ -370,6 +372,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           origin,
           stops.last,
           via: stops.sublist(0, stops.length - 1),
+          draft: draft,
         ),
       ),
     );
@@ -391,7 +394,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final prior = d.route;
     final visited = d.visitedStops;
     final ticket = ++_selection;
-    final chosen = await _chooseRoute(context, d.remainingStops);
+    final chosen = await _chooseRoute(
+      context,
+      JourneyDraft(d.remainingStops.map(JourneyVisit.new).toList()),
+    );
     if (!mounted || ticket != _selection || chosen == null) return;
     if (prior != d.route || visited != d.visitedStops) {
       message('Die Route hat sich geändert. Bitte erneut vergleichen.');

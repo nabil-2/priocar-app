@@ -406,6 +406,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
                 }
             }
         }
+        menu.onTimeout = {
+            if (options === menu && !closed) runtime.request(this, "cancelRouteOptions")
+        }
         options = menu
         runCatching {
             screenManager.push(menu)

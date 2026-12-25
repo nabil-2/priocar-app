@@ -63,7 +63,13 @@ internal class CarRouteOptions(
     private var loading = false
     private var error: String? = null
     private var routes = emptyList<CarRouteOption>()
-    private val timeout = Runnable { received("Zeitüberschreitung. Erneut versuchen.") }
+    var onTimeout: (() -> Unit)? = null
+    private val timeout = Runnable {
+        if (loading && !finished) {
+            onTimeout?.invoke()
+            received("Zeitüberschreitung. Erneut versuchen.")
+        }
+    }
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {

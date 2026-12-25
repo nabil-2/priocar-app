@@ -18,7 +18,7 @@ class ItineraryPage extends StatefulWidget {
   });
   final Drive drive;
   final List<Place> initialStops;
-  final Future<PlannedTrip?> Function(BuildContext, List<Place>)? onCompare;
+  final Future<PlannedTrip?> Function(BuildContext, JourneyDraft)? onCompare;
 
   @override
   State<ItineraryPage> createState() => _ItineraryPageState();
@@ -103,12 +103,12 @@ class _ItineraryPageState extends State<ItineraryPage> {
   }
 
   Future<void> _options() async {
-    final before = d.routePreferences.bits;
+    final before = d.routing.revision;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => RouteOptionsPage(d)),
     );
-    if (mounted && d.routePreferences.bits != before) _edit();
+    if (mounted && d.routing.revision != before) _edit();
   }
 
   Future<void> _timing() async {
@@ -144,9 +144,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _error = null;
     });
     try {
-      final result = await compare(context, [
-        for (final visit in _visits) visit.place,
-      ]);
+      final result = await compare(context, _draft);
       if (!mounted ||
           ModalRoute.isCurrentOf(context) != true ||
           result == null) {

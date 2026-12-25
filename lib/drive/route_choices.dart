@@ -34,25 +34,35 @@ extension TripChoices on RouteService {
   /// substitution, without generating a combinatorial list of permutations.
   Future<List<({DriveRoute route, List<double> arrivals})>> tripChoices(
     LatLng here,
-    List<Place> stops,
-  ) async {
+    List<Place> stops, {
+    bool Function()? current,
+  }) async {
     if (stops.isEmpty || stops.length > 9) {
       throw const RouteException('Bitte ein bis neun Ziele wählen.');
     }
-    if (stops.length == 1) {
-      return [
-        for (final r in await alternatives(here, stops.single.point))
-          (route: r, arrivals: List<double>.unmodifiable([r.totalMeters])),
-      ];
-    }
     final options = preferences;
-    final legs = <List<DriveRoute>>[];
-    var from = here;
-    for (final (i, place) in stops.indexed) {
+    void checkCurrent() {
       _checkOpen();
+      if (current?.call() == false) {
+        throw const RouteException('Routenvergleich abgebrochen.');
+      }
       if (options.bits != preferences.bits) {
         throw const RouteException('Routenoptionen geändert.');
       }
+    }
+
+    checkCurrent();
+    if (stops.length == 1) {
+      final routes = await alternatives(here, stops.single.point);
+      checkCurrent();
+      return [
+        for (final r in routes)
+          (route: r, arrivals: List<double>.unmodifiable([r.totalMeters])),
+      ];
+    }
+    final legs = <List<DriveRoute>>[];
+    var from = here;
+    for (final (i, place) in stops.indexed) {
       final last = i == stops.length - 1;
       final good = <DriveRoute>[];
       try {
@@ -83,7 +93,12 @@ extension TripChoices on RouteService {
       } on RouteException {
         // A provider can still support one complete multi-leg request.
       }
-      if (good.isEmpty) return [await itinerary(here, stops)];
+      checkCurrent();
+      if (good.isEmpty) {
+        final fallback = await itinerary(here, stops);
+        checkCurrent();
+        return [fallback];
+      }
       legs.add(good);
       from = good.first.points.last;
     }

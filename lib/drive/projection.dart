@@ -266,12 +266,16 @@ class _Projection {
     if (call.method == 'routeOptions') {
       _cancelOffers();
       final ticket = _offerEpoch;
+      // CarRouteOptions expires its panel at 35 s. Stop dispatching work
+      // a little earlier even if the native timeout event is still queued.
+      final elapsed = Stopwatch()..start();
       try {
         final routes = await drive.compareRoutes(
           drive.here!,
           stops,
           current: () =>
               attached &&
+              elapsed.elapsed < const Duration(seconds: 34) &&
               session == _session &&
               ticket == _offerEpoch &&
               routeId == drive._routeId &&
