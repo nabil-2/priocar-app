@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#0e141e">
-  <meta name="description" content="Vom Globus bis zur Hamburger Häuserzeile. Vergleiche die Karten von PrioCar bei Tag, bei Nacht und ohne 3D. Finde die 50.000 neuen Modelle in deinem Stadtteil.">
+  <meta name="description" content="Vom Globus bis zur Hamburger Häuserzeile. Vergleiche die Karten von PrioCar bei Tag, bei Nacht und ohne 3D. Finde die 250.000 neuen Modelle in deinem Stadtteil.">
   <title>Hamburg in 3D · PrioCar</title>
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
@@ -38,14 +38,14 @@
         <a href="#anleitung">In der App</a>
         <a href="#quellen">Quellen</a>
       </nav>
-      <span class="release">Android · 2.31.0</span>
+      <span class="release">Full · 2.33.0</span>
     </div>
   </header>
   <main>
     <section class="wrap intro" aria-labelledby="heading">
       <div class="headline">
         <h1 id="heading">Hamburg in 3D</h1>
-        <a class="numbers" href="#verteilung"><strong>50.000</strong> neue Gebäude <i></i><strong>103</strong> Stadtteile <i></i><strong>7</strong> Bezirke</a>
+        <a class="numbers" href="#verteilung"><strong>250.000</strong> zusätzliche Gebäude <i></i><strong>103</strong> Stadtteile <i></i><strong>7</strong> Bezirke</a>
       </div>
       <div class="gallery" id="ansichten">
         <div id="home">
@@ -79,7 +79,7 @@
               </div>
               <div class="step">
                 <button class="icon" id="back" type="button" aria-label="Vorherige Ansicht"><svg aria-hidden="true"><use href="#prev"/></svg></button>
-                <span id="counter">01 / 12</span>
+                <span id="counter">01 / 16</span>
                 <button class="icon" id="forward" type="button" aria-label="Nächste Ansicht"><svg aria-hidden="true"><use href="#next"/></svg></button>
               </div>
             </div>
@@ -107,18 +107,18 @@
       <div class="wrap coverage">
         <div class="areaCopy">
           <h2 id="areaTitle">Wo stehen die neuen Gebäude?</h2>
-          <p>Jeder Punkt steht für eines der 50.000 zusätzlichen Modelle. Wähle einen Bezirk oder tippe auf einen Stadtteil, um ihn näher anzusehen.</p>
+          <p>Jeder Punkt steht für eines der 250.000 zusätzlichen Modelle. Wähle einen Bezirk oder tippe auf einen Stadtteil, um ihn näher anzusehen.</p>
           <div class="selectors">
             <label>Bezirk<select id="borough" disabled><option value="">Ganz Hamburg</option></select></label>
             <label>Stadtteil<select id="quarter" disabled><option value="">Alle Stadtteile</option></select></label>
           </div>
-          <div class="total" aria-live="polite"><strong id="number">50.000</strong><span id="unit">zusätzliche Gebäude in Hamburg</span></div>
+          <div class="total" aria-live="polite"><strong id="number">250.000</strong><span id="unit">zusätzliche Gebäude in Hamburg</span></div>
           <div class="areaLinks"><button id="reset" type="button" disabled>Ganz Hamburg</button><a id="example" href="#st-georg/nacht">St. Georg ansehen</a></div>
-          <p class="small">Die 520 Stationen der Hamburg-Tour kommen dazu. Auf Neuwerk gehört der Leuchtturm zur Tour. Für die Insel gibt es keine zusätzlichen Modelle.</p>
+          <p class="small">Lite und Full enthalten die 520 Stationen der Hamburg-Tour. Die zusätzlichen Gebäude gibt es in Full. Auf Neuwerk gehört der Leuchtturm zur Tour. Für die Insel gibt es keine zusätzlichen Modelle.</p>
         </div>
         <figure>
           <div class="atlas">
-            <a href="media/abdeckung.svg" id="fallback"><img loading="lazy" src="media/abdeckung.svg" alt="Verteilung der neuen Modelle auf alle sieben Bezirke. Hamburg-Mitte hat mit 10.685 die meisten."></a>
+            <a href="media/abdeckung.svg" id="fallback"><img loading="lazy" src="media/abdeckung.svg" alt="Verteilung der neuen Modelle auf alle sieben Bezirke. Wandsbek hat mit 70.299 die meisten."></a>
             <canvas id="atlas" hidden role="img" aria-label="Dichte der Gebäudemodelle in Hamburg. Zum Erkunden dienen auch die Auswahllisten."></canvas>
             <span id="hover" hidden></span>
           </div>
@@ -154,7 +154,7 @@
           </details>
           <details>
             <summary>Wie viel Speicher braucht die Karte?</summary>
-            <p>Die neuen Gebäudedaten belegen in der Android-Installationsdatei rund <b>424 MB</b>. Sie sind in der App enthalten. PrioCar lädt nahe Fassaden nach Bedarf. Für die Grundkarte ohne Netz brauchst du zusätzlich eine Offlinekarte.</p>
+            <p>Lite und Full enthalten die 520 Tourstationen. Die 250.000 zusätzlichen Hamburger Gebäude belegen in Full rund 1,01 GB. Aus der Nähe siehst du die Fassaden mit Fenstern und Türen. Aus der Ferne lädt die App nur vereinfachte Modelle. Für die Grundkarte ohne Netz brauchst du zusätzlich eine Offlinekarte.</p>
           </details>
         </div>
         <div class="phones">
@@ -179,7 +179,7 @@
     <div class="wrap">
       <div class="footline"><h2>Quellen und Aufnahmen</h2><a href="#oben">Nach oben</a></div>
       <div class="sources">
-        <p>PrioCar 2.31.0 auf Android 16, 25. Dezember 2026. Die Aufnahmen zeigen die echte Kartenansicht mit simulierten Positionen. Die Bedienbeispiele unter „In der App“ stammen aus Version 2.30.0 vom selben Tag. <a href="https://github.com/nabil-2/priocar-app">App und Dokumentation</a>.</p>
+        <p>PrioCar Full 2.33.0 auf Android 16, 25. Dezember 2026. Die Aufnahmen zeigen die echte Kartenansicht mit simulierten Positionen. Die Bedienbeispiele unter „In der App“ stammen aus Version 2.30.0 vom 25. Dezember 2026. <a href="https://github.com/nabil-2/priocar-app">App und Dokumentation</a>.</p>
         <p>Grundkarte von <a href="https://openfreemap.org/">OpenFreeMap</a>, © <a href="https://openmaptiles.org/">OpenMapTiles</a> und © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. Auswahl unter Verwendung von OpenStreetMap über <a href="https://download.geofabrik.de/europe/germany/hamburg.html">Geofabrik</a>. <a href="stadtteile.json">Abgeleitete Punktdaten</a> unter <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
         <p>© Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung. <a href="https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17">3D-Gebäudemodell LoD3.0-HH</a> und <a href="https://suche.transparenz.hamburg.de/dataset/alkis-verwaltungsgrenzen-hamburg31">ALKIS-Verwaltungsgrenzen</a> unter <a href="https://www.govdata.de/dl-de/by-2-0">DL-DE/BY 2.0</a>. Geometrie vereinfacht, Farben angepasst und Fassaden ergänzt.</p>
         <p>Erdbilder von NASA Earth Observatory. <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">Blue Marble, August 2004</a> und <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble, 2016</a>. Die Lichter zeigen keine aktuellen Messwerte. Schrift <a href="Manrope-Lizenz.txt">Manrope</a>.</p>

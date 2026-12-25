@@ -138,17 +138,17 @@ void testIndexFormats() {
 
 void testFiles(const std::string& root, uint32_t expected) {
     std::ifstream file(root + "/blocks.pc3", std::ios::binary | std::ios::ate);
-    assert(file && file.tellg() > 0 && file.tellg() <= maxOverview);
+    assert(file && file.tellg() > 0 && file.tellg() <= std::streamoff(maxIndex));
     std::vector<uint8_t> data(file.tellg());
     file.seekg(0);
     assert(file.read(reinterpret_cast<char*>(data.data()), data.size()));
     std::vector<Entry> entries;
-    std::vector<uint32_t> sizes;
+    std::vector<uint32_t> sizes, pages;
     const auto accepted = [&] {
-        return district::index(data.data(), data.size(), entries, sizes, expected);
+        return district::index(data.data(), data.size(), entries, sizes, pages, expected);
     };
-    assert(!district::index(nullptr, 0, entries, sizes, expected));
-    assert(!district::index(data.data(), data.size() - 1, entries, sizes, expected));
+    assert(!district::index(nullptr, 0, entries, sizes, pages, expected));
+    assert(!district::index(data.data(), data.size() - 1, entries, sizes, pages, expected));
     assert(accepted());
     // Tampered magic, counts, overview index, shard offsets and memory sizes.
     data[0] ^= 0x20;
@@ -166,6 +166,25 @@ void testFiles(const std::string& root, uint32_t expected) {
     }
     std::memcpy(data.data() + sizeof(Header), &first, sizeof(first));
     assert(accepted());
+    assert(first.offset == sizeof(Shard));
+    auto skipped = first;
+    skipped.offset += maxShard;
+    std::memcpy(data.data() + sizeof(Header), &skipped, sizeof(skipped));
+    assert(!accepted());
+    std::memcpy(data.data() + sizeof(Header), &first, sizeof(first));
+    assert(accepted());
+    std::vector<std::ifstream> overview(pages.size());
+    for (uint32_t i = 0; i < pages.size(); ++i) {
+        char name[50];
+        std::snprintf(name, sizeof(name), "/overview-%02u.pc3", i);
+        auto& fd = overview[i];
+        fd.open(root + name, std::ios::binary | std::ios::ate);
+        assert(fd && fd.tellg() == pages[i]);
+        fd.seekg(0);
+        Shard h;
+        assert(fd.read(reinterpret_cast<char*>(&h), sizeof(h)));
+        assert(validPage(h, i) && !validPage(h, i + 1) && !valid(h, i));
+    }
     std::vector<std::ifstream> files(sizes.size());
     for (uint32_t i = 0; i < sizes.size(); ++i) {
         char name[50];
@@ -181,7 +200,11 @@ void testFiles(const std::string& root, uint32_t expected) {
     uint64_t bytes = 0;
     uint32_t peak = 0;
     for (const auto& entry : entries) {
-        auto* indices = data.data() + entry.offset + (entry.vertices + entry.points)*10;
+        auto& page = overview.at(entry.page());
+        assert(page.tellg() == entry.inPage());
+        std::vector<uint8_t> coarse(entry.overviewSize());
+        assert(page.read(reinterpret_cast<char*>(coarse.data()), coarse.size()));
+        auto* indices = coarse.data() + (entry.vertices + entry.points)*10;
         assert(validIndices<uint16_t>(indices, entry.indices, entry.vertices));
         auto& fd = files[entry.shard];
         assert(fd.tellg() == entry.start);
@@ -197,8 +220,9 @@ void testFiles(const std::string& root, uint32_t expected) {
             assert(!decode(entry, input, detail));
         }
     }
-    std::printf("Passed %u buildings, %zu blocks, %zu shards, %llu bytes decoded, peak %u bytes\n",
-                expected, entries.size(), sizes.size(), static_cast<unsigned long long>(bytes), peak);
+    std::printf("Passed %u buildings, %zu blocks, %zu pages, %zu shards, %llu bytes decoded, peak %u bytes\n",
+                expected, entries.size(), pages.size(), sizes.size(),
+                static_cast<unsigned long long>(bytes), peak);
 }
 } // namespace
 
@@ -207,5 +231,5 @@ int main(int argc, char** argv) {
     testPanning();
     testTourIndex();
     testIndexFormats();
-    testFiles(argv[1], argc == 3 ? std::stoul(argv[2]) : 50000);
+    testFiles(argv[1], argc == 3 ? std::stoul(argv[2]) : 250000);
 }

@@ -3,6 +3,10 @@
 export const scenes = {
   streets: [
     ["st-georg", "St. Georg", "Hamburg-Mitte", "Häuserzeilen und Innenhöfe zwischen der Koppel und dem Ufer der Außenalster."],
+    ["langenhorn", "Langenhorn", "Hamburg-Nord", "Am Fehnweg im Norden Hamburgs."],
+    ["rahlstedt", "Rahlstedt", "Wandsbek", "Die Dächer am Pidder-Lüng-Weg in Rahlstedt."],
+    ["rissen", "Rissen", "Altona", "Vom Ginsterstieg über die Häuser in Rissen."],
+    ["marmstorf", "Marmstorf", "Harburg", "Wohnhäuser an der Straße Fernblick in Marmstorf."],
     ["hafencity", "HafenCity", "Hamburg-Mitte", "Backsteinspeicher und grüne Dächer am Wasser zwischen Pickhuben und St. Annenufer."],
     ["eimsbuettel", "Eimsbüttel", "Eimsbüttel", "Unterschiedliche Traufhöhen und Dachformen an der Osterstraße."],
     ["ottensen", "Ottensen", "Altona", "Ein langer Backsteinbau mit abgerundeter Ecke zwischen Ottenser Hauptstraße und Am Born."],

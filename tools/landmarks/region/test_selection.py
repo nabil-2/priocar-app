@@ -10,23 +10,84 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+from city import BLDG, GML, outline
+from city import describe as geometry
 from city_zip import RELEASES
+from lxml import etree
 
-from region.extract import cached, extract_tile, selection
+from region.audit import verify_extension
+from region.extract import (
+    cached,
+    extract_tile,
+    remove_detached_installations,
+    selection,
+)
 from region.rank import ASSETS, LANDMARKS, relevance, signals, tour_coverage
 from region.streets import TO_GRID, Cue, describe
 from region.survey_source import LocalSurvey, metadata
 
 
 class SelectionTest(unittest.TestCase):
+    def test_extension_preserves_sources_and_rejects_replacements(self):
+        header = "zone\ttile\tordinal\tid\tfamily\tcues\trank\n"
+        old = "1\t6431\t32\tretained\thomes\t8\t1\n"
+        reranked = old[:-2] + "2\n"
+        extra = "2\t4141\t12\tadded\t\t0\t1\n"
+        with tempfile.TemporaryDirectory() as work:
+            before, after = Path(work) / "old.tsv", Path(work) / "new.tsv"
+            before.write_text(header + old)
+            after.write_text(header + reranked + extra)
+            self.assertEqual(verify_extension(before, after, 1, 2), {"retained": 1, "added": 1})
+            for damaged in (
+                reranked.replace("retained", "replacement"),
+                reranked.replace("6431", "6432"),
+                reranked.replace("homes", "shops"),
+                reranked + extra,
+                "",
+            ):
+                with self.subTest(damaged=damaged), self.assertRaises(ValueError):
+                    after.write_text(header + damaged + extra)
+                    verify_extension(before, after, 1, 2)
+
+    def test_only_disconnected_accessories_are_removed_before_meshing(self):
+        node = etree.Element(BLDG + "Building")
+
+        def surface(parent, kind, ring):
+            bound = etree.SubElement(parent, BLDG + "boundedBy")
+            polygon = etree.SubElement(etree.SubElement(bound, BLDG + kind), GML + "Polygon")
+            etree.SubElement(polygon, GML + "posList").text = ring
+
+        surface(node, "GroundSurface", "0 0 2  4 0 2  4 3 2  0 3 2  0 0 2")
+        surface(node, "RoofSurface", "0 0 8  4 0 8  4 3 9  0 3 9  0 0 8")
+        # A long connected projection, an accessory above the roof and
+        # a misattributed shaft. The last must not set the maximum height.
+        for ring in (
+            "100 1 4  100 1 8  4 1 8  4 1 4",
+            "3 1 8  3 1 10  2 1 10  2 1 8",
+            "1100 1 2  1100 1 20  1101 1 20  1101 1 2",
+        ):
+            outer = etree.SubElement(node, BLDG + "outerBuildingInstallation")
+            surface(etree.SubElement(outer, BLDG + "BuildingInstallation"), "WallSurface", ring)
+        surface(
+            etree.SubElement(node, BLDG + "BuildingPart"),
+            "WallSurface",
+            "142 1 2  142 1 7  143 1 7  143 1 2",
+        )
+        ground = outline(node)
+        self.assertEqual(remove_detached_installations(node, ground), 1)
+        self.assertEqual(remove_detached_installations(node, ground), 0)
+        result = geometry(Path("2/8019/8019.gml"), node, ground, detail=True)
+        self.assertEqual(len(result["surfaces"]), 5)
+        self.assertEqual(result["height"], 8)
+
     def test_selected_units_are_unique_and_outside_tour_catalogue(self):
         path = Path(__file__).with_name("selection.tsv")
         tiles = selection(path)
-        self.assertEqual(len(tiles), 796)
+        self.assertEqual(len(tiles), 822)
         self.assertEqual({area for area, _ in tiles}, {1, 2, 3, 4, 5})
         rows = [r for key in tiles for r in tiles[key].values()]
-        self.assertEqual(len(rows), 50000)
-        self.assertEqual(sorted(int(r["rank"]) for r in rows), list(range(1, 50001)))
+        self.assertEqual(len(rows), 250_000)
+        self.assertEqual(sorted(int(r["rank"]) for r in rows), list(range(1, 250_001)))
         old = {
             key
             for row in json.loads((LANDMARKS / "catalog.json").read_text())
@@ -35,7 +96,7 @@ class SelectionTest(unittest.TestCase):
         self.assertTrue(old.isdisjoint(row["id"] for row in rows))
         self.assertEqual(
             hashlib.sha256(path.read_bytes()).hexdigest(),
-            "d122726dd13d3e26bc3b42547908760f6bf04c8a24198e20b62ebdaa7cd2b16c",
+            "240eb57f27527aa7bec020ed6ca8ac92e4bd57cf355c65b3365006a5ea4f0530",
         )
 
     def test_tour_mask_covers_hand_model_and_survey(self):

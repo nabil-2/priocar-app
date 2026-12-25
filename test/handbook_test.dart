@@ -21,7 +21,8 @@ void main() {
     final text = t.widget<Text>(paragraph).data!;
     const lite = bool.fromEnvironment('PRIOCAR_LITE');
     expect(text.contains('PrioCar Lite'), lite);
-    expect(text.contains('50.000 weitere Gebäude'), !lite);
+    expect(text.contains('PrioCar Full'), !lite);
+    expect(text.contains('250.000 weitere Gebäude'), !lite);
     expect(text, contains('Offlinekarte'));
     expect(t.takeException(), isNull);
   });

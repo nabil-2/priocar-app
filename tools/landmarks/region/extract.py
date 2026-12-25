@@ -16,11 +16,40 @@ import zlib
 from collections import defaultdict
 from pathlib import Path
 
-from city import APP, ID, describe, outline, surface_color
+from city import APP, BLDG, GML, ID, describe, outline, surface_color
 from city_zip import RELEASES
 from PIL import Image
 
 from region.survey_source import LocalSurvey
+
+CACHE_FORMAT = 2
+
+
+def remove_detached_installations(node, footprint):
+    """Keep the entire building, dropping only disconnected exterior accessories.
+
+    A few source records link to installations on a different property, e.g.
+    the four walls of a 0.5 m shaft over 1 km from DEHHALKAn0000j4t. Consider
+    each complete installation, not individual vertices or building parts.
+    Keep even long overhangs if any of their bounds approach the building.
+    """
+    installations = list(node.iter(BLDG + "outerBuildingInstallation"))
+    if not installations:
+        return 0
+    x0, y0, x1, y1 = footprint.bounds
+    removed = 0
+    for item in installations:
+        points = [
+            tuple(map(float, pos.text.split())) for pos in item.iter(GML + "posList") if pos.text
+        ]
+        xx = [x for part in points for x in part[::3]]
+        yy = [y for part in points for y in part[1::3]]
+        if not xx or not yy:
+            continue
+        if max(x0 - max(xx), min(xx) - x1, y0 - max(yy), min(yy) - y1) > 80:
+            item.getparent().remove(item)
+            removed += 1
+    return removed
 
 
 def selection(path):
@@ -71,7 +100,7 @@ def cached(file, wanted, crc=None):
     ids = {r["id"] for r in wanted.values()}
     with gzip.open(file, "rt", encoding="utf-8") as src:
         header = json.loads(src.readline())
-        if header["format"] != 1 or crc is not None and header["crc"] != crc:
+        if header["format"] != CACHE_FORMAT or crc is not None and header["crc"] != crc:
             raise ValueError(f"Stale geometry in {file}")
         for line in src:
             record = json.loads(line)
@@ -97,7 +126,7 @@ def extract_tile(archive, tile, wanted, output):
         temp.open("wb") as file,
         gzip.GzipFile(filename="", fileobj=file, mode="wb", compresslevel=2, mtime=0) as out,
     ):
-        out.write((json.dumps({"format": 1, "crc": crc}) + "\n").encode())
+        out.write((json.dumps({"format": CACHE_FORMAT, "crc": crc}) + "\n").encode())
         found = 0
         for ordinal, node in enumerate(archive.buildings(tile)):
             if ordinal not in wanted:
@@ -107,8 +136,12 @@ def extract_tile(archive, tile, wanted, output):
                 raise ValueError(
                     f"Wrong release or changed order at {path}, object {ordinal}: {uid}"
                 )
+            footprint = outline(node)
+            detached = remove_detached_installations(node, footprint)
+            if detached:
+                print(f"{uid}: removed {detached} remote installations", flush=True)
             data = describe(
-                path, node, outline(node), detail=True, palette=palette(node, archive, tile)
+                path, node, footprint, detail=True, palette=palette(node, archive, tile)
             )
             del data["name"]
             if not data["surfaces"]:

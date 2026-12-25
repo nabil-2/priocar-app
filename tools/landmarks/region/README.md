@@ -42,9 +42,26 @@ IDs resolve to the larger footprint. The result has 283,734 candidates.
   building must cover over 45% of it. Points in a courtyard do not count.
 * Reserve the highest-scoring candidate with at least 24 points per 500 m
   square, then fill by score citywide. Skip overlaps above 70% of the smaller
-  footprint. The selected 50,000 span 2,461 squares and 796 tiles. 30,009 are
+  footprint. The selected 250,000 span 2,571 squares and 822 tiles. 72,591 are
   within 50 m of an indexed road. This is a driving-oriented heuristic.
   It does not use customer locations, route history or live popularity.
+
+The original 50,000 IDs are a subset of this selection. The releases use
+identical inventory, source tile ordinals, facade families, scoring and
+neighbourhood reservations. The larger selection rejects 87 substantial
+overlaps before reaching 250,000. The final numeric rank sorts all accepted
+buildings by score and ID, so a reserved local leader can move down the
+list. Use `--total 50000` to reproduce the earlier selection.
+
+To check continuity against the published Lite/Full split, extract the
+original table from that revision. Run the audit after packing. It checks
+the 50,000 original IDs, their exact source positions and facade hints,
+rejects duplicate or substituted IDs and counts the 200,000 additions.
+
+```sh
+git show e27c0806ab9cbf928d143a5b56d3d5b59474acee:tools/landmarks/region/selection.tsv > "$DATA/previous.tsv"
+python -m region.audit --previous "$DATA/previous.tsv" "$DATA/export"
+```
 
 ## Reproduce the input
 
@@ -71,6 +88,15 @@ rerun checks its identities and checksum. Linux defaults to a single
 short-lived child per tile to release native memory. For parallel runs assign
 disjoint `--areas` and give each reader a separate memory limit.
 
+Cache format 2 excludes a misattributed exterior installation only if
+its complete bounding box is more than 80 metres beyond the building's
+footprint bounds along an axis. The check runs before measuring the roof
+height, collecting walls for headlights or drawing any faces. It leaves whole
+building parts and connected projections intact. In Area 2, for example,
+the survey assigns a small shaft over a kilometre away to
+`DEHHALKAn0000j4t`. Its two roof planes and four house walls remain.
+Earlier caches are regenerated from the original archives.
+
 To inspect or change the selection, build fresh local databases and compare
 your result with the version in Git. These intermediate files stay outside
 the repository.
@@ -88,7 +114,10 @@ the [20 May 2026 Hamburg ALKIS boundaries](https://suche.transparenz.hamburg.de/
 Download the archived [GeoJSON ZIP](https://archiv.transparenz.hamburg.de/hmbtgarchive/HMDK/verwaltungsgrenzen_json_255585_snap_14.zip)
 as `$DATA/administration.zip`. [distribution.py](distribution.py) checks its
 SHA-256, assigns exactly one quarter to each footprint using an interior
-point, and draws the density grid from the original ranking cells. The 50,000
+point, and draws the density grid from the original ranking cells. Five
+buildings cross the city border with that point outside Hamburg. For these,
+the atlas uses a point inside the largest in-city intersection. The model
+keeps its entire surveyed geometry. The 250,000
 buildings cover seven boroughs and 103 quarters. Neuwerk lies outside this
 survey. District boundaries are simplified, © Freie und Hansestadt Hamburg,
 LGV, dl-de/by-2-0.
@@ -101,7 +130,7 @@ cp docs/screens/hamburg-model-coverage.svg docs/gallery/media/abdeckung.svg
 
 The optional [gallery](../../gallery/README.md) display uses a metre grid.
 Coordinates are eastings minus 548000 and 5956000 minus northings, in
-EPSG:25832. The 50,000 points are interior points, rounded to the nearest
+EPSG:25832. The 250,000 points are interior points, rounded to the nearest
 metre after assigning their quarters. The outlines use a 22 m simplification
 tolerance. Keep the two map copies identical so the gallery can be served
 as a self-contained directory. The derived points use the same source
@@ -123,7 +152,7 @@ use disjoint `--areas`. Supply all databases to the
 packer. The packer checks every ID against the selection and writes to a new
 directory. `--sample` is for testing incomplete input locally. The audit decodes
 every block, verifies the index, extents, triangle indices, lights and pane
-positions, and requires 50,000 buildings by default.
+positions, and requires 250,000 buildings by default.
 
 [models.py](models.py) uses the tour's survey projection, wall and roof
 triangulation, architectural bays, colour samples and light flags. Openings,
@@ -137,17 +166,22 @@ including interior rings, an approximate flat roof and a few light points.
 The little-endian files use centimetres relative to a geographic origin.
 [pack.py](pack.py) groups buildings into 256 m squares in EPSG:25832 and
 subdivides dense areas along their longer axis. It keeps whole buildings
-together. All offsets are absolute within the named file.
+together. Detail offsets are absolute within the named file.
 
-* `blocks.pc3` holds a 24-byte header (`PRIOHN01`, block count, file length,
-  shard count, building count), one 80-byte index entry per block and the
-  overview meshes. Each entry starts with longitude and latitude as doubles,
+* `blocks.pc3` holds a 24-byte header (`PRIOHN02`, block count, file length,
+  detail shard count, building count) and one 80-byte index entry per block.
+  Each entry starts with longitude and latitude as doubles,
   then half-width, half-depth, highest and lowest z in metres as floats.
   Twelve unsigned 32-bit values give the building count, overview offset,
   overview vertex, index and light counts, detailed vertex, index and panel
   counts, shard number, offset in that shard, compressed length and best rank.
-* The overview has 10-byte vertices (three signed 16-bit coordinates, RGB and a
-  light byte), then points in the same format, then unsigned 16-bit indices.
+* `overview-NN.pc3` starts with `PRIOHO01`, its 32-bit page number and a
+  zero reserved word. Dividing the overview offset by 32 MiB gives the page
+  number. The remainder is the absolute offset in that page. Start a new
+  page just before a whole block would cross the 32 MiB limit. This keeps
+  each read-only mapping small even on 32-bit devices. Each block contains
+  10-byte vertices (three signed 16-bit coordinates, RGB and a light byte),
+  then light points in the same format, then unsigned 16-bit indices.
 * Each `detail-NN.pc3` starts with `PRIOHD01`, its 32-bit shard number and a
   reserved word. Each following block is an independent zlib stream. It
   expands to 10-byte vertices, unsigned indices (16 bits up to 65,535 vertices,
@@ -165,6 +199,9 @@ python -m region.labels "$DATA/export"
 python -m region.audit --installed "$DATA/export"
 c++ -O2 -Wall -Wextra -Werror -std=c++17 -pthread tools/landmarks/test_district.cpp -lz -o "$DATA/check-district"
 "$DATA/check-district" "$DATA/export"
+c++ -O2 -Wall -Wextra -Werror -std=c++17 -Iandroid/app/src/main/cpp/vendor \
+  tools/landmarks/test_visibility.cpp -lz -o "$DATA/check-visibility"
+"$DATA/check-visibility" "$DATA/export"
 ```
 
 [coverage.py](coverage.py) projects the model footprints to z13 and z14 with
@@ -181,13 +218,16 @@ bounded to 2 MiB. The generator reads back and validates every span.
 The native reader tests above also simulate panning away during a read,
 a damaged stream, invalid indices and stopping with a full queue. They
 run on a host with a C++17 compiler and zlib headers. No Android device is
-needed. The Android instrumentation tests additionally exercise compressed
+needed. The [visibility test](../test_visibility.cpp) compares 1,000
+seeded portrait and landscape views to a full projection of every block.
+The Android instrumentation tests additionally exercise compressed
 tile responses, map presentation, the 3D switch, lighting and GL uploads.
 
 The style and the renderer share a validated, read-only catalogue of the
 original tour. If it cannot be opened, the app leaves the standard tile URLs
 and extrusions alone. If a district shard is missing, the map retains the
-original tour and its own tile cache. The instrumentation test
+original tour and its own tile cache. The same applies if a required
+overview page is missing, out of order or the wrong length. The instrumentation test
 `LandmarkTilesTest#styleUsesOnlyRenderableBuildingPacks` expects both packs
 by default. On disposable test builds without one shard use
 `-e landmarkPack tour`. On builds without `hamburg.pc3` use
@@ -220,16 +260,33 @@ map does not need a separate label layer for each building.
 
 ## Packaging
 
+The 2.33.0 set contains 250,000 buildings in 8,159 spatial blocks. Three
+overview pages hold 5,021,928 triangles and 1,430,281 light points. The
+24 detail shards encode 51,528,128 triangles and 34,177,073 rectangular
+panels, including 1,986,628 lit panels. All 32 files together occupy
+1,012,276,847 bytes before APK packaging. The largest decoded detail block
+occupies 1,617,262 bytes.
+
+Eight models have distant detached installations excluded by the source
+filter. These include two of the original set. All 50,000 original IDs
+remain, with their original coordinates, styles and sampling hints.
+
 The 2.31.0 set has 5,691 spatial blocks in 11 detail shards, 22,805,687
 survey and facade triangles plus 16,946,532 rectangular details. Of those
 rectangles 1,066,303 are lit. The overview uses 1,450,346 triangles and
 557,315 light points. The packed files occupy 423,641,889 bytes including
 the manifests before packaging.
 
-The verified output goes into `android/app/src/libre/assets/landmarks/region/`.
+Replace the entire contents of `android/app/src/libre/assets/landmarks/region/`
+with the verified output. Lite excludes that directory, including the
+alternate coverage masks, ground-level walls and street-name anchors.
 Keep the PC3 files uncompressed in the APK. The indexed detail streams are
-already compressed. The native reader maps the overview and uses random reads
-for individual blocks. It shares the file descriptors across map views.
+already compressed. The native reader maps each overview page and uses random
+reads for individual blocks. It shares the mappings and descriptors across
+map views. A first pass rejects groups of blocks outside the camera using
+their combined bounds, including height and overhangs. Visible blocks
+retain the same individual clip tests and levels of detail. A view keeps
+at most 8 MiB of off-screen overview geometry for up to twelve frames.
 Each active view has its own GL buffers, a 24 MiB detail limit, and at most
 one decoder. Each request replaces the previous camera's pending block list.
 The staging queue holds up to six ready blocks, normally up to 3 MiB. A

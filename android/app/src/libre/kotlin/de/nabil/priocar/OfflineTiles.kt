@@ -45,7 +45,8 @@ internal object OfflineTiles {
     private const val ORIGIN = "https://$HOST/"
     private const val APP = "PrioCar/Android (de.nabil.priocar)"
     const val TOUR_CACHE = "priocar_landmarks=3"
-    const val LANDMARK_CACHE = "priocar_landmarks=4"
+    // Full has new footprint masks. Do not reuse tiles processed for the 50k pack.
+    const val LANDMARK_CACHE = "priocar_landmarks=5"
     private const val DB = "tiles.db"
     private const val MAX_BYTES = 50_000_000L
     private const val MAX_REQUESTS = 3000

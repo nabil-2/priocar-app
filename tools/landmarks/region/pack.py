@@ -7,7 +7,6 @@ remain centimetre positions plus flat RGB and the existing light byte.
 import argparse
 import hashlib
 import math
-import shutil
 import sqlite3
 import struct
 import tempfile
@@ -23,13 +22,15 @@ from region.extract import selection
 from region.models import DEGREE, QUAD, VERTEX
 from region.rank import read_only
 
-HEADER = struct.Struct("<8sIIII")  # signature, batches, total bytes, shard count, building count
+HEADER = struct.Struct("<8sIIII")  # signature, batches, index bytes, detail shards, buildings
 ENTRY = struct.Struct("<dd4f12I")
 SHARD = struct.Struct("<8sII")
 SHARD_BYTES = 32 * 1024**2
 BATCH_BYTES = 900 * 1024
 MAX_DETAIL = 4 * 1024**2
-MAX_BUFFER = 64 * 1024**2
+MAX_BLOCKS = 32_768
+MAX_PAGES = 8
+MAX_SHARDS = 64
 DEFAULT_TABLE = Path(__file__).with_name("selection.tsv")
 
 
@@ -165,57 +166,79 @@ def batches(units):
     yield from batches(ordered[half:])
 
 
+class Shards:
+    """Keep blocks whole and let the reader open each page independently."""
+
+    def __init__(self, directory, prefix, magic, limit):
+        self.directory = directory
+        self.prefix = prefix
+        self.magic = magic
+        self.limit = limit
+        self.stream = None
+        self.count = 0
+        self.bytes = 0
+
+    def close(self):
+        if self.stream is not None:
+            self.stream.close()
+
+    def append(self, data):
+        if not 0 < len(data) <= SHARD_BYTES - SHARD.size:
+            raise ValueError(f"Oversize {self.prefix} block")
+        if self.stream is None or self.stream.tell() + len(data) > SHARD_BYTES:
+            self.close()
+            if self.count >= self.limit:
+                raise ValueError(f"Too many {self.prefix} files")
+            self.stream = (self.directory / f"{self.prefix}-{self.count:02}.pc3").open("wb")
+            self.stream.write(SHARD.pack(self.magic, self.count, 0))
+            self.bytes += SHARD.size
+            self.count += 1
+        start = self.stream.tell()
+        self.stream.write(data)
+        self.bytes += len(data)
+        return self.count - 1, start
+
+
 def write_blocks(directory, cells):
     entries = []
     count = 0
-    shards = 0
     sizes = Counter()
-    compressed = None
+    pages = Shards(directory, "overview", b"PRIOHO01", MAX_PAGES)
+    shards = Shards(directory, "detail", b"PRIOHD01", MAX_SHARDS)
     with ExitStack() as stack:
-        raw = stack.enter_context(tempfile.TemporaryFile(dir=directory))
+        stack.callback(pages.close)
+        stack.callback(shards.close)
         for key in sorted(cells):
             for units, (bounds, totals, overview, detail) in batches(
                 sorted(cells[key], key=lambda u: u.uid)
             ):
-                if compressed is None or compressed.tell() + len(detail) > SHARD_BYTES:
-                    if compressed is not None:
-                        compressed.close()
-                    compressed = stack.enter_context(
-                        (directory / f"detail-{shards:02}.pc3").open("wb")
-                    )
-                    compressed.write(SHARD.pack(b"PRIOHD01", shards, 0))
-                    shards += 1
+                page, pos = pages.append(overview)
+                shard, start = shards.append(detail)
                 entries.append(
                     (
-                        bounds,
+                        *bounds,
                         len(units),
-                        raw.tell(),
-                        totals,
-                        shards - 1,
-                        compressed.tell(),
+                        page * SHARD_BYTES + pos,
+                        *totals,
+                        shard,
+                        start,
                         len(detail),
                         min(u.rank for u in units),
                     )
                 )
-                raw.write(overview)
-                compressed.write(detail)
                 count += len(units)
                 sizes.update(
                     dict(zip(("cv", "ci", "lamps", "fv", "fi", "panels"), totals, strict=True))
                 )
-        start = HEADER.size + len(entries) * ENTRY.size
-        total = start + raw.tell()
-        if total > MAX_BUFFER or len(entries) > 20000 or shards > 64:
+        total = HEADER.size + len(entries) * ENTRY.size
+        if not 0 < len(entries) <= MAX_BLOCKS:
             raise ValueError("Unexpected city pack size")
         with (directory / "blocks.pc3").open("wb") as target:
-            target.write(HEADER.pack(b"PRIOHN01", len(entries), total, shards, count))
-            for bounds, n, offset, counts, part, begin, length, rank in entries:
-                target.write(
-                    ENTRY.pack(*bounds, n, start + offset, *counts, part, begin, length, rank)
-                )
-            raw.seek(0)
-            shutil.copyfileobj(raw, target)
-    print("Buildings", count, "batches", len(entries), "shards", shards, "overview bytes", total)
+            target.write(HEADER.pack(b"PRIOHN02", len(entries), total, shards.count, count))
+            for entry in entries:
+                target.write(ENTRY.pack(*entry))
+    print("Buildings", count, "batches", len(entries), "detail shards", shards.count)
+    print("Overview pages", pages.count, "bytes", pages.bytes, "index", total)
     print("Geometry totals", dict(sizes))
 
 

@@ -556,6 +556,15 @@ class MapCompositionTest {
         return image
     }
 
+    // At these cameras the nearest footprint from the first 50,000 models
+    // is over 250 metres away. Reuse them for the public gallery.
+    private val residential = linkedMapOf(
+        "langenhorn" to districtAt(RoadPoint(53.652163, 10.028899), 18.55, 53.0, 56.0),
+        "rahlstedt" to districtAt(RoadPoint(53.593507, 10.158032), 18.7, 186.0, 58.0),
+        "rissen" to districtAt(RoadPoint(53.573517, 9.755163), 18.5, 73.0, 53.0),
+        "marmstorf" to districtAt(RoadPoint(53.430888, 9.977201), 18.5, 117.0, 56.0),
+    )
+
     @Test fun districtsStreamAcrossZoomAndMapLayers() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("districts") == "true")
         assertNotNull(CityLandmarks.coverage(app.assets))
@@ -585,6 +594,11 @@ class MapCompositionTest {
             districtView("barmbek", districtAt(third, 17.4, 300.0).copy(performanceMode = false)).recycle()
             districtView("harburg", districtAt(RoadPoint(53.46022, 9.9843), 18.5, 33.0)).recycle()
             districtView("bergedorf", districtAt(RoadPoint(53.4888, 10.210), 18.6, 355.0), night = true).recycle()
+            for ((id, scene) in residential) {
+                districtView(id, scene, night = id == "marmstorf").recycle()
+            }
+            districtView("langenhorn-night", residential.getValue("langenhorn").copy(performanceMode = false),
+                night = true).recycle()
             districtView("night", districtAt(first), night = true).recycle()
             districtView("overview", districtAt(first, 14.6, 27.0, 40.0), night = true, details = false).recycle()
             frame("district-away", districtAt(first, 11.0, 0.0, 0.0), night = true).recycle()
@@ -651,7 +665,7 @@ class MapCompositionTest {
             "sternschanze" to districtAt(RoadPoint(53.5617, 9.9635), 18.3, 60.0, 58.0),
             "altstadt" to districtAt(RoadPoint(53.54812, 9.99663), 17.9, 125.0, 55.0),
             "st-pauli" to districtAt(RoadPoint(53.5535, 9.9650), 18.5, 103.0, 58.0),
-        )
+        ) + residential
         val wide = linkedMapOf(
             "globus" to districtAt(RoadPoint(25.0, 10.0), 1.0, 0.0, 0.0),
             "asien" to districtAt(RoadPoint(19.0, 108.0), 1.0, 0.0, 0.0),

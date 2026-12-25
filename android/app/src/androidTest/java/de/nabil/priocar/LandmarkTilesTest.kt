@@ -72,6 +72,17 @@ class LandmarkTilesTest {
             assertTrue(tile, rows.overlap(Rect(0, 0, 4096, 4096)) in 10000..15000000)
         }
         assertFalse("14/8800/5380.pbf" in masks)
+        // Approx. 86 m centred on each of the four new gallery cameras.
+        // No footprint in the old pack intersects any of these patches.
+        for ((tile, x, y) in listOf(
+            Triple("14/8648/5287.pbf", 1746, 1729), // Langenhorn
+            Triple("14/8654/5291.pbf", 1242, 3781), // Rahlstedt
+            Triple("14/8635/5293.pbf", 3966, 1866), // Rissen
+            Triple("14/8646/5304.pbf", 301, 1512)   // Marmstorf
+        )) {
+            val rows = checkNotNull(data[tile])
+            assertTrue(tile, rows.overlap(Rect(x - 120, y - 120, x + 120, y + 120)) in 300 until 240 * 240)
+        }
         // Find an interior patch and a clear patch on an actual Hamburg tile.
         val rows = checkNotNull(data[key])
         fun patch(inside: Boolean): Pair<Int, Int> {

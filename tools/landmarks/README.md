@@ -1,6 +1,6 @@
 # Hamburg landmark assets
 
-PrioCar 2.31.0 ships **520 tour locations in all 104 Hamburg quarters and seven districts** and [50,000 additional buildings](region/README.md). Android builds use the checked-in assets and need no Python or geodata download. The [German guide](../../docs/hamburg-3d.md) covers the viewer, map settings and [tour order](../../docs/hamburg-3d.md#alle-orte). The instructions below rebuild the original tour.
+PrioCar Lite and Full both ship **520 tour locations in all 104 Hamburg quarters and seven districts**. Full also includes [250,000 additional buildings](region/README.md). Android builds use the checked-in assets and need no Python or geodata download. The [German guide](../../docs/hamburg-3d.md) covers the viewer, map settings and [tour order](../../docs/hamburg-3d.md#alle-orte). The instructions below rebuild the original tour.
 
 ## Rebuild offline
 

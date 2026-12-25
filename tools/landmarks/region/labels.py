@@ -12,7 +12,7 @@ import numpy as np
 from label_clearance import ASSETS
 
 from region.models import DEGREE, VERTEX
-from region.pack import ENTRY, HEADER, MAX_DETAIL
+from region.pack import ENTRY, HEADER, MAX_BLOCKS, MAX_DETAIL, MAX_SHARDS
 
 THRESHOLD_CM = 4000
 
@@ -38,8 +38,13 @@ def combined(directory, original=ASSETS / "clearance.json"):
         levels[feature["properties"]["render_height"]].extend(feature["geometry"]["coordinates"])
     with ExitStack() as stack:
         src = stack.enter_context((directory / "blocks.pc3").open("rb"))
-        magic, count, _, shards, _ = HEADER.unpack(src.read(HEADER.size))
-        if magic != b"PRIOHN01" or not 1 <= count <= 20000 or not 1 <= shards <= 64:
+        magic, count, size, shards, _ = HEADER.unpack(src.read(HEADER.size))
+        if (
+            magic != b"PRIOHN02"
+            or not 1 <= count <= MAX_BLOCKS
+            or not 1 <= shards <= MAX_SHARDS
+            or size != HEADER.size + count * ENTRY.size
+        ):
             raise ValueError("Invalid overview for street names")
         files = [
             stack.enter_context((directory / f"detail-{i:02}.pc3").open("rb"))

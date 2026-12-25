@@ -81,7 +81,7 @@ internal class DistrictCoverage private constructor(private val data: ByteBuffer
         val signature = ByteArray(8).also { src.get(it) }
         val count = src.int
         require(signature.decodeToString() == "PRIOHM01" && count in 1..4096)
-        require(src.int == src.limit() && src.int == 50000)
+        require(src.int == src.limit() && src.int == CityLandmarks.REGION_BUILDINGS)
         var offset = 20 + count * 20
         repeat(count) {
             val z = src.short.toInt()
@@ -120,6 +120,6 @@ internal class DistrictCoverage private constructor(private val data: ByteBuffer
         private const val MAX_TILE = 2 * 1024 * 1024
 
         fun open(assets: AssetManager): DistrictCoverage =
-            DistrictCoverage(mapRegionAsset(assets, "coverage", 64L * 1024 * 1024))
+            DistrictCoverage(mapRegionAsset(assets, "coverage", 88L * 1024 * 1024))
     }
 }
