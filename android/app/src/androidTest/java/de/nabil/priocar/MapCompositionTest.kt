@@ -331,21 +331,31 @@ class MapCompositionTest {
         for (x in top.width/2-100..top.width/2+100) {
             val pixel = top.getPixel(x, top.height/2)
             assertTrue("A roof clipped the overview at $x", Color.blue(pixel) > 180 && Color.red(pixel) < 80)
+            // At 240 dpi the 11 dp casing extends ~8 px to either side.
+            for (side in listOf(-1, 1)) {
+                assertTrue("Missing blue casing at $x on side $side", (5..10).any { dy ->
+                    val edge = top.getPixel(x, top.height/2 + dy*side)
+                    Color.red(edge) < 55 && Color.green(edge) < 95 && Color.blue(edge) in 105..190
+                })
+            }
         }
         top.recycle()
-        main {
+        fun assertStrokeLayers(flat: String, dashed: String) {
             val style = checkNotNull(map.style)
-            assertEquals("visible", style.getLayer("flat-next")?.visibility?.value)
-            assertEquals("none", style.getLayer("next")?.visibility?.value)
+            for (id in listOf("next", "next-border", "route", "route-border")) {
+                assertEquals("flat-$id", flat, style.getLayer("flat-$id")?.visibility?.value)
+                assertEquals(id, dashed, style.getLayer(id)?.visibility?.value)
+            }
+        }
+        main {
+            assertStrokeLayers("visible", "none")
             road.render(overview.copy(buildings3d = false))
-            assertEquals("none", style.getLayer("flat-next")?.visibility?.value)
-            assertEquals("none", style.getLayer("next")?.visibility?.value)
+            assertStrokeLayers("none", "none")
         }
         onRoad("tilted-again", at).recycle()
         main {
             val style = checkNotNull(map.style)
-            assertEquals("none", style.getLayer("flat-next")?.visibility?.value)
-            assertEquals("visible", style.getLayer("next")?.visibility?.value)
+            assertStrokeLayers("none", "visible")
             style.removeLayer("occluder")
             style.removeSource("occluder")
         }

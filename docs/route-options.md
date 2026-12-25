@@ -4,9 +4,9 @@
 
 Öffne **Fahrt & Daten → Routenoptionen**. In der Zielvorschau öffnet die aktuelle Auswahl neben dem Reglersymbol dieselben Optionen. Im [Routenplaner](planner.md) findest du das Reglersymbol oben rechts. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert. Während der Berechnung kannst du die Optionen nicht ändern.
 
-<img src="screens/route-options.png" width="32%" alt="Kürzeste Strecke mit Vermeidung von Mautstraßen und Autobahnen">
+<img src="screens/allowed-roads.png" width="32%" alt="Unter Erlauben sind Mautstraßen, Autobahnen und Fähren eingeschaltet">
 
-Die Aufnahme der Routenoptionen stammt aus PrioCar 2.20.0.
+Grundeinstellung von PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. In der [früheren Ansicht aus 2.20.0](screens/route-options.png) bedeutete ein eingeschalteter Schalter, dass du die Straße meiden wolltest.
 
 * **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**, auch wenn du die [Verkehrslage](map-layers.md#verkehrslage) eingeblendet hast.
 * **Kürzeste Strecke** bevorzugt weniger Kilometer. Das kann über kleinere Straßen führen und länger dauern.

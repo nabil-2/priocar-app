@@ -53,6 +53,7 @@ class _RoutePreviewState extends State<RoutePreview> {
   final _sheet = DraggableScrollableController();
   MethodChannel? _map;
   Timer? _timeout;
+  bool _ready = false;
   bool _failed = false;
   bool? _night;
   int _revision = 0;
@@ -112,7 +113,10 @@ class _RoutePreviewState extends State<RoutePreview> {
     _timeout = Timer(const Duration(seconds: 18), () => _fail(map));
     map.setMethodCallHandler((call) async {
       if (_map != map || !mounted) return;
-      if (call.method == 'loaded') _timeout?.cancel();
+      if (call.method == 'loaded') {
+        _timeout?.cancel();
+        if (!_ready) setState(() => _ready = true);
+      }
       if (call.method == 'failed') _fail(map);
       if (call.method == 'alternative' && call.arguments is int) {
         final index = call.arguments as int;
@@ -133,6 +137,7 @@ class _RoutePreviewState extends State<RoutePreview> {
   }
 
   void _detach() {
+    _ready = false;
     _timeout?.cancel();
     _map?.setMethodCallHandler(null);
     _map = null;
@@ -505,7 +510,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                 right: 12,
                 child: IgnorePointer(child: _status()),
               ),
-              if (!widget.drive.googleMap)
+              if (_ready && !widget.drive.googleMap)
                 Positioned(
                   bottom: _panelWidth > 0 ? 0 : _collapsed,
                   left: _panelWidth + 6,

@@ -8,7 +8,8 @@ Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapComposi
 | --- | --- |
 | ![Roter Golf auf der durchgehenden blauen Teststrecke](screens/route-depth-open.png) | ![Eine graue Testwand verdeckt den Golf. Der verdeckte Abschnitt der Strecke ist blau gestrichelt.](screens/route-depth-covered.png) |
 
-* Beim Entfernen der Wand erschien das Fahrzeug wieder. Auch nach dem Wechsel zur Nachtansicht blieb es sichtbar.
+* In der Draufsicht blieb die blaue Linie samt beiden Rändern über der Testwand sichtbar. Nach dem Neigen erschienen die Striche wieder. Beim Entfernen der Wand erschien das Fahrzeug wieder. Auch nach dem Wechsel zur Nachtansicht blieb es sichtbar.
+* Ohne Standortberechtigung ließen sich in der [Planung](planner.md) Start und Ziel auf der Karte wählen. OSRM lieferte eine Vorschau über 2,0 km. Das Info-Symbol öffnete die Kartenquellen. Die Schaltfläche unter der Karte führte zurück zur Planung.
 * Bei einem seitlichen Kameraschwenk um mehr als 190 Bildpunkte prüfte der Test sieben Einzelbilder. Der Mittelpunkt der roten Karosserie lag jeweils höchstens sechs Bildpunkte neben der aus den beiden sichtbaren Abschnitten ermittelten Straßenmitte.
 * Auf der Geländekarte war bei drei Blickrichtungen am Speersort das Höhennetz aktiv. Die [Tests der Höhenwerte](../android/app/src/androidTest/java/de/nabil/priocar/TerrainGridTest.kt) prüfen die schmale Störung bei 10° Ost und den Erhalt benachbarter Geländestrukturen.
 * Bei maximaler Entfernung waren die Erdkugel und der Atmosphärenrand bei Tag und bei Nacht sichtbar. Bei der anschließenden Vorschau einer künstlichen Strecke über den Atlantik blieben Auto, Ziel und Streckenlinie auf der flachen Karte sichtbar.
