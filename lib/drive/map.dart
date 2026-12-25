@@ -1050,6 +1050,16 @@ void showMapCredits(BuildContext context) {
                 'https://www.tomtom.com/legal/copyright/',
               ),
               (
+                'NASA Earth Observatory · Blue Marble',
+                'Topografie und Meerestiefen, August 2004',
+                'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/',
+              ),
+              (
+                'NASA Earth Observatory · Black Marble',
+                'Nachtlichter der Erde, VIIRS 2016',
+                'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/',
+              ),
+              (
                 'Höhenmodell · Mapzen Terrain Tiles (AWS)',
                 _terrainData,
                 'https://registry.opendata.aws/terrain-tiles/',

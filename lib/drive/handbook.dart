@@ -18,12 +18,20 @@ enum Chapter {
       'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. EOX und der Hamburger LGV liefern Satelliten- und Luftbilder. Mapzen liefert Höhendaten über AWS.',
     ),
     _Entry(
+      'Nachtlichter und Globus',
+      'Zoome auf der Standardkarte ganz heraus. Die Erdkugel zeigt Aufnahmen von NASA Earth Observatory. Blue Marble stammt von 2004, Black Marble mit Nachtlichtern von 2016. Beim Hineinzoomen zeigen Lichtpunkte Städte, Straßen und beleuchtete Fenster. Die Beleuchtung ist eine Annäherung.',
+    ),
+    _Entry(
+      'Route hinter Gebäuden',
+      'Die blaue Linie liegt auf der Straße. Verdeckt ein 3D-Gebäude den Weg, zeigen kurze blaue Striche den Verlauf hinter dem Haus.',
+    ),
+    _Entry(
       'Verkehr',
       'Hamburg liefert die Verkehrslage im Kartenausschnitt. Köln, Barcelona, Bordeaux und Nantes liefern eine Stadtübersicht. Mit eigenem Schlüssel kann TomTom die Verkehrskacheln liefern.',
     ),
     _Entry(
       'Leistung',
-      'Der Leistungsmodus aktualisiert Bild und Standort häufiger. Mit weniger Grafiklast bleiben Ampelprognose, Navigation und Fahrzeuganimation aktiv. Beleuchtete Fenster sind eine grafische Annäherung.',
+      'Der Leistungsmodus aktualisiert Bild und Standort häufiger. Mit weniger Grafiklast bleiben Ampelprognose, Navigation und Fahrzeuganimation aktiv.',
     ),
   ]),
   places(Icons.search_rounded, 'Suche & Verlauf', [

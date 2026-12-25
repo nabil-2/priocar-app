@@ -5,6 +5,7 @@
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
 #include "jni_thread.hpp"
+#include "gl_program.hpp"
 #include "town_flags_gl.hpp"
 #include <mln/style/layers/custom_layer_host.hpp>
 #include <algorithm>
@@ -19,21 +20,30 @@ constexpr char vertex[] = R"(#version 300 es
 layout(location=0) in vec3 locationCm;
 layout(location=1) in vec4 paint;
 uniform mat4 clip;
+uniform vec2 spark;
 out vec3 local;
 flat out vec4 surface;
 void main(){
     local = locationCm * 0.01;
     surface = vec4(paint.rgb / 255.0, paint.a);
     gl_Position = clip * vec4(local, 1.);
+    gl_PointSize = spark.x;
+    if (spark.x > 0.) gl_Position.z -= .00006 * gl_Position.w;
 })";
 constexpr char fragment[] = R"(#version 300 es
 precision highp float;
 in vec3 local;
 flat in vec4 surface;
 uniform vec3 lighting;
+uniform vec2 spark;
 uniform vec3 eye;
 out vec4 result;
 void main(){
+    if (spark.x > 0.) {
+        float a = spark.y * (1.-smoothstep(.05,.5,length(gl_PointCoord-.5)));
+        result = vec4(vec3(1.,.75,.41)*a,a);
+        return;
+    }
     vec3 n = normalize(cross(dFdx(local),dFdy(local)));
     float sun = max(0.,dot(n,normalize(vec3(-.65,-.50,.82))));
     float sky = smoothstep(0.,10.,local.z);
@@ -56,44 +66,6 @@ void main(){
     }
     result = vec4(c,1.);
 })";
-
-GLuint compile(GLenum type, const char* text) {
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &text, nullptr);
-    glCompileShader(shader);
-    GLint ok = 0;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char error[512] = {};
-        glGetShaderInfoLog(shader, sizeof(error), nullptr, error);
-        __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "%s", error);
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
-
-GLuint linkShaders(const char* vert, const char* frag) {
-    GLuint vs = compile(GL_VERTEX_SHADER, vert);
-    GLuint fs = compile(GL_FRAGMENT_SHADER, frag);
-    GLuint program = 0;
-    if (vs && fs) {
-        program = glCreateProgram();
-        glAttachShader(program, vs);
-        glAttachShader(program, fs);
-        glLinkProgram(program);
-        GLint ok = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &ok);
-        if (!ok) {
-            __android_log_print(ANDROID_LOG_ERROR, "PrioCity", "Could not link shaders");
-            glDeleteProgram(program);
-            program = 0;
-        }
-    }
-    if (vs) glDeleteShader(vs);
-    if (fs) glDeleteShader(fs);
-    return program;
-}
 
 // Reject the cloth separately. A tall spire can leave the viewport
 // while most of the facade remains visible, and vice versa.
@@ -126,10 +98,10 @@ struct Batch {
     Entry entry{};
     const town::Mount* flag = nullptr;
     GLuint vao{}, vbo{}, ebo{};
-    uint32_t seen{};
+    uint32_t seen{}, lights{};
     double x{}, y{}, unit{};
 
-    void upload(const uint8_t* data) {
+    void upload(const uint8_t* data, bool night) {
         glGenVertexArrays(1, &vao);
         glBindVertexArray(vao);
         glGenBuffers(1, &vbo);
@@ -141,8 +113,24 @@ struct Batch {
         glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_FALSE, 10, reinterpret_cast<void*>(6));
         glGenBuffers(1, &ebo);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, entry.total * 2,
-                     data + entry.offset + entry.vertices * 10, GL_STATIC_DRAW);
+        // Below facade scale reuse an actual lit vertex per window. Append
+        // just its 16-bit index, leaving the full-detail mesh untouched.
+        std::vector<uint16_t> points;
+        if (night) {
+            uint32_t seenLit = 0;
+            for (uint32_t i = 0; i < entry.vertices; ++i) {
+                if (data[entry.offset + 10*i + 9] == 1 && (seenLit++ & 3) == 0)
+                    points.push_back(static_cast<uint16_t>(i));
+            }
+        }
+        lights = points.size();
+        const auto* indices = data + entry.offset + entry.vertices * 10;
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (entry.total + lights) * 2,
+                     lights ? nullptr : indices, GL_STATIC_DRAW);
+        if (lights) {
+            glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, entry.total * 2, indices);
+            glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, entry.total * 2, lights * 2, points.data());
+        }
     }
 
     void reset(bool lost) {
@@ -204,7 +192,7 @@ class City final : public mln::style::CustomLayerHost {
     const uint8_t* data = nullptr;
     std::vector<Batch> batches;
     GLuint program = 0;
-    GLint matrix = -1, light = -1, eye = -1;
+    GLint matrix = -1, light = -1, eye = -1, spark = -1;
     uint32_t frame = 0;
     bool attempted = false, inRange = false;
     double west = 180, east = -180, south = 90, north = -90;
@@ -258,6 +246,7 @@ public:
         matrix = glGetUniformLocation(program, "clip");
         light = glGetUniformLocation(program, "lighting");
         eye = glGetUniformLocation(program, "eye");
+        spark = glGetUniformLocation(program, "spark");
     }
 
     void render(const Camera& camera) override {
@@ -278,6 +267,10 @@ public:
         const double rise = t*t*(3.-2.*t);
         bool bound = false, waving = false;
         double seconds = 0;
+        const auto glints = night && camera.zoom < 15.85;
+        float diameter = 0.f;
+        const float strength = .87f * std::clamp(float((15.85-camera.zoom)*1.3),0.f,1.f)
+                                    * std::clamp(float(rise*1.35),0.f,1.f);
         GLint previousVao = 0, previousBuffer = 0, previousProgram = 0;
         for (auto& b : batches) {
             float m[16];
@@ -307,6 +300,13 @@ public:
                 // here). The custom-layer ABI does not expose that count.
                 glDepthRangef(0, .9985f);
                 glUseProgram(program);
+                glUniform2f(spark,0,0);
+                if (glints) {
+                    GLint viewport[4];
+                    glGetIntegerv(GL_VIEWPORT,viewport);
+                    const float density = std::clamp(float(viewport[2]/std::max(1.,camera.width)),1.f,4.f);
+                    diameter = std::max(1.7f, density * (1.25f + .27f*float(camera.zoom-13.)));
+                }
                 const double yaw = camera.bearing*M_PI/180.;
                 glUniform3f(eye, -sin(yaw)*sin(camera.pitch), -cos(yaw)*sin(camera.pitch),
                             cos(camera.pitch));
@@ -318,11 +318,22 @@ public:
                 bound = true;
             }
             b.seen = frame;
-            if (!b.vao) b.upload(data);
+            if (!b.vao) b.upload(data,night);
             else glBindVertexArray(b.vao);
             glUniformMatrix4fv(matrix, 1, GL_FALSE, m);
             glDrawElements(GL_TRIANGLES, camera.zoom >= 15.4 ? b.entry.total : b.entry.coarse,
                            GL_UNSIGNED_SHORT, nullptr);
+            if (glints && b.lights) {
+                glDepthMask(GL_FALSE);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                glUniform2f(spark,diameter,strength);
+                glDrawElements(GL_POINTS,b.lights,GL_UNSIGNED_SHORT,
+                               reinterpret_cast<void*>(uintptr_t(b.entry.total)*2));
+                glUniform2f(spark,0,0);
+                glDisable(GL_BLEND);
+                glDepthMask(GL_TRUE);
+            }
             if (b.flag && camera.zoom >= 14.1 && flagVisible(m,*b.flag)) {
                 if (!flags.attempted) flags.init(linkShaders(town::flagVertex,town::flagFragment));
                 if (flags.program) {

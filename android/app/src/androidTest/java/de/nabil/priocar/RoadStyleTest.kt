@@ -16,6 +16,23 @@ class RoadStyleTest {
         (0 until list.length()).map(list::getJSONObject).associateBy { it.getString("id") }
     }
 
+    @Test fun nightLightsOverlapAtEveryScaleAndDoNotRequestNewData() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        for (input in listOf(base, TerrainStyle.apply(base, true), SatelliteStyle.apply(base, true))) {
+            val result = JSONObject(NightLights.apply(input))
+            assertEquals(JSONObject(input).getJSONObject("sources").toString(), result.getJSONObject("sources").toString())
+            val layers = result.getJSONArray("layers")
+            val lights = (0 until layers.length()).map(layers::getJSONObject)
+                .filter { it.getString("id").startsWith("night-") }
+            assertEquals(4, lights.size)
+            for (zoom in 6..16) assertTrue(lights.any {
+                it.getInt("minzoom") <= zoom && it.getInt("maxzoom") > zoom
+            })
+            assertTrue(lights.all { it.getString("source") == "streets" })
+        }
+    }
+
     @Test fun splitRoadsHaveNoRingsAtTheirEndpoints() {
         // With a gap the cap outlines a semicircle on each side of a split.
         // Keep the solid road rounded so real bends and junctions stay closed.
@@ -59,7 +76,17 @@ class RoadStyleTest {
             }
         }
         for (layer in listOf("route-border", "next-border", "route", "next")) {
+            val ground = layers.getValue("pavement-$layer")
+            assertTrue(order.indexOf("pavement-$layer") < order.indexOf("buildings"))
             assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
+            assertEquals(ground.getString("source"), layers.getValue(layer).getString("source"))
+            val solid = ground.getJSONObject("paint")
+            val dashed = layers.getValue(layer).getJSONObject("paint")
+            assertFalse(solid.has("line-dasharray"))
+            assertEquals(solid.getString("line-color"), dashed.getString("line-color"))
+            val pattern = dashed.getJSONArray("line-dasharray")
+            assertEquals(16.5, pattern.getDouble(0) * dashed.getDouble("line-width"), .001)
+            assertEquals(13.75, pattern.getDouble(1) * dashed.getDouble("line-width"), .001)
         }
     }
 

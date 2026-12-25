@@ -34,6 +34,11 @@ import org.maplibre.geojson.Point
 internal fun Style.showBuildings3d(enabled: Boolean) {
     val raised = visibility(if (enabled) "visible" else "none")
     getLayer("buildings")?.setProperties(raised)
+    // The solid ground route stays active. Matching dashes above the
+    // roofs become visible only where a facade covers that ground stroke.
+    for (name in listOf("route", "route-border", "next", "next-border")) {
+        getLayer(name)?.setProperties(raised)
+    }
     getLayer(CityLandmarks.ID)?.setProperties(raised)
     getLayer("headlight-wash")?.setProperties(raised)
     getLayer("footprints")?.setProperties(visibility(if (enabled) "none" else "visible"))
@@ -89,6 +94,7 @@ class NativeRoad(
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var flagFrames: FlagFrames? = null
+    private var earth: EarthLayer? = null
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
     private var satellite = false
@@ -210,7 +216,7 @@ class NativeRoad(
         surface.getMapAsync { road ->
             if (destroyed) return@getMapAsync
             map = road
-            road.setMinZoomPreference(2.0)
+            road.setMinZoomPreference(if (phone) 0.0 else 2.0)
             road.setMaxZoomPreference(23.5)
             road.setMaxPitchPreference(60.0)
             road.gesturesManager.standardGestureDetector.setIsLongpressEnabled(false)
@@ -304,6 +310,8 @@ class NativeRoad(
         TrafficFlow.release(style)
         headlights?.dispose()
         headlights = null
+        earth?.close()
+        earth = null
         streetLabels = null
         style = null
         roofs?.close()
@@ -319,7 +327,7 @@ class NativeRoad(
             tomTom -> TomTomFlow.apply(background, night)
             else -> TrafficFlow.apply(background, night)
         }
-        road.setStyle(Style.Builder().fromJson(json)) { loaded ->
+        road.setStyle(Style.Builder().fromJson(if (night) NightLights.apply(json) else json)) { loaded ->
             if (destroyed || revision != styleRevision) return@setStyle
             // Sources and images are local to a style. Restore the last route and
             // pins without changing the camera or requesting a new route.
@@ -346,6 +354,7 @@ class NativeRoad(
                 contours = TerrainContours(road, loaded)
                 relief.install(loaded)
             }
+            if (phone) earth = EarthLayer(surface, road, night).also { it.install(loaded) }
             style = loaded
             streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
@@ -374,7 +383,7 @@ class NativeRoad(
                 style.addSource(it)
                 style.addLayerBelow(LineLayer("alternatives", "alternatives").withProperties(
                     lineColor(if (night) 0xff8296b1.toInt() else 0xff7a8eac.toInt()),
-                    lineWidth(7f), lineCap("round"), lineJoin("round")), "route-border")
+                    lineWidth(7f), lineCap("round"), lineJoin("round")), "pavement-route-border")
             }
         source.setGeoJson(FeatureCollection.fromFeatures(paths.mapIndexedNotNull { index, path ->
             if (path.size < 2) return@mapIndexedNotNull null
@@ -391,10 +400,10 @@ class NativeRoad(
         for (dp in intArrayOf(0, 6, 14)) {
             val r = dp * host.resources.displayMetrics.density
             val hits = if (dp == 0) {
-                road.queryRenderedFeatures(point, "route-border", "next-border", "alternatives")
+                road.queryRenderedFeatures(point, "pavement-route-border", "pavement-next-border", "alternatives")
             } else {
                 val area = RectF(point.x - r, point.y - r, point.x + r, point.y + r)
-                road.queryRenderedFeatures(area, "route-border", "next-border", "alternatives")
+                road.queryRenderedFeatures(area, "pavement-route-border", "pavement-next-border", "alternatives")
             }
             if (hits.isEmpty()) continue
             if (hits.any { !it.hasProperty("choice") }) return false
@@ -697,6 +706,8 @@ class NativeRoad(
         headlights = null
         avatar.dispose()
         map = null
+        earth?.close()
+        earth = null
         streetLabels = null
         style = null
         surface.onDestroy()

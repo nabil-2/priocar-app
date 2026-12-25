@@ -35,6 +35,33 @@ class TerrainGridTest {
         try { run(dir) } finally { dir.deleteRecursively() }
     }
 
+    @Test fun hamburgSheetTroughIsRepairedForBothHillshadeAndMeshOnlyWithColumnEvidence() {
+        for ((key, column, values) in listOf(
+            Triple("15/17294/10590.png", 54, listOf(19.3, 13.5, 15.5, 21.2)),
+            Triple("14/8647/5295.png", 27, listOf(15.9, 18.9))
+        )) {
+            val url = TerrainStyle.BASE + key
+            fun sample(lines: Int) = png(23.2) { image ->
+                for (y in 0 until lines) values.forEachIndexed { x, h ->
+                    image.setPixel(column + x, y, color(h))
+                }
+                image.setPixel(column + 1, 150, color(5.5))
+            }
+            val isolated = sample(1)
+            assertSame(isolated, TerrainRepair.correct(url, isolated))
+            val original = sample(256)
+            assertSame(original, TerrainRepair.correct(world, original))
+            val fixed = TerrainRepair.correct(url, original)
+            assertNotSame(original, fixed)
+            val image = android.graphics.BitmapFactory.decodeByteArray(fixed, 0, fixed.size)
+            try {
+                for (x in column - 1..column + values.size) assertEquals(color(23.2), image.getPixel(x, 100))
+                assertEquals(color(5.5), image.getPixel(column + 1, 150))
+            } finally { image.recycle() }
+            assertSame(fixed, TerrainRepair.correct(url, fixed))
+        }
+    }
+
     @Test fun nativeCacheMissIsRepairedOnceAcrossDisplaysAndSkipsExistingTiles() {
         val jobs = mutableListOf<Runnable>()
         val grid = TerrainCache(direct)

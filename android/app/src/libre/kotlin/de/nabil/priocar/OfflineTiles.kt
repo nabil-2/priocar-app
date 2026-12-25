@@ -153,7 +153,7 @@ internal object OfflineTiles {
 
     internal fun recoverHeight(url: String): ByteArray? {
         if (TerrainCache.identifier(url) == null) return null
-        return try { decode(fetch(url, 512_000L)) } catch (_: TooLarge) { null }
+        return try { TerrainRepair.correct(url, decode(fetch(url, 512_000L))) } catch (_: TooLarge) { null }
     }
 
     private fun fetch(url: String, budget: Long): ByteArray {
@@ -481,12 +481,24 @@ internal object OfflineTiles {
             // data for the relief mesh. Ask for the PNG on that same request
             // if our independently evictable elevation cache lost its copy.
             val tile = request.newBuilder().header("User-Agent", APP)
+            if (url.encodedQuery == TerrainRepair.VERSION) tile.url(url.newBuilder().query(null).build())
             if (!TerrainGrid.contains(url.toString())) {
                 tile.removeHeader("If-None-Match").removeHeader("If-Modified-Since")
             }
             val response = chain.proceed(tile.build())
             if (response.isSuccessful) {
-                runCatching { TerrainGrid.capture(url.toString(), response.peekBody(512_000L).bytes()) }
+                runCatching {
+                    val original = response.peekBody(512_000L).bytes()
+                    val data = TerrainRepair.correct(url.toString(), original)
+                    TerrainGrid.capture(url.toString(), data)
+                    if (data !== original) {
+                        val updated = response.newBuilder()
+                            .removeHeader("Content-Encoding").removeHeader("Content-Length")
+                            .body(data.toResponseBody(response.body?.contentType())).build()
+                        response.close()
+                        return updated
+                    }
+                }
             }
             return response
         }
