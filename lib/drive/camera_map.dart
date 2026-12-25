@@ -55,6 +55,11 @@ class CameraMapPage extends StatefulWidget {
 class _CameraMapPageState extends State<CameraMapPage> {
   Drive get drive => widget.drive;
   bool get direct => drive.cameraMode == CameraMode.direct;
+  String? get pause => !drive.parked
+      ? 'Nur im Stand verfügbar'
+      : direct
+      ? drive.directCameraPause
+      : null;
   MethodChannel? _map;
   Future<CameraIndex>? _catalog;
   Timer? _timeout, _refresh, _expiry;
@@ -71,13 +76,13 @@ class _CameraMapPageState extends State<CameraMapPage> {
   void initState() {
     super.initState();
     _direct = direct;
-    _paused = direct ? drive.directCameraPause : null;
+    _paused = pause;
     _visible = drive.visible;
     drive.addListener(_changes);
   }
 
   void _changes() {
-    final paused = direct ? drive.directCameraPause : null;
+    final paused = pause;
     if (_direct == direct && _visible == drive.visible && _paused == paused) {
       if (_mobile != null && !RouteCameraData.fresh(_mobile, drive.now)) {
         _expire();
@@ -157,9 +162,16 @@ class _CameraMapPageState extends State<CameraMapPage> {
     if (!mounted || map != _map) return;
     _timeout?.cancel();
     _refresh?.cancel();
+    map.setMethodCallHandler(null);
+    _map = null;
+    _bounds = null;
     _request++;
     _forgetMobile();
-    setState(() => _failed = true);
+    setState(() {
+      _ready = false;
+      _failed = true;
+      _status = 'Karte nicht verfügbar';
+    });
   }
 
   Future<void> _render(Map<String, Object> frame) async {
@@ -214,7 +226,7 @@ class _CameraMapPageState extends State<CameraMapPage> {
 
   Future<void> _select() async {
     final region = _bounds;
-    if (!_visible || region == null) return;
+    if (!_visible || _failed || region == null) return;
     _refresh?.cancel();
     final request = ++_request;
     final [south, west, north, east, zoom] = region;
@@ -243,7 +255,7 @@ class _CameraMapPageState extends State<CameraMapPage> {
         ], refresh: false);
         if (!mounted || request != _request) return;
         _forgetMobile();
-        if (drive.directCameraPause case final reason?) {
+        if (pause case final reason?) {
           _show(reason);
           return;
         }
@@ -286,7 +298,7 @@ class _CameraMapPageState extends State<CameraMapPage> {
       actions: [
         IconButton(
           tooltip: 'Zentrieren',
-          onPressed: () => _center(true),
+          onPressed: _failed ? null : () => _center(true),
           icon: const Icon(Icons.my_location),
         ),
         IconButton(
@@ -304,16 +316,22 @@ class _CameraMapPageState extends State<CameraMapPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AndroidView(
-                  key: ValueKey(_revision),
-                  viewType: 'priocar/road',
-                  creationParamsCodec: const StandardMessageCodec(),
-                  creationParams: {'night': context.night, 'watchBounds': true},
-                  gestureRecognizers: {
-                    Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-                  },
-                  onPlatformViewCreated: _attach,
-                ),
+                if (!_failed)
+                  AndroidView(
+                    key: ValueKey(_revision),
+                    viewType: 'priocar/road',
+                    creationParamsCodec: const StandardMessageCodec(),
+                    creationParams: {
+                      'night': context.night,
+                      'watchBounds': true,
+                    },
+                    gestureRecognizers: {
+                      Factory<EagerGestureRecognizer>(
+                        EagerGestureRecognizer.new,
+                      ),
+                    },
+                    onPlatformViewCreated: _attach,
+                  ),
                 if (_ready)
                   const Positioned(
                     bottom: 8,
@@ -325,10 +343,8 @@ class _CameraMapPageState extends State<CameraMapPage> {
                   Center(
                     child: FilledButton(
                       onPressed: () => setState(() {
-                        _map?.setMethodCallHandler(null);
-                        _map = null;
-                        _failed = _ready = false;
-                        _bounds = null;
+                        _failed = false;
+                        _status = 'Standorte werden geladen …';
                         _revision++;
                       }),
                       child: const Text('Karte neu laden'),

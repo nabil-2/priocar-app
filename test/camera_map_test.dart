@@ -18,6 +18,9 @@ class _Browse extends Drive {
   @override
   Future<CameraIndex> fixedCameraCatalog() => data.future;
   bool direct = false;
+  bool moving = false;
+  @override
+  bool get parked => !moving;
   bool ready = true;
   @override
   bool get readyForRoute => ready;
@@ -146,6 +149,18 @@ void main() {
           hamburg.longitude,
         ]);
         expect(frames.where((f) => f.containsKey('camera')), hasLength(1));
+        drive.moving = true;
+        drive.notifyListeners();
+        await t.pump();
+        final stoppedAt = drive.queries.length;
+        await signal('bounds', [53, 9, 54, 10, 12]);
+        expect(frames.last['pins'], isEmpty);
+        expect(find.textContaining('Nur im Stand'), findsOneWidget);
+        expect(drive.queries, hasLength(stoppedAt));
+        drive.moving = false;
+        drive.notifyListeners();
+        await t.pump();
+        expect(frames.last['pins'], hasLength(1));
         if (direct) {
           drive.cached = RouteCameraData(
             const [
@@ -194,6 +209,18 @@ void main() {
         expect(drive.warnings, isFalse);
         expect(drive.here, isNull);
         expect(drive.route, isNull);
+        drive.cached = RouteCameraData(const [
+          Camera(hamburg, 'Mobil', mobile: true),
+        ], mobile: drive.now);
+        await signal('bounds', [53, 9, 54, 10, 12]);
+        expect(frames.last['pins'], hasLength(1));
+        await signal('failed');
+        expect(find.byType(AndroidView), findsNothing);
+        expect(find.text('Karte neu laden'), findsOneWidget);
+        expect(find.textContaining('1 Standort'), findsNothing);
+        final attempts = drive.queries.length;
+        await t.pump(const Duration(minutes: 11));
+        expect(drive.queries, hasLength(attempts));
         await t.pumpWidget(const SizedBox.shrink());
       },
     );

@@ -315,10 +315,13 @@ class _MapPointPickerState extends State<MapPointPicker> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: RoadMap(
-              widget.drive,
-              (value) => setState(() => point = value),
-              pending: point ?? widget.seed,
+            child: ListenableBuilder(
+              listenable: widget.drive,
+              builder: (_, _) => RoadMap(
+                widget.drive,
+                (value) => setState(() => point = value),
+                pending: point ?? widget.seed,
+              ),
             ),
           ),
           Padding(
@@ -514,9 +517,9 @@ class _RoadMapState extends State<RoadMap> {
           if (delta is num && scene.zoom(delta.toDouble())) _send();
         case 'tilt':
           final angle = call.arguments;
-          final wasNorthUp = scene.northUp;
+          final wasFlat = scene.flat;
           if (angle is num && scene.tilt(angle.toDouble())) _send();
-          if (wasNorthUp != scene.northUp) setState(() {});
+          if (wasFlat != scene.flat) setState(() {});
         case 'gesture':
           if (scene.focused) {
             d.garage.dismiss();
@@ -693,14 +696,14 @@ class _RoadMapState extends State<RoadMap> {
         ),
       if (scene.overview == null)
         IconButton(
-          tooltip: scene.northUp
+          tooltip: scene.flat
               ? 'Karte in 3D neigen'
               : scene.follow
               ? 'Nordansicht'
               : 'Karte von oben',
           onPressed: scene.focused ? () => _center(toggle: true) : _orient,
           icon: Text(
-            scene.northUp ? '3D' : '2D',
+            scene.flat ? '3D' : '2D',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,

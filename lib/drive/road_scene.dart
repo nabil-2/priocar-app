@@ -30,6 +30,10 @@ class RoadScene {
   final _driver = DriveView();
   bool northUp = false, follow = true, _force = true;
   double? _manualZoom, _manualTilt;
+  // Pins and route overviews open flat. Exploring them must not replace the
+  // driver's preferred pitch when they return to the car.
+  double? _previewTilt;
+  bool get flat => _previewTilt == null ? northUp : _previewTilt == 0;
   RouteOverview? _overview;
   RouteOverview? get overview => _overview;
   bool _fit = false;
@@ -63,6 +67,7 @@ class RoadScene {
   }
 
   void showOverview(RouteOverview mode) {
+    _previewTilt = 0;
     _overview = mode;
     _fit = true;
     follow = false;
@@ -87,14 +92,15 @@ class RoadScene {
   // The renderer previews the gesture and reports its final pitch. Only
   // following needs a fresh target. A panned map keeps its native centre.
   bool tilt(double degrees) {
-    if (!degrees.isFinite || _view == null || focused || _pin != null) {
-      return false;
-    }
-    if (_overview != null) {
-      explore();
+    if (!degrees.isFinite || _view == null || focused) {
       return false;
     }
     final angle = degrees.clamp(0.0, 60.0);
+    if (_previewTilt != null) {
+      explore();
+      _previewTilt = angle;
+      return false;
+    }
     northUp = angle == 0;
     // Keep the last 3D angle when flattening, just like pressing 2D.
     if (!northUp) _manualTilt = angle;
@@ -158,11 +164,15 @@ class RoadScene {
   // A 2D/3D switch while browsing should change the pitch in place. The
   // native renderer owns the exact centre and bearing after a gesture.
   double toggleExploredPitch() {
+    if (_previewTilt != null) {
+      return _previewTilt = flat ? _manualTilt ?? 50.0 : 0.0;
+    }
     northUp = !northUp;
     return northUp ? 0 : _manualTilt ?? 50;
   }
 
   void recenter({bool toggle = false, bool resetZoom = false}) {
+    _previewTilt = null;
     if (resetZoom) _manualZoom = null;
     _overview = null;
     _fit = false;
@@ -235,6 +245,7 @@ class RoadScene {
         (_overview != null && route == null)) {
       recenter();
       follow = pending == null;
+      if (!follow) _previewTilt = 0;
     } else if (_overview != null && route != _route) {
       showOverview(_overview!);
     }

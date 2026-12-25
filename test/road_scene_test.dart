@@ -467,11 +467,25 @@ void main() {
     scene.tilt(27);
     scene.frame(d, null);
     scene.frame(d, _goal);
+    expect(scene.flat, isTrue);
+    expect(scene.toggleExploredPitch(), 27);
+    expect(scene.flat, isFalse);
     expect(scene.tilt(0), isFalse);
+    expect(scene.flat, isTrue);
     expect(scene.tilt(51), isFalse);
+    expect(scene.flat, isFalse);
     expect(scene.follow, isFalse);
     expect(scene.frame(d, _goal), isNull);
     expect(_camera(scene.frame(d, null)!)[4], 27);
+  });
+
+  test('a seeded picker toggles to 3D on the very first tap', () {
+    expect(_camera(scene.frame(d, _shared, phone: true)!)[4], 0);
+    expect(scene.flat, isTrue);
+    expect(scene.toggleExploredPitch(), 50);
+    expect(scene.flat, isFalse);
+    expect(scene.toggleExploredPitch(), 0);
+    expect(scene.frame(d, _shared, phone: true), isNull);
   });
 
   test(
