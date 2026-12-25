@@ -448,12 +448,16 @@ class MapCompositionTest {
         }
     }
 
-    private fun onMap(checks: () -> Unit) {
+    private fun onMap(scale: Int = 1, checks: () -> Unit) {
         val manager = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        reader = ImageReader.newInstance(960, 600, PixelFormat.RGBA_8888, 3)
-        val display = checkNotNull(manager.createVirtualDisplay("PrioCar visual checks", 960, 600, 240, reader.surface, flags))
+        val width = 960 * scale
+        val height = 600 * scale
+        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        val display = checkNotNull(manager.createVirtualDisplay(
+            "PrioCar visual checks", width, height, 240 * scale, reader.surface, flags
+        ))
         var window: Presentation? = null
         try {
             main {
@@ -510,6 +514,47 @@ class MapCompositionTest {
         }
     }
 
+    private fun districtAt(point: RoadPoint, zoom: Double = 18.4, angle: Double = 24.0, tilt: Double = 55.0) =
+        RoadFrame(RoadCamera(point, zoom, angle, tilt, false, false), emptyList(), emptyList())
+
+    private fun districtView(name: String, input: RoadFrame, night: Boolean = false, details: Boolean = true): Bitmap {
+        val label = "district-$name"
+        val before = frames.get()
+        val start = SystemClock.elapsedRealtime()
+        main {
+            road.appearance(night)
+            road.render(input)
+        }
+        // Do not request frames from the test while the loader works.
+        // The last upload has to appear even when motion is disabled.
+        await(label, 60000) {
+            val camera = map.cameraPosition
+            val target = checkNotNull(input.camera)
+            map.style?.isFullyLoaded == true && frames.get() > before && complete.get() &&
+                abs(camera.zoom + 1 - target.zoom) < .05 &&
+                abs((camera.target?.latitude ?: 0.0) - target.target.lat) < .0005 &&
+                abs((camera.target?.longitude ?: 0.0) - target.target.lon) < .0005 &&
+                DistrictProbe.snapshot().let { it[0] > 0 && it[2] == 0 && (it[1] > 0) == details }
+        }
+        val ms = SystemClock.elapsedRealtime() - start
+        val image = capture(label, 600, tiles = true)
+        val s = DistrictProbe.snapshot()
+        android.util.Log.i("DistrictTest", "$label ${ms}ms visible=${s[0]} detailed=${s[1]} pending=${s[2]} " +
+            "overview=${s[3]} detail=${s[4]} panels=${s[5]} glints=${s[6]} faces=${s[7]} errors=${s[8]}")
+        assertTrue(label, s[0] > 0)
+        assertEquals(label, 0, s[2])
+        assertTrue(label, s[4] in 0..24*1024*1024)
+        assertEquals(label, 0, s[8])
+        if (details) {
+            assertTrue(label, s[1] > 0 && s[5] > 100)
+        } else {
+            assertEquals(label, 0, s[1])
+            assertTrue(label, s[3] > 0)
+            if (night) assertTrue(label, s[6] > 0)
+        }
+        return image
+    }
+
     @Test fun districtsStreamAcrossZoomAndMapLayers() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("districts") == "true")
         assertNotNull(CityLandmarks.coverage(app.assets))
@@ -517,46 +562,8 @@ class MapCompositionTest {
             val first = RoadPoint(53.576, 9.951)
             val second = RoadPoint(53.551, 9.926)
             val third = RoadPoint(53.5873, 10.044)
-            fun at(point: RoadPoint, zoom: Double = 18.4, angle: Double = 24.0, tilt: Double = 55.0) =
-                RoadFrame(RoadCamera(point, zoom, angle, tilt, false, false), emptyList(), emptyList())
-            fun view(name: String, input: RoadFrame, night: Boolean = false, details: Boolean = true): Bitmap {
-                val label = "district-$name"
-                val before = frames.get()
-                val start = SystemClock.elapsedRealtime()
-                main {
-                    road.appearance(night)
-                    road.render(input)
-                }
-                // Do not request frames from the test while the loader works.
-                // The last upload has to appear even when motion is disabled.
-                await(label, 60000) {
-                    val camera = map.cameraPosition
-                    val target = checkNotNull(input.camera)
-                    map.style?.isFullyLoaded == true && frames.get() > before && complete.get() &&
-                        abs(camera.zoom + 1 - target.zoom) < .05 &&
-                        abs((camera.target?.latitude ?: 0.0) - target.target.lat) < .0005 &&
-                        DistrictProbe.snapshot().let { it[0] > 0 && it[2] == 0 && (it[1] > 0) == details }
-                }
-                val ms = SystemClock.elapsedRealtime() - start
-                val image = capture(label, 600, tiles = true)
-                val s = DistrictProbe.snapshot()
-                android.util.Log.i("DistrictTest", "$label ${ms}ms visible=${s[0]} detailed=${s[1]} pending=${s[2]} " +
-                    "overview=${s[3]} detail=${s[4]} panels=${s[5]} glints=${s[6]} faces=${s[7]} errors=${s[8]}")
-                assertTrue(label, s[0] > 0)
-                assertEquals(label, 0, s[2])
-                assertTrue(label, s[4] in 0..24*1024*1024)
-                assertEquals(label, 0, s[8])
-                if (details) {
-                    assertTrue(label, s[1] > 0 && s[5] > 100)
-                } else {
-                    assertEquals(label, 0, s[1])
-                    assertTrue(label, s[3] > 0)
-                    if (night) assertTrue(label, s[6] > 0)
-                }
-                return image
-            }
-            val day = view("eimsbuettel", at(first))
-            val flat = frame("district-flat", at(first).copy(buildings3d = false), tiles = true)
+            val day = districtView("eimsbuettel", districtAt(first))
+            val flat = frame("district-flat", districtAt(first).copy(buildings3d = false), tiles = true)
             var changed = 0
             for (y in 0 until day.height step 3) for (x in 0 until day.width step 3) {
                 val a = day.getPixel(x, y)
@@ -567,24 +574,84 @@ class MapCompositionTest {
             assertTrue("Switching off buildings did not change the view", changed > 1800)
             day.recycle()
             flat.recycle()
-            view("ottensen", at(second, 18.9, 111.0)).recycle()
+            districtView("ottensen", districtAt(second, 18.9, 111.0)).recycle()
             // Change the requested neighbourhood before all blocks can load.
             for (p in listOf(third, second, first, third, second, first)) {
-                main { road.render(at(p, 17.1)) }
+                main { road.render(districtAt(p, 17.1)) }
                 reader.acquireLatestImage()?.close()
                 SystemClock.sleep(120)
             }
-            view("barmbek", at(third, 17.4, 300.0).copy(performanceMode = false)).recycle()
-            view("harburg", at(RoadPoint(53.46022, 9.9843), 18.5, 33.0)).recycle()
-            view("bergedorf", at(RoadPoint(53.4888, 10.210), 18.6, 355.0), night = true).recycle()
-            view("night", at(first), night = true).recycle()
-            view("overview", at(first, 14.6, 27.0, 40.0), night = true, details = false).recycle()
-            frame("district-away", at(first, 11.0, 0.0, 0.0), night = true).recycle()
+            districtView("barmbek", districtAt(third, 17.4, 300.0).copy(performanceMode = false)).recycle()
+            districtView("harburg", districtAt(RoadPoint(53.46022, 9.9843), 18.5, 33.0)).recycle()
+            districtView("bergedorf", districtAt(RoadPoint(53.4888, 10.210), 18.6, 355.0), night = true).recycle()
+            districtView("night", districtAt(first), night = true).recycle()
+            districtView("overview", districtAt(first, 14.6, 27.0, 40.0), night = true, details = false).recycle()
+            frame("district-away", districtAt(first, 11.0, 0.0, 0.0), night = true).recycle()
             val outside = DistrictProbe.snapshot()
             assertEquals(0, outside[0])
             assertEquals(0, outside[3])
             assertEquals(0, outside[4])
-            view("return", at(first), night = true).recycle()
+            districtView("return", districtAt(first), night = true).recycle()
+        }
+    }
+
+    /** Reproducible screenshots with a fixed camera across all display modes.
+     * Pass -e gallery all or a comma-separated selection of names. */
+    @Test fun hamburgGallery() {
+        val requested = InstrumentationRegistry.getArguments().getString("gallery")
+        assumeTrue(requested != null)
+        val locations = linkedMapOf(
+            "innenstadt" to districtAt(RoadPoint(53.55, 9.997), 14.2, 38.0, 52.0),
+            "alster" to districtAt(RoadPoint(53.5678, 10.001), 14.8, 208.0, 48.0),
+            "westen" to districtAt(RoadPoint(53.576, 9.951), 14.6, 27.0, 40.0),
+            "st-georg" to districtAt(RoadPoint(53.5586, 10.01125), 17.85, 1.0, 57.0),
+            "eimsbuettel" to districtAt(RoadPoint(53.575, 9.957), 18.7, 64.0, 58.0),
+            "ottensen" to districtAt(RoadPoint(53.55292, 9.92832), 18.5, 218.0, 55.0),
+            "winterhude" to districtAt(RoadPoint(53.58202, 10.0107), 18.1, 98.0, 57.0),
+            "harburg" to districtAt(RoadPoint(53.4617, 9.9810), 18.0, 56.0, 56.0),
+            "bergedorf" to districtAt(RoadPoint(53.4888, 10.210), 18.6, 355.0, 55.0),
+            "hafencity" to districtAt(RoadPoint(53.5450, 9.99596), 17.7, 52.0, 56.0),
+            "wandsbek" to districtAt(RoadPoint(53.57277, 10.06613), 17.7, 291.0, 55.0),
+            "harvestehude" to districtAt(RoadPoint(53.58258, 9.98673), 18.85, 23.0, 58.0),
+            "sternschanze" to districtAt(RoadPoint(53.5617, 9.9635), 18.3, 60.0, 58.0),
+            "altstadt" to districtAt(RoadPoint(53.54812, 9.99663), 17.9, 125.0, 55.0),
+            "st-pauli" to districtAt(RoadPoint(53.5535, 9.9650), 18.5, 103.0, 58.0),
+        )
+        val wide = linkedMapOf(
+            "globus" to districtAt(RoadPoint(25.0, 10.0), 1.0, 0.0, 0.0),
+            "asien" to districtAt(RoadPoint(19.0, 108.0), 1.0, 0.0, 0.0),
+            "amerika" to districtAt(RoadPoint(12.0, -82.0), 1.0, 0.0, 0.0),
+            "europa" to districtAt(RoadPoint(48.0, 12.0), 1.55, 0.0, 0.0),
+            "region" to districtAt(RoadPoint(53.55, 9.997), 8.0, 0.0, 0.0),
+            "hamburg" to districtAt(RoadPoint(53.55, 9.997), 12.0, 0.0, 0.0),
+        )
+        val names = if (requested == "all") locations.keys + wide.keys else checkNotNull(requested).split(",")
+        require(names.all { it in locations || it in wide })
+        onMap(scale = 2) {
+            for (mode in listOf("day", "night", "flat")) {
+                for (id in names) {
+                    if (mode == "flat" && id in wide) continue
+                    val input = wide[id] ?: locations.getValue(id)
+                    val label = "gallery-$id-$mode"
+                    val zoom = checkNotNull(input.camera).zoom
+                    val shot = when {
+                        id in wide -> frame("district-$label", input, night = mode == "night",
+                            settle = 2400, tiles = zoom > 2)
+                        mode == "flat" -> frame("district-$label", input.copy(buildings3d = false), tiles = true)
+                        else -> districtView(label, input, night = mode == "night", details = zoom > 15.8)
+                    }
+                    assertEquals(1920, shot.width)
+                    assertEquals(1200, shot.height)
+                    if (zoom == 1.0) {
+                        assertTrue("Space around globe", Color.red(shot.getPixel(10, 10)) < 70)
+                        val rim = (shot.width * .5 + shot.height * .43).roundToInt()
+                        assertTrue("Globe missing", (rim-14..rim+14).maxOf {
+                            Color.blue(shot.getPixel(it, shot.height/2))
+                        } > 70)
+                    }
+                    shot.recycle()
+                }
+            }
         }
     }
 }

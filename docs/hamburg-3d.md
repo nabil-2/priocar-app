@@ -6,11 +6,23 @@ Auf der Karte zeigt PrioCar 2.31.0 die [520 Stationen der Tour in allen 104 Hamb
 
 ## Häuser zwischen den Tourstationen
 
+| Ansichten bei Tag | Ansichten bei Nacht |
+| --- | --- |
+| [![Fassaden und Innenhöfe an der Außenalster](gallery/media/small/st-georg-day.webp)](gallery/media/st-georg-day.webp) | [![Leuchtende Fenster über den Straßen von St. Georg](gallery/media/small/st-georg-night.webp)](gallery/media/st-georg-night.webp) |
+| [![Rote Speichergebäude am Wasser in der HafenCity](gallery/media/small/hafencity-day.webp)](gallery/media/hafencity-day.webp) | [![Kirchturm und Häuser am Bergedorfer Hafen](gallery/media/small/bergedorf-night.webp)](gallery/media/bergedorf-night.webp) |
+| [![Rund um die Binnenalster bei Tageslicht](gallery/media/small/innenstadt-day.webp)](gallery/media/innenstadt-day.webp) | [![Dieselbe Übersicht mit Straßen- und Fensterbeleuchtung](gallery/media/small/innenstadt-night.webp)](gallery/media/innenstadt-night.webp) |
+
+Tippe auf ein Bild für die volle Auflösung. Die [Galerie](../tools/gallery/README.md) zeigt zwölf Straßenansichten, fünf Übersichten und vier Ansichten der Erde. Du kannst dieselbe Stelle bei Tag und Nacht vergleichen und in der Stadt die Gebäude ausblenden. Die interaktive Karte zeigt für jeden Stadtteil, wie viele neue Modelle er enthält.
+
+PrioCar 2.31.0, Android-16-Emulator, simulierte Kamerapositionen vom 25. Dezember 2026. Grundkarte von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright). Wände und Dachflächen aus dem [Hamburger 3D-Stadtmodell](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17) mit Vermessungsstand 2020. Die Anordnung der Fenster und die Beleuchtung sind simuliert.
+
 Auf der Übersicht siehst du vereinfachte Baukörper und nachts einzelne Lichtpunkte. Beim Hineinzoomen lädt PrioCar die detaillierten Modelle aus der App. Die Karte bevorzugt nahe Häuser im Blickfeld. Verschiebst du die Karte schnell, können die Fenster und Dachformen einen Moment später erscheinen. Mit **3D-Gebäude** im Ebenenmenü wechselst du zu den Grundrissen.
 
 Für die [Auswahl](../tools/landmarks/region/README.md) zählen unter anderem die Nähe zu wichtigen Straßen, Größe und Höhe, öffentliche Einrichtungen und Sehenswürdigkeiten. Auch am Stadtrand wurden Gebäude ausgewählt. Die 50.000 zusätzlichen Häuser erscheinen direkt auf der Karte. Die Suche der Tour führt zu den 520 Stationen mit eigenen Kamerapositionen.
 
 Die Auswahl verteilt sich auf alle sieben Bezirke und 103 Stadtteile. Nur Neuwerk liegt außerhalb des städtischen 3D-Datensatzes. Dort zeigt die Tour weiterhin den von Hand modellierten Leuchtturm.
+
+Die zusätzlichen Gebäudedaten belegen in der APK rund **424 MB**. Für die feinen Details hält jede Kartenansicht höchstens 24 MiB an Geometrie im Grafikspeicher. Dazu kommen unter anderem die vereinfachten Baukörper, die 520 Tourstationen und die Grundkarte.
 
 [![Verteilung der neuen Gebäude pro 500-Meter-Quadrat. Hamburg-Mitte hat mit 10.685 die meisten, Bergedorf mit 2.368 die wenigsten zusätzlichen Modelle.](screens/hamburg-model-coverage.svg)](screens/hamburg-model-coverage.svg)
 

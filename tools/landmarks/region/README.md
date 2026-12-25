@@ -94,8 +94,18 @@ survey. District boundaries are simplified, © Freie und Hansestadt Hamburg,
 LGV, dl-de/by-2-0.
 
 ```sh
-python -m region.distribution "$DATA/administration.zip" "$DATA/scores.db" docs/screens/hamburg-model-coverage.svg
+python -m region.distribution "$DATA/administration.zip" "$DATA/scores.db" \
+  docs/screens/hamburg-model-coverage.svg --web docs/gallery/stadtteile.json
+cp docs/screens/hamburg-model-coverage.svg docs/gallery/media/abdeckung.svg
 ```
+
+The optional [gallery](../../gallery/README.md) display uses a metre grid.
+Coordinates are eastings minus 548000 and 5956000 minus northings, in
+EPSG:25832. The 50,000 points are interior points, rounded to the nearest
+metre after assigning their quarters. The outlines use a 22 m simplification
+tolerance. Keep the two map copies identical so the gallery can be served
+as a self-contained directory. The derived points use the same source
+attribution and ODbL terms as the selection.
 
 ## Model and pack the buildings
 
@@ -200,6 +210,12 @@ The combined `clearance.json` replaces the tour-only source in memory. The
 map does not need a separate label layer for each building.
 
 ## Packaging
+
+The 2.31.0 set has 5,691 spatial blocks in 11 detail shards, 22,805,687
+survey and facade triangles plus 16,946,532 rectangular details. Of those
+rectangles 1,066,303 are lit. The overview uses 1,450,346 triangles and
+557,315 light points. The packed files occupy 423,641,889 bytes including
+the manifests before packaging.
 
 The verified output goes into `android/app/src/libre/assets/landmarks/region/`.
 Keep the PC3 files uncompressed in the APK. The indexed detail streams are

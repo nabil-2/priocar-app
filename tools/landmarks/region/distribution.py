@@ -31,7 +31,40 @@ LABELS = {
 }
 
 
-def distribution(archive, scores, table):
+def atlas(wards, shapes, coordinates, ids):
+    """Local metre grid for the website. One point per selected building.
+
+    Administrative assignments use the full survey before rounding and
+    boundary simplification. Neuwerk is listed with a zero and no mainland path.
+    """
+
+    def grid(points):
+        return np.rint((points - [548000, 5956000]) * [1, -1]).astype(int)
+
+    locations = grid(coordinates)
+    if len(ids) != len(locations) or np.any((ids < 0) | (ids >= len(wards))):
+        raise ValueError("Missing or unknown quarter assignment")
+    result = []
+    for i, ward in enumerate(wards):
+        data = ward["properties"]
+        paths = []
+        if data["stadtteil_name"] != "Neuwerk":
+            shape = shapes[i].simplify(22)
+            for ring in shapely.get_rings(shapely.get_parts(shape)):
+                points = grid(shapely.get_coordinates(ring)[:-1])
+                paths.append("M" + " ".join(f"{x},{y}" for x, y in points) + "Z")
+        result.append(
+            {
+                "name": data["stadtteil_name"],
+                "borough": data["bezirk_name"],
+                "outline": "".join(paths),
+                "points": locations[ids == i].ravel().tolist(),
+            }
+        )
+    return sorted(result, key=lambda a: a["name"])
+
+
+def distribution(archive, scores, table, web=None):
     with archive.open("rb") as src:
         if hashlib.file_digest(src, "sha256").hexdigest() != BOUNDARIES:
             raise ValueError("Expected the pinned LGV boundary snapshot")
@@ -56,6 +89,13 @@ def distribution(archive, scores, table):
         raise ValueError("Each selected building needs exactly one quarter")
     districts = Counter(wards[j]["properties"]["bezirk_name"] for j in b[inside])
     quarters = Counter(names[j] for j in b[inside])
+    if web is not None:
+        ids = np.empty(len(points), dtype=int)
+        ids[a[inside]] = b[inside]
+        data = atlas(wards, shapes, shapely.get_coordinates(points), ids)
+        web.write_text(
+            json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+        )
     print("Boroughs", districts)
     print(
         "Quarters",
@@ -164,5 +204,8 @@ if __name__ == "__main__":
     cli.add_argument("scores", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--table", type=Path, default=DEFAULT_TABLE)
+    cli.add_argument(
+        "--web", type=Path, help="Also write map outlines and positions for the gallery"
+    )
     args = cli.parse_args()
-    args.output.write_text(diagram(*distribution(args.archive, args.scores, args.table)))
+    args.output.write_text(diagram(*distribution(args.archive, args.scores, args.table, args.web)))

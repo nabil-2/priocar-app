@@ -12,6 +12,10 @@ Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf ein
 
 Auf der PrioCar-Karte stehen neben den 520 Stationen der [Hamburg-Tour](docs/hamburg-3d.md) jetzt **50.000 weitere Gebäude**. Zoome zum Beispiel in Ottensen an eine Häuserzeile und neige die Karte. Aus der Nähe siehst du die vermessenen Dachformen, Fenster und nachts beleuchtete Fassaden. Die Modelle gehören zur App und funktionieren auch mit [Offlinekarten](docs/offline.md).
 
+[![Fassaden in Hamburg-St. Georg bei Tag](docs/gallery/media/small/st-georg-day.webp)](docs/gallery/media/st-georg-day.webp) [![Dasselbe Viertel mit beleuchteten Fenstern](docs/gallery/media/small/st-georg-night.webp)](docs/gallery/media/st-georg-night.webp)
+
+Android 16, simulierte Kameraposition, 25. Dezember 2026. [Weitere Ansichten und Quellen](docs/hamburg-3d.md#häuser-zwischen-den-tourstationen) · [Interaktive Galerie lokal öffnen](tools/gallery/README.md)
+
 ## Änderungen für 2.30.0
 
 * **[Karte](docs/map-layers.md)** · Die Kompassnadel richtet den Ausschnitt nach Norden aus. Mit dem Ebenensymbol kannst du auch während der Fahrt die Ansicht wechseln. Beim Herauszoomen in der freien Karte siehst du die Erde bei Tag oder Nacht.
