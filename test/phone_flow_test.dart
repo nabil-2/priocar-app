@@ -83,6 +83,7 @@ void main() {
         channels.add(road);
         messenger.setMockMethodCallHandler(road, (call) async {
           if (call.method == 'render') renders.add(call.arguments as Map);
+          if (call.method == 'orient') return true;
           return null;
         });
         return 1;
@@ -284,7 +285,12 @@ void main() {
       return tester.binding.setSurfaceSize(null);
     });
     await start(tester);
-    await tester.tap(find.byTooltip('Nordansicht'));
+    // No fix yet. The initial map is flat even before tiles finish loading.
+    expect(find.text('3D'), findsOneWidget);
+    await tester.tap(find.byTooltip('Karte in 3D neigen'));
+    await tester.pumpAndSettle();
+    expect(find.text('2D'), findsOneWidget);
+    await tester.tap(find.byTooltip('Karte von oben'));
     await tester.pumpAndSettle();
     expect(find.text('3D'), findsOneWidget);
     await tester.pump(const Duration(seconds: 19));

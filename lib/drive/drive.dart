@@ -461,6 +461,11 @@ class Drive extends ChangeNotifier {
   double _locationKmh = 0, accuracy = 0;
   bool _locationSpeedKnown = false;
   bool _reverse = false;
+  // The offline catalogue is usable without granting location access. Once
+  // movement is known, losing the measurement must not count as a stop.
+  bool _cameraMapNeedsStop = false;
+  bool get canBrowseCameraMap => parked && !_cameraMapNeedsStop;
+
   void dismissResume() {
     _vehicle.hasJourney = false;
     unawaited(places.unfinished(null));
@@ -608,16 +613,23 @@ class Drive extends ChangeNotifier {
     if (demo || !_active) return;
     final previous = _vehicleReading;
     final at = now;
+    final blocked = _cameraMapNeedsStop;
     _clearVehicleSpeed();
     if (raw is num && raw.isFinite && raw >= 0 && raw * 3.6 <= 350) {
       final speed = raw.toDouble() * 3.6;
+      if (speed >= 4) {
+        _cameraMapNeedsStop = true;
+      } else if (speed <= 1.5 && !reversing && !_locationSpeedKnown) {
+        _cameraMapNeedsStop = false;
+      }
       _vehicleReading = (kmh: speed, at: at);
       if (!_locationSpeedKnown) _sampleBrakeLights();
       _vehicleDeadline = Timer(
         _vehicleLifetime,
         () => _receiveVehicleSpeed(null),
       );
-      if (previous != null &&
+      if (blocked == _cameraMapNeedsStop &&
+          previous != null &&
           previous.kmh == speed &&
           !at.isBefore(previous.at) &&
           at.difference(previous.at) < _vehicleLifetime) {
@@ -628,7 +640,10 @@ class Drive extends ChangeNotifier {
     } else if (!_locationSpeedKnown) {
       _brakeLights.reset();
     }
-    if (_fix == null || !_freshFix(at)) return;
+    if (_fix == null || !_freshFix(at)) {
+      if (blocked != _cameraMapNeedsStop) notifyListeners();
+      return;
+    }
     // A backup stream cannot advance, interrupt or resample good moving GPS.
     if (_locationSpeedKnown && _locationKmh >= 4) return;
     // Speed changes can interrupt a stop or steady approach between fixes.
@@ -1053,6 +1068,7 @@ class Drive extends ChangeNotifier {
           if (reverse is! bool) return;
           if (reverse == _reverse) return;
           _reverse = reverse;
+          if (reverse) _cameraMapNeedsStop = true;
           _brakeLights.reset();
           if (demo || !_active) return;
           _vehicle.interruption();
@@ -1670,6 +1686,11 @@ class Drive extends ChangeNotifier {
                   p.speedAccuracy <= 2;
               kmh = _locationSpeedKnown ? speed : 0;
               final measured = _speedKnown;
+              if (reversing || kmh >= 4 || (_vehicleKmh ?? 0) >= 4) {
+                _cameraMapNeedsStop = true;
+              } else if (measured && kmh <= 1.5 && (_vehicleKmh ?? 0) <= 1.5) {
+                _cameraMapNeedsStop = false;
+              }
               heading =
                   p.hasHeading &&
                       measured &&

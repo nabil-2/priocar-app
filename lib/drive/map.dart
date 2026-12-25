@@ -547,7 +547,11 @@ class _RoadMapState extends State<RoadMap> {
           }
       }
     });
+    // The first camera can be a flat pin or a GPS-free fallback. Update
+    // the control as soon as it is known, even if tiles are still loading.
+    final wasFlat = scene.flat;
     _send();
+    if (wasFlat != scene.flat) setState(() {});
   }
 
   void _failure(MethodChannel map) {
@@ -590,17 +594,31 @@ class _RoadMapState extends State<RoadMap> {
   Future<void> _orient({bool north = false}) async {
     final map = _map;
     if (map == null || scene.focused) return;
-    if (!north && scene.follow) {
+    if (!north && scene.follow && d.located && !d.garage.approachingStop) {
       _center(toggle: true);
       return;
     }
-    double? tilt;
-    setState(() {
-      scene.explore();
-      if (!north) tilt = scene.toggleExploredPitch();
-    });
+    final tilt = north ? null : scene.nextExploredPitch;
+    final before = widget.pending;
     try {
-      await map.invokeMethod<void>('orient', {'north': north, 'tilt': ?tilt});
+      final applied = await map.invokeMethod<bool>('orient', {
+        'north': north,
+        'tilt': ?tilt,
+      });
+      if (applied != true ||
+          !mounted ||
+          _map != map ||
+          before != widget.pending ||
+          scene.focused) {
+        return;
+      }
+      setState(() {
+        scene.explore();
+        if (tilt != null && scene.nextExploredPitch == tilt) {
+          scene.toggleExploredPitch();
+        }
+      });
+      _send();
     } on PlatformException {
       _failure(map);
     } on MissingPluginException {

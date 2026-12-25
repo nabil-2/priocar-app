@@ -32,6 +32,32 @@ class AvatarViewTest {
     private val app = instrumentation.targetContext.applicationContext
     private val ids = listOf("gt3rs", "spider", "lc70", "g63", "s63", "bodo", "rs3", "rs6", "rs7", "golf6r")
 
+    @Test fun failedMapModelStaysHiddenThroughAnimationUntilAnotherSelection() {
+        instrumentation.runOnMainSync {
+            val map = VehicleLayer(FrameLayout(app))
+            val view = AvatarView(app, map)
+            fun select(id: String, angle: Float) = view.pose(id, 144f, 144f, 80f, angle, 40f, false)
+            try {
+                select("golf6r", 0f)
+                assertEquals(View.VISIBLE, view.visibility)
+                view.renderFailed("golf6r")
+                repeat(30) {
+                    view.roll(it.toFloat())
+                    select("golf6r", it.toFloat())
+                    assertEquals(View.INVISIBLE, view.visibility)
+                }
+                select("lc70", 0f)
+                view.renderFailed("golf6r") // A late error cannot hide the replacement.
+                assertEquals(View.VISIBLE, view.visibility)
+                select("golf6r", 0f)
+                assertEquals(View.VISIBLE, view.visibility)
+            } finally {
+                view.dispose()
+                map.remove()
+            }
+        }
+    }
+
     @Test fun allPackagedMeshesHaveSensibleDimensionsAndTriangleCounts() {
         assertEquals(ids.toSet(), AvatarMesh.models)
         for (id in ids) {

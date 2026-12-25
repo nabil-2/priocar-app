@@ -170,6 +170,10 @@ class RoadGesturesTest {
                 pinch()
                 pose = pose.copy(bearing = 32.0)
                 lift()
+                // The compass can be tapped before the SDK reports idle.
+                assertFalse(gestures.active)
+                assertEquals(1, pans)
+                pose = pose.copy(bearing = 0.0)
                 gestures.idle()
                 assertEquals(1, pans)
                 assertEquals(1, releases)

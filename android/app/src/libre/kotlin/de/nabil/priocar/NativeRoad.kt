@@ -448,13 +448,17 @@ class NativeRoad(
     }
 
     // Change the lens of an explored map without substituting a GPS fix.
-    override fun orient(north: Boolean, tilt: Double?) {
-        if (!phone || avatar.active || host.touching) return
-        val from = snapshot() ?: return
+    override fun orient(north: Boolean, tilt: Double?): Boolean {
+        if (!phone || paused || destroyed || host.touching) return false
+        host.gestures?.reset()
+        map?.cancelTransitions()
+        val from = snapshot() ?: return false
+        if (!avatar.releaseCamera()) return false
         resumeCommand = false
         camera = null
         motion.move(from, from.copy(bearing = if (north) 0.0 else from.bearing,
             tilt = tilt ?: from.tilt), true)
+        return true
     }
 
     override fun render(frame: RoadFrame) {

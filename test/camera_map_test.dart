@@ -91,6 +91,7 @@ void main() {
         final messenger = t.binding.defaultBinaryMessenger;
         late MethodChannel channel;
         final frames = <Map>[];
+        final appearances = <bool>[];
         messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
           call,
         ) async {
@@ -100,6 +101,9 @@ void main() {
           channel = MethodChannel("priocar/road/${params['id']}");
           messenger.setMockMethodCallHandler(channel, (event) async {
             if (event.method == 'render') frames.add(event.arguments as Map);
+            if (event.method == 'appearance') {
+              appearances.add(event.arguments as bool);
+            }
             return null;
           });
           return 1;
@@ -148,6 +152,14 @@ void main() {
           hamburg.latitude,
           hamburg.longitude,
         ]);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: driveTheme(Brightness.dark),
+            home: CameraMapPage(drive),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(appearances, [true]);
         expect(frames.where((f) => f.containsKey('camera')), hasLength(1));
         drive.moving = true;
         drive.notifyListeners();

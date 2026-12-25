@@ -163,9 +163,11 @@ class RoadScene {
 
   // A 2D/3D switch while browsing should change the pitch in place. The
   // native renderer owns the exact centre and bearing after a gesture.
+  double get nextExploredPitch => flat ? _manualTilt ?? 50.0 : 0.0;
+
   double toggleExploredPitch() {
     if (_previewTilt != null) {
-      return _previewTilt = flat ? _manualTilt ?? 50.0 : 0.0;
+      return _previewTilt = nextExploredPitch;
     }
     northUp = !northUp;
     return northUp ? 0 : _manualTilt ?? 50;
@@ -428,6 +430,9 @@ class RoadScene {
         _view != null,
       ];
       _view = next;
+      // The unlocated map starts flat. Allow an explicit tilt at its
+      // current centre, without changing the later driving preference.
+      if (follow && phone) _previewTilt = pose == null ? next.tilt : null;
       _force = false;
     }
 

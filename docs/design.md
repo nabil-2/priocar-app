@@ -82,10 +82,10 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 |---|---|
 | Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
-| Kameras | [Anzeige und Datenquelle](../README.md#kameras) |
+| Kameras | [Standorte vor der Fahrt ansehen](#feste-blitzer-auf-der-karte), [Anzeige und Datenquelle](../README.md#kameras) |
 | Grafik & GPS | [Leistungsmodus](#grafik-und-gps), [3D-Gebäude, Kartenansicht und Verkehrslage](map-layers.md) sowie [Tempolimits](planner.md#tempolimits) |
 | Auswertung | [Fahrtrückblick, lokales Lernen und Datensicherung](reports.md) |
-| Hilfe & Datenschutz | Beispiel, Bedienung der Karte, Standort, Datenquellen und Lizenzen |
+| Hilfe & Datenschutz | Dokumentation mit Suche, Beispiel, Bedienung der Karte, Standort, Datenquellen und Lizenzen |
 
 ### Grafik und GPS
 

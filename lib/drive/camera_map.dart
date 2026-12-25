@@ -55,12 +55,13 @@ class CameraMapPage extends StatefulWidget {
 class _CameraMapPageState extends State<CameraMapPage> {
   Drive get drive => widget.drive;
   bool get direct => drive.cameraMode == CameraMode.direct;
-  String? get pause => !drive.parked
+  String? get pause => !drive.canBrowseCameraMap
       ? 'Nur im Stand verfügbar'
       : direct
       ? drive.directCameraPause
       : null;
   MethodChannel? _map;
+  bool? _night;
   Future<CameraIndex>? _catalog;
   Timer? _timeout, _refresh, _expiry;
   String? _paused;
@@ -79,6 +80,15 @@ class _CameraMapPageState extends State<CameraMapPage> {
     _paused = pause;
     _visible = drive.visible;
     drive.addListener(_changes);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final night = context.night;
+    if (night == _night) return;
+    _night = night;
+    if (_map != null) unawaited(_send('appearance', night));
   }
 
   void _changes() {
@@ -174,11 +184,13 @@ class _CameraMapPageState extends State<CameraMapPage> {
     });
   }
 
-  Future<void> _render(Map<String, Object> frame) async {
+  Future<void> _render(Map<String, Object> frame) => _send('render', frame);
+
+  Future<void> _send(String method, Object value) async {
     final map = _map;
     if (map == null) return;
     try {
-      await map.invokeMethod<void>('render', frame);
+      await map.invokeMethod<void>(method, value);
     } on PlatformException {
       _failure(map);
     } on MissingPluginException {

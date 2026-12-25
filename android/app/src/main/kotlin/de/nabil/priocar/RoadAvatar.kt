@@ -235,6 +235,25 @@ internal class RoadAvatar(
         reconcile()
     }
 
+    /** A compass or pitch tap takes over the current lens immediately.
+     * A pending approach or return must not fly back over the new view. */
+    fun releaseCamera(): Boolean {
+        if (requested == Mode.CLOSE && !dismissed) return false
+        road = null
+        dismissed = requested != Mode.FOLLOW
+        if (active) {
+            mode = Mode.FOLLOW
+            start = null
+            initial = null
+            firstPixel = null
+            returning = null
+            manual = null
+            amount = 0f
+            signal?.visibility = View.INVISIBLE
+        }
+        return true
+    }
+
     private fun reconcile() {
         if (!enabled || disposed || !host.isAttachedToWindow || host.height == 0 || host.width == 0) return
         val next = if (dismissed) Mode.FOLLOW else requested

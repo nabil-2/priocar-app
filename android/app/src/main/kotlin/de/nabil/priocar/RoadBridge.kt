@@ -72,7 +72,7 @@ interface RoadSurface {
     fun stop()
     fun destroy()
     fun render(frame: RoadFrame)
-    fun orient(north: Boolean, tilt: Double?) {}
+    fun orient(north: Boolean, tilt: Double?): Boolean = false
     fun lowMemory() {}
 }
 
@@ -250,8 +250,7 @@ private class RoadBridge(
                 result.success(null)
             } else if (call.method == "orient" && !disposed) {
                 val tilt = call.argument<Number>("tilt")?.toDouble()?.takeIf { it in 0.0..60.0 }
-                map.orient(call.argument<Boolean>("north") == true, tilt)
-                result.success(null)
+                result.success(map.orient(call.argument<Boolean>("north") == true, tilt))
             } else if (call.method != "render" || disposed) {
                 result.notImplemented()
             } else {

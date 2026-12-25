@@ -160,6 +160,47 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('browsing cameras requires a real stop after moving', (t) async {
+    await start(t);
+    expect(d.canBrowseCameraMap, isTrue);
+    await fix(t, 0, speed: 10);
+    expect(d.canBrowseCameraMap, isFalse);
+    await fix(t, 1, accuracy: 80);
+    expect(d.located, isFalse);
+    expect(d.canBrowseCameraMap, isFalse);
+    await fix(t, 2, known: false);
+    expect(d.canBrowseCameraMap, isFalse);
+    await fix(t, 3);
+    expect(d.canBrowseCameraMap, isTrue);
+    await fix(t, 4, speed: 8);
+    d.now = _at(12);
+    await t.pump(const Duration(seconds: 8));
+    expect(d.located, isFalse);
+    expect(d.canBrowseCameraMap, isFalse);
+    await fix(t, 13);
+    expect(d.canBrowseCameraMap, isTrue);
+    await vehicle(true, name: 'vehicleReverse');
+    await fix(t, 14, accuracy: 60);
+    await vehicle(false, name: 'vehicleReverse');
+    expect(d.canBrowseCameraMap, isFalse);
+    await fix(t, 15);
+    expect(d.canBrowseCameraMap, isTrue);
+    d.dispose();
+  });
+
+  testWidgets('a vehicle speed without GPS also gates the camera map', (
+    t,
+  ) async {
+    await start(t);
+    await vehicle(5);
+    expect(d.canBrowseCameraMap, isFalse);
+    await vehicle(null);
+    expect(d.canBrowseCameraMap, isFalse);
+    await vehicle(0);
+    expect(d.canBrowseCameraMap, isTrue);
+    d.dispose();
+  });
+
   testWidgets(
     'measured lights distinguish switch off, no data, and stale signals',
     (t) async {

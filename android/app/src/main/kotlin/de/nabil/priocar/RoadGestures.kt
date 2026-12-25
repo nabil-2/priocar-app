@@ -88,9 +88,13 @@ internal class RoadGestures(
             MotionEvent.ACTION_UP -> {
                 down = false
                 if (!many && !dragged) tapTime = event.eventTime
-                // A plain swipe is unambiguous once the last finger lifts.
-                // Do not wait out a long inertial fling to show recenter.
-                if (dragged && !many && !quickScale) finish() else moving()
+                // A swipe or twist is unambiguous on lift. Immediately expose
+                // the new mode, even if a compass tap interrupts inertia.
+                // A scale alone still needs the SDK's final zoom delta.
+                val turned = many && active && start?.let { before ->
+                    read()?.let { after -> rotated(before, after) }
+                } == true
+                if (turned || dragged && !many && !quickScale) finish() else moving()
             }
         }
     }
@@ -122,6 +126,9 @@ internal class RoadGestures(
         if (active && !down) finish()
     }
 
+    private fun rotated(before: Pose, after: Pose) =
+        many && abs(wrapDegrees(after.bearing - before.bearing)) > 1.5
+
     private fun finish() {
         if (!active) return
         val before = start
@@ -133,9 +140,8 @@ internal class RoadGestures(
         val tilted = abs(after.tilt - before.tilt) > .5
         // Preserve the actual camera after a twist. A synthetic zoom(0)
         // here used to reapply north-up and the last GPS target together.
-        val rotated = many && abs(wrapDegrees(after.bearing - before.bearing)) > 1.5
         val scale = zoomed && (many || quickScale || !dragged)
-        val exploring = rotated || zoomed && after.zoom < 4.0
+        val exploring = rotated(before, after) || zoomed && after.zoom < 4.0
         if (exploring || dragged && !scale && !(many && (tilted || transformed))) {
             pan()
             events.gesture()

@@ -234,14 +234,18 @@ class GoogleRoad(context: Context, private val events: RoadEvents) : RoadSurface
         latest?.let { paint(ready, it) }
     }
 
-    override fun orient(north: Boolean, tilt: Double?) {
-        if (paused || avatar.active || host.touching) return
-        val from = snapshot() ?: return
+    override fun orient(north: Boolean, tilt: Double?): Boolean {
+        if (paused || destroyed || host.touching) return false
+        host.gestures?.reset()
+        guarded { map?.stopAnimation() }
+        val from = snapshot() ?: return false
+        if (!avatar.releaseCamera()) return false
         lastCamera = null
         pendingCamera = null
         following = false
         motion.move(from, from.copy(bearing = if (north) 0.0 else from.bearing,
             tilt = tilt ?: from.tilt), true)
+        return true
     }
 
     override fun render(frame: RoadFrame) {

@@ -224,6 +224,37 @@ class MapCompositionTest {
         return capture(label, 1500)
     }
 
+    private fun verifyOrientation() {
+        val here = p.copy(lon = p.lon + .00019)
+        val command = RoadCamera(here, 19.35, 40.0, 52.0, false, false)
+        val pose = input(0.0).copy(camera = command)
+        main {
+            road.render(pose)
+            // Simulate an SDK gesture that still has an outstanding idle.
+            val gestures = checkNotNull((road.view as RoadTouch).gestures)
+            gestures.scroll()
+            assertTrue(gestures.active)
+            assertTrue(road.orient(true, null))
+            assertFalse(gestures.active)
+        }
+        await("compass during inertia") {
+            val view = map.cameraPosition
+            abs(wrapDegrees(view.bearing)) < .1 && abs(view.tilt - 52) < .1
+        }
+        main {
+            assertEquals(here.lon, checkNotNull(map.cameraPosition.target).longitude, 1e-6)
+            road.render(pose.copy(camera = null, approachingStop = true))
+            assertTrue(road.avatar.active)
+            assertTrue(road.orient(false, 0.0))
+            assertFalse(road.avatar.active)
+        }
+        await("pitch interrupts approach") { map.cameraPosition.tilt < .1 }
+        main {
+            assertEquals(here.lon, checkNotNull(map.cameraPosition.target).longitude, 1e-6)
+            road.render(pose.copy(camera = null))
+        }
+    }
+
     private fun verifyPan() {
         val street = listOf(p.copy(lat = p.lat - .0006), p.copy(lat = p.lat + .0006))
         val lateral = input(-.00018).copy(route = street)
@@ -413,6 +444,7 @@ class MapCompositionTest {
             val part = args.getString("part")
             val allCars = part == null || part == "vehicle"
             if (allCars || part == "tracking") verifyVehicle()
+            if (allCars || part == "orientation") verifyOrientation()
             if (allCars || part == "pan") verifyPan()
             if (allCars || part == "wall") verifyOcclusion()
             if (part == null || part == "earth") {

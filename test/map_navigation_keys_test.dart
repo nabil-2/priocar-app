@@ -41,10 +41,12 @@ void main() {
   late MethodChannel channel;
   final cameras = <List>[];
   final orientation = <Map>[];
+  bool acceptOrientation = true;
   final spoken = <Object?>[];
 
   setUp(() {
     drive = _Drive();
+    acceptOrientation = true;
     messenger.setMockMethodCallHandler(device, (call) async {
       if (call.method == 'repeatManeuver') spoken.add(call.arguments);
       return null;
@@ -60,7 +62,10 @@ void main() {
       final data = call.arguments as Map;
       channel = MethodChannel("priocar/road/${data['id']}");
       messenger.setMockMethodCallHandler(channel, (event) async {
-        if (event.method == 'orient') orientation.add(event.arguments as Map);
+        if (event.method == 'orient') {
+          orientation.add(event.arguments as Map);
+          return acceptOrientation;
+        }
         if (event.method == 'render') {
           final camera = (event.arguments as Map)['camera'];
           if (camera is List) cameras.add(camera);
@@ -165,6 +170,27 @@ void main() {
       expect(cameras.single.skip(3).take(3), [75.0, 42.0, true]);
     },
   );
+
+  testWidgets('a declined pitch change leaves the visible mode intact', (
+    t,
+  ) async {
+    await start(t);
+    await signal(t, 'gesture');
+    cameras.clear();
+    acceptOrientation = false;
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(find.text('2D'), findsOneWidget);
+    acceptOrientation = true;
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(orientation, [
+      {'north': false, 'tilt': 0.0},
+      {'north': false, 'tilt': 0.0},
+    ]);
+    expect(find.text('3D'), findsOneWidget);
+    expect(cameras, isEmpty);
+  });
 
   testWidgets(
     'compass and pitch keep a manually rotated map at the explored point',
@@ -321,6 +347,29 @@ void main() {
     expect(spoken, isEmpty);
     expect(await press(t, follow), isFalse);
     expect(cameras, isEmpty);
+  });
+
+  testWidgets('a picker without a seed or GPS can tilt on the first tap', (
+    t,
+  ) async {
+    drive.here = null;
+    await t.pumpWidget(
+      MaterialApp(theme: driveTheme(), home: MapPointPicker(drive, null)),
+    );
+    await t.pumpAndSettle();
+    await signal(t, 'loaded');
+    expect(cameras.single[4], 0);
+    await t.tap(find.text('3D'));
+    await t.pump();
+    expect(orientation.single, {'north': false, 'tilt': 50.0});
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(orientation.last, {'north': false, 'tilt': 0.0});
+    drive.here = const LatLng(53.59, 10.13);
+    drive.notifyListeners();
+    await t.pump();
+    expect(cameras, hasLength(1));
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

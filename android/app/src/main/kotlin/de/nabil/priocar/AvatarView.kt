@@ -197,7 +197,13 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
 
     private fun requestFrame(pose: AvatarPose) {
         if (ground == null) worker?.request(pose)
-        else ground.request(pose, ::visibleModel)
+        else ground.request(pose, ::visibleModel, ::renderFailed)
+    }
+
+    internal fun renderFailed(id: String) {
+        if (current?.id != id) return
+        failed = id
+        hide()
     }
 
     private fun visibleModel(show: Boolean) {
@@ -252,8 +258,7 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
                         }
                     }
                 } else {
-                    failed = rendered.id
-                    hide()
+                    renderFailed(rendered.id)
                 }
             }
         }

@@ -46,6 +46,13 @@ Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das F
 
 ### Nahansicht
 
+<p>
+  <img src="screens/projection-day-model.png" width="49%" alt="Roter Golf 6 R auf der projizierten Karte mit Route, Ziel und Ampel">
+  <img src="screens/projection-night-orbit.png" width="49%" alt="Gedrehte Nahansicht bei Nacht mit Scheinwerfern auf der Fahrbahn">
+</p>
+
+Die beiden Aufnahmen zeigen die Kartenfläche von PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. Fahrzeugposition, Route, Ampel und Kamera sind simuliert. Die rechte Aufnahme entstand zwölf Sekunden nach dem Drehen im Stand. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
 Wähle am Handy unter **Fahrt & Daten → Fahrzeug** ein 3D-Modell. In **PrioCar Navi** öffnet **360°** die Nahansicht auch ohne Route. Bei einer Standardroute startet sie im Stand auch automatisch zu Beginn und am Ende der Route. Die Kamera braucht rund 72 Sekunden für eine Runde und dreht sich weiter, bis du anfährst, die Ortung veraltet oder du **Zur Karte** wählst. Dann gleitet sie zurück in die Fahransicht.
 
 Eine während der Fahrt manuell geöffnete Ansicht dauert bei aktueller, genauer Position und gültigem Tempo höchstens zehn Sekunden. **Bei Rot einblenden** startet den Rundblick automatisch beim erkannten Halt vor einer passenden Live-Ampel. **Bis zum Anfahren zeigen** hält ihn auch bei Grün offen, solange du stehst und die Daten aktuell bleiben. [Beide Optionen](vehicles.md#an-einer-roten-ampel) sind anfangs eingeschaltet. Beachte immer die Ampel auf der Straße.

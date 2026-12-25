@@ -24,6 +24,7 @@ internal class VehicleLayer(private val host: View) {
     private var closing: SurfaceTexture? = null
     @Volatile private var pose: AvatarPose? = null
     private var notify: ((Boolean) -> Unit)? = null
+    private var onFailure: ((String) -> Unit)? = null
     @Volatile private var pass: Pass? = null
     @Volatile private var location: Anchor? = null
     @Volatile var observed: (() -> Unit)? = null
@@ -54,10 +55,11 @@ internal class VehicleLayer(private val host: View) {
         pass?.road?.triggerRepaint()
     }
 
-    fun request(next: AvatarPose, ready: (Boolean) -> Unit) {
+    fun request(next: AvatarPose, ready: (Boolean) -> Unit, failed: (String) -> Unit) {
         val changed = next.selection != pose?.selection
         pose = next
         notify = ready
+        onFailure = failed
         if (changed) pass?.show = false
         if (worker == null) {
             output?.let(::connect) ?: pass?.road?.triggerRepaint()
@@ -80,8 +82,9 @@ internal class VehicleLayer(private val host: View) {
                         if (worker === sender) pose?.let(sender::request)
                     }
                 } else {
-                    hide()
-                    notify?.invoke(false)
+                    // The view owns the selection and its animation callbacks.
+                    // Stop them too, so another wheel tick cannot restart EGL.
+                    onFailure?.invoke(rendered.id)
                 }
             }
         }.also { it.request(model) }
@@ -121,6 +124,8 @@ internal class VehicleLayer(private val host: View) {
     fun hide() {
         offscreen()
         pose = null
+        onFailure = null
+        notify = null
         pass?.show = false
         stopWorker()
     }
