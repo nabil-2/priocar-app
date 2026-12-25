@@ -12,7 +12,7 @@ part 'journey_memory.dart';
 
 enum PlaceTag { normal, home, work }
 
-enum CommuteMode { standard, google, maps, mapsWithTrip }
+enum CommuteMode { standard, maps, mapsWithTrip }
 
 typedef Entrance = ({LatLng point, bool preferred});
 

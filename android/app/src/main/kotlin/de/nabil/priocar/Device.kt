@@ -28,8 +28,10 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
             }
             field = value
             if (awake) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (secure) value?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     private var awake = false
+    private var secure = false
     @Volatile private var cameraSession = 0
     private var camerasRequested = false
     // A slow Android geocoder must never delay current warning queries.
@@ -41,6 +43,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     internal val vehicle = VehicleInputs(app, channel)
 
     init {
+        reader.execute { removeRetiredCredential(app) }
         PanelHub.onStop = {
             vehicle.refresh()
             channel.invokeMethod("tripStopped", null)
@@ -104,6 +107,13 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     val browser = PanelHub.media
                     if (call.arguments == true) browser?.play() else browser?.clearCard()
                     result.success(browser != null && PanelHub.latest != null)
+                }
+                "secure" -> {
+                    val flag = WindowManager.LayoutParams.FLAG_SECURE
+                    secure = call.arguments == true
+                    if (secure) phone?.window?.addFlags(flag)
+                    else phone?.window?.clearFlags(flag)
+                    result.success(null)
                 }
                 "awake" -> {
                     val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON

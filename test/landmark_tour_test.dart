@@ -89,9 +89,8 @@ void main() {
       expect(platform.frames.last['buildings3d'], isTrue);
       expect(platform.frames.last.containsKey('pins'), isFalse);
       expect(
-        (t.widget<AndroidView>(find.byType(AndroidView)).creationParams
-            as Map)['google'],
-        isNot(true),
+        t.widget<AndroidView>(find.byType(AndroidView)).viewType,
+        'priocar/road',
       );
       final first = camera();
       expect(first.take(5), everyElement(isA<double>()));

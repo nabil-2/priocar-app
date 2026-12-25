@@ -24,7 +24,7 @@ class MapLayers extends StatelessWidget {
       ListenableBuilder(
         listenable: drive,
         builder: (context, _) {
-          final network = drive.googleMap || !drive.offlineMode;
+          final network = !drive.offlineMode;
           Widget toggle(
             String label,
             IconData icon,
@@ -65,15 +65,14 @@ class MapLayers extends StatelessWidget {
                 drive.buildings3d,
                 () => drive.setBuildings3d(!drive.buildings3d),
               ),
-              if (!drive.googleMap)
-                IconButton(
-                  tooltip: 'Kartendaten und Lizenzen',
-                  onPressed: () {
-                    MenuController.maybeOf(context)?.close();
-                    credits();
-                  },
-                  icon: const Icon(Icons.info_outline_rounded),
-                ),
+              IconButton(
+                tooltip: 'Kartendaten und Lizenzen',
+                onPressed: () {
+                  MenuController.maybeOf(context)?.close();
+                  credits();
+                },
+                icon: const Icon(Icons.info_outline_rounded),
+              ),
             ],
           );
         },

@@ -3,7 +3,6 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -858,27 +857,6 @@ class DriveRoute {
         [for (final lane in point.lanes) lane.wire],
       ],
   ];
-
-  /// In-memory only. Native navigation provides the map, maneuvers and voice.
-  /// This cursor lets PrioCar match the same route to local traffic lights.
-  static DriveRoute? fromGuidance(Float64List? coords) {
-    if (coords == null || coords.length < 4 || coords.length.isOdd) return null;
-    final points = <LatLng>[];
-    final offsets = <double>[];
-    const distance = DistanceHaversine(roundResult: false);
-    for (int i = 0; i < coords.length; i += 2) {
-      final p = LatLng(coords[i], coords[i + 1]);
-      if (!_valid(p)) return null;
-      final length = points.isEmpty ? 0.0 : distance(points.last, p);
-      if (!length.isFinite) return null;
-      if (points.isNotEmpty && length < .01) continue;
-      offsets.add(offsets.isEmpty ? 0 : offsets.last + length);
-      points.add(p);
-    }
-    return points.length < 2
-        ? null
-        : DriveRoute._(List.unmodifiable(points), offsets, const []);
-  }
 
   /// Parse the first alternative of an OSRM route with a full GeoJSON overview.
   factory DriveRoute.fromOsrm(Map<String, dynamic> response) {

@@ -97,7 +97,6 @@ extension TripPlanning on Drive {
   bool canStartPlan(PlannedTrip plan) =>
       readyForRoute &&
       !working &&
-      !_googleGuidance &&
       plan.stops.isNotEmpty &&
       plan.stops.length <= 9 &&
       plan.arrivals.length == plan.stops.length &&

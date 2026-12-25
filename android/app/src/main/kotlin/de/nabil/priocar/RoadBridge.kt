@@ -14,7 +14,6 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
 data class RoadPoint(val lat: Double, val lon: Double)
-// Both SDKs place the same point on the bitmap at the geographic coordinate.
 // Horizontal alignment is always centred, independent of heading and tilt.
 enum class RoadAnchor(val y: Float, val alignment: String) {
     CENTER(.5f, "center"), BOTTOM(1f, "bottom")
@@ -220,18 +219,17 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
     }
 }
 
-class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger, private val access: NavigationAccess) :
+class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
-            access.enabled && (args as? Map<*, *>)?.get("google") == true,
             (args as? Map<*, *>)?.get("night") == true,
             (args as? Map<*, *>)?.get("watchBounds") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
-    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean, night: Boolean,
+    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, night: Boolean,
     override val watchBounds: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
@@ -239,13 +237,13 @@ private class RoadBridge(
     private var disposed = false
     private var listening = false
     private var state: String? = null
-    private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this, night)
+    private val map = NativeRoad(context, this, night)
     private val frames = RoadFrames()
 
     init {
         owner.lifecycle.addObserver(this)
         channel.setMethodCallHandler { call, result ->
-            if (call.method == "appearance" && map is NativeRoad && !disposed) {
+            if (call.method == "appearance" && !disposed) {
                 map.appearance(call.arguments == true)
                 result.success(null)
             } else if (call.method == "orient" && !disposed) {
@@ -440,7 +438,7 @@ internal class RoadFrames {
 }
 
 // Keep the unchanged suffix identical across fixes on the same road segment.
-// Both SDKs can then update just the short approach stroke at GPS frequency.
+// MapLibre can then update just the short approach stroke at GPS frequency.
 private class RouteTail(private val head: RoadPoint, val rest: List<RoadPoint>) : AbstractList<RoadPoint>() {
     override val size get() = 1 + rest.size
     override fun get(index: Int) = if (index == 0) head else rest[index - 1]

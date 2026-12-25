@@ -195,16 +195,15 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         speed.sync(mayAsk = lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED)
         main.removeCallbacks(expiry)
         main.postDelayed(expiry, 2400)
-        val google = data["google"] == true
         val demo = data["demo"] == true
-        val available = !google && !demo && data["located"] == true
+        val available = !demo && data["located"] == true
         val fresh = available && data["fresh"] != false
         if (!fresh || data["routingFromCar"] == false) choice?.cancel()
         val incoming = (data["routeId"] as? Number)?.toLong()
         val blocked = stopping || (incoming != null && incoming == stoppedId)
-        val active = !google && !demo && !blocked &&
+        val active = !demo && !blocked &&
             (data["activeRoute"] as? Boolean ?: (data["nav"] is Map<*, *>))
-        val busy = !stopping && !google && !demo && (routing || data["working"] == true)
+        val busy = !stopping && !demo && (routing || data["working"] == true)
         val previousPhoneBusy = phoneBusy
         phoneBusy = busy && !routing && data["routingFromCar"] == false
         val delta = data["road"] as? Map<*, *> ?: emptyMap<String, Any>()
@@ -280,7 +279,6 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             return
         }
         val message = when {
-            google -> "Im Stand die Google-Navigation am Handy beenden"
             demo -> "Im Stand das Hamburg-Beispiel am Handy beenden"
             next != null -> null
             phoneBusy -> "Route wird am Handy berechnet …"

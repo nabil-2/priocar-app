@@ -588,7 +588,7 @@ class _OfflineState extends State<OfflinePage> with WidgetsBindingObserver {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
                         child: Text(
-                          'Ohne Internet nutzt PrioCar verfügbare Offlinekarten automatisch. Live-Ampeln und Meldungen bleiben separate Online-Dienste. Google nutzt eigene Daten.',
+                          'Ohne Internet nutzt PrioCar verfügbare Offlinekarten automatisch. Live-Ampeln und Meldungen bleiben separate Online-Dienste.',
                           style: TextStyle(color: context.muted),
                         ),
                       ),

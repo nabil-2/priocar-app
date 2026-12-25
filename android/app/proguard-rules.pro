@@ -5,7 +5,13 @@
 -keep class de.nabil.priocar.PanelArt { *; }
 -keep class de.nabil.priocar.PanelFrame { *; }
 -keep class de.nabil.priocar.PanelFrame$Companion { *; }
--keep class de.nabil.priocar.NavigationKey { *; }
+# The storage smoke test constructs an isolated instance with synthetic data.
+-keep class de.nabil.priocar.ProtectedKey {
+    public <init>(java.lang.String, java.lang.String);
+    public java.lang.String read(android.content.Context);
+    public void save(android.content.Context, java.lang.String);
+    public void clear(android.content.Context);
+}
 # Do not inline the optional android.car API into code loaded on ordinary phones.
 -keep class de.nabil.priocar.AutomotivePort { *; }
 -keep class de.nabil.priocar.AutomotivePort$* { *; }

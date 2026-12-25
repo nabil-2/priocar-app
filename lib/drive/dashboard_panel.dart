@@ -175,12 +175,8 @@ class _DestinationPanelState extends State<DestinationPanel> {
   Widget _start(BuildContext context) {
     final selected = widget.selection;
     final d = selected.drive;
-    final busy = d.working || selected.opening || d.googleBusy;
-    final label = d.demo
-        ? 'Beispielroute starten'
-        : d.googleMap
-        ? 'Google-Navigation starten'
-        : 'Route starten';
+    final busy = d.working || selected.opening;
+    final label = d.demo ? 'Beispielroute starten' : 'Route starten';
     const alternatives = 'Routen vergleichen';
     const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     final start = FilledButton(
@@ -188,7 +184,6 @@ class _DestinationPanelState extends State<DestinationPanel> {
       style: FilledButton.styleFrom(padding: padding),
       child: Text(label, textAlign: TextAlign.center),
     );
-    if (d.googleMap) return start;
     final compare = OutlinedButton(
       onPressed: !busy && d.canCompare ? widget.onCompare : null,
       style: OutlinedButton.styleFrom(padding: padding),
@@ -339,9 +334,7 @@ class _DestinationPanelState extends State<DestinationPanel> {
             LocationPrompt(d, compact: true, onGps: widget.onGps)
           else ...[
             Text(
-              d.googleMap
-                  ? 'Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
-                  : d.offlineMode
+              d.offlineMode
                   ? 'Offline-Route im gespeicherten Gebiet.'
                   : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS.',
               style: TextStyle(color: context.muted, fontSize: 12),

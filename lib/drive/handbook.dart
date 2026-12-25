@@ -224,14 +224,6 @@ enum Chapter {
       'Separate Maps-App',
       '„In Google Maps starten“ übergibt Ziel, Zwischenstopps und Vermeidungswünsche an Google. Du brauchst keinen eigenen Schlüssel. Mit der Fahrtanzeige bleiben Hinweise im Hintergrund erreichbar.',
     ),
-    _Entry(
-      'Integrierte Navigation',
-      'Google übernimmt Karte und Navigation. Die Suche nutzt weiterhin Photon oder lokale Offlinekarten. Das Navigation SDK erfordert einen freigeschalteten Schlüssel und eine zulässige kommerzielle Nutzung. Google erhält Standort und Ziel. Kosten sind möglich.',
-    ),
-    _Entry(
-      'Schlüssel',
-      'Unter „Fahrt & Daten → Google Maps in PrioCar“ findest du Paketname und Signatur für die Einschränkung in Google Cloud. Löschen entfernt den Schlüssel vom Gerät. In Google Cloud bleibt er gültig.',
-    ),
   ]);
 
   const Chapter(this.icon, this.title, this._entries);

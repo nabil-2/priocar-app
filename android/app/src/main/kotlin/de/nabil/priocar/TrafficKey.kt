@@ -5,7 +5,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 
-/** Optional TomTom token, isolated from both Google credentials. This checks
+/** Optional TomTom token, isolated from the Routes credential. This checks
  * only the local token syntax. Saving never sends a validation request. */
 internal object TrafficKey {
     private val syntax = Regex("[A-Za-z0-9_-]{16,128}")

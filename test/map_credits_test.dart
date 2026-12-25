@@ -68,22 +68,16 @@ void main() {
     launched.clear();
   });
 
-  Future<void> start(
-    WidgetTester t, {
-    bool google = false,
-    Size size = const Size(380, 420),
-  }) async {
+  Future<void> start(WidgetTester t, {Size size = const Size(380, 420)}) async {
     await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
-    drive.googleEnabled = google;
     await t.pumpWidget(
       MaterialApp(
         theme: driveTheme(),
         home: Scaffold(
           body: ListenableBuilder(
             listenable: drive,
-            builder: (_, _) =>
-                RoadMap(drive, (_) {}, key: ValueKey(drive.googleMap)),
+            builder: (_, _) => RoadMap(drive, (_) {}),
           ),
         ),
       ),
@@ -255,15 +249,6 @@ void main() {
       expect(tiles, findsNothing);
     },
   );
-
-  testWidgets('Google surface keeps its own attribution only', (t) async {
-    await start(t, google: true);
-    expect(find.byType(GoogleSurface), findsOneWidget);
-    await signal(t, 'loaded');
-    expect(tiles, findsNothing);
-    expect(osm, findsNothing);
-    expect(center, findsOneWidget);
-  });
 
   testWidgets(
     'credits sheet keeps all source and license links accessible in a small window',

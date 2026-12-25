@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,14 +13,19 @@ class _Routes extends RouteService {
   @override
   Future<DriveRoute> directions(LatLng here, LatLng destination) async {
     requests++;
-    return DriveRoute.fromGuidance(
-      Float64List.fromList([
-        here.latitude,
-        here.longitude,
-        destination.latitude,
-        destination.longitude,
-      ]),
-    )!;
+    return DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [here.longitude, here.latitude],
+              [destination.longitude, destination.latitude],
+            ],
+          },
+        },
+      ],
+    });
   }
 }
 
@@ -52,7 +55,6 @@ void main() {
   late _Routes routes;
   late _Drive drive;
   late MethodChannel road;
-  late MethodChannel guide;
   final channels = <MethodChannel>[];
   late bool accepted;
   late int launches;
@@ -82,19 +84,11 @@ void main() {
       }
       if (call.method != 'create') return null;
       final data = call.arguments as Map;
-      if (data['viewType'] == 'priocar/guidance') {
-        guide = MethodChannel("priocar/guide/${data['id']}");
-        channels.add(guide);
-        messenger.setMockMethodCallHandler(
-          guide,
-          (call) async => call.method == 'start' ? true : null,
-        );
-      } else {
-        road = MethodChannel("priocar/road/${data['id']}");
-        channels.add(road);
-        messenger.setMockMethodCallHandler(road, (_) async => null);
-      }
-      return data['hybrid'] == true ? null : 1;
+      expect(data['viewType'], 'priocar/road');
+      road = MethodChannel("priocar/road/${data['id']}");
+      channels.add(road);
+      messenger.setMockMethodCallHandler(road, (_) async => null);
+      return 1;
     });
   });
 
@@ -132,12 +126,10 @@ void main() {
     WidgetTester tester, {
     bool gps = true,
     bool demo = false,
-    bool google = false,
   }) async {
     drive = _Drive(routes)
       ..here = gps ? hamburg : null
-      ..demo = demo
-      ..googleEnabled = google;
+      ..demo = demo;
     await tester.pumpWidget(PrioCar(drive));
     await tester.pumpAndSettle();
   }
@@ -474,42 +466,4 @@ void main() {
     expect(drive.places.recent, isEmpty);
     await close(tester);
   });
-
-  for (final (began, handoff) in [
-    (false, false),
-    (false, true),
-    (true, false),
-    (true, true),
-  ]) {
-    testWidgets(
-      'SDK fallback counts once (started $began, external Maps $handoff)',
-      (tester) async {
-        await show(tester, google: true);
-        await share(tester);
-        final start = find.text('Google-Navigation starten');
-        await tester.ensureVisible(start);
-        await tester.tap(start);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(drive.places.recent, isEmpty);
-        if (began) {
-          await post(guide, 'guiding');
-          await post(guide, 'guiding');
-        }
-        await post(guide, 'ended', 'quota');
-        await tester.pumpAndSettle();
-        expect(drive.places.find(target)?.visits, began ? 1 : null);
-        if (handoff) {
-          await tap(tester, 'In Google Maps starten');
-          expect(launches, 1);
-          expect(drive.places.find(target)?.visits, 1);
-        }
-        await tap(tester, 'Standardroute berechnen');
-        expect(routes.requests, 1);
-        expect(drive.destination?.point, target.point);
-        expect(drive.places.find(target)?.visits, 1);
-        await close(tester);
-      },
-    );
-  }
 }

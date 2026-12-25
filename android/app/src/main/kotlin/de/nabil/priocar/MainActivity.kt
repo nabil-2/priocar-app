@@ -2,16 +2,13 @@ package de.nabil.priocar
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
-    internal var guidance: GuidanceView? = null
     private lateinit var runtime: DriveRuntime
-    private var access: NavigationAccess? = null
     private var commute: CommuteShortcuts? = null
     private var learningFiles: LearningFiles? = null
     private var channel: EventChannel? = null
@@ -58,23 +55,11 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     override fun onSaveInstanceState(outState: Bundle) {
         pendingShare?.let { outState.putString(PENDING, it) }
-        guidance?.save(outState)
         super.onSaveInstanceState(outState)
-    }
-
-    override fun onTrimMemory(level: Int) {
-        guidance?.trim(level)
-        super.onTrimMemory(level)
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        guidance?.configuration(newConfig)
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        access?.permissionsResult(code)
         if (hasWindowFocus()) runtime.screen(this, true)
         if (runtime.connected) ProjectionLocation.enable(this)
     }
@@ -123,11 +108,9 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         learningFiles = LearningFiles(this, messenger)
         commute = CommuteShortcuts(this, messenger)
-        val google = NavigationAccess(this, messenger)
-        access = google
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
         channel?.setStreamHandler(this)
-        runtime.bindPhone(this, google)
+        runtime.bindPhone(this)
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -145,8 +128,6 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         learningFiles = null
         commute?.close()
         commute = null
-        access?.close()
-        access = null
         runtime.unbindPhone(this)
         channel?.setStreamHandler(null)
         channel = null

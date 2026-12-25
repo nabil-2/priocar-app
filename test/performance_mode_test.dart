@@ -108,16 +108,20 @@ void main() {
     'traffic setup keeps keys separate, validates format and removes only on confirmation',
     (t) async {
       const channel = MethodChannel('priocar/traffic');
-      const google = MethodChannel('priocar/google');
+      const device = MethodChannel('priocar/device');
+      final protected = <bool>[];
       final calls = <String>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call.method);
         return call.method == 'save';
       });
-      messenger.setMockMethodCallHandler(google, (_) async => null);
+      messenger.setMockMethodCallHandler(device, (call) async {
+        if (call.method == 'secure') protected.add(call.arguments as bool);
+        return null;
+      });
       addTearDown(() {
         messenger.setMockMethodCallHandler(channel, null);
-        messenger.setMockMethodCallHandler(google, null);
+        messenger.setMockMethodCallHandler(device, null);
       });
       await d.start();
       await t.pumpAndSettle();
@@ -130,7 +134,12 @@ void main() {
       await t.tap(find.text('TomTom einrichten'));
       await t.pumpAndSettle();
       final input = find.byType(TextField);
-      expect(t.widget<TextField>(input).obscureText, isTrue);
+      expect(protected, [true]);
+      final field = t.widget<TextField>(input);
+      expect(field.obscureText, isTrue);
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+      expect(field.enableIMEPersonalizedLearning, isFalse);
       await t.enterText(input, 'invalid');
       await t.tap(find.text('Speichern und aktivieren'));
       await t.pumpAndSettle();
@@ -138,7 +147,8 @@ void main() {
       await t.enterText(input, 'test-only-fake-input');
       await t.tap(find.text('Speichern und aktivieren'));
       await t.pumpAndSettle();
-      expect(d.traffic && d.tomTom && !d.googleMap, isTrue);
+      expect(protected, [true, false]);
+      expect(d.traffic && d.tomTom, isTrue);
       expect(prefs.getKeys(), {...existing, 'traffic'});
       expect(prefs.getBool('traffic'), isTrue);
       for (final choice in ['Abbrechen', 'Löschen']) {

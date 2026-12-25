@@ -8,7 +8,6 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'drive/alternatives_page.dart';
 import 'drive/dashboard_panel.dart';
 import 'drive/drive.dart';
-import 'drive/google_guidance.dart';
 import 'drive/maneuver.dart';
 import 'drive/itinerary_page.dart';
 import 'drive/map.dart';
@@ -30,7 +29,6 @@ Future<void> main() async {
     if (showing == present) return;
     showing = present;
     if (present) {
-      if (!drive.googleBusy) unawaited(drive.configureGoogle('status'));
       drive.active(true);
       runApp(PrioCar(drive, key: UniqueKey()));
     } else {
@@ -116,10 +114,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   ({PlaceTag tag, int ticket, DateTime at})? _pendingShortcut;
   int _selection = 0;
   int _shareRequest = 0;
-  MapsDestination? _afterGuidance;
   PhoneDestination? _selected;
   Place? get pending => _selected?.goal;
-  bool _guidanceOpen = false;
   @override
   void initState() {
     super.initState();
@@ -142,7 +138,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
     _pendingShortcut = null;
     final busy =
-        _guidanceOpen ||
         d.destination != null ||
         d.working ||
         d.demo ||
@@ -167,8 +162,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         request == _selection &&
         !d.demo &&
         d.destination == null &&
-        !d.working &&
-        !_guidanceOpen;
+        !d.working;
     final entry = await resolveCommute(context, d, tag, current: current);
     if (!mounted ||
         !current() ||
@@ -187,9 +181,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
     if (mode == null) return;
     final ticket = _selection;
-    // On cold start the phone may still be restoring the Google SDK or
-    // acquiring its first fix. The preview stays available for cancellation.
-    for (var n = 0; n < 60 && (!d.readyForRoute || d.googleBusy); n++) {
+    // On cold start the preview stays cancellable while we wait for GPS.
+    for (var n = 0; n < 60 && !d.readyForRoute; n++) {
       if (!mounted ||
           ticket != _selection ||
           !d.visible ||
@@ -206,7 +199,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         !d.readyForRoute ||
         d.destination != null ||
         d.working ||
-        d.googleBusy ||
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
@@ -216,11 +208,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         latest?.defaultTarget.point != goal.point) {
       return;
     }
-    if (mode == CommuteMode.google && !d.useGoogleRoute) {
-      message('Google-Navigation zuerst unter Fahrt & Daten einrichten.');
-      return;
-    }
-    await start(goal, forceStandard: mode == CommuteMode.standard);
+    await start(goal);
   }
 
   Future<void> compare(PhoneDestination selected) async {
@@ -274,7 +262,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   void _refreshArrival() {
     final current = pending;
-    if (current == null || current.addressPoint == null || _guidanceOpen) {
+    if (current == null || current.addressPoint == null) {
       return;
     }
     final entry = d.places.find(current);
@@ -306,12 +294,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (!mounted || ticket != _selection || request != _shareRequest) return;
     if (dest == null) {
       message('Kein eindeutiges Ziel. Bitte den Ort in Maps teilen.');
-      return;
-    }
-    if (_guidanceOpen) {
-      // Never terminate live guidance as a side effect of a share intent.
-      _afterGuidance = dest;
-      message('Neues Ziel vorgemerkt. Zuerst die Navigation beenden.');
       return;
     }
     _preview(dest);
@@ -420,18 +402,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   Future<void> plan(List<Place> stops) async {
-    if (d.working || d.googleBusy || _guidanceOpen) return;
+    if (d.working) return;
     final ticket = ++_selection;
     final prior = d.route;
     final visited = d.visitedStops;
     final result = await Navigator.push<PlannedTrip>(
       context,
       MaterialPageRoute(
-        builder: (_) => ItineraryPage(
-          d,
-          stops,
-          onCompare: d.googleMap ? null : _chooseRoute,
-        ),
+        builder: (_) => ItineraryPage(d, stops, onCompare: _chooseRoute),
       ),
     );
     if (!mounted || ticket != _selection || result == null) return;
@@ -453,46 +431,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (mounted && problem != null) message(problem);
   }
 
-  Future<void> start(Place goal, {bool forceStandard = false}) async {
+  Future<void> start(Place goal) async {
     final selected = _selected;
     if (goal != (selected?.goal ?? d.destination)) return;
-    if (d.googleBusy ||
-        d.working ||
-        _guidanceOpen ||
-        selected?.opening == true) {
+    if (d.working || selected?.opening == true) {
       return;
     }
     _selection++;
-    if (!forceStandard && d.useGoogleRoute && selected != null) {
-      _guidanceOpen = true;
-      d.setGoogleGuidance(true);
-      GuidanceResult? result;
-      try {
-        result = await Navigator.push<GuidanceResult>(
-          context,
-          MaterialPageRoute(builder: (_) => GoogleGuidance.preview(selected)),
-        );
-      } finally {
-        d.setGoogleGuidance(false);
-        _guidanceOpen = false;
-      }
-      if (!mounted) return;
-      d.guidancePath(null);
-      final next = _afterGuidance;
-      _afterGuidance = null;
-      if (next != null) {
-        setState(() => _selected = null);
-        _preview(next);
-        return;
-      }
-      if (_selected != selected || result == null) return;
-      if (result == GuidanceResult.done) {
-        setState(() => _selected = null);
-        return;
-      }
-      // Only a deliberate tap on "Standardroute berechnen" shares this
-      // destination with the independent routing service.
-    }
     final problem = d.vehicleRangeMeters != null && !d.demo
         ? await d.reviewRange(
             goal,
@@ -707,7 +652,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 pending: pending,
                 toolbar: floating ? bar : null,
                 badge: demoOnMap ? DemoBadge(onGps: gps) : null,
-                key: ValueKey(d.googleMap ? 'google' : 'road'),
               ),
               header: goal != null
                   ? ManeuverBanner(

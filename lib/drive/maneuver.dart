@@ -416,11 +416,10 @@ class NavigationSummary extends StatelessWidget {
                   value: _RouteAction.settings,
                   child: Text('Fahrt & Daten'),
                 ),
-                if (!d.googleMap)
-                  const PopupMenuItem(
-                    value: _RouteAction.credits,
-                    child: Text('Kartendaten'),
-                  ),
+                const PopupMenuItem(
+                  value: _RouteAction.credits,
+                  child: Text('Kartendaten'),
+                ),
               ],
             ),
           ],

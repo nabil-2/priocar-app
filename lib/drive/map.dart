@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show Factory;
@@ -67,7 +66,7 @@ Uri navigationLink(
   if (preferences.avoid.isNotEmpty) 'avoid': preferences.avoid.join(','),
 });
 
-/// A selection survives SDK retries and switching to another route provider.
+/// A selection survives retries and handoff to Maps.
 /// A preview or a rejected route request alone is never a visit.
 class PhoneDestination {
   PhoneDestination(this.drive, this.goal);
@@ -252,50 +251,6 @@ Future<bool> openGoogleMaps(
   return false;
 }
 
-/// The SDK can insert a SurfaceView asynchronously, after Flutter chooses a
-/// composition mode. Keep Google's views in Android's native view hierarchy.
-class GoogleSurface extends StatelessWidget {
-  const GoogleSurface({
-    super.key,
-    required this.type,
-    required this.ready,
-    required this.failed,
-  });
-  final String type;
-  final ValueChanged<int> ready;
-  final VoidCallback failed;
-
-  @override
-  Widget build(BuildContext context) => PlatformViewLink(
-    viewType: type,
-    surfaceFactory: (_, controller) => AndroidViewSurface(
-      controller: controller as AndroidViewController,
-      gestureRecognizers: {
-        Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-      },
-      hitTestBehavior: PlatformViewHitTestBehavior.opaque,
-    ),
-    onCreatePlatformView: (params) {
-      final controller = PlatformViewsService.initExpensiveAndroidView(
-        id: params.id,
-        viewType: type,
-        layoutDirection: Directionality.of(context),
-        creationParamsCodec: const StandardMessageCodec(),
-        creationParams: const {'google': true},
-        onFocus: () => params.onFocusChanged(true),
-      );
-      controller.addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
-      controller.addOnPlatformViewCreatedListener(ready);
-      unawaited(
-        controller.create().catchError((Object _) {
-          if (context.mounted) failed();
-        }),
-      );
-      return controller;
-    },
-  );
-}
-
 class MapPointPicker extends StatefulWidget {
   const MapPointPicker(this.drive, this.seed, {super.key});
   final Drive drive;
@@ -371,7 +326,7 @@ class _RoadMapState extends State<RoadMap> {
   bool? _night;
   double _status = 0;
   double get _top => widget.toolbar == null ? 0 : _status + 72;
-  double get _bottom => d.googleMap ? 44 : 14;
+  static const double _bottom = 14;
 
   @override
   void didChangeDependencies() {
@@ -385,7 +340,7 @@ class _RoadMapState extends State<RoadMap> {
     if (_night == night) return;
     _night = night;
     final map = _map;
-    if (map != null && !d.googleMap) unawaited(_appearance(map, night));
+    if (map != null) unawaited(_appearance(map, night));
   }
 
   Future<void> _appearance(MethodChannel map, bool night) async {
@@ -635,23 +590,16 @@ class _RoadMapState extends State<RoadMap> {
     }
   }
 
-  Widget _mapSurface() => d.googleMap
-      ? GoogleSurface(
-          key: ValueKey(_revision),
-          type: 'priocar/road',
-          ready: _attach,
-          failed: () => setState(() => _failed = true),
-        )
-      : AndroidView(
-          key: ValueKey(_revision),
-          viewType: 'priocar/road',
-          creationParamsCodec: const StandardMessageCodec(),
-          creationParams: {'night': context.night},
-          gestureRecognizers: {
-            Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
-          },
-          onPlatformViewCreated: _attach,
-        );
+  Widget _mapSurface() => AndroidView(
+    key: ValueKey(_revision),
+    viewType: 'priocar/road',
+    creationParamsCodec: const StandardMessageCodec(),
+    creationParams: {'night': context.night},
+    gestureRecognizers: {
+      Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+    },
+    onPlatformViewCreated: _attach,
+  );
 
   void _overview(RouteOverview mode) {
     if (!mounted || d.route == null || widget.pending != null) return;
@@ -779,12 +727,6 @@ class _RoadMapState extends State<RoadMap> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (d.googleMap)
-          FilledButton.icon(
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('Standardkarte verwenden'),
-            onPressed: () => d.configureGoogle('disable'),
-          ),
         FilledButton.icon(
           icon: const Icon(Icons.refresh),
           label: const Text('Karte neu laden'),
@@ -839,10 +781,7 @@ class _RoadMapState extends State<RoadMap> {
       // When no horizontal slot remains beside the controls, reserve
       // a short attribution row without letting it overlap a tap target.
       final below =
-          !above &&
-          !d.googleMap &&
-          space >= 48 &&
-          bounds.maxWidth - left - right < 150;
+          !above && space >= 48 && bounds.maxWidth - left - right < 150;
       if (scene.viewport(
         bounds.maxWidth,
         bounds.maxHeight,
@@ -970,7 +909,7 @@ class _RoadMapState extends State<RoadMap> {
                 ),
               ),
           ],
-          if (_ready && !d.googleMap)
+          if (_ready)
             Positioned(
               key: ValueKey(_map),
               left: above || below ? 6 : left,

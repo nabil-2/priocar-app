@@ -29,7 +29,6 @@ bool _ready(Drive d, TripReport? trip) {
       !d.working &&
       d.readyForComparison &&
       !d.demo &&
-      !d.googleMap &&
       !trip.free &&
       !trip.detour &&
       !trip.interrupted &&
@@ -117,7 +116,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
             scrollable: true,
             content: delete
                 ? const Text(
-                    'Der Schlüssel wird vom Gerät entfernt. Er bleibt in Google Cloud gültig. Der separate Navigationsschlüssel bleibt erhalten.',
+                    'Der Schlüssel wird vom Gerät entfernt. Er bleibt in Google Cloud gültig.',
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,

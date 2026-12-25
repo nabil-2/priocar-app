@@ -209,7 +209,7 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
     private fun visibleModel(show: Boolean) {
         if (ready == show) return
         ready = show
-        // Only the Google and standalone renderers use the view itself.
+        // Only the standalone renderer uses the view itself.
         alpha = if (show && ground == null) 1f else 0f
         onReady?.invoke(show)
     }

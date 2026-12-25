@@ -5,7 +5,6 @@ String _shortcutTitle(PlaceTag tag) =>
     tag == PlaceTag.home ? 'Nach Hause' : 'Zur Arbeit';
 String _modeTitle(CommuteMode mode) => switch (mode) {
   CommuteMode.standard => 'Standardroute',
-  CommuteMode.google => 'Google-Navigation in PrioCar',
   CommuteMode.maps => 'Externe Google-Maps-App',
   CommuteMode.mapsWithTrip => 'Google Maps mit Fahrtanzeige',
 };
@@ -75,7 +74,7 @@ Future<PlaceEntry?> resolveCommute(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _CommuteEditor(d, target, configure),
+    builder: (_) => _CommuteEditor(target, configure),
   );
   if (mode == null || !context.mounted || !current()) return null;
   final ok = await library.configureCommute(target, mode);
@@ -91,8 +90,7 @@ Future<PlaceEntry?> resolveCommute(
 }
 
 class _CommuteEditor extends StatefulWidget {
-  const _CommuteEditor(this.drive, this.entry, this.configure);
-  final Drive drive;
+  const _CommuteEditor(this.entry, this.configure);
   final PlaceEntry entry;
   final bool configure;
   @override
@@ -106,7 +104,6 @@ class _CommuteEditorState extends State<_CommuteEditor> {
     final entry = widget.entry;
     final external =
         mode == CommuteMode.maps || mode == CommuteMode.mapsWithTrip;
-    final google = widget.drive.googleMap && !widget.drive.googleBusy;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -134,23 +131,14 @@ class _CommuteEditorState extends State<_CommuteEditor> {
               },
               child: Column(
                 children: [
-                  for (final option in [
-                    CommuteMode.standard,
-                    CommuteMode.google,
-                    CommuteMode.maps,
-                  ])
+                  for (final option in [CommuteMode.standard, CommuteMode.maps])
                     RadioListTile<CommuteMode>(
                       value: option,
                       contentPadding: EdgeInsets.zero,
-                      enabled: option != CommuteMode.google || google,
                       title: Text(_modeTitle(option)),
                       subtitle: Text(switch (option) {
                         CommuteMode.standard =>
                           'Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start und Ziel. Offline berechnet PrioCar die Route auf dem Gerät.',
-                        CommuteMode.google when google =>
-                          'Google erhält Standort und Ziel. Kosten pro Ziel möglich.',
-                        CommuteMode.google =>
-                          'Zuerst Google Maps in PrioCar einrichten.',
                         _ => 'Google erhält das Ziel.',
                       }),
                     ),
@@ -179,9 +167,7 @@ class _CommuteEditorState extends State<_CommuteEditor> {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: mode == CommuteMode.google && !google
-                  ? null
-                  : () => Navigator.pop(context, mode),
+              onPressed: () => Navigator.pop(context, mode),
               child: Text(
                 widget.configure ? 'Speichern' : 'Bestätigen und starten',
               ),

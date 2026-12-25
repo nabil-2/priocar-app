@@ -39,7 +39,7 @@ internal object VehicleCamera {
 
     // The standard style paints a two-lane main road. "street-border"
     // at MapLibre z19 spans 78.73 dp and doubles at each subsequent zoom.
-    // The camera uses Google zoom (one higher). Extend this conservative
+    // The camera uses a 256 dp world (one level higher). Extend this
     // bound through the crossover with the normal marker around z19.
     fun lanePixels(zoom: Double, density: Float): Double {
         val z = (zoom - 1).coerceIn(16.0, 21.5)
@@ -52,7 +52,7 @@ internal object VehicleCamera {
     }
 
     fun navigationDiameter(size: Dimensions, density: Float, zoom: Double,
-                           pixelsPerMetre: Double, google: Boolean, limit: Double,
+                           pixelsPerMetre: Double, limit: Double,
                            amount: Double): Double {
         val normal = 56.0 * density
         val physical = pixelsPerMetre * size.length / NORMALIZED_RADIUS
@@ -60,8 +60,7 @@ internal object VehicleCamera {
         // The orbit uses real model metres. Keep the whole car in proportion
         // in navigation and blend back to true scale only for the close-up.
         if (amount >= 1.0) return actual
-        val lane = lanePixels(zoom, density)
-        val width = if (google) max(lane, pixelsPerMetre * 3.75) else lane
+        val width = lanePixels(zoom, density)
         val diameterPerPixel = 1.08 * size.length / (size.bodyWidth * NORMALIZED_RADIUS)
         // The orbit's safe rectangle can be short on a split display. It
         // mustn't shrink the marker below a lane through the full manual

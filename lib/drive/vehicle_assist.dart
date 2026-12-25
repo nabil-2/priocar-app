@@ -25,13 +25,9 @@ class _VehicleAssist {
   double? get range =>
       !d.demo && d._active && _recent(_rangeAt, 60000) ? _range : null;
   int get visibleDoors =>
-      d._stationaryFix && !d._googleGuidance && _recent(_doorsAt, 600)
-      ? _doors
-      : 0;
+      d._stationaryFix && _recent(_doorsAt, 600) ? _doors : 0;
   int get indicator =>
       d.route == null &&
-          d._guidance == null &&
-          !d._googleGuidance &&
           !d.demo &&
           !d.reversing &&
           d._active &&
@@ -43,7 +39,6 @@ class _VehicleAssist {
   RouteEstimate? get estimate =>
       d._active &&
           !d.demo &&
-          !d._googleGuidance &&
           !d.reversing &&
           d.route != null &&
           d.located &&
@@ -62,7 +57,6 @@ class _VehicleAssist {
         !d.visible ||
         d.projecting ||
         d.working ||
-        d._googleGuidance ||
         d.demo ||
         d.route == null) {
       return null;
@@ -163,8 +157,7 @@ class _VehicleAssist {
             value.abs() > 180 ||
             d.reversing ||
             !d._active ||
-            d.demo ||
-            d._googleGuidance) {
+            d.demo) {
           _yawAt = null;
           _coast.clear();
         } else {
@@ -203,7 +196,6 @@ class _VehicleAssist {
     if (path != null &&
         speed != null &&
         direction != null &&
-        !d._googleGuidance &&
         !d.reversing &&
         d.route != null &&
         d._locationSpeedKnown &&

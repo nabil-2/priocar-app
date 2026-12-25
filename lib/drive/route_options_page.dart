@@ -62,9 +62,7 @@ class RouteOptionsPage extends StatelessWidget {
                   mode(
                     false,
                     'Schnellste Route',
-                    drive.googleMap
-                        ? 'Google berücksichtigt die aktuelle Verkehrslage.'
-                        : 'Nach geschätzter Fahrzeit, ohne Live-Verkehr.',
+                    'Nach geschätzter Fahrzeit, ohne Live-Verkehr.',
                     Icons.schedule_rounded,
                   ),
                   mode(
@@ -85,9 +83,7 @@ class RouteOptionsPage extends StatelessWidget {
               ),
               _SettingsNote(
                 [
-                  if (drive.googleMap)
-                    'Google Navigation'
-                  else if (drive.offlineMode)
+                  if (drive.offlineMode)
                     'BRouter · offline'
                   else
                     selected.router,

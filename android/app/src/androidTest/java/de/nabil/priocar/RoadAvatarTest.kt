@@ -244,19 +244,19 @@ class RoadAvatarTest {
             assertEquals(17.7 * dp, VehicleCamera.lanePixels(19.0, dp), .01)
             assertEquals(39.365 * dp, VehicleCamera.lanePixels(20.0, dp), .01)
             assertEquals(78.73 * dp, VehicleCamera.lanePixels(21.0, dp), .01)
-            for ((id, size) in VehicleCamera.sizes) for (google in listOf(false, true)) {
+            for ((id, size) in VehicleCamera.sizes) {
                 var last = 0.0
                 for (i in 0..80) {
                     val zoom = 17 + i / 20.0
                     val ppm = VehicleCamera.pixelsPerMetre(53.55, zoom, dp)
                     val diameter = VehicleCamera.navigationDiameter(size, dp, zoom, ppm,
-                        google, 175.0 * dp, 0.0)
+                        175.0 * dp, 0.0)
                     val body = diameter * VehicleCamera.NORMALIZED_RADIUS * size.bodyWidth / size.length
                     assertTrue("$id at $zoom", body >= VehicleCamera.lanePixels(zoom, dp))
                     assertTrue("$id at $zoom", diameter >= last)
                     last = diameter
                     val closeUp = VehicleCamera.navigationDiameter(size, dp, zoom, ppm,
-                        google, 175.0 * dp, 1.0)
+                        175.0 * dp, 1.0)
                     assertEquals(VehicleCamera.diameter(56.0 * dp, 175.0 * dp,
                         size.length * ppm / VehicleCamera.NORMALIZED_RADIUS, 1.0), closeUp, .001)
                 }

@@ -242,7 +242,7 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            '1. Hamburg-Beispiel und Google-Navigation in PrioCar beenden. Im Stand genauen Standort erlauben und Android Auto verbinden.',
+            '1. Hamburg-Beispiel beenden. Im Stand genauen Standort erlauben und Android Auto verbinden.',
           ),
           const SizedBox(height: 12),
           const Text(

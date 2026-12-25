@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
@@ -50,9 +49,19 @@ class _Drive extends Drive {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final route = DriveRoute.fromGuidance(
-    Float64List.fromList([53, 10, 53.2, 10]),
-  )!;
+  final route = DriveRoute.fromOsrm({
+    'code': 'Ok',
+    'routes': [
+      {
+        'geometry': {
+          'coordinates': [
+            [10, 53],
+            [10, 53.2],
+          ],
+        },
+      },
+    ],
+  });
   const side = Camera(LatLng(53.08, 10.004), 'Fest');
   const far = Camera(LatLng(53.08, 10.028), 'Fest');
   const mobile = Camera(LatLng(53.15, 10.0001), 'Mobil', mobile: true);

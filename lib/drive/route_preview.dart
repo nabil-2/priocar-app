@@ -9,7 +9,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'design.dart';
 import 'drive.dart';
-import 'map.dart' show GoogleSurface, MapAttribution, meters;
+import 'map.dart' show MapAttribution, meters;
 import 'route.dart';
 import 'route_cameras.dart';
 import 'route_overview.dart';
@@ -73,7 +73,7 @@ class _RoutePreviewState extends State<RoutePreview> {
     if (night == _night) return;
     _night = night;
     final map = _map;
-    if (map != null && !widget.drive.googleMap) {
+    if (map != null) {
       unawaited(_send(map, 'appearance', night));
     }
   }
@@ -263,14 +263,6 @@ class _RoutePreviewState extends State<RoutePreview> {
           icon: const Icon(Icons.refresh),
           label: const Text('Karte neu laden'),
         ),
-      );
-    }
-    if (widget.drive.googleMap) {
-      return GoogleSurface(
-        key: ValueKey(_revision),
-        type: 'priocar/road',
-        ready: _attach,
-        failed: () => _fail(_map),
       );
     }
     return AndroidView(
@@ -510,7 +502,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                 right: 12,
                 child: IgnorePointer(child: _status()),
               ),
-              if (_ready && !widget.drive.googleMap)
+              if (_ready)
                 Positioned(
                   bottom: _panelWidth > 0 ? 0 : _collapsed,
                   left: _panelWidth + 6,

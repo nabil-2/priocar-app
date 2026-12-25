@@ -31,7 +31,7 @@ internal class RoadTilt(private val host: RoadTouch, slop: Float) {
         finished = false
     }
 
-    /** Return true if the packet must not reach either SDK gesture detector. */
+    /** Return true if the packet must not reach the map gesture detector. */
     fun consume(event: MotionEvent, cancelSdk: () -> Unit): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> reset()

@@ -545,7 +545,7 @@ class NativeRoad(
             resumeCommand = true
             return
         }
-        // MapLibre uses a 512 px world at z0. Google uses 256 px.
+        // MapLibre uses a 512 px world at z0. Our camera uses 256 px.
         val bounds = Rect(0, 0, surface.width, surface.height)
         // During display rotation the previous host insets can be outside
         // the new surface until Android Auto sends the resized viewport.
