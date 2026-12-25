@@ -214,6 +214,15 @@ stage.addEventListener("pointerdown", e => {
   start = e.isPrimary ? e : null;
 });
 stage.addEventListener("pointercancel", () => { start = null; });
+// A horizontal swipe belongs to the viewer. Otherwise Chromium may treat
+// the next tap as a request to stop flinging. Allow vertical scroll and zoom.
+stage.addEventListener("touchmove", e => {
+  if (!start || !e.cancelable || e.touches.length !== 1) return;
+  const finger = e.touches[0];
+  if (Math.abs(finger.clientX - start.clientX) > Math.max(12, 2 * Math.abs(finger.clientY - start.clientY))) {
+    e.preventDefault();
+  }
+}, {passive: false});
 stage.addEventListener("pointerup", e => {
   if (!start || e.pointerId !== start.pointerId) return;
   const dx = e.clientX - start.clientX;
@@ -222,5 +231,14 @@ stage.addEventListener("pointerup", e => {
   if (Math.abs(dx) > Math.max(40, 2 * Math.abs(dy))) step(dx > 0 ? -1 : 1);
 });
 window.addEventListener("hashchange", route);
+// A scene URL isn't the ID of an element. If the hash is unchanged, the
+// browser neither scrolls nor emits hashchange when following it again.
+for (const link of document.querySelectorAll('#example, #instructions a[href^="#"]')) {
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hash !== location.hash) return;
+    event.preventDefault();
+    route();
+  });
+}
 route();
 startAtlas();

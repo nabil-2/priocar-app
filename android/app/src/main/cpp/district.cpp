@@ -230,7 +230,12 @@ struct Layer::View {
         for (uint32_t id = 0; id < tiles.size(); ++id) {
             Tile& tile = tiles[id];
             if (tile.overview.vao && frame - tile.seen > 12) tile.overview.reset(false);
-            if (tile.detail.vao && frame - tile.used > 70) tile.detail.reset(false);
+            // No detailed block can be drawn at overview scale. A stationary
+            // map may never tick the normal pan-cache eviction timer again.
+            if (tile.detail.vao && (camera.zoom <= 14.8 || frame - tile.used > 70)) {
+                tile.detail.reset(false);
+                tile.used = 0;
+            }
             const auto& e = source.entries[id];
             Draw next{id, {}};
             if (!source.origins[id].project(next.m, e, camera, scale, rise)) continue;

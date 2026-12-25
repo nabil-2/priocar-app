@@ -8,13 +8,16 @@ import android.view.View
 import androidx.annotation.Keep
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CustomLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 
 /** Shared by phone, radio and projected views. No additional tile requests. */
 @Keep
 internal object CityLandmarks {
     const val ID = "hamburg-landmarks"
     private external fun create(assets: AssetManager, night: Boolean, callback: Runnable, extended: Boolean): Long
+    private external fun hasTour(assets: AssetManager): Boolean
     private external fun hasDistricts(assets: AssetManager): Boolean
     @Volatile private var ids: Set<Long> = emptySet()
     private var checked = false
@@ -27,7 +30,7 @@ internal object CityLandmarks {
         if (!checked) {
             districts = runCatching {
                 System.loadLibrary("priocar_city")
-                if (hasDistricts(assets)) DistrictCoverage.open(assets) else null
+                if (hasTour(assets) && hasDistricts(assets)) DistrictCoverage.open(assets) else null
             }.onFailure { Log.w("PrioCity", "Keeping standard district blocks", it) }.getOrNull()
             checked = true
         }
@@ -40,6 +43,7 @@ internal object CityLandmarks {
     // through Android's Expression literals can round them to 32-bit floats.
     fun prepare(base: String, assets: AssetManager): String = runCatching {
         System.loadLibrary("priocar_city")
+        check(hasTour(assets)) { "Missing or unreadable Hamburg tour" }
         val replaced = ids.ifEmpty {
             assets.open("landmarks/replaced.txt").bufferedReader().useLines { lines ->
                 lines.map { it.toLong() }.toSet()
@@ -65,7 +69,13 @@ internal object CityLandmarks {
         val frames = FlagFrames(surface, road)
         val assets = surface.context.assets
         val host = create(assets, night, frames, coverage(assets) != null)
-        if (host == 0L) return null
+        if (host == 0L) {
+            // This style can already have received tiles with hide_3d on
+            // covered polygons. Keep them visible if no renderer owns them.
+            style.getLayerAs<FillExtrusionLayer>("buildings")?.setFilter(Expression.literal(true))
+            Log.w("PrioCity", "Keeping standard buildings on this map")
+            return null
+        }
         // Map annotations are distinct from the names painted along streets.
         val anchor = if (style.getLayer("elevation-labels") != null) "elevation-labels" else "route-border"
         style.addLayerBelow(CustomLayer(ID, host), anchor)

@@ -184,6 +184,15 @@ run on a host with a C++17 compiler and zlib headers. No Android device is
 needed. The Android instrumentation tests additionally exercise compressed
 tile responses, map presentation, the 3D switch, lighting and GL uploads.
 
+The style and the renderer share a validated, read-only catalogue of the
+original tour. If it cannot be opened, the app leaves the standard tile URLs
+and extrusions alone. If a district shard is missing, the map retains the
+original tour and its own tile cache. The instrumentation test
+`LandmarkTilesTest#styleUsesOnlyRenderableBuildingPacks` expects both packs
+by default. On disposable test builds without one shard use
+`-e landmarkPack tour`. On builds without `hamburg.pc3` use
+`-e landmarkPack none`.
+
 ## Headlights
 
 The headlight ray caster normally reads walls from the vector tiles. A

@@ -7,12 +7,14 @@
 #include "jni_thread.hpp"
 #include "gl_program.hpp"
 #include "town_flags_gl.hpp"
+#include "tour_pack.hpp"
 #include "district.hpp"
 #include <mln/style/layers/custom_layer_host.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <chrono>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -92,17 +94,37 @@ bool flagVisible(const float* m, const town::Mount& flag) {
     return true;
 }
 
-// Packed little-endian data in tools/landmarks/export.py. All Android ABIs
-// supported by Flutter use IEEE754 and little-endian order.
-struct Entry {
-    double lon, lat;
-    float east, north, height, bottom;
-    uint32_t vertices, coarse, total, offset;
+// Validate the tour before masking the standard buildings. Keep this same
+// read-only buffer for all views so a later asset open cannot invalidate
+// the decision. Only the initialising thread calls the AAsset API.
+struct Tour {
+    AAsset* asset = nullptr;
+    const uint8_t* data = nullptr;
+    std::vector<tour::Entry> entries;
+
+    ~Tour() { if (asset) AAsset_close(asset); }
+    bool open(AAssetManager* manager) {
+        asset = AAssetManager_open(manager, "landmarks/hamburg.pc3", AASSET_MODE_BUFFER);
+        if (!asset) return false;
+        const auto bytes = AAsset_getLength64(asset);
+        if (bytes < 16 || bytes > 128 * 1024 * 1024) return false;
+        data = static_cast<const uint8_t*>(AAsset_getBuffer(asset));
+        return tour::index(data, bytes, entries);
+    }
 };
-static_assert(sizeof(Entry) == 48);
+
+const Tour* catalogue(AAssetManager* manager) {
+    if (!manager) return nullptr;
+    static const auto shared = [manager] {
+        auto result = std::make_unique<Tour>();
+        if (!result->open(manager)) result.reset();
+        return result;
+    }();
+    return shared.get();
+}
 
 struct Batch {
-    Entry entry{};
+    tour::Entry entry{};
     const town::Mount* flag = nullptr;
     GLuint vao{}, vbo{}, ebo{};
     uint32_t seen{}, lights{};
@@ -172,7 +194,6 @@ class City final : public mln::style::CustomLayerHost {
         }
     }
 
-    AAsset* asset = nullptr;
     const uint8_t* data = nullptr;
     std::vector<Batch> batches;
     GLuint program = 0;
@@ -184,29 +205,19 @@ public:
     City(bool dark, JavaVM* java, jweak callback, jmethodID run, jmethodID tiles)
         : night(dark), vm(java), frames(callback), request(run), requestTiles(tiles) {}
     ~City() override {
-        if (asset) AAsset_close(asset);
         Env thread(vm);
         if (thread.env) thread.env->DeleteWeakGlobalRef(frames);
     }
 
     bool read(AAssetManager* manager, bool extended) {
-        if (!manager) return false;
-        asset = AAssetManager_open(manager, "landmarks/hamburg.pc3", AASSET_MODE_BUFFER);
-        if (!asset || AAsset_getLength64(asset) < 16) return false;
-        data = static_cast<const uint8_t*>(AAsset_getBuffer(asset));
-        if (!data || memcmp(data,"PRIOHH01",8)) return false;
-        uint32_t count, bytes;
-        memcpy(&count, data+8, 4);
-        memcpy(&bytes, data+12, 4);
-        if (bytes != AAsset_getLength64(asset) || !count || count > 4096 ||
-            16 + count*sizeof(Entry) > bytes) return false;
-        batches.resize(count);
-        for (uint32_t i=0; i<count; ++i) {
+        const auto* source = catalogue(manager);
+        if (!source) return false;
+        data = source->data;
+        batches.resize(source->entries.size());
+        for (size_t i=0; i<batches.size(); ++i) {
             auto& batch = batches[i];
             auto& e = batch.entry;
-            memcpy(&e, data+16+i*sizeof(Entry), sizeof(Entry));
-            if (e.vertices > 65535 || e.coarse > e.total || e.total > 2000000 ||
-                e.offset + e.vertices*10ULL + e.total*2ULL > bytes) return false;
+            e = source->entries[i];
             batch.flag = town::find(e.lon,e.lat);
             if (batch.flag) e.height = std::max(e.height,batch.flag->hoist.z+1.f);
             west = std::min(west, e.lon);
@@ -370,6 +381,11 @@ public:
         attempted = false;
     }
 };
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_de_nabil_priocar_CityLandmarks_hasTour(JNIEnv* env, jobject, jobject assets) {
+    return catalogue(AAssetManager_fromJava(env, assets)) != nullptr;
 }
 
 extern "C" JNIEXPORT jlong JNICALL

@@ -1,6 +1,7 @@
 // Host checks for the same index, decoder and worker as the Android map.
 // Run with the path to the packaged region directory.
 #include "../../android/app/src/main/cpp/district_stream.hpp"
+#include "../../android/app/src/main/cpp/tour_pack.hpp"
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -68,6 +69,45 @@ void testPanning() {
     // Cancel a full queue with no consumer left. The destructor must join.
     stream.request({0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
     source.wait(10);
+}
+
+void testTourIndex() {
+    // The style cannot mask either set of buildings unless the renderer
+    // has a usable original tour. Test the same preflight used on Android.
+    uint32_t header[] = {1, 100};
+    std::vector<uint8_t> data(100);
+    std::memcpy(data.data(), "PRIOHH01", 8);
+    std::memcpy(data.data() + 8, header, sizeof(header));
+    std::vector<tour::Entry> entries;
+    auto valid = [&](tour::Entry e) {
+        std::memcpy(data.data() + 16, &e, sizeof(e));
+        return tour::index(data.data(), data.size(), entries);
+    };
+    tour::Entry block{10, 53.55, 10, 12, 30, 0, 3, 3, 3, 64};
+    assert(valid(block) && entries.size() == 1 && entries[0].offset == 64);
+    assert(!tour::index(nullptr, data.size(), entries));
+    assert(!tour::index(data.data(), 8, entries));
+    assert(!tour::index(data.data(), 99, entries));
+    auto broken = block;
+    broken.offset = 16;
+    assert(!valid(broken));
+    broken = block;
+    broken.vertices = 65536;
+    assert(!valid(broken));
+    broken = block;
+    broken.total = 6;
+    assert(!valid(broken));
+    broken = block;
+    broken.coarse = 2;
+    assert(!valid(broken));
+    broken = block;
+    broken.lat = NAN;
+    assert(!valid(broken));
+    data[8] = 2;
+    assert(!valid(block));
+    data[8] = 1;
+    data[0] = 0;
+    assert(!valid(block));
 }
 
 void testIndexFormats() {
@@ -165,6 +205,7 @@ void testFiles(const std::string& root, uint32_t expected) {
 int main(int argc, char** argv) {
     assert(argc == 2 || argc == 3);
     testPanning();
+    testTourIndex();
     testIndexFormats();
     testFiles(argv[1], argc == 3 ? std::stoul(argv[2]) : 50000);
 }

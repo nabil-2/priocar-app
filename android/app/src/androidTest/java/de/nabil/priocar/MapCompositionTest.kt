@@ -550,6 +550,7 @@ class MapCompositionTest {
         } else {
             assertEquals(label, 0, s[1])
             assertTrue(label, s[3] > 0)
+            assertEquals("Stale facade buffers at $label", 0, s[4])
             if (night) assertTrue(label, s[6] > 0)
         }
         return image
@@ -592,7 +593,41 @@ class MapCompositionTest {
             assertEquals(0, outside[3])
             assertEquals(0, outside[4])
             districtView("return", districtAt(first), night = true).recycle()
+            verifyDistrictDepth()
         }
+    }
+
+    private fun verifyDistrictDepth() {
+        // Look west across the road in the Altstadt. The eastern facade of
+        // the street is the surveyed building DEHHALKAJ0000yv3, roughly
+        // eleven metres between the simulated driver and the camera.
+        val here = RoadPoint(53.54809918, 9.99687003)
+        val drive = input(0.0).copy(
+            camera = RoadCamera(here, 19.35, 270.09, 55.0, false, false),
+            pins = listOf(driver.copy(point = here, rotation = 180.0)),
+            route = listOf(RoadPoint(53.54827895, 9.99687051), RoadPoint(53.54791942, 9.99686956))
+        )
+        main { road.appearance(false) }
+        val open = onRoad("district-open", drive.copy(buildings3d = false))
+        assertTrue("No vehicle in the open street", position("district-open", open, here) > 35)
+        open.recycle()
+        val covered = districtView("covered", drive)
+        assertTrue("Vehicle rendered through the survey", position("district-covered", covered, here) < 12)
+        // When the real wall covers the road, the path must still be legible
+        // as a dashed line. A completely solid or missing line is incorrect.
+        var changes = 0
+        var blue = false
+        for (x in covered.width/2-100..covered.width/2+100) {
+            val pixel = covered.getPixel(x, covered.height/2)
+            val inRoute = Color.blue(pixel) > 175 && Color.red(pixel) < 80
+            if (inRoute != blue) changes++
+            blue = inRoute
+        }
+        covered.recycle()
+        assertTrue("Covered street lost route dashes ($changes changes)", changes >= 4)
+        val back = onRoad("district-back", drive.copy(buildings3d = false))
+        assertTrue("Vehicle did not return", position("district-back", back, here) > 35)
+        back.recycle()
     }
 
     /** Reproducible screenshots with a fixed camera across all display modes.

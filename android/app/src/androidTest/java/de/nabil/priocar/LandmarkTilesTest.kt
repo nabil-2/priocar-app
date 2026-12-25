@@ -20,6 +20,23 @@ import java.util.zip.GZIPOutputStream
 class LandmarkTilesTest {
     private val key = "14/8647/5295.pbf"
 
+    // Also exercised on disposable APKs with one of the model packs removed.
+    @Test fun styleUsesOnlyRenderableBuildingPacks() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        val prepared = CityLandmarks.prepare(base, assets)
+        val expected = InstrumentationRegistry.getArguments().getString("landmarkPack", "district")
+        val enabled = CityLandmarks.coverage(assets) != null
+        assertEquals(expected == "district", enabled)
+        if (expected == "none") {
+            assertEquals(base, prepared)
+        } else {
+            val cache = if (enabled) OfflineTiles.LANDMARK_CACHE else OfflineTiles.TOUR_CACHE
+            assertTrue(prepared.contains("https://tiles.openfreemap.org/planet?$cache"))
+            assertTrue(prepared.contains("""["!in","${'$'}id","""))
+        }
+    }
+
     @Test fun districtSpansPreserveCourtyardsNeighboursAndTileBuffers() {
         val buf = ByteBuffer.allocate(64)
         // Three rows, including one in the neighbour's tile buffer.

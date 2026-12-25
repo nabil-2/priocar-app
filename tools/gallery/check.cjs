@@ -150,6 +150,17 @@ async function visit(browser, width) {
   assert.equal(await page.textContent("#number"), "845");
   await press("#example");
   await ready(page, "st-georg", "night");
+  await page.locator("#verteilung").evaluate(e => e.scrollIntoView());
+  await press("#example");
+  assert.ok(await page.locator(".stage").evaluate(e => e.getBoundingClientRect().bottom > 0));
+  const globe = page.locator('#instructions a[href="#globus/tag"]');
+  await page.locator("#instructions details").nth(1).locator("summary").click();
+  for (let visit = 0; visit < 2; visit++) {
+    await globe.scrollIntoViewIfNeeded();
+    await globe.click();
+    await ready(page, "globus", "day");
+    assert.ok(await page.locator(".stage").evaluate(e => e.getBoundingClientRect().bottom > 0));
+  }
   await page.goto(base.href + "#anleitung");
   await page.locator(".phones img").first().evaluate(img => img.decode());
   assert.equal(await page.locator("#instructions details").count(), 6);
