@@ -10,6 +10,7 @@ Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf ein
 
 ## In Entwicklung für 2.32.0
 
+* **[Lite und Full](docs/hamburg-3d.md)** enthalten beide die ursprünglichen 520 Hamburger 3D-Modelle und die komplette Tour. Full enthält zusätzlich 50.000 Gebäude. Lite spart rund 424 MB beim Download. Routenplanung, Verkehr, Offlinekarten und Android Auto stehen in beiden Ausgaben zur Verfügung.
 * **[Abfahrt planen](docs/planner.md#abfahrt-planen)** vergleicht jetzt, in 15 und in 30 Minuten. Rechne Aufenthalte, Parkplatzsuche, Fußweg und Puffer ein. Für gespeicherte Ziele öffnet die Uhr neben Zuhause oder Arbeit den Vergleich.
 * **[Verkehr & Routes API](docs/navigation.md#verkehr-und-routes-api-einrichten)** aktiviert nach der Schlüsseleingabe Google-Prognosen. Ohne Schlüssel nutzt PrioCar die eigene Route, frühere Fahrten und passende Verkehrsmeldungen der Städte. Eine andere Strecke übernimmt PrioCar bei Stau erst nach deiner Bestätigung.
 * **[Unterwegs](docs/android-auto.md)** bleiben die eigene 3D-Karte, Ampelanzeige und Abbiegehinweise auf Handy und Android Auto erhalten. Die frühere eingebettete Google-Navigation entfällt. Du kannst dein Ziel weiter in der externen Google-Maps-App öffnen.
@@ -310,6 +311,12 @@ flutter run
 ```
 
 Für eine signierte APK die eigene lokale `android/key.properties` nach dem Beispiel anlegen und `flutter build apk --release` ausführen. Schlüssel und Zugangsdaten gehören nicht ins Repository. Der öffentliche Build enthält die Offline-Karte für feste Kameras. Das private Datenmodul und seine Datenbanken sind hier nicht enthalten. Die Integration lässt sich mit `flutter test --dart-define=PRIOCAR_ORIGINAL=true` anhand simulierter Antworten prüfen.
+
+### Lite und Full bauen
+
+Nach `flutter pub get` erstellt [tools/build_apks.sh](tools/build_apks.sh) nacheinander `build/priocar/PrioCar-Lite.apk` und `build/priocar/PrioCar-Full.apk`. Das Skript [prüft beide Pakete](tools/verify_buildings.py) vor der Ausgabe. Ohne lokale Signierkonfiguration sind die APKs unsigniert.
+
+Für Lite allein genügt `flutter build apk --release --dart-define=PRIOCAR_LITE=true`. Der normale Build bleibt Full. Beide Einzelbefehle schreiben dieselbe Ausgabedatei `app-release.apk`. Beide Ausgaben verwenden dieselbe Paketkennung. Bei gleicher Signatur und gleicher oder höherer Versionsnummer kannst du die Ausgabe per Update wechseln. Die andere Ausgabe wird dabei ersetzt.
 
 Beim ersten Android-Build lädt [Gradle](android/brouter.gradle) die festgelegten BRouter-Quellen, prüft die SHA-256-Prüfsumme und bindet das Fahrprofil mit der MIT-Lizenz ein. [Entwicklerhinweise zu Offlinekarten](docs/offline.md#entwicklung)
 

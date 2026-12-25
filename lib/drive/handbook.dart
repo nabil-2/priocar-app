@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 
+const liteEdition = bool.fromEnvironment('PRIOCAR_LITE');
+
 /// Local, searchable help. Reading a chapter never starts a provider request.
 enum Chapter {
   maps(Icons.layers_outlined, 'Karte & Ansicht', [
@@ -19,11 +21,15 @@ enum Chapter {
     ),
     _Entry(
       'Hamburg in 3D',
-      'Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Neben den 520 Stationen der Tour siehst du 50.000 weitere Gebäude. Sie sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
+      liteEdition
+          ? 'PrioCar Lite enthält die 520 Stationen der Tour als 3D-Modelle. Schalte die 3D-Gebäude ein und neige die Karte. Die übrigen Häuser siehst du als Baukörper der Grundkarte. Für Straßen ohne Internet brauchst du die Offlinekarte.'
+          : 'Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Neben den 520 Stationen der Tour siehst du 50.000 weitere Gebäude. Sie sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
     ),
     _Entry(
       'Wie die Häuser entstehen',
-      'Wände und Dachformen stammen aus dem Hamburger Stadtmodell von 2020. Die Auswahl berücksichtigt unter anderem Größe, Straßennähe und öffentliche Orte. Beim Heranzoomen kommen Fassaden und Fenster hinzu. Fensterteilung und Beleuchtung sind gestaltet. Die Tour bleibt auf die 520 ausgewählten Orte beschränkt.',
+      liteEdition
+          ? 'Für 498 Orte der Tour stammen die Gebäudeformen aus dem Hamburger Stadtmodell von 2020. Weitere 22 Modelle entstanden von Hand. Fensterteilung und Beleuchtung sind gestaltet.'
+          : 'Wände und Dachformen stammen aus dem Hamburger Stadtmodell von 2020. Die Auswahl berücksichtigt unter anderem Größe, Straßennähe und öffentliche Orte. Beim Heranzoomen kommen Fassaden und Fenster hinzu. Fensterteilung und Beleuchtung sind gestaltet. Die Tour bleibt auf die 520 ausgewählten Orte beschränkt.',
     ),
     _Entry(
       'Nachtlichter und Globus',

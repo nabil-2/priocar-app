@@ -8,9 +8,30 @@ def signing = new Properties()
 def localKey = rootProject.file("key.properties")
 if (localKey.exists()) localKey.withInputStream { signing.load(it) }
 
+// Flutter forwards each --dart-define as a Base64-encoded key=value pair.
+// One switch drives both the in-app descriptions and the Android asset set.
+def editions = (findProperty('dart-defines') ?: '').tokenize(',')
+    .collect { new String(it.decodeBase64(), 'UTF-8') }
+    .findAll { it.startsWith('PRIOCAR_LITE=') }
+if (editions.size() > 1 || !editions.every { it in ['PRIOCAR_LITE=true', 'PRIOCAR_LITE=false'] }) {
+    throw new GradleException('Specify PRIOCAR_LITE once, as true or false')
+}
+def lite = editions.contains('PRIOCAR_LITE=true')
+def mapAssets = file('src/libre/assets')
+if (lite) {
+    def tourAssets = layout.buildDirectory.dir('generated/priocar/tourAssets')
+    def assembleTourAssets = tasks.register('prepareTourAssets', Sync) {
+        from('src/libre/assets') { exclude 'landmarks/region/**' }
+        includeEmptyDirs = false
+        into(tourAssets)
+    }
+    tasks.named('preBuild').configure { dependsOn(assembleTourAssets) }
+    mapAssets = tourAssets
+}
+
 android {
     sourceSets.main.java.srcDir('src/libre/kotlin')
-    sourceSets.main.assets.srcDir('src/libre/assets')
+    sourceSets.main.assets.srcDir(mapAssets)
     androidResources { noCompress += "pc3" }
     namespace "de.nabil.priocar"
     compileSdk 36
@@ -35,6 +56,8 @@ android {
     rootProject.file("local.properties").withInputStream { localSettings.load(it) }
     def bulkAllowed = localSettings.getProperty("priocar.openfreemap.bulk") == "true"
     defaultConfig {
+        buildConfigField "boolean", "PRIOCAR_LITE", lite.toString()
+        if (lite) versionNameSuffix "-Lite"
         buildConfigField "boolean", "OPENFREEMAP_BULK", bulkAllowed.toString()
         applicationId "de.nabil.priocar"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

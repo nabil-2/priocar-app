@@ -25,7 +25,8 @@ class LandmarkTilesTest {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
         val prepared = CityLandmarks.prepare(base, assets)
-        val expected = InstrumentationRegistry.getArguments().getString("landmarkPack", "district")
+        val defaultPack = if (BuildConfig.PRIOCAR_LITE) "tour" else "district"
+        val expected = InstrumentationRegistry.getArguments().getString("landmarkPack", defaultPack)
         val enabled = CityLandmarks.coverage(assets) != null
         assertEquals(expected == "district", enabled)
         if (expected == "none") {
@@ -54,6 +55,13 @@ class LandmarkTilesTest {
 
     @Test fun packagedDistrictDataCoversTheCityAndLeavesOtherCitiesAlone() {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        if (BuildConfig.PRIOCAR_LITE) {
+            assertNull(CityLandmarks.coverage(assets))
+            assertTrue(assets.list("landmarks/region").isNullOrEmpty())
+            assertTrue(assets.openFd("landmarks/hamburg.pc3").use { it.length > 0 })
+            assertTrue(assets.open("landmarks/coverage.bin").use { it.read() >= 0 })
+            return
+        }
         val data = checkNotNull(CityLandmarks.coverage(assets))
         val masks = LandmarkTiles(byteArrayOf(0, 0).inputStream(), data)
         for (tile in listOf("14/8644/5293.pbf", "14/8643/5295.pbf", "14/8649/5292.pbf",

@@ -33,6 +33,11 @@ class FacadeGlowTest {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         assertNull(DistrictWalls.near(RoadPoint(52.52, 13.41), assets))
         val origin = RoadPoint(53.576, 9.951)
+        if (BuildConfig.PRIOCAR_LITE) {
+            assertNull(DistrictWalls.near(origin, assets))
+            assertTrue(FacadeGlow.cast(car, 0.0, size, listOf(wall(7.0))).isNotEmpty())
+            return
+        }
         val district = checkNotNull(DistrictWalls.near(origin, assets))
         val metres = 111320 * cos(Math.toRadians(origin.lat))
         var candidates = 0
