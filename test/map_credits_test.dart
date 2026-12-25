@@ -6,6 +6,7 @@ import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/map.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/sheets.dart';
+import 'package:priobike/drive/route.dart';
 
 class _Drive extends Drive {
   _Drive() : super(places: PlaceLibrary.memory());
@@ -149,6 +150,58 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
       await t.pump(const Duration(seconds: 6));
       expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'layer picker, two direct overview actions and fading traffic credits share a small map',
+    (t) async {
+      drive.fix(18);
+      drive.route = DriveRoute.fromOsrm({
+        'code': 'Ok',
+        'routes': [
+          {
+            'geometry': {
+              'coordinates': [
+                [10.1, 53.5],
+                [10.2, 53.55],
+              ],
+            },
+          },
+        ],
+      });
+      final route = drive.route;
+      drive.setTraffic(true);
+      await start(t, size: const Size(320, 220));
+      await signal(t, 'loaded');
+      expect(find.text(drive.layerCredit!), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text(drive.layerCredit!), findsNothing);
+      for (final name in [
+        'Gesamte Route',
+        'Restliche Route',
+        'Zurück zur Navigation',
+        'Kartenebenen',
+      ]) {
+        await t.tap(find.byTooltip(name));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byTooltip('Satellit'));
+      await t.pumpAndSettle();
+      expect(drive.baseMap, BaseMap.satellite);
+      await t.tap(find.byTooltip('Gelände'));
+      await t.pumpAndSettle();
+      expect(drive.baseMap, BaseMap.terrain);
+      await t.tap(find.byTooltip('3D-Gebäude'));
+      await t.pumpAndSettle();
+      expect(drive.buildings3d, isFalse);
+      expect(drive.route, same(route));
+      expect(road, hasLength(1));
+      await t.tap(find.byTooltip('Kartendaten und Lizenzen'));
+      await t.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
     },
   );
 

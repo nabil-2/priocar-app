@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'drive.dart';
+import 'map_layers.dart';
 import 'places.dart';
 import 'road_scene.dart';
 import 'route.dart';
@@ -356,6 +358,7 @@ class RoadMap extends StatefulWidget {
 class _RoadMapState extends State<RoadMap> {
   Drive get d => widget.drive;
   final scene = RoadScene();
+  final _bearing = ValueNotifier<double>(0);
   MethodChannel? _map;
   Timer? _timeout, _slowLoad;
   bool _waitingForTiles = false;
@@ -481,6 +484,7 @@ class _RoadMapState extends State<RoadMap> {
     FocusManager.instance.removeLateKeyEventHandler(_navigationKey);
     d.removeListener(_send);
     _detach();
+    _bearing.dispose();
     super.dispose();
   }
 
@@ -488,6 +492,7 @@ class _RoadMapState extends State<RoadMap> {
     if (!mounted) return;
     _detach();
     scene.reset();
+    _bearing.value = 0;
     final map = MethodChannel('priocar/road/$id');
     _map = map;
     _timeout = Timer(const Duration(seconds: 18), () => _failure(map));
@@ -499,6 +504,11 @@ class _RoadMapState extends State<RoadMap> {
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
+        case 'bearing':
+          final bearing = call.arguments;
+          if (bearing is num && bearing.isFinite) {
+            _bearing.value = bearing.toDouble();
+          }
         case 'zoom':
           final delta = call.arguments;
           if (delta is num && scene.zoom(delta.toDouble())) _send();
@@ -574,6 +584,27 @@ class _RoadMapState extends State<RoadMap> {
     _send();
   }
 
+  Future<void> _orient({bool north = false}) async {
+    final map = _map;
+    if (map == null || scene.focused) return;
+    if (!north && scene.follow) {
+      _center(toggle: true);
+      return;
+    }
+    double? tilt;
+    setState(() {
+      scene.explore();
+      if (!north) tilt = scene.toggleExploredPitch();
+    });
+    try {
+      await map.invokeMethod<void>('orient', {'north': north, 'tilt': ?tilt});
+    } on PlatformException {
+      _failure(map);
+    } on MissingPluginException {
+      _failure(map);
+    }
+  }
+
   void _focus() {
     if (scene.focused) {
       d.garage.dismiss();
@@ -608,43 +639,50 @@ class _RoadMapState extends State<RoadMap> {
     _send();
   }
 
-  Widget _mapControls(bool horizontal, bool vehicle, bool overviewButton) {
-    Widget separator() => horizontal
-        ? SizedBox(
-            height: 28,
-            child: VerticalDivider(width: 1, color: context.hairline),
-          )
-        : SizedBox(
-            width: 28,
-            child: Divider(height: 1, color: context.hairline),
-          );
-    final buttons = [
-      if (overviewButton) ...[
-        PopupMenuButton<RouteOverview>(
-          tooltip: 'Routenübersicht',
-          icon: Icon(
-            Icons.route_outlined,
-            color: scene.overview != null
-                ? context.accent
-                : context.primaryText,
+  Widget _mapControls({
+    required bool horizontal,
+    required bool split,
+    required bool vehicle,
+    required bool overview,
+  }) {
+    final tools = [
+      MapLayers(d, credits: () => showMapCredits(context)),
+      if (!scene.focused)
+        IconButton(
+          tooltip: 'Nach Norden ausrichten',
+          onPressed: () => _orient(north: true),
+          icon: ValueListenableBuilder<double>(
+            valueListenable: _bearing,
+            builder: (_, angle, needle) =>
+                Transform.rotate(angle: -angle * math.pi / 180, child: needle),
+            child: CustomPaint(
+              size: const Size.square(26),
+              painter: _CompassNeedle(context.muted),
+            ),
           ),
-          onSelected: _overview,
-          itemBuilder: (_) => [
-            for (final mode in RouteOverview.values)
-              CheckedPopupMenuItem(
-                value: mode,
-                checked: scene.overview == mode,
-                child: Text(
-                  mode == RouteOverview.full
-                      ? 'Gesamte Route'
-                      : 'Restliche Route',
-                ),
-              ),
-          ],
         ),
-        separator(),
-      ],
-      if (vehicle) ...[
+      if (overview)
+        for (final mode in RouteOverview.values)
+          Semantics(
+            selected: scene.overview == mode,
+            child: IconButton(
+              tooltip: mode == RouteOverview.full
+                  ? 'Gesamte Route'
+                  : 'Restliche Route',
+              onPressed: () => _overview(mode),
+              icon: Icon(
+                mode == RouteOverview.full
+                    ? Icons.route_outlined
+                    : Icons.assistant_direction_outlined,
+                color: scene.overview == mode
+                    ? context.accent
+                    : context.primaryText,
+              ),
+            ),
+          ),
+    ];
+    final view = [
+      if (vehicle)
         IconButton(
           tooltip: scene.focused ? 'Zurück zur Karte' : 'Fahrzeug ansehen',
           onPressed: _focus,
@@ -653,12 +691,10 @@ class _RoadMapState extends State<RoadMap> {
             color: context.accent,
           ),
         ),
-        separator(),
-      ],
-      if (scene.overview == null) ...[
+      if (scene.overview == null)
         IconButton(
           tooltip: scene.northUp ? 'Karte in 3D neigen' : 'Nordansicht',
-          onPressed: () => _center(toggle: true),
+          onPressed: scene.focused ? () => _center(toggle: true) : _orient,
           icon: Text(
             scene.northUp ? '3D' : '2D',
             style: TextStyle(
@@ -671,8 +707,6 @@ class _RoadMapState extends State<RoadMap> {
             ).clamp(maxScaleFactor: 1.25),
           ),
         ),
-        separator(),
-      ],
       IconButton(
         tooltip: scene.overview == null
             ? 'Zentrieren'
@@ -688,7 +722,7 @@ class _RoadMapState extends State<RoadMap> {
         ),
       ),
     ];
-    return Material(
+    Widget group(List<Widget> buttons) => Material(
       color: context.surface,
       shadowColor: const Color(0x70051d37),
       elevation: 4,
@@ -697,8 +731,21 @@ class _RoadMapState extends State<RoadMap> {
       child: Flex(
         direction: horizontal ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
-        children: buttons,
+        children: [
+          for (final button in buttons)
+            SizedBox.square(dimension: 48, child: button),
+        ],
       ),
+    );
+    return Flex(
+      direction: horizontal && !split ? Axis.horizontal : Axis.vertical,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        group(tools),
+        const SizedBox.square(dimension: 8),
+        group(view),
+      ],
     );
   }
 
@@ -736,44 +783,44 @@ class _RoadMapState extends State<RoadMap> {
       final space = bounds.maxHeight - top - bottom;
       final overviewButton =
           widget.pending == null && (d.route?.points.length ?? 0) > 1;
-      final extra = overviewButton && scene.overview == null ? 49.0 : 0.0;
       final vehicle =
           widget.pending == null &&
           scene.overview == null &&
-          d.garage.canPreview &&
-          (space >= 158 + extra || bounds.maxWidth >= 166 + extra);
-      // The focused renderer places its enlarged signal at the upper right.
-      // Reserve room for it without moving the controls on entry or exit.
-      final short =
-          space <
-          (vehicle && bounds.maxWidth >= 166 + extra ? 258 : 110) + extra;
-      final speedFits =
-          space >= 60 &&
-          (!short || bounds.maxWidth >= (vehicle ? 255 : 206) + extra);
-      // Keep the controls fixed throughout the fade. On small maps put the
-      // credits above the speed/centering controls when there is room.
+          d.garage.canPreview;
+      final toolCount = (scene.focused ? 1 : 2) + (overviewButton ? 2 : 0);
+      final viewCount = (vehicle ? 1 : 0) + (scene.overview == null ? 2 : 1);
+      final length = (toolCount + viewCount) * 48.0 + 8;
+      final short = space < length + (vehicle ? 96 : 6);
+      final split = short && space >= 108 && bounds.maxWidth < length + 104;
+      final width = !short
+          ? 48.0
+          : split
+          ? math.max(toolCount, viewCount) * 48.0
+          : length;
       final limit = scene.overview == null && widget.pending == null
           ? d.roadLimitKmh
           : null;
       final currentSpeed = d.currentSpeedKmh;
       final pair = limit != null && currentSpeed != null;
-      final stackLimit = pair && space >= 121 && bounds.maxWidth < 430;
-      final bothFit =
-          stackLimit ||
-          !short ||
-          bounds.maxWidth >= (vehicle ? 313 : 264) + extra;
+      final stackLimit = pair && space >= 121 && bounds.maxWidth < width + 152;
+      final speedFits = space >= 60 && bounds.maxWidth >= width + 98;
+      final bothFit = stackLimit || bounds.maxWidth >= width + 152;
       final left = speedFits
           ? (pair && !stackLimit && bothFit ? 138.0 : 80.0)
           : 6.0;
-      final right = space >= 48
-          ? (short ? (vehicle ? 166.0 : 117.0) + extra : 68.0)
-          : 6.0;
-      final above = bounds.maxWidth - left - right < 180 && space >= 82;
+      final right = space >= 48 ? width + 20 : 6.0;
+      final above =
+          bounds.maxWidth - left - right < 180 && space >= (split ? 138 : 82);
       if (scene.viewport(
         bounds.maxWidth,
         bounds.maxHeight,
         top + 8,
-        bottom + (short ? 54 : 26),
+        bottom +
+            (split
+                ? 110
+                : short
+                ? 54
+                : 26),
         short ? 10 : 66,
       )) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -856,7 +903,20 @@ class _RoadMapState extends State<RoadMap> {
             Positioned(
               right: 14,
               bottom: bottom,
-              child: _mapControls(short, vehicle, overviewButton),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: math.max(0, bounds.maxWidth - 28),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _mapControls(
+                    horizontal: short,
+                    split: split,
+                    vehicle: vehicle,
+                    overview: overviewButton,
+                  ),
+                ),
+              ),
             ),
             if (speedFits &&
                 d.located &&
@@ -882,30 +942,13 @@ class _RoadMapState extends State<RoadMap> {
               key: ValueKey(_map),
               left: above ? 6 : left,
               right: above && short ? 6 : right,
-              bottom: above ? 78 : 5,
+              bottom: above ? (split ? 134 : 78) : 5,
               child: Center(
-                child: d.layerCredit != null
-                    ? Material(
-                        color: context.panel.withValues(alpha: .91),
-                        borderRadius: BorderRadius.circular(8),
-                        child: InkWell(
-                          onTap: () => showMapCredits(context),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 3,
-                              horizontal: 6,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                d.layerCredit!,
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    : const MapAttribution(),
+                child: MapAttribution(
+                  key: ValueKey(d.layerCredit),
+                  label: d.layerCredit,
+                  persistent: d.showTraffic && d.tomTom,
+                ),
               ),
             ),
         ],
@@ -1045,20 +1088,23 @@ void showMapCredits(BuildContext context) {
 }
 
 class MapAttribution extends StatefulWidget {
-  const MapAttribution({super.key});
+  const MapAttribution({this.label, this.persistent = false, super.key});
+  final String? label;
+  final bool persistent;
 
   @override
   State<MapAttribution> createState() => _MapAttributionState();
 }
 
 class _MapAttributionState extends State<MapAttribution> {
-  late final Timer _timer;
+  Timer? _timer;
   bool _fading = false;
   bool _hidden = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.persistent) return;
     _timer = Timer(
       const Duration(seconds: 5),
       () => setState(() => _fading = true),
@@ -1067,7 +1113,7 @@ class _MapAttributionState extends State<MapAttribution> {
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
@@ -1089,36 +1135,74 @@ class _MapAttributionState extends State<MapAttribution> {
             clipBehavior: Clip.antiAlias,
             child: DefaultTextStyle(
               style: TextStyle(fontSize: 11.5, color: context.primaryText),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (name, url) in const [
-                    ('© OpenMapTiles', _openMapTiles),
-                    ('© OpenStreetMap', copyrightUrl),
-                  ]) ...[
-                    if (url == copyrightUrl) const Text('·'),
-                    Semantics(
-                      link: true,
-                      child: InkWell(
-                        onTap: () => openLink(url),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 6,
-                          ),
-                          child: Text(name),
+              child: widget.label != null
+                  ? InkWell(
+                      onTap: () => showMapCredits(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
                         ),
+                        child: Text(widget.label!),
                       ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (name, url) in const [
+                          ('© OpenMapTiles', _openMapTiles),
+                          ('© OpenStreetMap', copyrightUrl),
+                        ]) ...[
+                          if (url == copyrightUrl) const Text('·'),
+                          Semantics(
+                            link: true,
+                            child: InkWell(
+                              onTap: () => openLink(url),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 6,
+                                ),
+                                child: Text(name),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
-              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _CompassNeedle extends CustomPainter {
+  const _CompassNeedle(this.south);
+  final Color south;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = size.shortestSide / 2;
+    canvas.translate(size.width / 2, size.height / 2);
+    final paint = Paint()..color = south;
+    void half(double y) => canvas.drawPath(
+      Path()
+        ..moveTo(-radius * .36, 0)
+        ..lineTo(0, y)
+        ..lineTo(radius * .36, 0)
+        ..close(),
+      paint,
+    );
+    half(radius);
+    paint.color = const Color(0xffec4248);
+    half(-radius);
+    canvas.drawCircle(Offset.zero, 1.5, paint..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_CompassNeedle oldDelegate) => south != oldDelegate.south;
 }
 
 class _LimitSign extends StatelessWidget {

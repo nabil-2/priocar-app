@@ -81,7 +81,7 @@ Mit **[3D](docs/navigation.md#karte-im-stand)** kannst du die Karte schon vor de
 ## Neu in 2.21.0
 
 * **[Rundfahrt in 3D](docs/vehicles.md#nahansicht-auf-handy-und-android-radio)** mit frei wählbarem Blickwinkel auf dem Handy und in Android Auto, auch ohne Route. In der Fahransicht wächst dein Modell beim Zoomen mit der Straße. Die Bremslichter reagieren auf Verzögerungen.
-* **[Kartenansicht](docs/navigation.md#zoom-und-routenübersicht)** mit dauerhaftem Zoom und zwei Übersichten für die gesamte Fahrt oder den restlichen Weg. Erst wenn du die Karte verschiebst, bleibt sie stehen.
+* **[Kartenansicht](docs/navigation.md#zoom-und-routenübersicht)** mit dauerhaftem Zoom und zwei Übersichten für die gesamte Fahrt oder den restlichen Weg. Verschiebe oder drehe die Karte zum Erkunden. Über die Kompassnadel richtest du den Ausschnitt nach Norden aus, über das Ebenensymbol wechselst du die Karte.
 * **[Lernen an Kreuzungen](docs/reports.md#lernen-an-kreuzungen)** behält ältere Beobachtungen und gewichtet neue stärker. Du kannst gespeicherte Beobachtungen selbst löschen.
 
 ## Spurwahl und Routen
@@ -224,6 +224,8 @@ Ampeln und Schilder vor Ort haben Vorrang. Nie für Grün beschleunigen. [Beispi
 ## Kameras
 
 **Bei einer Neuinstallation ist die Offline-Karte aktiviert.** In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden. Für die Planung im Stand einschalten und vor der Fahrt wieder ausschalten. [§ 23 Abs. 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html)
+
+Unter **Fahrt & Daten → Kameras → Blitzer auf Karte ansehen** kannst du im Stand auch ohne Route den Ausschnitt frei verschieben. Die Ansicht zeigt die festen Standorte aus OpenStreetMap oder bei aktivierter Direktquelle deren lokale Daten. Zoome für einzelne Standorte näher heran. Das Öffnen aktiviert keine Warnungen.
 
 Unter **Fahrt & Daten → Kameras → Blitzer auf der Karte** die Anzeige verwalten. Beim erneuten Einschalten die Quelle bestätigen. In der öffentlichen Version steht nur die Offline-Karte zur Verfügung. In der persönlichen Version gibt es zusätzlich **Blitzer.de direkt** und bei aktiver Anzeige **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
 

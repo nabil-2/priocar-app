@@ -40,6 +40,7 @@ void main() {
   late _Drive drive;
   late MethodChannel channel;
   final cameras = <List>[];
+  final orientation = <Map>[];
   final spoken = <Object?>[];
 
   setUp(() {
@@ -59,6 +60,7 @@ void main() {
       final data = call.arguments as Map;
       channel = MethodChannel("priocar/road/${data['id']}");
       messenger.setMockMethodCallHandler(channel, (event) async {
+        if (event.method == 'orient') orientation.add(event.arguments as Map);
         if (event.method == 'render') {
           final camera = (event.arguments as Map)['camera'];
           if (camera is List) cameras.add(camera);
@@ -75,6 +77,7 @@ void main() {
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
     cameras.clear();
     spoken.clear();
+    orientation.clear();
   });
 
   Future<void> signal(WidgetTester t, String event, [Object? value]) async {
@@ -160,6 +163,30 @@ void main() {
       await t.tap(find.byTooltip('Zentrieren'));
       await t.pump();
       expect(cameras.single.skip(3).take(3), [75.0, 42.0, true]);
+    },
+  );
+
+  testWidgets(
+    'compass and pitch keep a manually rotated map at the explored point',
+    (t) async {
+      await start(t);
+      await t.tap(find.text('2D'));
+      await t.pump();
+      cameras.clear();
+      await signal(t, 'bearing', 73.0);
+      await signal(t, 'gesture');
+      drive.setBuildings3d(false);
+      await t.pump();
+      await t.tap(find.byTooltip('Nach Norden ausrichten'));
+      await t.pump();
+      expect(orientation.single, {'north': true});
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(orientation.last, {'north': false, 'tilt': 50.0});
+      expect(cameras, isEmpty);
+      await t.tap(find.byTooltip('Zentrieren'));
+      await t.pump();
+      expect(cameras.single[4], 50.0);
     },
   );
 

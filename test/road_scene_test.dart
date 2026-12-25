@@ -166,6 +166,31 @@ void main() {
   );
 
   test(
+    'starting guidance resets a flat explored view once, rerouting and layers do not',
+    () {
+      d.fix(_start);
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.zoom(-4);
+      scene.explore();
+      d.navigateToGoal();
+      final initial = scene.frame(d, null, phone: true)!;
+      expect(scene.follow, isTrue);
+      expect(scene.northUp, isFalse);
+      expect(_camera(initial)[4], 50.0);
+      expect(_camera(initial)[2], greaterThan(16));
+      scene.tilt(0);
+      scene.frame(d, null, phone: true);
+      scene.explore();
+      d.setBaseMap(BaseMap.satellite);
+      d.navigateToGoal();
+      expect(scene.frame(d, null, phone: true)!.containsKey('camera'), isFalse);
+      expect(scene.follow, isFalse);
+      expect(scene.northUp, isTrue);
+    },
+  );
+
+  test(
     'cold start shows no fictitious car and glides to the first distant fix',
     () {
       final initial = scene.frame(d, null)!;

@@ -49,18 +49,39 @@ class CameraIndex {
     ]);
   }
 
-  List<Camera> nearby(LatLng origin) {
+  int _latitudeIndex(double south) {
     // Sorted on latitude in tools/cameras.py. Do not scan the world each fix.
     var lo = 0, hi = items.length;
-    final plane = _Plane(origin);
     while (lo < hi) {
       final mid = (lo + hi) ~/ 2;
-      if (items[mid].point.latitude < origin.latitude - .018) {
+      if (items[mid].point.latitude < south) {
         lo = mid + 1;
       } else {
         hi = mid;
       }
     }
+    return lo;
+  }
+
+  /// The map SDK may report longitudes beyond ±180 for a wrapped viewport.
+  /// All camera positions are real points, including overview representatives.
+  Iterable<Camera> inBounds(
+    double south,
+    double west,
+    double north,
+    double east,
+  ) sync* {
+    final width = (east - west).abs() >= 360 ? 360.0 : (east - west) % 360;
+    for (var i = _latitudeIndex(south); i < items.length; i++) {
+      final point = items[i].point;
+      if (point.latitude > north) break;
+      if ((point.longitude - west) % 360 <= width) yield items[i];
+    }
+  }
+
+  List<Camera> nearby(LatLng origin) {
+    final plane = _Plane(origin);
+    final lo = _latitudeIndex(origin.latitude - .018);
     final result = <Camera>[];
     for (
       var i = lo;

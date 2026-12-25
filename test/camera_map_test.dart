@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/camera_feed.dart';
+import 'package:priobike/drive/camera_map.dart';
+import 'package:priobike/drive/cameras.dart';
+import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/sheets.dart';
+
+class _Browse extends Drive {
+  _Browse() : super(places: PlaceLibrary.memory());
+
+  final data = Completer<CameraIndex>();
+  @override
+  Future<CameraIndex> fixedCameraCatalog() => data.future;
+  bool direct = false;
+  @override
+  CameraMode get cameraMode => direct ? CameraMode.direct : CameraMode.offline;
+  final queries = <(List<double>, bool)>[];
+  @override
+  Future<RouteCameraData?> routeCameraLookup(
+    List<double> bounds, {
+    required bool refresh,
+  }) async {
+    queries.add((bounds, refresh));
+    return const RouteCameraData([Camera(hamburg, 'Fest')]);
+  }
+}
+
+void main() {
+  test(
+    'viewport crosses the date line, includes its edges and excludes other longitudes',
+    () {
+      final catalog = CameraIndex([
+        for (final p in const [
+          LatLng(0, 170),
+          LatLng(1, -178),
+          LatLng(1, -100),
+          LatLng(2, 175),
+          LatLng(3, -170),
+          LatLng(4, -175),
+        ])
+          Camera(p, 'Fest'),
+      ]);
+      for (final end in [-170.0, 190.0]) {
+        final rows = catalog.inBounds(0, 170, 3, end);
+        expect(rows.map((c) => c.point.longitude), [170, -178, 175, -170]);
+      }
+      expect(catalog.inBounds(1, -180, 2, 180).length, 3);
+    },
+  );
+
+  test(
+    'dense overviews remain bounded and zooming in shows every distinct site',
+    () {
+      final cameras = [
+        for (int i = 0; i < 10000; i++)
+          Camera(LatLng((i ~/ 100) / 100, (i % 100) / 100), 'Fest'),
+      ];
+      final view = cameraSites(cameras, [0, 0, 1, 1]);
+      expect(view.total, 10000);
+      expect(view.sites, hasLength(240));
+      final same = Camera(cameras.first.point, 'Mobil', mobile: true);
+      final close = cameraSites([...cameras.take(17), same], [0, 0, 1, 1]);
+      expect(close.total, 17);
+      expect(close.sites, hasLength(17));
+      expect(close.sites.first, same);
+    },
+  );
+
+  for (final direct in [false, true]) {
+    testWidgets(
+      'map browses local sites without moving GPS, starting a route or changing consent (direct=$direct)',
+      (t) async {
+        final drive = _Browse()..direct = direct;
+        final messenger = t.binding.defaultBinaryMessenger;
+        late MethodChannel channel;
+        final frames = <Map>[];
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+          call,
+        ) async {
+          if (call.method == 'resize') return call.arguments;
+          if (call.method != 'create') return null;
+          final params = call.arguments as Map;
+          channel = MethodChannel("priocar/road/${params['id']}");
+          messenger.setMockMethodCallHandler(channel, (event) async {
+            if (event.method == 'render') frames.add(event.arguments as Map);
+            return null;
+          });
+          return 1;
+        });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(
+            SystemChannels.platform_views,
+            null,
+          );
+          messenger.setMockMethodCallHandler(channel, null);
+          drive.dispose();
+        });
+        await t.pumpWidget(
+          MaterialApp(theme: driveTheme(), home: CameraMapPage(drive)),
+        );
+        await t.pump();
+        await t.pump();
+        Future<void> signal(String event, [List<double>? args]) async {
+          await messenger.handlePlatformMessage(
+            channel.name,
+            channel.codec.encodeMethodCall(MethodCall(event, args)),
+            (_) {},
+          );
+          await t.pump();
+        }
+
+        await signal('loaded');
+        await signal('bounds', [52, 12, 53, 14, 12]);
+        await signal('bounds', [53, 9, 54, 10, 12]);
+        if (!direct) {
+          drive.data.complete(
+            CameraIndex(const [
+              Camera(LatLng(52.5, 13), 'Berlin'),
+              Camera(hamburg, 'Hier'),
+            ]),
+          );
+          await t.pumpAndSettle();
+          expect(drive.queries, isEmpty);
+        } else {
+          expect(drive.queries.last.$1, [53, 9, 54, 10]);
+          expect(drive.queries.last.$2, isFalse);
+        }
+        expect(find.textContaining('1 Standort'), findsOneWidget);
+        final pins = frames.last['pins'] as List;
+        expect((pins.single as List).skip(1).take(2), [
+          hamburg.latitude,
+          hamburg.longitude,
+        ]);
+        expect(frames.where((f) => f.containsKey('camera')), hasLength(1));
+        await signal('bounds', [25, -90, 57, 90, 4]);
+        expect(frames.last['pins'], isEmpty);
+        expect(find.textContaining('heranzoomen'), findsOneWidget);
+        expect(drive.warnings, isFalse);
+        expect(drive.here, isNull);
+        expect(drive.route, isNull);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+}

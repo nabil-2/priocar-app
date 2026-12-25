@@ -191,6 +191,7 @@ class NativeRoad(
                     if (!destroyed && !ready) {
                         ready = true
                         events.loaded()
+                        map?.let { publishBounds(it) }
                     }
                 }
             }
@@ -260,6 +261,7 @@ class NativeRoad(
             }
             road.addOnCameraMoveListener {
                 host.gestures?.moving()
+                if (phone) events.bearing(road.cameraPosition.bearing)
                 // Following GPS can keep the map moving without an idle event.
                 if (cameraLocations.isNotEmpty() && SystemClock.uptimeMillis() >= nextVisibilityCheck) {
                     refreshCameraMotion()
@@ -268,6 +270,10 @@ class NativeRoad(
             }
             road.addOnCameraIdleListener {
                 host.gestures?.idle()
+                if (phone && !destroyed) {
+                    publishBounds(road)
+                    events.bearing(road.cameraPosition.bearing)
+                }
                 refreshCameraMotion()
                 refreshTraffic()
                 placeOverlays()
@@ -349,6 +355,13 @@ class NativeRoad(
         }
     }
 
+    private fun publishBounds(road: MapLibreMap) {
+        if (!events.watchBounds || surface.width == 0 || surface.height == 0) return
+        val bounds = road.projection.visibleRegion.latLngBounds
+        events.bounds(bounds.latitudeSouth, bounds.longitudeWest, bounds.latitudeNorth,
+            bounds.longitudeEast, road.cameraPosition.zoom + 1)
+    }
+
     private fun emptyFeatures() = FeatureCollection.fromFeatures(emptyArray<Feature>())
     private fun RoadPoint.point() = Point.fromLngLat(lon,lat)
 
@@ -406,6 +419,16 @@ class NativeRoad(
             if (path.size < 2) line.setGeoJson(emptyFeatures())
             else line.setGeoJson(LineString.fromLngLats(path.map { it.point() }))
         }
+    }
+
+    // Change the lens of an explored map without substituting a GPS fix.
+    override fun orient(north: Boolean, tilt: Double?) {
+        if (!phone || avatar.active || host.touching) return
+        val from = snapshot() ?: return
+        resumeCommand = false
+        camera = null
+        motion.move(from, from.copy(bearing = if (north) 0.0 else from.bearing,
+            tilt = tilt ?: from.tilt), true)
     }
 
     override fun render(frame: RoadFrame) {

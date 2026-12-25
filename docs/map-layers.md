@@ -1,6 +1,8 @@
 # Kartenansicht und Verkehrslage
 
-Öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
+Tippe auf das Ebenensymbol am Kartenrand. Auch bei laufender Navigation wechselst du so zwischen Straßenkarte, Satellitenbild und Gelände und schaltest 3D-Gebäude ein oder aus. Das Info-Symbol öffnet die Quellen und Lizenzen.
+
+Für weitere Einstellungen öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
 
 ## Ohne Google-Schlüssel
 

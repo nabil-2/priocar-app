@@ -127,6 +127,20 @@ class RoadGesturesTest {
         }
     }
 
+    @Test fun manualTwistReleasesFollowInsteadOfSnappingBackNorth() {
+        instrumentation.runOnMainSync {
+            with(Input()) {
+                pinch()
+                pose = pose.copy(bearing = 32.0)
+                lift()
+                gestures.idle()
+                assertEquals(1, pans)
+                assertEquals(1, releases)
+                assertTrue(zooms.isEmpty())
+            }
+        }
+    }
+
     @Test fun zoomLimitTiltAndCancellationNeverBecomePan() {
         instrumentation.runOnMainSync {
             with(Input()) {

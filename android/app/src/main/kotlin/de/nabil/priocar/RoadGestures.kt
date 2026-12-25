@@ -131,14 +131,17 @@ internal class RoadGestures(
         val delta = after.zoom - before.zoom
         val zoomed = delta.isFinite() && abs(delta) >= .01
         val tilted = abs(after.tilt - before.tilt) > .5
-        val rotated = abs((after.bearing - before.bearing + 540) % 360 - 180) > .5
+        // Preserve the actual camera after a twist. A synthetic zoom(0)
+        // here used to reapply north-up and the last GPS target together.
+        val rotated = many && abs(wrapDegrees(after.bearing - before.bearing)) > 1.5
         val scale = zoomed && (many || quickScale || !dragged)
-        if (dragged && !scale && !(many && (tilted || rotated || transformed))) {
+        val exploring = rotated || zoomed && after.zoom < 4.0
+        if (exploring || dragged && !scale && !(many && (tilted || transformed))) {
             pan()
             events.gesture()
         } else {
             // Zero still recentres an off-centre pinch at a zoom limit or a
-            // gesture which changed only the bearing or tilt.
+            // gesture that did not actually rotate or pan the camera.
             events.zoom(if (zoomed) delta else 0.0)
         }
     }

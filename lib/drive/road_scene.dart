@@ -153,6 +153,13 @@ class RoadScene {
     _force = false;
   }
 
+  // A 2D/3D switch while browsing should change the pitch in place. The
+  // native renderer owns the exact centre and bearing after a gesture.
+  double toggleExploredPitch() {
+    northUp = !northUp;
+    return northUp ? 0 : _manualTilt ?? 50;
+  }
+
   void recenter({bool toggle = false, bool resetZoom = false}) {
     if (resetZoom) _manualZoom = null;
     _overview = null;
@@ -202,7 +209,15 @@ class RoadScene {
     final pinChanged = _pin != pending;
     _pin = pending;
     final route = d.route;
-    if (pinChanged || changedMode || (_overview != null && route == null)) {
+    if (phone && route != null && _route == null && pending == null) {
+      // Navigation starts in perspective even after browsing a flat map.
+      // Later GPS fixes, reroutes and layer changes respect manual choices.
+      northUp = false;
+      _manualTilt = null;
+      recenter(resetZoom: true);
+    } else if (pinChanged ||
+        changedMode ||
+        (_overview != null && route == null)) {
       recenter();
       follow = pending == null;
     } else if (_overview != null && route != _route) {

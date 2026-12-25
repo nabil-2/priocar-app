@@ -53,6 +53,9 @@ data class RoadFrame @JvmOverloads constructor(
 
 interface RoadEvents {
     fun gesture()
+    fun bearing(degrees: Double) {}
+    val watchBounds: Boolean get() = false
+    fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) {}
     fun zoom(delta: Double) {}
     fun tilt(degrees: Double) {}
     fun alternative(index: Int) {}
@@ -69,6 +72,7 @@ interface RoadSurface {
     fun stop()
     fun destroy()
     fun render(frame: RoadFrame)
+    fun orient(north: Boolean, tilt: Double?) {}
     fun lowMemory() {}
 }
 
@@ -221,12 +225,14 @@ class RoadFactory(private val owner: LifecycleOwner, private val messenger: Bina
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
             access.enabled && (args as? Map<*, *>)?.get("google") == true,
-            (args as? Map<*, *>)?.get("night") == true)
+            (args as? Map<*, *>)?.get("night") == true,
+            (args as? Map<*, *>)?.get("watchBounds") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
-    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean, night: Boolean
+    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean, night: Boolean,
+    override val watchBounds: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
     private var resumed = false
@@ -241,6 +247,10 @@ private class RoadBridge(
         channel.setMethodCallHandler { call, result ->
             if (call.method == "appearance" && map is NativeRoad && !disposed) {
                 map.appearance(call.arguments == true)
+                result.success(null)
+            } else if (call.method == "orient" && !disposed) {
+                val tilt = call.argument<Number>("tilt")?.toDouble()?.takeIf { it in 0.0..60.0 }
+                map.orient(call.argument<Boolean>("north") == true, tilt)
                 result.success(null)
             } else if (call.method != "render" || disposed) {
                 result.notImplemented()
@@ -259,6 +269,16 @@ private class RoadBridge(
         if (!disposed && listening) channel.invokeMethod(name, argument)
     }
 
+    private var lastBearing = Double.NaN
+    override fun bearing(degrees: Double) {
+        if (!degrees.isFinite() || disposed || !listening) return
+        if (lastBearing.isFinite() && kotlin.math.abs(wrapDegrees(degrees - lastBearing)) < 1 &&
+            (degrees != 0.0 || lastBearing == 0.0)) return
+        lastBearing = degrees
+        send("bearing", degrees)
+    }
+    override fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) =
+        send("bounds", listOf(south, west, north, east, zoom))
     override fun gesture() = send("gesture")
     override fun zoom(delta: Double) = send("zoom", delta)
     override fun tilt(degrees: Double) = send("tilt", degrees)

@@ -1194,16 +1194,24 @@ class Drive extends ChangeNotifier {
     if (!_disposed) _match();
   }
 
+  // Read only the bundled points. Browsing them must never enable alerts,
+  // change the selected provider or start a location/service request.
+  Future<CameraIndex> fixedCameraCatalog() async {
+    final existing = cameraIndex;
+    if (existing != null) return existing;
+    final data = await Future.wait(
+      [
+        'cameras',
+        'streets',
+      ].map((name) => rootBundle.loadString('assets/drive/$name.json')),
+    );
+    return compute(CameraIndex.decode, data);
+  }
+
   Future<void> _loadCameras() async {
     if (_index == null) {
       try {
-        final data = await Future.wait(
-          [
-            'cameras',
-            'streets',
-          ].map((name) => rootBundle.loadString('assets/drive/$name.json')),
-        );
-        _index = await compute(CameraIndex.decode, data);
+        _index = await fixedCameraCatalog();
       } catch (_) {
         camerasFailed = true;
       }

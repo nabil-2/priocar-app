@@ -11,6 +11,7 @@ import 'design.dart';
 import 'handbook.dart';
 import 'drive.dart';
 import 'camera_feed.dart';
+import 'camera_map.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
 import 'garage_page.dart';
@@ -699,6 +700,12 @@ class SettingsPage extends StatelessWidget {
                   ),
                   value: d.warnings,
                   onChanged: (v) => toggle(ctx, v),
+                ),
+                _SettingsLink(
+                  Icons.map_outlined,
+                  'Blitzer auf Karte ansehen',
+                  (_) => CameraMapPage(d),
+                  detail: 'Nur im Stand',
                 ),
                 if (d.warnings) ...[
                   if (d.supportsDirect)
