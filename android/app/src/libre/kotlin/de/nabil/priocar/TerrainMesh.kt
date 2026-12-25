@@ -171,6 +171,19 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                 dy[i] = min(dy[i], dy[i - stride] + stretch[row - 1])
             }
         }
+        // A sweep from the driver can carry a steep displacement into
+        // the outermost cell. Bound each column by its distance to both
+        // fixed sides first. This envelope changes by at most one gradient
+        // step per cell, so both following sweeps preserve it. Using a
+        // constant cap per column preserves the fitted vertical slopes.
+        for (col in 1 until cols) {
+            val x = across.pixels[col]
+            val bound = gradient * min(x, width - x).toFloat()
+            for (row in 1 until rows) {
+                val i = row * stride + col
+                dy[i] = dy[i].coerceIn(-bound, bound)
+            }
+        }
         // Keep adjacent columns close enough for a road across the
         // hillside to remain readable, including at a missing DEM seam.
         for (row in 1 until rows) {

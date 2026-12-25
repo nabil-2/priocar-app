@@ -77,6 +77,8 @@ class RoadStyleTest {
         }
         for (layer in listOf("route-border", "next-border", "route", "next")) {
             val ground = layers.getValue("pavement-$layer")
+            assertEquals(layers.getValue("buildings").getDouble("minzoom"), layers.getValue(layer).getDouble("minzoom"), 0.0)
+            assertFalse(ground.has("minzoom"))
             assertTrue(order.indexOf("pavement-$layer") < order.indexOf("buildings"))
             assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
             assertEquals(ground.getString("source"), layers.getValue(layer).getString("source"))
@@ -84,6 +86,13 @@ class RoadStyleTest {
             val dashed = layers.getValue(layer).getJSONObject("paint")
             assertFalse(solid.has("line-dasharray"))
             assertEquals(solid.getString("line-color"), dashed.getString("line-color"))
+            if (layer.endsWith("-border")) {
+                // Leave the interior transparent so antialiasing at each
+                // dash cannot draw dark seams across a visible blue road.
+                assertEquals(7.5, dashed.getDouble("line-gap-width"), .001)
+                assertEquals(solid.getDouble("line-width"), dashed.getDouble("line-gap-width") +
+                    2 * dashed.getDouble("line-width"), .001)
+            }
             val pattern = dashed.getJSONArray("line-dasharray")
             assertEquals(16.5, pattern.getDouble(0) * dashed.getDouble("line-width"), .001)
             assertEquals(13.75, pattern.getDouble(1) * dashed.getDouble("line-width"), .001)

@@ -16,6 +16,13 @@ Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Kart
 
 Wenn du auf dem Handy die freie Karte ganz herauszoomst, erscheint die Erde als Kugel. Bei einer Route oder einem gewählten Ziel bleibt die Karte flach, damit auch lange Strecken und alle Stopps sichtbar bleiben. Die Tagesansicht zeigt die [Blue Marble vom August 2004](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), die Nachtansicht die [Black Marble von 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Die Bilder von NASA Earth Observatory sind in der App enthalten. PrioCar lädt nur das gerade benötigte Bild in den Grafikspeicher.
 
+<p>
+  <img src="screens/earth-day.png" width="370" alt="Blaue Atmosphäre und Tageslicht über Europa, Afrika und dem Atlantik">
+  <img src="screens/earth-night.png" width="370" alt="Die Erde bei Nacht mit beleuchteten Städten in Europa und entlang des Nils">
+</p>
+
+Kartenausschnitte aus dem Android-Emulator vom 25. Dezember 2026 mit simulierter Kameraposition. Bilddaten von NASA Earth Observatory.
+
 Im Nachtmodus überlappen sich mehrere Maßstäbe. Aus der Ferne siehst du die Lichter des Satellitenbildes. In der Region und der Stadt schätzt PrioCar die Beleuchtung anhand der Orte, der Landnutzung und der Straßen. Bei den Hamburger Wahrzeichen bleiben Lichtpunkte aus den echten Modellfenstern auch dann erhalten, wenn die einzelnen Fenster zu klein zum Zeichnen sind. Die Lichter zeigen keine aktuellen Messungen.
 
 Auf der Standardkarte können Gebäude das [3D-Fahrzeug](vehicles.md#größe-auf-der-karte) verdecken. Bei geneigter Karte bleibt die Route durchgehend sichtbar. Hinter einem Gebäude zeigen Striche den verdeckten Verlauf. Auf der Geländekarte nimmt die Überhöhung am Rand und bei kurzen Sichtweiten ab. In Hamburg prüft die App die Höhendaten entlang des 10. Längengrads auf einen schmalen, wiederkehrenden Einbruch. Erkennt sie das Muster, interpoliert sie die betroffenen Höhen für Schattierung und Gelände aus den Nachbarwerten.
