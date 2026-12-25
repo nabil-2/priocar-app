@@ -176,6 +176,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
     }
   }
 
+  String _coordinates(Place place) =>
+      '${place.point.latitude.toStringAsFixed(5)}, ${place.point.longitude.toStringAsFixed(5)}';
+
   Widget _row(int i) {
     final visit = _visits[i];
     final last = i == _visits.length - 1;
@@ -195,8 +198,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
         subtitle: Text(
           [
             last ? 'Ziel' : 'Stopp ${i + 1}',
-            if (visit.place.name == 'Kartenpunkt')
-              '${visit.place.point.latitude.toStringAsFixed(5)}, ${visit.place.point.longitude.toStringAsFixed(5)}',
+            if (visit.place.name == 'Kartenpunkt') _coordinates(visit.place),
           ].join(' · '),
         ),
         onTap: _busy ? null : () => _choose(i, replace: true),
@@ -307,7 +309,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    d.readyForRoute || _origin != null
+                    _origin?.name == 'Kartenpunkt'
+                        ? 'Start · ${_coordinates(_origin!)}'
+                        : d.readyForRoute || _origin != null
                         ? d.routePreferences.summary
                         : d.location,
                   ),

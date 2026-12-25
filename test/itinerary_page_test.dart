@@ -275,6 +275,32 @@ void main() {
     },
   );
 
+  testWidgets(
+    'map picks distinguish the start and goal and keep credits accessible',
+    (t) async {
+      await open(t, const [], gps: false);
+      await tap(t, find.byTooltip('Startpunkt wählen'));
+      await tap(t, find.byTooltip('Auf Karte wählen'));
+      await platform.send('choose', [53.51, 10.0]);
+      await t.pumpAndSettle();
+      await tap(t, find.text('Punkt übernehmen'));
+      await tap(t, find.byTooltip('Ziel wählen auf der Karte'));
+      await platform.send('choose', [53.53, 10.1]);
+      await t.pumpAndSettle();
+      await tap(t, find.text('Punkt übernehmen'));
+      expect(find.text('Start · 53.51000, 10.00000'), findsOneWidget);
+      expect(find.text('Ziel · 53.53000, 10.10000'), findsOneWidget);
+      await tap(t, find.text('Route ansehen'));
+      expect(find.text('© OpenStreetMap'), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text('© OpenStreetMap'), findsNothing);
+      await tap(t, find.byTooltip('Kartendaten und Lizenzen'));
+      expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+      expect(accepted, isNull);
+    },
+  );
+
   testWidgets('map selection is explicit and updates the intended stop', (
     t,
   ) async {

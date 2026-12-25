@@ -32,7 +32,9 @@ Im Nachtmodus überlappen sich mehrere Maßstäbe. Aus der Ferne siehst du die L
 
 PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit simulierter Kameraposition. Kartendaten von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-Auf der Standardkarte können Gebäude das [3D-Fahrzeug](vehicles.md#größe-auf-der-karte) verdecken. Bei geneigter Karte bleibt die Route durchgehend sichtbar. Hinter einem Gebäude zeigen Striche den verdeckten Verlauf. Auf der Geländekarte nimmt die Überhöhung am Rand und bei kurzen Sichtweiten ab. In Hamburg prüft die App die Höhendaten entlang des 10. Längengrads auf einen schmalen, wiederkehrenden Einbruch. Erkennt sie das Muster, interpoliert sie die betroffenen Höhen für Schattierung und Gelände aus den Nachbarwerten.
+Auf der Standardkarte können Gebäude das [3D-Fahrzeug](vehicles.md#größe-auf-der-karte) verdecken. Bei geneigter Karte siehst du die Route auf der Straße als blaue Linie und hinter einem Gebäude als blaue Striche. In der Draufsicht bleibt die Linie auch in engen Straßen durchgehend sichtbar.
+
+Auf der Geländekarte nimmt die Überhöhung am Rand und bei kurzen Sichtweiten ab. In Hamburg prüft die App die Höhendaten entlang des 10. Längengrads auf einen schmalen, wiederkehrenden Einbruch. Erkennt sie das Muster, interpoliert sie die betroffenen Höhen für Schattierung und Gelände aus den Nachbarwerten.
 
 **3D-Gebäude** zeigt die in der Karte erfassten Baukörper. In Hamburg siehst du beim Hineinzoomen [520 Orte in allen sieben Bezirken und 104 Stadtteilen](hamburg-3d.md#alle-orte) mit eigenen Modellen. Neige die Karte, um zum Beispiel die Flügel der Reitbrooker Mühle oder die Solaranlage am Energiebunker in Wilhelmsburg zu sehen.
 

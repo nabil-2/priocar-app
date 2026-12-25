@@ -1,10 +1,12 @@
 # Route planen und unterwegs ändern
 
-Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation muss dein Standort zum Start passen. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Bei selbst gesetzten Kartenpunkten siehst du die Koordinaten unter dem Namen.
+
+Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation muss dein Standort zum Start passen. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
 
 <p><img src="screens/trip-stops.png" width="245" alt="Landungsbrücken vor dem Hauptbahnhof als Stopp einfügen"> <img src="screens/trip-options.png" width="245" alt="Blaue Route mit nummeriertem Stopp, Ziel und Kamerapin"></p>
 
-Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der Verkehrsfluss lässt sich in der Vorschau am Ampelsymbol ein- und ausblenden.
+Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der Verkehrsfluss lässt sich in der Vorschau am Ampelsymbol ein- und ausblenden. Wenn die Quellenangabe nach einigen Sekunden verschwindet, erreichst du die Kartendaten und Lizenzen über das kleine Info-Symbol.
 
 ## Stopps festlegen
 

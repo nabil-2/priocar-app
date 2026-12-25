@@ -209,11 +209,12 @@ class MapCompositionTest {
     // GeoJSON is tiled asynchronously. Wait for the new geometry on both
     // sides of the car before checking actual GPU pixels, even on a slow GPU.
     private fun onRoad(label: String, frame: RoadFrame): Bitmap {
+        val hasVehicle = frame.pins.any { it.id == "car" }
         main { road.render(frame) }
         await(label) {
             map.triggerRepaint()
             val path = frame.route
-            road.avatar.hasPixels && listOf(.375, .625).all { t ->
+            (!hasVehicle || road.avatar.hasPixels) && listOf(.375, .625).all { t ->
                 val a = path.first()
                 val b = path.last()
                 val point = map.projection.toScreenLocation(
@@ -321,8 +322,30 @@ class MapCompositionTest {
         }
         behind.recycle()
         assertTrue("Covered route should be dashed ($changes changes)", changes >= 4)
+        // Put the stroke under the footprint in plan view. Even on
+        // narrow streets the full line and both edges must stay intact.
+        val level = p.copy(lat = p.lat - .00013)
+        val overview = at.copy(camera = RoadCamera(level, 19.35, 0.0, 0.0, false, false),
+            pins = emptyList(), route = path.map { it.copy(lat = level.lat) })
+        val top = onRoad("flat-route", overview)
+        for (x in top.width/2-100..top.width/2+100) {
+            val pixel = top.getPixel(x, top.height/2)
+            assertTrue("A roof clipped the overview at $x", Color.blue(pixel) > 180 && Color.red(pixel) < 80)
+        }
+        top.recycle()
         main {
             val style = checkNotNull(map.style)
+            assertEquals("visible", style.getLayer("flat-next")?.visibility?.value)
+            assertEquals("none", style.getLayer("next")?.visibility?.value)
+            road.render(overview.copy(buildings3d = false))
+            assertEquals("none", style.getLayer("flat-next")?.visibility?.value)
+            assertEquals("none", style.getLayer("next")?.visibility?.value)
+        }
+        onRoad("tilted-again", at).recycle()
+        main {
+            val style = checkNotNull(map.style)
+            assertEquals("none", style.getLayer("flat-next")?.visibility?.value)
+            assertEquals("visible", style.getLayer("next")?.visibility?.value)
             style.removeLayer("occluder")
             style.removeSource("occluder")
         }

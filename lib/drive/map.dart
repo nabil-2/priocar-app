@@ -1140,9 +1140,15 @@ void showMapCredits(BuildContext context) {
 }
 
 class MapAttribution extends StatefulWidget {
-  const MapAttribution({this.label, this.persistent = false, super.key});
+  const MapAttribution({
+    this.label,
+    this.persistent = false,
+    this.keepInfoButton = false,
+    super.key,
+  });
   final String? label;
   final bool persistent;
+  final bool keepInfoButton;
 
   @override
   State<MapAttribution> createState() => _MapAttributionState();
@@ -1171,7 +1177,17 @@ class _MapAttributionState extends State<MapAttribution> {
 
   @override
   Widget build(BuildContext context) {
-    if (_hidden) return const SizedBox.shrink();
+    if (_hidden) {
+      if (!widget.keepInfoButton) return const SizedBox.shrink();
+      return IconButton(
+        tooltip: 'Kartendaten und Lizenzen',
+        icon: const Icon(Icons.info_outline, size: 19),
+        style: IconButton.styleFrom(
+          backgroundColor: context.panel.withValues(alpha: .93),
+        ),
+        onPressed: () => showMapCredits(context),
+      );
+    }
     return IgnorePointer(
       ignoring: _fading,
       child: AnimatedOpacity(

@@ -9,7 +9,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'design.dart';
 import 'drive.dart';
-import 'map.dart' show GoogleSurface, showMapCredits, meters;
+import 'map.dart' show GoogleSurface, MapAttribution, meters;
 import 'route.dart';
 import 'route_cameras.dart';
 import 'route_overview.dart';
@@ -509,17 +509,15 @@ class _RoutePreviewState extends State<RoutePreview> {
                 Positioned(
                   bottom: _panelWidth > 0 ? 0 : _collapsed,
                   left: _panelWidth + 6,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: context.panel.withValues(alpha: .93),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () => showMapCredits(context),
-                    child: Text(
-                      widget.drive.layerCredit ??
-                          '© OpenMapTiles · © OpenStreetMap',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 11),
+                  right: 6,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: MapAttribution(
+                      key: ValueKey(widget.drive.layerCredit),
+                      label: widget.drive.layerCredit,
+                      persistent:
+                          widget.drive.showTraffic && widget.drive.tomTom,
+                      keepInfoButton: true,
                     ),
                   ),
                 ),

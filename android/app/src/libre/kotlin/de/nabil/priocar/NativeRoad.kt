@@ -30,13 +30,15 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+private val routeStrokes = listOf("route", "route-border", "next", "next-border")
+
 /** Swap the two layers in place, keeping tiles, labels and camera untouched. */
 internal fun Style.showBuildings3d(enabled: Boolean) {
     val raised = visibility(if (enabled) "visible" else "none")
     getLayer("buildings")?.setProperties(raised)
     // The solid ground route stays active. Matching dashes above the
     // roofs become visible only where a facade covers that ground stroke.
-    for (name in listOf("route", "route-border", "next", "next-border")) {
+    for (name in routeStrokes) {
         getLayer(name)?.setProperties(raised)
     }
     getLayer(CityLandmarks.ID)?.setProperties(raised)
@@ -109,6 +111,7 @@ class NativeRoad(
     private var earth: EarthLayer? = null
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
+    private var flatRoute = false
     private var satellite = false
     private var terrain = false
     private var traffic = false
@@ -350,6 +353,7 @@ class NativeRoad(
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
+            flatRoute = false
             flagFrames = CityLandmarks.install(loaded, surface, road, night)
             alternatives = emptyList()
             pins = emptyList()
@@ -556,6 +560,22 @@ class NativeRoad(
         placed = true
     }
 
+    // At zero pitch the thick overview line can be wider than a street.
+    // Keep its outline continuous past roofs, and use dashes for real
+    // occlusion in a tilted view. All strokes reuse the same two sources.
+    private fun routePitch(tilt: Double) {
+        val current = style ?: return
+        val flat = buildings3d && tilt < 1.0 && !latest?.route.isNullOrEmpty()
+        if (flatRoute == flat) return
+        flatRoute = flat
+        val solid = visibility(if (flat) "visible" else "none")
+        val dashed = visibility(if (buildings3d && !flat) "visible" else "none")
+        for (id in routeStrokes) {
+            current.getLayer("flat-$id")?.setProperties(solid)
+            current.getLayer(id)?.setProperties(dashed)
+        }
+    }
+
     private fun paint(style: Style, frame: RoadFrame) {
         earth?.update(frame)
         if (frame.buildings3d != buildings3d) {
@@ -563,6 +583,7 @@ class NativeRoad(
             style.showBuildings3d(buildings3d)
             map?.cameraPosition?.let { streetLabels?.update(buildings3d, it.tilt, it.target?.latitude ?: 0.0) }
         }
+        map?.let { routePitch(it.cameraPosition.tilt) }
         refreshFlags()
         if (frame.satellite && buildings3d) {
             if (roofs == null) roofs = PhotoRoofs(style, night)
@@ -637,6 +658,7 @@ class NativeRoad(
         // Screen-space overlays use a planar SDK projection. Don't float
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
+        routePitch(current.tilt)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {
