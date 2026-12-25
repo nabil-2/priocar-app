@@ -146,7 +146,46 @@ internal object TrafficFlow {
         return "$HH_WFS&FILTER=" + URLEncoder.encode(filter, "UTF-8")
     }
 
-    internal data class Snapshot(val geoJson: String, val refreshAt: Long, val expires: Long)
+    internal data class Snapshot(
+        val geoJson: String, val refreshAt: Long, val expires: Long, val source: String
+    ) {
+        // Only a route comparison needs a second representation. Build it once
+        // on a worker from the same validated lines that appear on the map.
+        private val segments by lazy {
+            val features = JSONObject(geoJson).getJSONArray("features")
+            val result = mutableListOf<Map<String, Any>>()
+            for (i in 0 until features.length()) {
+                val feature = features.getJSONObject(i)
+                val props = feature.getJSONObject("properties")
+                val level = when (props.getInt("flow")) {
+                    1 -> 0
+                    2, 3 -> 1
+                    4 -> 2
+                    else -> continue
+                }
+                val coords = feature.getJSONObject("geometry").getJSONArray("coordinates")
+                val points = DoubleArray(coords.length() * 2)
+                var distinct = false
+                for (j in 0 until coords.length()) {
+                    val point = coords.getJSONArray(j)
+                    points[j * 2] = point.getDouble(1)
+                    points[j * 2 + 1] = point.getDouble(0)
+                    if (points[j * 2] != points[0] || points[j * 2 + 1] != points[1]) distinct = true
+                }
+                if (!distinct) continue
+                result.add(mapOf(
+                    "source" to source, "level" to level,
+                    "noticedAt" to props.getLong("noticedAt"), "expiresAt" to expires,
+                    // A geometry's vertex order alone does not establish traffic direction.
+                    "directed" to false, "points" to points
+                ))
+            }
+            result
+        }
+
+        fun roadFlow(now: Long): List<Map<String, Any>> =
+            if (now >= expires) emptyList() else segments
+    }
 
     private class Lines(val url: String, val now: Long) {
         private val lines = StringBuilder("""{"type":"FeatureCollection","features":[""")
@@ -158,6 +197,7 @@ internal object TrafficFlow {
             val start = lines.length
             if (lines.last() != '[') lines.append(',')
             lines.append("""{"type":"Feature","properties":{"flow":""").append(state)
+                .append(""","noticedAt":""").append(stamp)
                 .append("""},"geometry":{"type":"LineString","coordinates":[""")
             for (i in 0 until path.length()) {
                 val point = path.optJSONArray(i)
@@ -177,7 +217,14 @@ internal object TrafficFlow {
 
         fun snapshot(): Snapshot {
             if (lines.last() == '[') refresh = now + MINUTE
-            return Snapshot(lines.append("]}").toString(), minOf(refresh, expires), expires)
+            val source = when (url) {
+                COLOGNE -> "Köln"
+                BORDEAUX -> "Bordeaux"
+                NANTES -> "Nantes"
+                BCN -> "Barcelona"
+                else -> "Hamburg"
+            }
+            return Snapshot(lines.append("]}").toString(), minOf(refresh, expires), expires, source)
         }
     }
 
@@ -317,6 +364,8 @@ internal object TrafficFlow {
     private class View(var url: String? = null, var shown: Snapshot? = null)
     private val views = WeakHashMap<Style, View>()
     private val pending = mutableMapOf<String, Call>()
+    private class Listener(val owner: Any, val receive: (Snapshot?) -> Unit)
+    private val listeners = mutableMapOf<String, MutableList<Listener>>()
     private val cache = linkedMapOf<String, Snapshot>()
     private val retry = mutableMapOf<String, Long>()
     private var queued = false
@@ -347,11 +396,32 @@ internal object TrafficFlow {
         cancelUnused()
     }
 
+    /** One rounded area or a city-wide public feed. Never send the route,
+     * destination, or a request for a region outside the map's coverage. */
+    fun roadFlow(owner: Any, lat: Double, lon: Double, receive: (Snapshot?) -> Unit) {
+        val area = request(lat, lon, 13.0) ?: return receive(null)
+        val now = System.currentTimeMillis()
+        val detail = request(lat, lon, 15.0)
+        val urls = listOfNotNull(area, detail).distinct()
+        val saved = urls.mapNotNull { cache[it] }.filter { it.expires > now }
+        saved.firstOrNull { it.refreshAt > now }?.let { return receive(it) }
+        val url = urls.firstOrNull { it in pending } ?: area
+        if ((retry[url] ?: 0L) > now) return receive(saved.firstOrNull())
+        listeners.getOrPut(url) { mutableListOf() }.add(Listener(owner, receive))
+        startRequests(listOf(url))
+    }
+
+    fun cancelRoadFlow(owner: Any) {
+        for (group in listeners.values) group.removeAll { it.owner === owner }
+        listeners.entries.removeAll { it.value.isEmpty() }
+        cancelUnused()
+    }
+
     private fun cancelUnused() {
         val it = pending.iterator()
         while (it.hasNext()) {
             val (key, call) = it.next()
-            if (views.values.none { view -> view.url == key }) {
+            if (key !in listeners && views.values.none { view -> view.url == key }) {
                 it.remove()
                 call.cancel()
             }
@@ -404,11 +474,11 @@ internal object TrafficFlow {
         return csv
     }
 
-    private fun startRequests() {
+    private fun startRequests(urls: List<String> = views.values.mapNotNull { it.url }.distinct()) {
         val now = System.currentTimeMillis()
         cache.entries.removeAll { it.value.expires <= now }
         retry.entries.removeAll { it.value <= now }
-        for (url in views.values.mapNotNull { it.url }.distinct()) {
+        for (url in urls) {
             if (pending.containsKey(url) || retry.containsKey(url) || (cache[url]?.refreshAt ?: 0) > now) continue
             val call = fetch(url)
             pending[url] = call
@@ -441,6 +511,8 @@ internal object TrafficFlow {
                 while (cache.size > 4) cache.remove(cache.keys.first())
             }
             for ((style, view) in views) if (view.url == url) publish(style, view, now)
+            val current = cache[url]?.takeIf { it.expires > now }
+            for (listener in listeners.remove(url).orEmpty()) listener.receive(current)
         }
     }
 }

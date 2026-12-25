@@ -74,6 +74,13 @@ extension TripPlanning on Drive {
     final options = routePreferences;
     final simulated = demo;
     final candidates = await services.tripChoices(origin, ordered);
+    final routes = [for (final c in candidates) c.route];
+    if (!_disposed &&
+        simulated == demo &&
+        routePreferences.bits == options.bits) {
+      await routing.check(origin, ordered, routes);
+      routing.rank(routes);
+    }
     if (_disposed ||
         simulated != demo ||
         routePreferences.bits != options.bits) {
@@ -91,7 +98,7 @@ extension TripPlanning on Drive {
         stops: ordered,
       );
     }
-    return [for (final c in candidates) c.route];
+    return routes;
   }
 
   bool canStartPlan(PlannedTrip plan) =>

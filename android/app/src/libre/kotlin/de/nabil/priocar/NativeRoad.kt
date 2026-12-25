@@ -442,11 +442,16 @@ class NativeRoad(
 
     private inner class RouteLine(val source: String) {
         private var previous = emptyList<RoadPoint>()
-        fun update(style: Style, path: List<RoadPoint>) {
-            if (path == previous) return
+        private var previousTraffic: RouteTraffic? = null
+        private var previousCount = 0
+        fun update(style: Style, path: List<RoadPoint>, traffic: RouteTraffic?, count: Int = path.size) {
+            if (previousTraffic === traffic && previousCount == count && path == previous) return
             previous = path
+            previousTraffic = traffic
+            previousCount = count
             val line = style.getSourceAs<GeoJsonSource>(source) ?: return
             if (path.size < 2) line.setGeoJson(emptyFeatures())
+            else if (traffic != null) line.setGeoJson(traffic.features(path, count))
             else line.setGeoJson(LineString.fromLngLats(path.map { it.point() }))
         }
     }
@@ -594,8 +599,8 @@ class NativeRoad(
         }
         updateAlternatives(style, frame.alternatives)
         val path = frame.route
-        start.update(style, path.take(2))
-        rest.update(style, path.routeRest())
+        start.update(style, path.take(2), frame.routeTraffic, path.size)
+        rest.update(style, path.routeRest(), frame.routeTraffic)
         val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
         val pinsChanged = markers != pins
         if (pinsChanged) {
@@ -791,6 +796,7 @@ private fun nightStyle(json: String): String {
         "#c7d4e4" to "#536b87",
         "#cdd5db" to "#293747", "#aebfca" to "#2e4155", "#ffffff" to "#4d6176",
         "#ffde91" to "#9b7851", "#113f95" to "#0b3169", "#267bff" to "#439aff",
+        "#23ab70" to "#43cf94", "#f59516" to "#ffae42", "#ee4234" to "#ff6258",
         "#33475b" to "#ecf4ff", "#405970" to "#bfd4ed"
     )
     return Regex("#[0-9a-f]{6}").replace(

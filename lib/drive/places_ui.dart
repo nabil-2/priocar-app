@@ -451,6 +451,18 @@ class _Shortcut extends StatelessWidget {
                   ],
                 ),
               ),
+              if (entry != null && drive.canCompare && drive.here != null)
+                IconButton(
+                  tooltip: 'Abfahrt prüfen · ${_tagName(tag)}',
+                  onPressed: () => showJourneyTools(
+                    context,
+                    drive,
+                    drive.here!,
+                    [entry.defaultTarget],
+                    quick: true,
+                  ),
+                  icon: const Icon(Icons.schedule_rounded),
+                ),
             ],
           ),
         ),

@@ -288,7 +288,8 @@ class _Projection {
             'id': id,
             'title': 'Route ${result.length + 1}',
             'metres': route.totalMeters,
-            if (route.seconds != null) 'seconds': route.seconds!,
+            'seconds': ?(drive.routing.info(route)?.seconds ?? route.seconds),
+            'trafficSource': ?drive.routing.info(route)?.source,
             if (route.via.isNotEmpty) 'via': route.via,
           });
         }
@@ -324,6 +325,22 @@ class _Projection {
 
   Future<Object?> _handle(MethodCall call) async {
     switch (call.method) {
+      case 'acceptDetour':
+      case 'declineDetour':
+        final args = call.arguments, detour = drive.routing.offer;
+        if (!attached ||
+            !_fresh ||
+            detour == null ||
+            args is! Map ||
+            args['id'] != detour.at.microsecondsSinceEpoch ||
+            args['routeId'] != drive._routeId) {
+          return 'Vorschlag abgelaufen.';
+        }
+        if (call.method == 'acceptDetour') {
+          return drive.routing.accept(car: true);
+        }
+        drive.routing.decline();
+        return null;
       case 'attach':
         _attach();
         return null;
@@ -555,6 +572,14 @@ class _Projection {
           'remaining': progress.meters,
           'turn': progress.turnMeters,
           'remainingSeconds': ?eta?.remaining,
+          'trafficSource': ?drive.routing.active?.source,
+          'queueLabel': ?drive.routing.queueLabel,
+          if (drive.routing.offer case final detour?)
+            'detour': {
+              'id': detour.at.microsecondsSinceEpoch,
+              'saving': detour.saving,
+              'untilFork': drive.routing.untilFork,
+            },
           'turnSeconds': ?eta?.turn,
           'cue': progress.instruction,
           'street': progress.street,

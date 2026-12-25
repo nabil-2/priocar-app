@@ -11,6 +11,33 @@ class RoutesFailure implements Exception {
   final String code;
 }
 
+/// Supported pass types from RouteModifiers.TollPass. No account numbers.
+const googleTollPasses = <String, String>{
+  'AR_TELEPASE': 'Argentinien · TelePASE',
+  'AU_ETOLL_TAG': 'Australien · E-Toll',
+  'AU_EWAY_TAG': 'Australien · E-way',
+  'AU_LINKT': 'Australien · Linkt',
+  'BR_CONECTCAR': 'Brasilien · ConectCar',
+  'BR_SEM_PARAR': 'Brasilien · Sem Parar',
+  'BR_VELOE': 'Brasilien · Veloe',
+  'IN_FASTAG': 'Indien · FASTag',
+  'ID_E_TOLL': 'Indonesien · E-Toll',
+  'JP_ETC': 'Japan · ETC',
+  'JP_ETC2': 'Japan · ETC 2.0',
+  'CA_US_NEXUS_CARD': 'Kanada / USA · NEXUS',
+  'MX_IAVE': 'Mexiko · IAVE',
+  'MX_PASE': 'Mexiko · PASE',
+  'MX_TELEVIA': 'Mexiko · Televía',
+  'US_CA_FASTRAK': 'USA · FasTrak (Kalifornien)',
+  'US_FL_SUNPASS': 'USA · SunPass (Florida)',
+  'US_FL_SUNPASS_PRO': 'USA · SunPass PRO (Florida)',
+  'US_IL_IPASS': 'USA · I-PASS (Illinois)',
+  'US_NJ_EZPASSNJ': 'USA · E-ZPass (New Jersey)',
+  'US_NY_EZPASSNY': 'USA · E-ZPass (New York)',
+  'US_TX_TXTAG': 'USA · TxTag (Texas)',
+  'US_WA_GOOD_TO_GO': 'USA · Good To Go! (Washington)',
+};
+
 /// Vertex indices in [GoogleTrip.points]. Adjacent sections share a vertex.
 /// Traffic levels are 0 (normal), 1 (slow) and 2 (jam).
 class GoogleSpan {
@@ -72,7 +99,8 @@ class RoutesApi {
     _ => 'unavailable',
   };
 
-  Future<bool> delete() async => await _invoke('delete', const {'automatic': true}) == 'deleted';
+  Future<bool> delete() async =>
+      await _invoke('delete', const {'automatic': true}) == 'deleted';
 
   Future<void> cancel() async {
     await _invoke('cancel', const {'automatic': true});
@@ -87,6 +115,7 @@ class RoutesApi {
     bool via = false,
     bool eco = false,
     bool tolls = false,
+    List<String> tollPasses = const [],
     bool avoidTunnels = false,
     double? heading,
     bool sideOfRoad = false,
@@ -98,7 +127,8 @@ class RoutesApi {
     final stops = points.length - 2;
     if (stops < 0 ||
         stops > 25 ||
-        (optimize && (stops < 1 || via || avoidTunnels || trafficModel != null)) ||
+        (optimize &&
+            (stops < 1 || via || avoidTunnels || trafficModel != null)) ||
         (heading != null && !(heading >= 0 && heading <= 360)) ||
         (trafficModel != null &&
             !const {
@@ -118,6 +148,10 @@ class RoutesApi {
     final modifiers = _modifiers(preferences);
     if (avoidTunnels) modifiers['avoidTunnels'] = true;
     if (fuel) modifiers['vehicleInfo'] = {'emissionType': engine};
+    if (tolls && tollPasses.isNotEmpty) {
+      if (!tollPasses.every(googleTollPasses.containsKey)) throw _invalid;
+      modifiers['tollPasses'] = tollPasses.toSet().toList();
+    }
     final references = [
       if (fuel) 'FUEL_EFFICIENT',
       if (preferences.shortest && !optimize && !via) 'SHORTER_DISTANCE',
@@ -137,10 +171,8 @@ class RoutesApi {
       },
       if (stops > 0)
         'intermediates': [
-          for (var i = 1; i <= stops; i++) {
-            ..._waypoint(points[i]),
-            if (via) 'via': true,
-          },
+          for (var i = 1; i <= stops; i++)
+            {..._waypoint(points[i]), if (via) 'via': true},
         ],
       'travelMode': 'DRIVE',
       'languageCode': 'de',
@@ -149,7 +181,7 @@ class RoutesApi {
       'polylineQuality': 'HIGH_QUALITY',
       if (departure != null)
         'departureTime': departure.toUtc().toIso8601String(),
-      if (trafficModel != null) 'trafficModel': trafficModel,
+      'trafficModel': ?trafficModel,
       if (alternatives && stops == 0) 'computeAlternativeRoutes': true,
       if (optimize) 'optimizeWaypointOrder': true,
       if (modifiers.isNotEmpty) 'routeModifiers': modifiers,
@@ -246,7 +278,7 @@ Map<String, Object> _waypoint(LatLng p, {int? heading}) {
   return {
     'location': {
       'latLng': {'latitude': p.latitude, 'longitude': p.longitude},
-      if (heading != null) 'heading': heading,
+      'heading': ?heading,
     },
   };
 }
@@ -303,8 +335,9 @@ GoogleTrip _trip(Object? row, int stops, bool optimize) {
     final indices = row['optimizedIntermediateWaypointIndex'];
     if (indices is! List || indices.length != stops) throw _unavailable;
     for (final i in indices) {
-      if (i is! int || i < 0 || i >= stops || order.contains(i))
+      if (i is! int || i < 0 || i >= stops || order.contains(i)) {
         throw _unavailable;
+      }
       order.add(i);
     }
   }
@@ -395,8 +428,9 @@ List<GoogleSpan> _traffic(Object? rows, int vertices) {
         start != next ||
         end is! int ||
         end <= next ||
-        end >= vertices)
+        end >= vertices) {
       return const [];
+    }
     result.add(GoogleSpan(next, end, level));
     next = end;
   }

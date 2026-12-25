@@ -65,6 +65,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     private val app = ctx.getCarService(AppManager::class.java)
     private val navigation = ctx.getCarService(NavigationManager::class.java)
     private val runtime = DriveRuntime.get(ctx)
+    private val hostApi by lazy { runCatching { carContext.carAppApiLevel }.getOrDefault(2) }
     private var turn: CarTurn? = null
     private var running = false
     private var stopping = false
@@ -79,6 +80,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
     private var routing = false
     private var routeActive = false
     private var routeId: Long? = null
+    private var answeredDetour: Long? = null
     private var stoppedId: Long? = null
     private var requestId = 0L
     private var choice: CarRangeChoice? = null
@@ -218,7 +220,9 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
                         else -> it.id == "car" || it.savedPlace || fresh
                     }
                 },
-                route = if (active) road.route else emptyList()
+                route = if (active) road.route else emptyList(),
+                routeTraffic = if (active) road.routeTraffic else null,
+                routeSource = if (active) road.routeSource else null
             )
         }
         var panel = if (fresh) (data["panel"] as? Map<*, *>)?.let(PanelFrame::read) else null
@@ -226,6 +230,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         val changedRoute = active && incoming != routeId
         if (changedRoute) {
             routeId = incoming
+            answeredDetour = null
             turn = null
             simulation = null
             reviewFrame = null
@@ -261,7 +266,10 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
                 panel = null
             }
         }
-        val next = info?.let(CarTurn::read)
+        val next = info?.let(CarTurn::read)?.let {
+            if (it.detour != null && (replay != null || reviewPending || routeId == null ||
+                    it.detour.id == answeredDetour)) it.copy(detour = null) else it
+        }
         // Keep previews tied to a real live position on both displays.
         val canPreview = data["canFocus"] == true && fresh && !busy && !blocked &&
             replay == null && !reviewPending && (!active || next != null && !next.offRoute)
@@ -313,7 +321,7 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             if (starting) running = runCatching { navigation.navigationStarted() }.isSuccess
             voice.update(if (running && usable && !busy) next else null)
             if ((changed || starting) && running) {
-                runCatching { navigation.updateTrip(next.trip()) }
+                runCatching { navigation.updateTrip(next.trip(hostApi)) }
                 ProjectionLocation.directions(next.notification())
             }
         } else if (active && running) {
@@ -498,12 +506,32 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
         }
     }
 
+    private fun detourAction(offer: CarDetour, accept: Boolean): Action {
+        val label = if (accept) "${offer.minutes} Min sparen" else "Route behalten"
+        return button(label) {
+            val id = routeId ?: return@button
+            val current = turn ?: return@button
+            // The host may deliver an old delegate after the proposal changed,
+            // the junction passed or another screen covered the map.
+            if (!ready || stopping || routing || working || simulation != null || map.focused ||
+                current.detour?.id != offer.id || answeredDetour == offer.id ||
+                runCatching { screenManager.top !== this }.getOrDefault(true)) return@button
+            answeredDetour = offer.id
+            val ticket = ++requestId
+            present(current.copy(detour = null), status, working, ready, routeActive)
+            runtime.request(this, if (accept) "acceptDetour" else "declineDetour",
+                mapOf("id" to offer.id, "routeId" to id)) { error ->
+                if (!closed && ticket == requestId && id == routeId && error is String) toast(error)
+            }
+        }
+    }
+
     override fun onGetTemplate(): Template {
         val template = NavigationTemplate.Builder()
         val actions = ActionStrip.Builder()
         val current = turn
         if (current != null) {
-            current.describe(template)
+            current.describe(template, hostApi)
             if (current.offRoute) actions.addAction(button("Neu berechnen") { route(null) })
             actions.addAction(button("Route beenden") { stop() })
             actions.addAction(button(if (voice.enabled) "Stumm" else "Ansagen an") {
@@ -517,11 +545,17 @@ internal class CarDrive(ctx: CarContext) : Screen(ctx), NavigationManagerCallbac
             else if (routeActive) actions.addAction(button("Route beenden") { stop() })
         }
         if (ready) {
-            if (current != null && !current.offRoute && routeId != null && simulation == null) {
-                actions.addAction(button("Routen") { showOptions() })
-            } else actions.addAction(button("Ziel suchen") { showSearch() })
-            // Up to four main actions. Rerouting always takes precedence.
-            if (map.canOrbit && current?.offRoute != true) actions.addAction(vehicleAction())
+            val offer = current?.detour
+            if (offer != null && !map.focused) {
+                // Stop and voice controls stay available within the four-action limit.
+                actions.addAction(detourAction(offer, true))
+                actions.addAction(detourAction(offer, false))
+            } else {
+                if (current != null && !current.offRoute && routeId != null && simulation == null) {
+                    actions.addAction(button("Routen") { showOptions() })
+                } else actions.addAction(button("Ziel suchen") { showSearch() })
+                if (map.canOrbit && current?.offRoute != true) actions.addAction(vehicleAction())
+            }
             template.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN)
                 .addAction(icon(R.drawable.car_plus) { map.zoom(1.0) })
                 .addAction(icon(R.drawable.car_minus) { map.zoom(-1.0) })

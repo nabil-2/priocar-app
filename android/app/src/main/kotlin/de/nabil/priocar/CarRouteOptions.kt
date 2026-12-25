@@ -16,7 +16,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** The id identifies the exact geometry offered by Dart, never the displayed row index. */
-internal data class CarRouteOption(val id: Long?, val title: String, val via: String? = null) {
+internal data class CarRouteOption(val id: Long?, val title: String, val via: String? = null,
+                                   val source: String? = null) {
     companion object {
         fun read(value: Any?, index: Int): CarRouteOption? {
             val row = value as? Map<*, *> ?: return null
@@ -42,7 +43,8 @@ internal data class CarRouteOption(val id: Long?, val title: String, val via: St
             fun label(key: String) = (row[key] as? String)?.trim()?.takeIf { it.isNotBlank() }
                 ?.replace(Regex("""\s+"""), " ")?.take(80)
             val title = label("title") ?: "Route ${index + 1}"
-            return CarRouteOption(id, listOfNotNull(title, duration, distance).joinToString(" · "), label("via"))
+            return CarRouteOption(id, listOfNotNull(title, duration, distance).joinToString(" · "),
+                label("via"), if (duration != null) label("trafficSource") else null)
         }
     }
 }
@@ -122,7 +124,8 @@ internal class CarRouteOptions(
             row("Routen vergleichen", error) { load() }
         } else {
             for (route in routes) {
-                val detail = listOfNotNull(route.via?.let { "Über $it" }, "Route starten").joinToString(" · ")
+                val detail = listOfNotNull(route.source, route.via?.let { "Über $it" },
+                    "Route starten").joinToString(" · ")
                 row(route.title, detail) { complete(route) }
             }
         }

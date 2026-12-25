@@ -36,6 +36,12 @@ internal object RoutesRequest {
     private val engines = setOf("GASOLINE", "ELECTRIC", "DIESEL", "HYBRID")
     private val models = setOf("BEST_GUESS", "OPTIMISTIC", "PESSIMISTIC")
     private val avoids = setOf("avoidTolls", "avoidHighways", "avoidFerries")
+    private val passes = setOf(
+        "AR_TELEPASE", "AU_ETOLL_TAG", "AU_EWAY_TAG", "AU_LINKT", "BR_CONECTCAR", "BR_SEM_PARAR",
+        "BR_VELOE", "IN_FASTAG", "ID_E_TOLL", "JP_ETC", "JP_ETC2", "CA_US_NEXUS_CARD", "MX_IAVE",
+        "MX_PASE", "MX_TELEVIA", "US_CA_FASTRAK", "US_FL_SUNPASS", "US_FL_SUNPASS_PRO", "US_IL_IPASS",
+        "US_NJ_EZPASSNJ", "US_NY_EZPASSNY", "US_TX_TXTAG", "US_WA_GOOD_TO_GO"
+    )
     private val routeKeys = setOf(
         "travelMode", "routingPreference", "languageCode", "polylineQuality",
         "origin", "destination", "intermediates", "computeAlternativeRoutes",
@@ -70,6 +76,7 @@ internal object RoutesRequest {
                 key in avoids -> v == true
                 matrix -> false
                 key == "avoidTunnels" -> v == true
+                key == "tollPasses" -> options(v, passes)
                 key == "vehicleInfo" -> v is Map<*, *> && v.size == 1 && v["emissionType"] in engines
                 else -> false
             }

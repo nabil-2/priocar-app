@@ -925,9 +925,10 @@ class _RoadMapState extends State<RoadMap> {
                     maxHeight: below ? 26 : double.infinity,
                   ),
                   child: MapAttribution(
-                    key: ValueKey(d.layerCredit),
-                    label: d.layerCredit,
-                    persistent: d.showTraffic && d.tomTom,
+                    key: ValueKey(d.creditsFor(d.routing.active?.source)),
+                    label: d.creditsFor(d.routing.active?.source),
+                    persistent:
+                        d.showTraffic && d.tomTom || d.routing.active != null,
                   ),
                 ),
               ),

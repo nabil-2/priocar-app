@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="routes_title">Google Maps · Routes API</string>
-    <string name="routes_instructions">Mit dem Speichern aktivierst du automatische Routen- und Verkehrsanfragen, auch über Android Auto. PrioCar sendet dazu den genauen Standort, Ziel- und Zwischenpunkte und je nach Auswahl Fahrtrichtung, Abfahrtszeit und Antriebsart an Google. Dabei können Kosten entstehen, bei Zielvergleichen pro Ziel.\n\nAktiviere die Abrechnung in Google Cloud und setze Kontingente. Erlaube für den Schlüssel nur die Routes API und diese Android-App. Prüfe, dass andere Apps abgewiesen werden. Der Schlüssel bleibt auf dem Gerät verschlüsselt.\n\n%1$s\nSHA-1\n%2$s</string>
+    <string name="routes_instructions">Mit dem Speichern aktivierst du automatische Routen- und Verkehrsanfragen, auch über Android Auto. PrioCar sendet dazu den genauen Standort, Ziel- und Zwischenpunkte und je nach Auswahl Fahrtrichtung, Abfahrtszeit, Antriebsart und Art des Mautpasses an Google. Dabei können Kosten entstehen, bei Zielvergleichen pro Ziel.\n\nAktiviere die Abrechnung in Google Cloud und setze Kontingente. Erlaube für den Schlüssel nur die Routes API und diese Android-App. Prüfe, dass andere Apps abgewiesen werden. Der Schlüssel bleibt auf dem Gerät verschlüsselt.\n\n%1$s\nSHA-1\n%2$s</string>
     <string name="routes_key_hint">Routes-API-Schlüssel</string>
     <string name="routes_confirm">Ich habe die Beschränkungen geprüft und erlaube automatische, eventuell kostenpflichtige Anfragen.</string>
     <string name="routes_save">Aktivieren</string>

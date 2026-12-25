@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'drive.dart';
+import 'journey_tools.dart';
 import 'map.dart';
 import 'offline_page.dart';
 import 'route.dart';
@@ -336,13 +337,23 @@ class _DestinationPanelState extends State<DestinationPanel> {
             Text(
               d.offlineMode
                   ? 'Offline-Route im gespeicherten Gebiet.'
-                  : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS.',
+                  : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS${d.routing.enabled ? ' und Google Maps' : ''}.',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             if (widget.onPlan != null || !d.demo)
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 children: [
+                  if (!d.demo && d.here != null)
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => showJourneyTools(context, d, d.here!, [
+                              goal,
+                            ], quick: true),
+                      icon: const Icon(Icons.schedule_rounded, size: 18),
+                      label: const Text('Abfahrt prüfen'),
+                    ),
                   if (widget.onPlan != null)
                     TextButton.icon(
                       onPressed: busy ? null : widget.onPlan,

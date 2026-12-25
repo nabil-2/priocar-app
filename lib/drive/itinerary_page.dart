@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'drive.dart';
 import 'handbook.dart';
+import 'journey_planner.dart';
+import 'journey_tools.dart';
 import 'map.dart' show MapPointPicker, meters;
 import 'route.dart';
 import 'route_preview.dart';
@@ -24,15 +26,18 @@ class ItineraryPage extends StatefulWidget {
 
 enum _Edit { map, up, down, remove }
 
-// A route can revisit the same destination. Key individual visits, not pins.
-class _Visit {
-  _Visit(this.place);
-  final Place place;
-}
-
 class _ItineraryPageState extends State<ItineraryPage> {
   Drive get d => widget.drive;
-  late final _visits = widget.initialStops.map(_Visit.new).toList();
+  late final _visits = widget.initialStops.map(JourneyVisit.new).toList();
+  JourneyExtras _extras = noExtras;
+  DateTime? _deadline;
+  bool _cautious = false;
+  JourneyDraft get _draft => JourneyDraft(
+    _visits,
+    extras: _extras,
+    deadline: _deadline,
+    cautious: _cautious,
+  );
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
@@ -93,7 +98,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
     if (!mounted || result == null) return;
     _edit(() {
       if (replace) _visits.removeAt(at);
-      _visits.insert(at, _Visit(result));
+      _visits.insert(at, JourneyVisit(result));
     });
   }
 
@@ -104,6 +109,29 @@ class _ItineraryPageState extends State<ItineraryPage> {
       MaterialPageRoute(builder: (_) => RouteOptionsPage(d)),
     );
     if (mounted && d.routePreferences.bits != before) _edit();
+  }
+
+  Future<void> _timing() async {
+    final start = _origin?.point ?? d.here;
+    if (_busy || start == null || _visits.isEmpty) return;
+    final next = await editJourneyTools(
+      context,
+      d,
+      start,
+      _draft,
+      customOrigin: _origin != null,
+    );
+    if (!mounted || next == null || ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _edit(() {
+      _visits
+        ..clear()
+        ..addAll(next.visits);
+      _extras = next.extras;
+      _deadline = next.deadline;
+      _cautious = next.cautious;
+    });
   }
 
   Future<void> _compare() async {
@@ -158,7 +186,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _plan = plan;
       final start = await Navigator.push<bool>(
         context,
-        MaterialPageRoute(builder: (_) => _Preview(d, plan)),
+        MaterialPageRoute(builder: (_) => _Preview(d, plan, _draft)),
       );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (!_canPreview(plan)) {
@@ -198,6 +226,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
         subtitle: Text(
           [
             last ? 'Ziel' : 'Stopp ${i + 1}',
+            if (!last && visit.locked) 'fix',
+            if (!last && visit.minutes > 0) '${visit.minutes} Min.',
+            if (visit.place.addressPoint != null)
+              'Einfahrt · ${_coordinates(visit.place)}',
             if (visit.place.name == 'Kartenpunkt') _coordinates(visit.place),
           ].join(' · '),
         ),
@@ -337,6 +369,32 @@ class _ItineraryPageState extends State<ItineraryPage> {
                     const ListTile(
                       title: Text('Maximal 9 Ziele einschließlich Endziel.'),
                     ),
+                  if (_visits.isNotEmpty && _visits.length <= 9)
+                    ListenableBuilder(
+                      listenable: d,
+                      builder: (context, _) => ListTile(
+                        contentPadding: const EdgeInsetsDirectional.only(
+                          start: 12,
+                        ),
+                        leading: const Icon(Icons.departure_board_outlined),
+                        title: const Text('Abfahrt planen'),
+                        subtitle: Text(
+                          [
+                            if (_deadline case final target?)
+                              'Termin ${journeyClock(target, d.now.toLocal())} Uhr',
+                            if (_visits.length > 1) 'Aufenthalte',
+                            if (_visits.length > 2) 'Reihenfolge',
+                            'Parken und Fußweg',
+                          ].join(' · '),
+                        ),
+                        onTap:
+                            _busy ||
+                                d.working ||
+                                (_origin == null && !d.canCompare)
+                            ? null
+                            : _timing,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -411,13 +469,14 @@ class _Number extends StatelessWidget {
       : CircleAvatar(radius: 14, child: FittedBox(child: Text('${index + 1}')));
 }
 
-String _legLabel(PlannedTrip plan, [int? i]) {
+String _legLabel(PlannedTrip plan, List<double>? legs, [int? i]) {
   final start = i == null || i == 0 ? 0.0 : plan.arrivals[i - 1];
   final end = i == null ? plan.route.totalMeters : plan.arrivals[i];
   final distance = meters(end - start);
-  final a = plan.route.secondsAt(start), b = plan.route.secondsAt(end);
-  if (a == null || b == null || b <= a) return distance;
-  final mins = ((b - a) / 60).ceil();
+  if (legs == null) return distance;
+  final duration = i == null ? legs.reduce((a, b) => a + b) : legs[i];
+  if (duration <= 0) return distance;
+  final mins = (duration / 60).ceil();
   final time = [
     if (mins >= 60) '${mins ~/ 60} Std.',
     if (mins % 60 != 0) '${mins % 60} Min.',
@@ -426,19 +485,37 @@ String _legLabel(PlannedTrip plan, [int? i]) {
 }
 
 class _Preview extends StatelessWidget {
-  const _Preview(this.drive, this.plan);
+  const _Preview(this.drive, this.plan, this.draft);
   final Drive drive;
   final PlannedTrip plan;
+  final JourneyDraft draft;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: drive,
     builder: (context, _) {
       final valid = drive.canStartPlan(plan);
+      final now = drive.now.toLocal();
+      final traffic = drive.routing.info(plan.route);
+      final actual = traffic?.google?.legSeconds;
+      final base = plan.route.seconds;
+      final legs = actual != null && actual.length == plan.stops.length
+          ? actual
+          : journeyLegs(
+              plan.route,
+              plan.arrivals,
+              factor: traffic != null && base != null && base > 0
+                  ? traffic.seconds / base
+                  : 1,
+            );
+      final times = legs == null
+          ? null
+          : JourneySlot.fromLegs(draft, now, legs);
       return RoutePreview(
         drive: drive,
         routes: [plan.route],
         origin: plan.origin,
+        customOrigin: plan.customOrigin,
         stops: plan.stops,
         startLabel: valid ? 'Starten' : 'Zurück zur Planung',
         onStart: () => Navigator.pop(context, valid),
@@ -450,7 +527,7 @@ class _Preview extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  _legLabel(plan),
+                  _legLabel(plan, legs),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
@@ -460,7 +537,7 @@ class _Preview extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   plan.stops.length > 1
-                      ? '1. ${plan.stops.first.name} · ${_legLabel(plan, 0)}'
+                      ? '1. ${plan.stops.first.name} · ${_legLabel(plan, legs, 0)}'
                       : plan.customOrigin && !valid
                       ? 'Vorschau ab gewähltem Start'
                       : plan.route.offline
@@ -479,22 +556,52 @@ class _Preview extends StatelessWidget {
             const Text(
               'Vorschau ab gewähltem Start. Starte die Navigation vor Ort.',
             ),
-          if (plan.stops.length > 1)
+          if (times != null &&
+              (times.ready.difference(now) > times.driving ||
+                  draft.deadline != null)) ...[
             Text(
-              'Ohne Aufenthalt an den Stopps',
+              'Ankunft ca. ${journeyClock(times.ready, now)} Uhr · bei Abfahrt jetzt'
+              '${times.ready == times.arrivals.last ? '' : ' inkl. Parken und Fußweg'}',
               style: TextStyle(color: context.muted),
             ),
-          for (final (i, stop) in plan.stops.indexed)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: _Number(i, i == plan.stops.length - 1),
-              title: Text(
-                stop.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(_legLabel(plan, i)),
-            ),
+            if (draft.deadline case final target?)
+              if (times.ready
+                  .add(Duration(minutes: draft.extras.reserve))
+                  .isAfter(target))
+                Text(
+                  'Termin mit Puffer gefährdet.',
+                  style: TextStyle(color: context.gold),
+                ),
+          ],
+          Column(
+            children: [
+              for (final (i, stop) in plan.stops.indexed)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: _Number(i, i == plan.stops.length - 1),
+                  title: Text(
+                    stop.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_legLabel(plan, legs, i)),
+                      if (times != null)
+                        Text(
+                          [
+                            'ca. ${journeyClock(times.arrivals[i], now)} Uhr',
+                            if (i < plan.stops.length - 1 &&
+                                draft.visits[i].minutes > 0)
+                              '${draft.visits[i].minutes} Min. Aufenthalt',
+                          ].join(' · '),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       );
     },

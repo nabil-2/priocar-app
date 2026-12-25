@@ -100,16 +100,26 @@ class RoadStyleTest {
             assertTrue(order.indexOf("flat-$layer") > order.indexOf("buildings"))
             val overview = flat.getJSONObject("paint")
             assertFalse(overview.has("line-dasharray"))
-            assertEquals(solid.getString("line-color"), overview.getString("line-color"))
+            assertEquals(solid.get("line-color").toString(), overview.get("line-color").toString())
             assertEquals(solid.getDouble("line-width"), overview.getDouble("line-width"), 0.0)
             assertFalse(solid.has("line-dasharray"))
-            assertEquals(solid.getString("line-color"), dashed.getString("line-color"))
+            assertEquals(solid.get("line-color").toString(), dashed.get("line-color").toString())
             if (layer.endsWith("-border")) {
+                assertEquals("#113f95", solid.getString("line-color"))
                 // Leave the interior transparent so antialiasing at each
                 // dash cannot draw dark seams across a visible blue road.
                 assertEquals(7.5, dashed.getDouble("line-gap-width"), .001)
                 assertEquals(solid.getDouble("line-width"), dashed.getDouble("line-gap-width") +
                     2 * dashed.getDouble("line-width"), .001)
+            } else {
+                val color = solid.getJSONArray("line-color")
+                assertEquals("match", color.getString(0))
+                assertEquals("flow", color.getJSONArray(1).getJSONArray(1).getString(1))
+                for ((level, expected) in listOf("#23ab70", "#f59516", "#ee4234").withIndex()) {
+                    assertEquals(level, color.getInt(2 + 2 * level))
+                    assertEquals(expected, color.getString(3 + 2 * level))
+                }
+                assertEquals("#267bff", color.getString(8))
             }
             val pattern = dashed.getJSONArray("line-dasharray")
             assertEquals(16.5, pattern.getDouble(0) * dashed.getDouble("line-width"), .001)

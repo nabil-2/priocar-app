@@ -14,6 +14,8 @@ import androidx.lifecycle.LifecycleOwner
 internal fun RoadFrame.forCluster(active: Boolean) = copy(
     pins = pins.filter { it.id == "car" || it.savedPlace || (active && it.routePlace) },
     route = if (active) route else emptyList(),
+    routeTraffic = if (active) routeTraffic else null,
+    routeSource = if (active) routeSource else null,
     alternatives = emptyList(),
     avatar = "arrow",
     focus = false,

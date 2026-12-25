@@ -156,6 +156,9 @@ internal class ReviewDrive(
             put("modifier", modifier)
             remove("remainingSeconds")
             remove("turnSeconds")
+            remove("detour")
+            remove("trafficSource")
+            remove("queueLabel")
             // A review cursor moves independently. Never replay the lanes
             // from the phone's initial GPS fix after leaving that junction.
             remove("lanes")

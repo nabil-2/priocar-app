@@ -79,7 +79,23 @@ class RouteOptionsPage extends StatelessWidget {
                   allow('Mautstraßen', 2),
                   allow('Autobahnen', 4),
                   allow('Fähren', 8),
+                  SwitchListTile.adaptive(
+                    title: const Text('Tunnel'),
+                    subtitle: const Text(
+                      'Wenn möglich eine andere Strecke wählen',
+                    ),
+                    value: !drive.routing.avoidTunnels,
+                    onChanged: enabled
+                        ? (v) => drive.routing.configure(tunnels: !v)
+                        : null,
+                  ),
                 ],
+              ),
+              _SettingsLink(
+                Icons.departure_board_outlined,
+                'Verkehr & Routes API',
+                (_) => RoutingSettings(drive),
+                detail: drive.routing.status,
               ),
               _SettingsNote(
                 [

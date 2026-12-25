@@ -116,22 +116,31 @@ void main() {
   });
 
   testWidgets(
-    'separate setup, consent and deletion do not request directions',
+    'automatic setup activates routing and retires the legacy button',
     (tester) async {
       await start(tester, saved: false);
       await tap(tester, 'Routes API einrichten');
       expect(calls.map((e) => e.method), ['saved', 'setup']);
-      await tap(tester, ask);
-      expect(find.textContaining('genauen Standort'), findsOneWidget);
-      expect(find.textContaining('Kosten'), findsOneWidget);
-      await tap(tester, 'Abbrechen');
-      await tap(tester, 'Routes-Schlüssel löschen');
-      await tap(tester, 'Löschen');
+      expect(d.routing.saved, isTrue);
+      expect(find.text(ask), findsNothing);
       expect(sent(), isEmpty);
-      expect(find.text('Routes API einrichten'), findsOneWidget);
       expect(d.reports.current!.google, isNull);
     },
   );
+  testWidgets('legacy one-off consent and deletion do not request directions', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, ask);
+    expect(find.textContaining('genauen Standort'), findsOneWidget);
+    expect(find.textContaining('Kosten'), findsOneWidget);
+    await tap(tester, 'Abbrechen');
+    await tap(tester, 'Routes-Schlüssel löschen');
+    await tap(tester, 'Löschen');
+    expect(sent(), isEmpty);
+    expect(find.text('Routes API einrichten'), findsOneWidget);
+    expect(d.reports.current!.google, isNull);
+  });
 
   testWidgets('a direct paid estimate cannot compare a multi-stop plan', (
     tester,

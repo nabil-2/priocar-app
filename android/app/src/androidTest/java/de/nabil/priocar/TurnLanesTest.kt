@@ -50,6 +50,37 @@ class TurnLanesTest {
         assertSame(step.lanesImage, trip.steps.single().lanesImage)
     }
 
+    @Test fun trafficTextRespectsHostApiAndLeavesVoiceAndLaneGuidanceIntact() {
+        val offer = mapOf("id" to 1234567890123456L, "saving" to 315, "untilFork" to 250)
+        val frame = nav + mapOf("trafficSource" to "Google Maps", "queueLabel" to "Stau in 200 m",
+            "remainingSeconds" to 500, "detour" to offer)
+        val turn = CarTurn.read(frame)
+        assertEquals(5, turn.detour!!.minutes)
+        val old = turn.trip(4)
+        assertNull(old.destinationTravelEstimates.single().tripText)
+        assertTrue(old.steps.single().cue.toString().contains("Stau in 200 m"))
+        val modern = turn.trip(5)
+        val text = modern.destinationTravelEstimates.single().tripText.toString()
+        assertTrue("Google Maps" in text && "Abzweig in 250 m" in text && "Stau in 200 m" in text)
+        assertEquals(500L, modern.destinationTravelEstimates.single().remainingTimeSeconds)
+        assertEquals("Rechts · Neuer Wall", modern.steps.single().cue.toString())
+        assertEquals(3, modern.steps.single().lanes.size)
+        assertEquals(nav["cue"], turn.cue)
+        assertFalse(turn.newPromptAfter(CarTurn.read(nav)))
+        for (bad in listOf("id" to 0, "untilFork" to 350, "untilFork" to 80,
+            "untilFork" to Double.NaN, "saving" to -1, "id" to 4.5)) {
+            assertNull(CarTurn.read(frame + ("detour" to (offer + bad))).detour)
+        }
+        val offRoute = CarTurn.read(frame + ("offRoute" to true))
+        assertNull(offRoute.queue)
+        assertNull(offRoute.detour)
+        val road = RoadFrame(null, emptyList(), listOf(RoadPoint(53.5, 10.0), RoadPoint(53.503, 10.0)))
+        val simulated = ReviewDrive().simulate(road, frame)!!.second
+        assertNull(simulated["trafficSource"])
+        assertNull(simulated["queueLabel"])
+        assertNull(simulated["detour"])
+    }
+
     @Test fun intermediateJunctionKeepsTheOriginalTurnAndAnnouncement() {
         val turn = CarTurn.read(nav + mapOf("laneMeters" to 80, "laneSeconds" to 16))
         val info = routing(turn)

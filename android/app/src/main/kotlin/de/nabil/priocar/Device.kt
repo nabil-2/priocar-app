@@ -38,6 +38,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val preview = Executors.newSingleThreadExecutor()
     private val reader = Executors.newSingleThreadExecutor()
     private val geocoder = Executors.newSingleThreadExecutor()
+    private val flowReader = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "priocar/device")
 
     internal val vehicle = VehicleInputs(app, channel)
@@ -55,6 +56,21 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "vehicleStatus" -> result.success(vehicle.status())
+                "roadFlow" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val lat = (args?.get("lat") as? Number)?.toDouble() ?: Double.NaN
+                    val lon = (args?.get("lon") as? Number)?.toDouble() ?: Double.NaN
+                    TrafficFlow.roadFlow(this, lat, lon) { snapshot ->
+                        if (snapshot == null) result.success(emptyList<Any>())
+                        else flowReader.execute {
+                            // MethodChannel also encodes the potentially large
+                            // typed arrays on this worker, away from GPS updates.
+                            val segments = runCatching { snapshot.roadFlow(System.currentTimeMillis()) }
+                                .getOrNull().orEmpty()
+                            if (!flowReader.isShutdown) result.success(segments)
+                        }
+                    }
+                }
                 "repeatManeuver" -> {
                     repeatManeuver(call.arguments as? String)
                     result.success(null)
@@ -230,6 +246,8 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         PanelHub.onStop = null
         TripService.disable(app)
         channel.setMethodCallHandler(null)
+        TrafficFlow.cancelRoadFlow(this)
+        flowReader.shutdownNow()
         stopCameras()
         preview.shutdownNow()
         reader.shutdownNow()

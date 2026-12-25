@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -314,9 +315,13 @@ class RouteService {
 
   /// A single coarse focus for an explicit station search. Never query
   /// Photon's public instance automatically or send it the route polyline.
-  Future<List<Place>> stations(LatLng near, {required bool electric}) async {
+  Future<List<Place>> stations(LatLng near, {required bool electric}) =>
+      _nearbyAmenity(near, electric ? 'charging_station' : 'fuel');
+
+  Future<List<Place>> parking(LatLng near) => _nearbyAmenity(near, 'parking');
+
+  Future<List<Place>> _nearbyAmenity(LatLng near, String amenity) async {
     if (!_valid(near)) throw const RouteException('Ungültiger Suchbereich.');
-    final amenity = electric ? 'charging_station' : 'fuel';
     String coarse(double coordinate) =>
         ((coordinate * 50).round() / 50).toStringAsFixed(2);
     final uri = Uri.https('photon.komoot.io', '/reverse', {
@@ -329,8 +334,11 @@ class RouteService {
     });
     return _resolve(
       (budget) => _cachedPlaces(uri, budget, amenity: amenity),
-      (_) async =>
-          throw const RouteException('Stationssuche benötigt Internet.'),
+      (_) async => throw RouteException(
+        amenity == 'parking'
+            ? 'Parkplatzsuche benötigt Internet.'
+            : 'Stationssuche benötigt Internet.',
+      ),
     );
   }
 
@@ -834,6 +842,27 @@ class DriveRoute {
   double _travelled = 0;
 
   double get totalMeters => _offsets.last;
+  double offsetAtVertex(int index) => _offsets[index];
+
+  LatLng positionAt(double metres) {
+    if (metres <= 0) return points.first;
+    if (metres >= totalMeters) return points.last;
+    var low = 0, high = points.length - 1;
+    while (high - low > 1) {
+      final mid = (low + high) ~/ 2;
+      if (_offsets[mid] <= metres) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    final a = points[low], b = points[high];
+    final t = (metres - _offsets[low]) / (_offsets[high] - _offsets[low]);
+    return LatLng(
+      a.latitude + (b.latitude - a.latitude) * t,
+      (a.longitude + _wrap(b.longitude - a.longitude) * t + 540) % 360 - 180,
+    );
+  }
 
   bool samePath(DriveRoute other) {
     if (points.length != other.points.length) return false;

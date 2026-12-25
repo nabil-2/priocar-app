@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../maps_share/resolve.dart';
 import 'design.dart';
 import 'handbook.dart';
+import 'journey_tools.dart';
+import 'routes_api.dart' show googleTollPasses;
 import 'drive.dart';
 import 'camera_feed.dart';
 import 'camera_map.dart';
@@ -26,6 +27,7 @@ import 'offline_page.dart';
 export 'design.dart';
 
 part 'traffic_settings.dart';
+part 'routing_settings.dart';
 part 'route_options_page.dart';
 part 'places_ui.dart';
 part 'places_commute.dart';
@@ -611,6 +613,12 @@ class SettingsPage extends StatelessWidget {
                   'Routenoptionen',
                   (_) => RouteOptionsPage(d),
                   detail: d.routePreferences.summary,
+                ),
+                _SettingsLink(
+                  Icons.departure_board_outlined,
+                  'Verkehr & Routes API',
+                  (_) => RoutingSettings(d),
+                  detail: d.routing.status,
                 ),
                 _SettingsLink(
                   Icons.shortcut_rounded,
