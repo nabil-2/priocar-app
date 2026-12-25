@@ -3,6 +3,7 @@ package de.nabil.priocar
 import android.os.Handler
 import android.os.Looper
 import java.io.IOException
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -51,6 +52,9 @@ internal object TrafficFlow {
     private const val SOURCE = "traffic-flow"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
     private const val HH = "https://api.hamburg.de/datasets/v1/verkehrslage/collections/verkehrslage/items"
+    private const val HH_WFS = "https://geodienste.hamburg.de/wfs_hh_verkehrslage" +
+        "?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up:verkehrslage" +
+        "&outputFormat=application%2Fgeo%2Bjson&srsName=CRS:84&count=5000"
     private const val COLOGNE = "https://www.stadt-koeln.de/externe-dienste/open-data/traffic.php"
     private const val BORDEAUX = "https://datahub.bordeaux-metropole.fr/api/explore/v2.1/catalog/datasets/ci_trafi_l/exports/geojson"
     private const val NANTES = "https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/" +
@@ -119,6 +123,27 @@ internal object TrafficFlow {
             value((x + 1) * halfWidth), value((y + 1) * halfHeight)).joinToString(",")
         val filter = if (main) "&filter=strassenklasse%20IN%20(%27Autobahn%27,%27Hauptverkehrsstra%C3%9Fe%27)" else ""
         return "$HH?bbox=$bbox&limit=5000&f=json$filter"
+    }
+
+    /** Hamburg publishes the same GeoJSON observations via WFS. Keep the
+     * exact rounded area and classes, including in the wider regional view. */
+    internal fun hamburgBackup(url: String, status: Int): String? {
+        if (status !in 502..504 || !url.startsWith("$HH?bbox=")) return null
+        val bbox = url.substringAfter("?bbox=").substringBefore('&')
+        val parts = bbox.split(',')
+        if (parts.size != 4 || parts.any { it.toDoubleOrNull()?.isFinite() != true }) return null
+        if (!url.contains("&filter=")) return "$HH_WFS&bbox=$bbox,CRS:84"
+
+        // WFS cannot combine its BBOX parameter with FILTER. Include the
+        // envelope inside the filter so it never downloads the entire city.
+        val (west,south,east,north) = parts
+        fun road(name: String) = "<PropertyIsEqualTo><ValueReference>de.hh.up:strassenklasse</ValueReference>" +
+            "<Literal>$name</Literal></PropertyIsEqualTo>"
+        val filter = """<Filter xmlns="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">""" +
+            """<And><BBOX><ValueReference>de.hh.up:geom</ValueReference><gml:Envelope srsName="CRS:84">""" +
+            "<gml:lowerCorner>$west $south</gml:lowerCorner><gml:upperCorner>$east $north</gml:upperCorner>" +
+            "</gml:Envelope></BBOX><Or>" + road("Autobahn") + road("Hauptverkehrsstraße") + "</Or></And></Filter>"
+        return "$HH_WFS&FILTER=" + URLEncoder.encode(filter, "UTF-8")
     }
 
     internal data class Snapshot(val geoJson: String, val refreshAt: Long, val expires: Long)
@@ -276,7 +301,18 @@ internal object TrafficFlow {
     // surface viewing the same patch share a single request and memory copy.
     private val main = Handler(Looper.getMainLooper())
     private val client by lazy {
-        OkHttpClient.Builder().callTimeout(14, TimeUnit.SECONDS).followRedirects(false).build()
+        OkHttpClient.Builder().callTimeout(14, TimeUnit.SECONDS).followRedirects(false)
+            .addInterceptor { chain ->
+                // One call, cancellation token and deadline across both
+                // endpoints. The same size and timestamp checks apply.
+                val request = chain.request()
+                val response = chain.proceed(request)
+                val backup = hamburgBackup(request.url.toString(), response.code)
+                if (backup == null) response else {
+                    response.close()
+                    chain.proceed(request.newBuilder().url(backup).build())
+                }
+            }.build()
     }
     private class View(var url: String? = null, var shown: Snapshot? = null)
     private val views = WeakHashMap<Style, View>()

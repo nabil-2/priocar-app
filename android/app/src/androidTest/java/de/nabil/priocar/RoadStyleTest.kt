@@ -23,6 +23,8 @@ class RoadStyleTest {
             val result = JSONObject(NightLights.apply(input))
             assertEquals(JSONObject(input).getJSONObject("sources").toString(), result.getJSONObject("sources").toString())
             val layers = result.getJSONArray("layers")
+            val ids = (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
+            assertTrue(ids.indexOf("night-towns") in 0 until ids.indexOf("water"))
             val lights = (0 until layers.length()).map(layers::getJSONObject)
                 .filter { it.getString("id").startsWith("night-") }
             assertEquals(4, lights.size)

@@ -691,9 +691,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 MediaQuery.textScalerOf(context).scale(14) < 20;
             final bar = MapSearch(
               hasSelection: pending != null,
-              onPlan: d.located && pending == null
-                  ? () => plan(d.remainingStops)
-                  : null,
+              // A chosen origin can be previewed even before the first
+              // location fix. Starting guidance still requires a nearby fix.
+              onPlan: pending == null ? () => plan(d.remainingStops) : null,
               floating: floating,
               onSearch: search,
               onSettings: settings,

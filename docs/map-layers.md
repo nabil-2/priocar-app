@@ -57,6 +57,8 @@ Die Farben ändern weder die [Auswahl der Standardroute](route-options.md) noch 
 
 Auf der Standardkarte und in **PrioCar Navi** siehst du in **Hamburg und Teilen des Umlands, Köln, Bordeaux, Nantes und Barcelona** die gemeldete Verkehrslage. Grün bedeutet fließenden Verkehr, Orange dichten Verkehr, Rot stockenden Verkehr und Dunkelrot Stau. Köln meldet keine eigene Stufe für dichten Verkehr. Eine Straße ohne Farbe kann auch bedeuten, dass dort Messwerte fehlen. Zoome näher heran, um kleinere Straßen zu sehen. Bei größerem Ausschnitt erscheinen im Raum Hamburg vor allem Autobahnen und Hauptverkehrsstraßen.
 
+Bei einem Ausfall der Hamburger Datenschnittstelle (HTTP 502 bis 504) fragt PrioCar denselben gerundeten Ausschnitt einmal beim [Geodienst der Stadt](https://geodienste.hamburg.de/wfs_hh_verkehrslage?SERVICE=WFS&REQUEST=GetCapabilities) ab. Beim Herauszoomen bleibt die Abfrage auf Autobahnen und Hauptverkehrsstraßen beschränkt. Es gelten dieselben Grenzen für Datenmenge und Alter.
+
 Hamburg aktualisiert die Werte etwa alle fünf Minuten. Für Hamburg, Bordeaux, Nantes und Barcelona blendet PrioCar Messungen ab einem Alter von zwölf Minuten aus. Für Barcelona zählt der aktuelle Zustand des Abschnitts, die 15-Minuten-Prognose bleibt unberücksichtigt. Köln liefert keine Zeitstempel für einzelne Abschnitte. PrioCar verwendet eine Antwort aus Köln höchstens zehn Minuten. Die Messung selbst kann älter sein.
 
 <p><img src="screens/traffic-hamburg.png" width="520" alt="Hamburger Innenstadt mit grün und orange markierten Straßen"></p>

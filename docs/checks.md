@@ -11,6 +11,8 @@ Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapComposi
 * Beim Entfernen der Wand erschien das Fahrzeug wieder. Auch nach dem Wechsel zur Nachtansicht blieb es sichtbar.
 * Bei einem seitlichen Kameraschwenk um mehr als 190 Bildpunkte prüfte der Test sieben Einzelbilder. Der Mittelpunkt der roten Karosserie lag jeweils höchstens sechs Bildpunkte neben der aus den beiden sichtbaren Abschnitten ermittelten Straßenmitte.
 * Auf der Geländekarte war bei drei Blickrichtungen am Speersort das Höhennetz aktiv. Die [Tests der Höhenwerte](../android/app/src/androidTest/java/de/nabil/priocar/TerrainGridTest.kt) prüfen die schmale Störung bei 10° Ost und den Erhalt benachbarter Geländestrukturen.
+* Bei maximaler Entfernung waren die Erdkugel und der Atmosphärenrand bei Tag und bei Nacht sichtbar. Bei der anschließenden Vorschau einer künstlichen Strecke über den Atlantik blieben Auto, Ziel und Streckenlinie auf der flachen Karte sichtbar.
+* [LandCruiserRoof](../android/app/src/androidTest/java/de/nabil/priocar/LandCruiserRoof.kt) prüfte die sechs Lackierungen, beide Enden des Dachschriftzugs und die Ansicht mit geöffneten Türen bei Tag und Nacht. Bei einem ersten Vergleich zeigte das Display noch den vorigen Blickwinkel. Der Test wartet jetzt nach dem Schwenk auf zwei neue Kartenbilder und die anschließende Ausgabe auf dem virtuellen Display.
 
 Die Softwaregrafik des Emulators erlaubt keine Aussage zur Bildrate auf einem echten Telefon. Die eingebettete Google-Navigation und die Projektion in einem Fahrzeug wurden nicht mit einer realen Fahrt geprüft.
 

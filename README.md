@@ -148,6 +148,8 @@ Die Standardkarte und die Bedienelemente übernehmen das helle oder dunkle Desig
 
 Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du Ziel, Einstellungen und Kartendaten unter **⋮**. Die Reststrecke und Ankunftszeit bleiben sichtbar. Die [Ampelsymbole](docs/design.md#ampel-im-detail) zeigen die letzte Meldung und die Prognose an.
 
+Die folgenden drei Aufnahmen zeigen die frühere Oberfläche aus Dezember 2026 mit Beispieldaten.
+
 <img src="docs/screens/phone-search.png" width="31%" alt="Zielsuche mit Vorschlägen in Hamburg"> <img src="docs/screens/phone-settings.png" width="31%" alt="Fahrt und Daten mit Abschnitten für Navigation und Ampeln"> <img src="docs/screens/phone-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt">
 
 [Tag und Nacht](docs/design.md#tag-und-nacht) · [Zielvorschau verkleinern](docs/design.md#zielvorschau-verkleinern)
@@ -175,6 +177,14 @@ Die beiden Tasten **Gesamte Route** und **Restliche Route** zeigen die Strecke a
 ## Dokumentation auf dem Gerät
 
 Öffne **Fahrt & Daten → Dokumentation** oder tippe oben auf das Buch. Die Suche findet auch Begriffe innerhalb der Kapitel, etwa „Photon“, „FOSSGIS“ und „Grünfenster“. Das Fragezeichen in der Planung, in den Routenoptionen, bei Google Maps und beim lokalen Lernen öffnet direkt das passende Kapitel. Die Texte und Rechenbeispiele funktionieren offline.
+
+<p>
+  <img src="docs/screens/destination-search.png" width="31%" alt="Zielsuche mit geöffneter Tastatur und eigenen Zeilen für gespeicherte Orte und Verlauf">
+  <img src="docs/screens/guide-chapters.png" width="31%" alt="Suche in den Kapiteln der Dokumentation">
+  <img src="docs/screens/guide-learning.png" width="31%" alt="Die Formel zum mittleren absoluten Prognosefehler im Kapitel Lokales Lernen">
+</p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit leerem Zielverlauf.
 
 ## Ziele speichern und wiederfinden
 

@@ -16,6 +16,10 @@ Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der
 
 Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
 
+<p><img src="screens/picker-layers.png" width="245" alt="Gewählter Kartenpunkt in Hamburg mit aufgeklappter Ebenenauswahl"></p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit einem von Hand gesetzten Punkt. Die [Kartenebenen](map-layers.md) lassen sich wechseln, ohne den Punkt zu verschieben. Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
 ## Routen vergleichen
 
 Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.

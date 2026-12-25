@@ -258,6 +258,22 @@ void main() {
     },
   );
 
+  testWidgets('choose a planning origin before granting location access', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(drive.located, isFalse);
+    await tester.tap(find.byTooltip('Route planen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Startpunkt wählen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aktueller Standort'), findsOneWidget);
+    expect(find.byTooltip('Auf Karte wählen'), findsOneWidget);
+    expect(drive.here, isNull);
+    expect(routes.requests, 0);
+    await close(tester);
+  });
+
   testWidgets('compact screen supports map controls, retry and trip preview', (
     tester,
   ) async {

@@ -99,6 +99,12 @@ Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioC
 
 ### Feste Blitzer auf der Karte
 
+Über **Fahrt & Daten → Blitzer auf Karte ansehen** kannst du vor der Fahrt ohne Ziel und ohne Standortfreigabe nachsehen. Verschiebe die Karte und zoome näher heran, wenn du mehr Standorte sehen möchtest. Das Öffnen der Karte schaltet keine Warnungen ein.
+
+<p><img src="screens/camera-browser.png" width="245" alt="Karte mit sechs Kamerastandorten im Hamburger Zentrum ohne aktive Route"></p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 ohne Standortfreigabe. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
 | Amsinckstraße am Tag | Amsinckstraße bei Nacht |
 |---|---|
 | ![Fester Blitzer 44 Meter entfernt](screens/camera-day.png) | ![Dieselbe Kamera bei Nacht](screens/camera-night.png) |

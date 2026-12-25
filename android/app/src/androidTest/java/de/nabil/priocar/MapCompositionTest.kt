@@ -351,10 +351,27 @@ class MapCompositionTest {
                  tilt: Double, night: Boolean, terrain: Boolean = false) {
             val input = RoadFrame(RoadCamera(RoadPoint(lat,lon),zoom,angle,tilt,false,false),
                 emptyList(), emptyList(), terrain = terrain)
-            frame(label,input,night,2500, tiles = true).recycle()
+            val image = frame(label,input,night,2500, tiles = true)
+            if (night) {
+                // A successfully loaded dark basemap alone is insufficient.
+                // Check actual warm light pixels through all handoffs, from
+                // the satellite mosaic to street lamps to façade windows.
+                val row = IntArray(image.width)
+                var lit = 0
+                for (y in 0 until image.height) {
+                    image.getPixels(row, 0, image.width, 0, y, image.width, 1)
+                    for (rgb in row) {
+                        val blue = Color.blue(rgb)
+                        if (Color.red(rgb) > 135 && Color.red(rgb) > blue+28 &&
+                            Color.green(rgb) > blue+17) lit++
+                    }
+                }
+                assertTrue("Dark gap at $label ($lit warm pixels)", lit > 180)
+            }
+            image.recycle()
             if (terrain) main { assertTrue("No relief mesh for $label", road.hasTerrainMesh) }
         }
-        for (zoom in listOf(4.5, 8.0, 12.0, 15.9, 17.7)) {
+        for (zoom in listOf(4.5, 6.5, 8.0, 10.0, 12.0, 14.0, 15.9, 17.7)) {
             city("lights-$zoom", 53.5498,9.99198,zoom,17.0,if (zoom >= 12) 48.0 else 0.0,true)
         }
         for (angle in listOf(0.0, 72.0, 154.0)) {
