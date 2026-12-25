@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'camera_feed.dart' show cameraEndpoint;
 import 'design.dart';
 
 const liteEdition = bool.fromEnvironment('PRIOCAR_LITE');
@@ -252,6 +253,15 @@ enum Chapter {
       'Ohne Route',
       'Öffne unter „Fahrt & Daten → Kameras“ die Kartenansicht, um Standorte im Stand zu prüfen. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
     ),
+    _Entry(
+      'Blitzer auf Karte ansehen',
+      'Die Karte zeigt alle bekannten Standorte im Ausschnitt. In der Übersicht siehst du Punkte. Eine Zahl im Dreieck steht für mehrere nahe Einträge. Zoome hinein, um sie getrennt zu sehen. Dieselbe Anlage kann mit leicht versetzten Positionen erfasst sein.',
+    ),
+    if (cameraEndpoint == 'native')
+      _Entry(
+        'Quellen auf der Karte',
+        'Die Karte zeigt die festen Standorte aus OpenStreetMap und Blitzer.de zusammen. Mit „Blitzer.de direkt“ siehst du auch mobile Meldungen aus dem letzten Abruf, solange er weniger als zehn Minuten zurückliegt. Das Verschieben der Karte löst keinen Blitzerabruf aus.',
+      ),
     _Entry(
       'Feste Standorte',
       'OpenStreetMap kann Lücken, alte Standorte und Punkte der Gegenrichtung enthalten. Android kann fehlende Straßennamen anhand der Kameraposition online ermitteln.',

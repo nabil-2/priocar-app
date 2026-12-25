@@ -142,6 +142,26 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     stopCameras()
                     result.success(null)
                 }
+                "mapCameras" -> {
+                    // This is a local viewport read, even when both warning
+                    // sources are off. Do not pass GPS or updater arguments.
+                    val session = cameraSession
+                    val requestedAt = android.os.SystemClock.elapsedRealtimeNanos()
+                    preview.execute {
+                        val response = try {
+                            val args = Bundle()
+                            args.putLong("requestedAtNanos", requestedAt)
+                            args.putDoubleArray("bounds", cameraBounds(call.argument<Any>("bounds")))
+                            args.putBoolean("includeMobile", call.argument<Boolean>("includeMobile") == true)
+                            if (session != cameraSession) null else localCameras("mapCameras", args)?.let {
+                                mapOf("fixed" to it.getDoubleArray("fixed"),
+                                    "reports" to it.getDoubleArray("reports"),
+                                    "mobile" to it.getLong("mobile", 0L))
+                            }
+                        } catch (_: Exception) { null }
+                        result.success(response.takeIf { session == cameraSession })
+                    }
+                }
                 "nearby", "routeCameras" -> {
                     val session = cameraSession
                     val route = call.method == "routeCameras"
@@ -156,19 +176,10 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                             args.putFloat("speed", call.argument<Double>("speed")!!.toFloat())
                             call.argument<Double>("heading")?.let { args.putFloat("heading", it.toFloat()) }
                             if (route) {
-                                val bounds = when (val input = call.argument<Any>("bounds")) {
-                                    is DoubleArray -> input
-                                    is List<*> -> {
-                                        require(input.size == 4)
-                                        DoubleArray(4) { (input[it] as Number).toDouble() }
-                                    }
-                                    else -> throw IllegalArgumentException()
-                                }
-                                require(bounds.size == 4)
-                                args.putDoubleArray("bounds", bounds)
+                                args.putDoubleArray("bounds", cameraBounds(call.argument<Any>("bounds")))
                                 args.putBoolean("refresh", call.argument<Boolean>("refresh") == true)
                             }
-                            if (session == cameraSession) localCameras(call.method, args) else null
+                            if (session == cameraSession) localCameras(call.method, args)?.getString("json") else null
                         } catch (_: Exception) { null }
                         // MethodChannel.Result accepts worker-thread replies. Keep
                         // encoding a cross-country snapshot off the UI thread.
@@ -222,15 +233,29 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         }
     }
 
+    private fun cameraBounds(input: Any?): DoubleArray {
+        val bounds = when (input) {
+            is DoubleArray -> input
+            is List<*> -> {
+                require(input.size == 4)
+                DoubleArray(4) { (input[it] as Number).toDouble() }
+            }
+            else -> throw IllegalArgumentException()
+        }
+        require(bounds.size == 4 && bounds[0] in -90.0..90.0 && bounds[2] in bounds[0]..90.0 &&
+            bounds[1] in -180.0..180.0 && bounds[3] in -180.0..180.0)
+        return bounds
+    }
+
     // A personal build can include an in-process, non-exported updater.
     // Always check ownership before passing any location to this provider.
     @Suppress("DEPRECATION")
-    private fun localCameras(method: String, data: Bundle): String? {
+    private fun localCameras(method: String, data: Bundle): Bundle? {
         val name = app.packageName + ".cameras"
         val owner = app.packageManager.resolveContentProvider(name, 0) ?: return null
         if (owner.exported || owner.packageName != app.packageName ||
             owner.applicationInfo.uid != android.os.Process.myUid()) return null
-        return app.contentResolver.call(Uri.parse("content://$name"), method, null, data)?.getString("json")
+        return app.contentResolver.call(Uri.parse("content://$name"), method, null, data)
     }
 
     @Suppress("DEPRECATION")

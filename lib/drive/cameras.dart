@@ -64,7 +64,7 @@ class CameraIndex {
   }
 
   /// The map SDK may report longitudes beyond ±180 for a wrapped viewport.
-  /// All camera positions are real points, including overview representatives.
+  /// Include both edges and use the same coordinates at every zoom.
   Iterable<Camera> inBounds(
     double south,
     double west,

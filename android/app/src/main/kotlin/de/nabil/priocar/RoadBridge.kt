@@ -49,7 +49,8 @@ data class RoadFrame @JvmOverloads constructor(
     val traffic: Boolean = false,
     val tomTom: Boolean = false,
     val routeTraffic: RouteTraffic? = null,
-    val routeSource: String? = null
+    val routeSource: String? = null,
+    val cameraDots: String? = null
 )
 
 interface RoadEvents {
@@ -333,6 +334,7 @@ internal class RoadFrames {
     private var traffic = false
     private var tomTom = false
     private var pins = emptyList<RoadPin>()
+    private var cameraDots: String? = null
     private var geometry = emptyList<RoadPoint>()
     private var routeTraffic: RouteTraffic? = null
     private var routeSource: String? = null
@@ -345,6 +347,7 @@ internal class RoadFrames {
             RoadCamera(it.point(0), it[2] as Double, it[3] as Double, it[4] as Double,
                 it[5] as Boolean, it[6] as Boolean, (data["tourFlight"] as? Int)?.takeIf { id -> id > 0 })
         }
+        if ("cameraDots" in data) cameraDots = data["cameraDots"] as? String
         (data["pins"] as? List<*>)?.let { list ->
             pins = list.map {
                 val pin = it as List<*>
@@ -438,7 +441,8 @@ internal class RoadFrames {
             vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors,
             slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
-            tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource)
+            tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
+            cameraDots = cameraDots)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {

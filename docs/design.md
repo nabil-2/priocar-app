@@ -99,11 +99,13 @@ Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioC
 
 ### Feste Blitzer auf der Karte
 
-Über **Fahrt & Daten → Blitzer auf Karte ansehen** kannst du vor der Fahrt ohne Ziel und ohne Standortfreigabe nachsehen. Verschiebe die Karte und zoome näher heran, wenn du mehr Standorte sehen möchtest. Das Öffnen der Karte schaltet keine Warnungen ein.
+Über **Fahrt & Daten → Blitzer auf Karte ansehen** kannst du im Stand den Ausschnitt ohne Route und ohne Standortfreigabe frei verschieben. Auch in großen Übersichten bleibt jeder bekannte Punkt erhalten. Auf Straßenniveau siehst du rote Dreiecke hinter den Beschriftungen. Eine Zahl im Dreieck zählt die dicht beieinanderliegenden Positionen. Zoome hinein, um sie getrennt zu sehen.
 
-<p><img src="screens/camera-browser.png" width="245" alt="Karte mit sechs Kamerastandorten im Hamburger Zentrum ohne aktive Route"></p>
+Mit dem persönlichen Datenmodul ergänzt die Karte OpenStreetMap um die festen Standorte von Blitzer.de. Identische Koordinaten zählen einmal. Verschiedene Quellen können dieselbe Anlage um einige Meter versetzt melden. Bei gewähltem Direktabruf kommen mobile Meldungen dazu, solange der letzte erfolgreiche Abruf weniger als zehn Minuten zurückliegt. Die Karte aktiviert weder einen Abruf noch Warnungen.
 
-PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 ohne Standortfreigabe. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+<p><a href="screens/camera-browser.png"><img src="screens/camera-browser.png" width="245" alt="Blitzerkarte im Hamburger Zentrum am Tag"></a> <a href="screens/camera-browser-night.png"><img src="screens/camera-browser-night.png" width="245" alt="Derselbe Ausschnitt mit gut lesbaren Ortsnamen bei Nacht"></a></p>
+
+PrioCar 2.33.1 im Android-16-Emulator am 25. Dezember 2026 ohne Standortfreigabe. Diese Beispiele zeigen den öffentlichen Build mit den festen Positionen aus OpenStreetMap. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 | Amsinckstraße am Tag | Amsinckstraße bei Nacht |
 |---|---|

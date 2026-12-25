@@ -454,7 +454,7 @@ class SettingsPage extends StatelessWidget {
             ),
             if (d.supportsDirect) ...[
               const Text(
-                'Nur Kameras von Blitzer.de. Der Dienst erhält GPS-Position, Tempo, Fahrtrichtung, App-Version und Installationskennung. Nur mit Erlaubnis nutzen.',
+                'Für Warnungen von Blitzer.de erhält der Dienst GPS-Position, Tempo, Fahrtrichtung, App-Version und Installationskennung. Nur mit Erlaubnis nutzen.',
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -701,11 +701,18 @@ class SettingsPage extends StatelessWidget {
                   value: d.warnings,
                   onChanged: (v) => toggle(ctx, v),
                 ),
-                _SettingsLink(
-                  Icons.map_outlined,
-                  'Blitzer auf Karte ansehen',
-                  (_) => CameraMapPage(d),
-                  detail: 'Nur im Stand',
+                // Give the browser its own bounds even when this panel
+                // contains only a switch and one tappable row.
+                Semantics(
+                  container: true,
+                  child: _SettingsLink(
+                    Icons.map_outlined,
+                    'Blitzer auf Karte ansehen',
+                    (_) => CameraMapPage(d),
+                    detail: d.supportsDirect
+                        ? 'Nur im Stand · OpenStreetMap und Blitzer.de'
+                        : 'Nur im Stand',
+                  ),
                 ),
                 if (d.warnings) ...[
                   if (d.supportsDirect)
@@ -719,7 +726,7 @@ class SettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(switch (d.cameraMode) {
                       CameraMode.direct =>
-                        'Mobil alle 5 Minuten · Feste Standorte wöchentlich',
+                        'Blitzer.de · Mobil alle 5 Minuten · Feste Standorte wöchentlich',
                       CameraMode.offline =>
                         'Feste Standorte aus OpenStreetMap, auch aus der Gegenrichtung.',
                     }, style: TextStyle(color: ctx.muted)),

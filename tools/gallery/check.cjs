@@ -28,7 +28,7 @@ async function files(dir = "") {
 async function verifyFiles() {
   const paths = await files();
   assert.equal(paths.filter(p => /^media\/[^/]+\.webp$/.test(p)).length, 69);
-  assert.equal(paths.filter(p => p.startsWith("info/")).length, 8);
+  assert.equal(paths.filter(p => p.startsWith("info/")).length, 9);
   for (const file of paths) {
     const local = await fs.readFile(path.join(root, file));
     const url = new URL(file === "index.html" ? "" : file, base);
@@ -79,6 +79,21 @@ async function visit(browser, width) {
   };
   await page.goto(base.href);
   await ready(page, "st-georg", "night");
+  const cameras = page.locator("details").filter({hasText: "Wie lese ich die Blitzerkarte?"});
+  await cameras.locator("summary").click();
+  for (const id of ["camera-browser", "camera-browser-night"]) {
+    const link = cameras.locator('a[href="info/' + id + '.png"]');
+    assert(await link.isVisible());
+    const size = await link.evaluate(async a => {
+      const img = new Image();
+      img.src = a.href;
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    });
+    assert.deepEqual(size, [720, 1440]);
+  }
+  await cameras.locator("summary").click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   const count = new Set();
   for (const group of ["streets", "overview", "globe"]) {
     await press('[data-group="' + group + '"]');
@@ -168,7 +183,7 @@ async function visit(browser, width) {
   }
   await page.goto(base.href + "#anleitung");
   await page.locator(".phones img").first().evaluate(img => img.decode());
-  assert.equal(await page.locator("#instructions details").count(), 6);
+  assert.equal(await page.locator("#instructions details").count(), 7);
   assert.deepEqual(errors, []);
   console.log(width, "px passed", count.size, "plates, comparison, links, input and district coverage");
   await page.close();

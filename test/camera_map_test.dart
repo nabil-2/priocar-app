@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/camera_map.dart';
+import 'package:priobike/drive/camera_viewport.dart';
 import 'package:priobike/drive/cameras.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
@@ -15,34 +18,59 @@ class _Browse extends Drive {
   _Browse() : super(places: PlaceLibrary.memory());
 
   final data = Completer<CameraIndex>();
+  bool missingAsset = false;
   @override
-  Future<CameraIndex> fixedCameraCatalog() => data.future;
+  Future<CameraIndex> fixedCameraCatalog() {
+    if (missingAsset) throw FlutterError('Missing fixed camera asset');
+    return data.future;
+  }
+
   bool direct = false;
   bool moving = false;
   @override
   bool get parked => !moving;
-  bool ready = true;
+  bool installed = false;
   @override
-  bool get readyForRoute => ready;
+  bool get supportsDirect => installed;
   @override
   DateTime now = DateTime.utc(2026, 12, 24);
-  RouteCameraData cached = const RouteCameraData([Camera(hamburg, 'Fest')]);
-  Completer<RouteCameraData>? pending;
+  CameraMapData? cached = CameraMapData(_site);
+  Completer<CameraMapData?>? pending;
   @override
   CameraMode get cameraMode => direct ? CameraMode.direct : CameraMode.offline;
   final queries = <(List<double>, bool)>[];
   @override
-  Future<RouteCameraData?> routeCameraLookup(
-    List<double> bounds, {
-    required bool refresh,
-  }) async {
-    queries.add((bounds, refresh));
+  Future<CameraMapData?> cameraMapLookup(List<double> bounds) async {
+    queries.add((bounds, browseMobile));
     if (pending case final delayed?) return delayed.future;
     return cached;
   }
 }
 
+final _site = Float64List.fromList([hamburg.latitude, hamburg.longitude]);
+
 void main() {
+  testWidgets('browser accessibility target excludes the warning switch', (
+    tester,
+  ) async {
+    final drive = _Browse();
+    addTearDown(drive.dispose);
+    await tester.pumpWidget(
+      MaterialApp(theme: driveTheme(), home: SettingsPage(drive)),
+    );
+    final button = find.text('Blitzer auf Karte ansehen');
+    await tester.scrollUntilVisible(button, 190);
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(button);
+    final row = tester.getRect(
+      find.widgetWithText(ListTile, 'Blitzer auf Karte ansehen'),
+    );
+    expect(node.rect.height, lessThanOrEqualTo(row.height + 1));
+    expect(node.rect.height, greaterThanOrEqualTo(48));
+    expect(node.label, contains('Blitzer auf Karte ansehen'));
+    expect(node.label, isNot(contains('Blitzer auf der Karte')));
+  });
+
   test(
     'viewport crosses the date line, includes its edges and excludes other longitudes',
     () {
@@ -66,28 +94,93 @@ void main() {
   );
 
   test(
-    'dense overviews remain bounded and zooming in shows every distinct site',
+    'dense views keep every site at its exact point with no zoom cutoff',
     () {
-      final cameras = [
-        for (int i = 0; i < 10000; i++)
-          Camera(LatLng((i ~/ 100) / 100, (i % 100) / 100), 'Fest'),
-      ];
-      final view = cameraSites(cameras, [0, 0, 1, 1]);
-      expect(view.total, 10000);
-      expect(view.sites, hasLength(240));
-      final same = Camera(cameras.first.point, 'Mobil', mobile: true);
-      final close = cameraSites([...cameras.take(17), same], [0, 0, 1, 1]);
-      expect(close.total, 17);
-      expect(close.sites, hasLength(17));
-      expect(close.sites.first, same);
+      final points = Float64List.fromList([
+        for (int i = 0; i < 10000; i++) ...[(i ~/ 100) / 100, (i % 100) / 100],
+      ]);
+      for (final zoom in [2.0, 9.0, 13.0]) {
+        final view = cameraSites((
+          osm: points,
+          region: [0, 0, 1, 1, zoom],
+          local: CameraMapData(
+            Float64List.fromList([.56, .87, .78, .901, 5, 6]),
+            reports: Float64List.fromList([.56, .87, .55, .56, .56, .87]),
+          ),
+        ));
+        expect(view.all.total, 10001);
+        expect(view.all.mobile, 2);
+        expect(view.all.pins, isEmpty);
+        final features = jsonDecode(view.all.dots!)['features'] as List;
+        expect(features, hasLength(2));
+        final fixed = features.first['geometry']['coordinates'] as List;
+        expect(fixed, hasLength(10001));
+        for (int i = 0; i < 10000; i++) {
+          if (fixed[i][0] != points[2 * i + 1] ||
+              fixed[i][1] != points[2 * i]) {
+            fail('Changed coordinates at $i');
+          }
+        }
+        expect(fixed.last, [.901, .78]);
+        expect(features.last['geometry']['coordinates'], [
+          [.87, .56],
+          [.56, .55],
+        ]);
+        expect(jsonDecode(view.fixed.dots!)['features'], [features.first]);
+      }
     },
   );
 
-  for (final direct in [false, true]) {
+  test(
+    'unwrapped viewport shares a date-line marker and rejects bad coordinates',
+    () {
+      final selection = cameraSites((
+        osm: Float64List.fromList([5, 180, 5, -180, 5, -177, 6, 170, 15, 162]),
+        region: [5, 170, 15, 190, 12],
+        local: CameraMapData(
+          Float64List.fromList([7, -170, 5, double.nan, 7, 182]),
+          reports: Float64List.fromList([5, 180, 15, 175, 16, -175]),
+        ),
+      ));
+      expect(selection.fixed.total, 4);
+      expect(selection.all.total, 5);
+      expect(selection.all.pins, hasLength(5));
+      expect(selection.all.mobile, 2);
+      expect(selection.fixed.pins.first[3], 'camera');
+      expect(selection.all.pins.last[3], 'mobile');
+    },
+  );
+
+  test('overlapping camera pins keep exact sites and separate when zoomed', () {
+    CameraView view(double zoom) => cameraSites((
+      osm: Float64List.fromList([53.55, 9.95, 53.55, 9.9503, 53.58, 9.99]),
+      region: [53.0, 9.0, 54.0, 10.0, zoom],
+      local: CameraMapData(
+        Float64List(0),
+        reports: Float64List.fromList([53.55, 9.9503]),
+      ),
+    ));
+    final near = view(12);
+    expect(near.all.pins.map((row) => row[4]), [0, 1, 2]);
+    expect(near.all.pins.last[3], 'mobile');
+    expect(near.fixed.pins.map((row) => row[4]), [2, 0, 1]);
+    expect(view(19).all.pins.map((row) => row[4]), [1, 1, 1]);
+    expect(near.all.pins.map((row) => row[2]), [9.95, 9.99, 9.9503]);
+  });
+
+  for (final (installed, direct, missing) in [
+    (false, false, false),
+    (true, false, false),
+    (true, true, false),
+    (true, false, true),
+  ]) {
     testWidgets(
-      'map browses local sites without moving GPS, starting a route or changing consent (direct=$direct)',
+      'map browses local sites without moving GPS, starting a route or changing consent (installed=$installed, direct=$direct, missing=$missing)',
       (t) async {
-        final drive = _Browse()..direct = direct;
+        final drive = _Browse()
+          ..installed = installed
+          ..missingAsset = missing
+          ..direct = direct;
         final messenger = t.binding.defaultBinaryMessenger;
         late MethodChannel channel;
         final frames = <Map>[];
@@ -133,20 +226,38 @@ void main() {
         await signal('loaded');
         await signal('bounds', [52, 12, 53, 14, 12]);
         await signal('bounds', [53, 9, 54, 10, 12]);
-        if (!direct) {
-          drive.data.complete(
-            CameraIndex(const [
-              Camera(LatLng(52.5, 13), 'Berlin'),
-              Camera(hamburg, 'Hier'),
-            ]),
+        drive.data.complete(
+          CameraIndex(const [
+            Camera(LatLng(52.5, 13), 'Berlin'),
+            Camera(hamburg, 'Hier'),
+          ]),
+        );
+        await t.pumpAndSettle();
+        if (missing) {
+          expect(
+            find.textContaining('OpenStreetMap nicht verfügbar'),
+            findsOneWidget,
           );
+          expect(find.textContaining('Blitzer.de'), findsOneWidget);
+          expect(frames.last['pins'], hasLength(1));
+          drive.missingAsset = false;
+          await t.pump(const Duration(seconds: 30));
           await t.pumpAndSettle();
+        }
+        if (!installed) {
           expect(drive.queries, isEmpty);
         } else {
           expect(drive.queries.last.$1, [53, 9, 54, 10]);
-          expect(drive.queries.last.$2, isFalse);
+          expect(drive.queries.last.$2, direct);
+          expect(
+            find.textContaining('OpenStreetMap + Blitzer.de'),
+            findsOneWidget,
+          );
         }
         expect(find.textContaining('1 Standort'), findsOneWidget);
+        final initialQueries = drive.queries.length;
+        await t.pump(const Duration(seconds: 30));
+        expect(drive.queries.length, initialQueries + (direct ? 1 : 0));
         final pins = frames.last['pins'] as List;
         expect((pins.single as List).skip(1).take(2), [
           hamburg.latitude,
@@ -173,59 +284,69 @@ void main() {
         drive.notifyListeners();
         await t.pump();
         expect(frames.last['pins'], hasLength(1));
+        if (installed) {
+          drive.cached = CameraMapData(
+            Float64List.fromList([53.55, 9.98, 53.66, 10.01]),
+          );
+          await signal('bounds', [53, 9, 54, 10, 12]);
+          expect(frames.last['pins'], hasLength(2));
+          expect(find.textContaining('2 Standorte'), findsOneWidget);
+          drive.cached = null;
+          await signal('bounds', [53, 9, 54, 10, 12]);
+          expect(frames.last['pins'], hasLength(1));
+          expect(
+            find.textContaining('Blitzer.de nicht verfügbar'),
+            findsOneWidget,
+          );
+          drive.cached = CameraMapData(_site);
+        }
         if (direct) {
-          drive.cached = RouteCameraData(
-            const [
-              Camera(hamburg, 'Fest'),
-              Camera(hamburg, 'Mobil', mobile: true),
-            ],
+          drive.cached = CameraMapData(
+            _site,
+            reports: _site,
             mobile: drive.now.subtract(const Duration(minutes: 9, seconds: 58)),
           );
           String icon() =>
               ((frames.last['pins'] as List).single as List)[3] as String;
           await signal('bounds', [53, 9, 54, 10, 12]);
           expect(icon(), 'mobile');
+          expect(find.textContaining('1 mobil'), findsOneWidget);
           await t.pump(const Duration(seconds: 2));
           expect(icon(), 'camera');
-          final delayed = drive.pending = Completer<RouteCameraData>();
+          final delayed = drive.pending = Completer<CameraMapData?>();
           await signal('bounds', [53, 9, 54, 10, 12]);
-          drive.ready = false;
+          drive.direct = false;
           drive.notifyListeners();
           await t.pump();
           expect(frames.last['pins'], isEmpty);
-          expect(find.textContaining('Warte auf GPS'), findsOneWidget);
           drive.pending = null;
           drive.now = drive.now.add(const Duration(seconds: 3));
-          drive.ready = true;
-          drive.notifyListeners();
-          await t.pump();
-          expect(icon(), 'camera');
           delayed.complete(
-            RouteCameraData(const [
-              Camera(hamburg, 'Mobil', mobile: true),
-            ], mobile: drive.now),
+            CameraMapData(_site, reports: _site, mobile: drive.now),
           );
           await t.pump();
           expect(icon(), 'camera');
+          drive.direct = true;
           drive.demo = true;
           drive.notifyListeners();
-          await t.pump();
-          expect(frames.last['pins'], isEmpty);
+          await signal('bounds', [53, 9, 54, 10, 12]);
+          expect(icon(), 'camera');
+          expect(drive.queries.last.$2, isFalse);
           drive.demo = false;
           drive.notifyListeners();
           await t.pump();
         }
         await signal('bounds', [25, -90, 57, 90, 4]);
         expect(frames.last['pins'], isEmpty);
-        expect(find.textContaining('heranzoomen'), findsOneWidget);
+        expect(frames.last['cameraDots'], isA<String>());
+        expect(find.textContaining('2 Standorte'), findsOneWidget);
         expect(drive.warnings, isFalse);
         expect(drive.here, isNull);
         expect(drive.route, isNull);
-        drive.cached = RouteCameraData(const [
-          Camera(hamburg, 'Mobil', mobile: true),
-        ], mobile: drive.now);
+        drive.cached = CameraMapData(_site, reports: _site, mobile: drive.now);
         await signal('bounds', [53, 9, 54, 10, 12]);
         expect(frames.last['pins'], hasLength(1));
+        expect(frames.last['cameraDots'], isNull);
         await signal('failed');
         expect(find.byType(AndroidView), findsNothing);
         expect(find.text('Karte neu laden'), findsOneWidget);

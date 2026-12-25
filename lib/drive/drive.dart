@@ -424,6 +424,30 @@ class Drive extends ChangeNotifier {
   bool _cameraMapNeedsStop = false;
   bool get canBrowseCameraMap => parked && !_cameraMapNeedsStop;
 
+  // Browsing either fixed catalogue is independent of location permission
+  // and of the source chosen for driving alerts. Never refresh from the map.
+  bool get browseMobile =>
+      cameraMode == CameraMode.direct && !demo && !reversing;
+
+  Future<CameraMapData?> cameraMapLookup(List<double> bounds) async {
+    if (!supportsDirect || _disposed || !visible || !canBrowseCameraMap) {
+      return null;
+    }
+    final mobile = browseMobile;
+    final result = await _feed.mapSnapshot(
+      bounds,
+      includeMobile: mobile,
+      clock: () => now,
+    );
+    if (_disposed ||
+        !visible ||
+        !canBrowseCameraMap ||
+        mobile != browseMobile) {
+      return null;
+    }
+    return result;
+  }
+
   void dismissResume() {
     _vehicle.hasJourney = false;
     unawaited(places.unfinished(null));

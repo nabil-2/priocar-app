@@ -19,7 +19,12 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.TransitionOptions
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.layers.SymbolLayer
@@ -163,6 +168,7 @@ class NativeRoad(
     private var pins = emptyList<RoadPin>()
     private var cameraLocations = emptyList<LatLng>()
     private var cameraSymbols: SymbolLayer? = null
+    private var cameraDots: String? = null
     private var nextVisibilityCheck = 0L
     private var liftScale = 1f
     // A paint translation moves every warning together without rebuilding
@@ -321,6 +327,7 @@ class NativeRoad(
         flagFrames?.close()
         flagFrames = null
         cameraSymbols = null
+        cameraDots = null
         cameraBob.update(false)
         cameraLocations = emptyList()
         contours?.close()
@@ -365,10 +372,35 @@ class NativeRoad(
                     iconImage(get("symbol")), iconAnchor(get("anchor")), iconAllowOverlap(true),
                     iconIgnorePlacement(true), symbolSortKey(get("priority")),
                     iconPitchAlignment("viewport"), iconRotationAlignment("viewport"))
+            if (events.watchBounds) {
+                // In the flat browser, keep street and place labels above
+                // every marker, including the complete city overview.
+                loaded.getLayer("road-names")?.apply {
+                    minZoom = 11f
+                    setProperties(textOpacity(1f))
+                }
+                loaded.addSource(GeoJsonSource("camera-dots", emptyFeatures()))
+                for (mobile in listOf(false, true)) {
+                    val id = if (mobile) "mobile-dots" else "fixed-dots"
+                    loaded.addLayerBelow(CircleLayer(id, "camera-dots")
+                        .withFilter(eq(get("mobile"), mobile))
+                        .withProperties(
+                            circleRadius(interpolate(linear(), zoom(),
+                                stop(2, if (mobile) 1.75f else .85f),
+                                stop(10, if (mobile) 4.5f else 3.25f))),
+                            circleColor(if (mobile) "#f1372b" else "#e52234"),
+                            circleStrokeColor("#ffffff"),
+                            circleStrokeWidth(interpolate(linear(), zoom(), stop(2, .15f), stop(10, 1f)))
+                        ), "road-names")
+                }
+            }
             cameraSymbols = symbols("camera-pins", true).apply {
                 setProperties(iconTranslateAnchor("viewport"))
                 setIconTranslateTransition(TransitionOptions(0, 0))
-                loaded.addLayer(this)
+                if (events.watchBounds) {
+                    setProperties(iconSize(interpolate(linear(), zoom(), stop(10, .72f), stop(16, 1f))))
+                    loaded.addLayerBelow(this, "road-names")
+                } else loaded.addLayer(this)
             }
             loaded.addLayer(symbols("pins", false))
             vehicle.install(loaded, road)
@@ -376,7 +408,10 @@ class NativeRoad(
                 contours = TerrainContours(road, loaded)
                 relief.install(loaded)
             }
-            if (phone) earth = EarthLayer(surface, road, night, ::placeOverlays).also { it.install(loaded) }
+            // The globe obscures planar map layers at world zooms.
+            if (phone && !events.watchBounds) {
+                earth = EarthLayer(surface, road, night, ::placeOverlays).also { it.install(loaded) }
+            }
             style = loaded
             streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
@@ -615,15 +650,26 @@ class NativeRoad(
         val path = frame.route
         start.update(style, path.take(2), frame.routeTraffic, path.size)
         rest.update(style, path.routeRest(), frame.routeTraffic)
+        if (events.watchBounds && cameraDots != frame.cameraDots) {
+            cameraDots = frame.cameraDots
+            style.getSourceAs<GeoJsonSource>("camera-dots")?.apply {
+                if (frame.cameraDots == null) setGeoJson(emptyFeatures())
+                else setGeoJson(frame.cameraDots)
+            }
+        }
         val markers = frame.pins.filter { it.id != "car" && it.id != "light" }
         val pinsChanged = markers != pins
         if (pinsChanged) {
             pins = markers
             cameraLocations = pins.mapNotNull { if (it.isCamera) LatLng(it.point.lat, it.point.lon) else null }
             val data = pins.map { pin ->
-                if (images.add(pin.icon)) style.addImage(pin.icon, icons.get(pin.icon))
+                val count = if (events.watchBounds && pin.isCamera) pin.level else 0
+                val name = if (count > 1) "${pin.icon}-$count" else pin.icon
+                if (images.add(name)) {
+                    style.addImage(name, if (count > 1) icons.cameraCount(pin.icon, count) else icons.get(pin.icon))
+                }
                 Feature.fromGeometry(pin.point.point()).apply {
-                    addStringProperty("symbol", pin.icon)
+                    addStringProperty("symbol", name)
                     addStringProperty("anchor", pin.anchor.alignment)
                     addBooleanProperty("warning", pin.isCamera)
                     addNumberProperty("priority", pin.level)

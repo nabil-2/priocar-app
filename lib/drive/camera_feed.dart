@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -36,6 +37,16 @@ class RouteCameraData {
 
   static bool fresh(DateTime? stamp, DateTime now) =>
       _recent(stamp, now, _mobileLifetime);
+  DateTime? get expires => mobile?.add(_mobileLifetime);
+}
+
+/// Latitude/longitude pairs from the optional, in-process map catalogue.
+/// A separate read-only channel method cannot start a location update.
+class CameraMapData {
+  const CameraMapData(this.fixed, {this.reports, this.mobile});
+  final Float64List fixed;
+  final Float64List? reports;
+  final DateTime? mobile;
   DateTime? get expires => mobile?.add(_mobileLifetime);
 }
 
@@ -131,6 +142,56 @@ class CameraFeed {
 
   bool failed = false;
   bool get busy => _pending || _snapshot?.updating == true;
+
+  Future<CameraMapData?> mapSnapshot(
+    List<double> bounds, {
+    required bool includeMobile,
+    required DateTime Function() clock,
+  }) async {
+    if (endpoint != 'native' ||
+        bounds.length != 4 ||
+        bounds.any((v) => !v.isFinite) ||
+        bounds[0] < -90 ||
+        bounds[2] > 90 ||
+        bounds[0] > bounds[2]) {
+      return null;
+    }
+    double wrap(double x) => x.abs() <= 180 ? x : (x + 180) % 360 - 180;
+    final [south, west, north, east] = bounds;
+    final world = (east - west).abs() >= 360;
+    final session = _session;
+    try {
+      final result = await _device
+          .invokeMethod<Object?>('mapCameras', {
+            'bounds': [
+              south,
+              world ? -180.0 : wrap(west),
+              north,
+              world ? 180.0 : wrap(east),
+            ],
+            'includeMobile': includeMobile,
+          })
+          .timeout(const Duration(seconds: 10));
+      if (session != _session) return null;
+      if (result case {
+        'fixed': Float64List fixed,
+        'reports': Float64List reports,
+        'mobile': int stamp,
+      } when fixed.length.isEven) {
+        final now = clock();
+        final mobile = _timestamp(stamp, now);
+        if (includeMobile &&
+            reports.length.isEven &&
+            RouteCameraData.fresh(mobile, now)) {
+          return CameraMapData(fixed, reports: reports, mobile: mobile);
+        }
+        return CameraMapData(fixed);
+      }
+    } on Exception {
+      // Public builds, interrupted reads and older providers retain OSM.
+    }
+    return null;
+  }
 
   String get status {
     final snapshot = _snapshot;
