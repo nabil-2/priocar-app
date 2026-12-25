@@ -128,3 +128,29 @@ together. All offsets are absolute within the named file.
   otherwise 32) and 16-byte panels (two positions, RGB and a light byte).
   The target per block is 900 KiB with a 4 MiB limit. Each shard is at most
   32 MiB. No local database, XML or texture atlas ships with the app.
+
+## Overlap with the base map
+
+```sh
+python -m region.coverage "$DATA/export/coverage.pc3" "$DATA/models.db"
+(cd "$DATA/export" && sha256sum coverage.pc3 > coverage.sha256)
+c++ -O2 -Wall -Wextra -Werror -std=c++17 -pthread tools/landmarks/test_district.cpp -lz -o "$DATA/check-district"
+"$DATA/check-district" "$DATA/export"
+```
+
+[coverage.py](coverage.py) projects the model footprints to z13 and z14 with
+the same 4096-unit grid and tile margins as the tour. It sweeps directed
+edges at the centre of each row. A nonzero winding count covers overlapping
+roof outlines only once and leaves courtyards open. The big-endian
+`coverage.pc3` stores a 20-byte header (`PRIOHM01`, tile count, length,
+building count), followed by 20-byte entries (16-bit z, x, y, reserved,
+32-bit offset, length, inflated length). Each zlib stream contains its first
+and exclusive last row, then the span count for each row and all half-open x
+intervals. Coordinates and counts are 16-bit integers. Each stream is
+bounded to 2 MiB. The generator reads back and validates every span.
+
+The native reader tests above also simulate panning away during a read,
+a damaged stream, invalid indices and stopping with a full queue. They
+run on a host with a C++17 compiler and zlib headers. No Android device is
+needed. The Android instrumentation tests additionally exercise compressed
+tile responses, map presentation, the 3D switch, lighting and GL uploads.
