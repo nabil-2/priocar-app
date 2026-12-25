@@ -24,17 +24,27 @@ def sources(root):
 
     blocks = libre / "landmarks/region/blocks.pc3"
     with blocks.open("rb") as stream:
-        magic, _, size, shards, total = struct.unpack("<8sIIII", stream.read(24))
-    if (
-        magic != b"PRIOHN01" or size != blocks.stat().st_size
-        or total != 50_000 or not 1 <= shards <= 64
-    ):
-        raise ValueError("Expected the Hamburg region pack with 50,000 additional buildings")
-    required = ["coverage.pc3", "fronts.pc3", "clearance.json"]
+        magic, entries, size, shards, total = struct.unpack("<8sIIII", stream.read(24))
+        if (
+            magic != b"PRIOHN02" or size != blocks.stat().st_size or not 1 <= entries <= 32_768
+            or size != 24 + 80 * entries or total != 250_000 or not 1 <= shards <= 64
+        ):
+            raise ValueError("Expected the Hamburg region pack with 250,000 additional buildings")
+        pages = set()
+        represented = 0
+        for row in struct.iter_unpack("<dd4f12I", stream.read()):
+            represented += row[6]
+            pages.add(row[7] // (32 * 1024**2))
+        if represented != total:
+            raise ValueError(f"Region blocks contain {represented} of {total} buildings")
+        if len(pages) > 8 or pages != set(range(len(pages))):
+            raise ValueError("Unexpected overview page numbers")
+    required = ["blocks.pc3", "coverage.pc3", "fronts.pc3", "clearance.json", "blocks.sha256"]
+    required.extend(f"overview-{i:02}.pc3" for i in pages)
     required.extend(f"detail-{i:02}.pc3" for i in range(shards))
-    for name in required:
-        if not (blocks.parent / name).is_file():
-            raise ValueError(f"Incomplete region source: missing {name}")
+    staged = {path.name for path in blocks.parent.iterdir() if path.is_file()}
+    if set(required) != staged:
+        raise ValueError(f"Unexpected or missing region source: {min(set(required) ^ staged)}")
 
     files = {}
     for directory, prefix in [
@@ -93,7 +103,7 @@ def main():
     except (OSError, ValueError, BadZipFile, struct.error) as error:
         parser.error(str(error))
     print(f"Lite: {lite:,} bytes, 520 original models")
-    print(f"Full: {full:,} bytes, 520 original models + 50,000 buildings")
+    print(f"Full: {full:,} bytes, 520 original models + 250,000 buildings")
     print(f"Region payload: {region:,} bytes. APK size difference: {full - lite:,} bytes.")
 
 

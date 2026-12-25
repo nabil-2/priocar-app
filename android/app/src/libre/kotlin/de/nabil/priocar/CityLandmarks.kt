@@ -15,6 +15,7 @@ import org.maplibre.android.style.layers.FillExtrusionLayer
 /** Shared by phone, radio and projected views. No additional tile requests. */
 @Keep
 internal object CityLandmarks {
+    const val REGION_BUILDINGS = 250_000
     const val ID = "hamburg-landmarks"
     private external fun create(assets: AssetManager, night: Boolean, callback: Runnable, extended: Boolean): Long
     private external fun hasTour(assets: AssetManager): Boolean

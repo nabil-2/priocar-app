@@ -27,7 +27,16 @@ from region.models import (
     partition,
     roof_outline,
 )
-from region.pack import ENTRY, HEADER, SHARD, Unit, batches, encode, write_blocks
+from region.pack import (
+    ENTRY,
+    HEADER,
+    SHARD,
+    Shards,
+    Unit,
+    batches,
+    encode,
+    write_blocks,
+)
 
 
 def home(uid="building", x=565300, y=5934000):
@@ -175,12 +184,31 @@ class GeometryTest(unittest.TestCase):
             self.assertEqual(len(list(batches(group))), 2)
             write_blocks(folder, {(0, 0): group})
             index = (folder / "blocks.pc3").read_bytes()
-            self.assertEqual(HEADER.unpack_from(index), (b"PRIOHN01", 2, len(index), 1, 2))
+            self.assertEqual(HEADER.unpack_from(index), (b"PRIOHN02", 2, len(index), 1, 2))
             self.assertEqual(ENTRY.size, 80)
+            self.assertEqual(len(index), HEADER.size + 2 * ENTRY.size)
             first = ENTRY.unpack_from(index, HEADER.size)
-            self.assertEqual(first[6:8], (1, HEADER.size + 2 * ENTRY.size))
+            self.assertEqual(first[6:8], (1, SHARD.size))
+            overview = (folder / "overview-00.pc3").read_bytes()
+            self.assertEqual(SHARD.unpack_from(overview), (b"PRIOHO01", 0, 0))
             shard = (folder / "detail-00.pc3").read_bytes()
             self.assertEqual(SHARD.unpack_from(shard), (b"PRIOHD01", 0, 0))
+
+    def test_overview_page_keeps_whole_blocks_including_exact_fit(self):
+        with tempfile.TemporaryDirectory() as temp, patch("region.pack.SHARD_BYTES", 48):
+            folder = Path(temp)
+            pages = Shards(folder, "overview", b"PRIOHO01", 2)
+            self.addCleanup(pages.close)
+            self.assertEqual(pages.append(b"a" * 10), (0, 16))
+            self.assertEqual(pages.append(b"b" * 22), (0, 26))
+            self.assertEqual(pages.append(b"c" * 4), (1, 16))
+            with self.assertRaisesRegex(ValueError, "Oversize"):
+                pages.append(b"d" * 33)
+            with self.assertRaisesRegex(ValueError, "Too many"):
+                pages.append(b"d" * 32)
+            self.assertEqual(pages.bytes, 68)
+            second = (folder / "overview-01.pc3").read_bytes()
+            self.assertEqual(second, SHARD.pack(b"PRIOHO01", 1, 0) + b"cccc")
 
     def test_coarse_building_keeps_real_courtyard(self):
         data = home()

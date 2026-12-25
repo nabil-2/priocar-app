@@ -16,7 +16,7 @@ internal class DistrictWalls private constructor(private val data: ByteBuffer) {
         val signature = ByteArray(8).also { src.get(it) }
         val count = src.int
         require(signature.decodeToString() == "PRIOHW01" && count in 1..65536)
-        require(src.int == src.limit() && src.int == 50000)
+        require(src.int == src.limit() && src.int == CityLandmarks.REGION_BUILDINGS)
         var offset = 20 + count * 12
         keys = IntArray(count)
         for (i in keys.indices) {
@@ -74,7 +74,7 @@ internal class DistrictWalls private constructor(private val data: ByteBuffer) {
                 checked = true
                 if (CityLandmarks.coverage(assets) != null) {
                     index = runCatching {
-                        DistrictWalls(mapRegionAsset(assets, "fronts", 32L * 1024 * 1024))
+                        DistrictWalls(mapRegionAsset(assets, "fronts", 88L * 1024 * 1024))
                     }.onFailure { Log.w("PrioCity", "No survey headlight geometry", it) }.getOrNull()
                 }
             }

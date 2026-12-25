@@ -10,15 +10,54 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+from city import BLDG, GML, outline
+from city import describe as geometry
 from city_zip import RELEASES
+from lxml import etree
 
-from region.extract import cached, extract_tile, selection
+from region.extract import (
+    cached,
+    extract_tile,
+    remove_detached_installations,
+    selection,
+)
 from region.rank import ASSETS, LANDMARKS, relevance, signals, tour_coverage
 from region.streets import TO_GRID, Cue, describe
 from region.survey_source import LocalSurvey, metadata
 
 
 class SelectionTest(unittest.TestCase):
+    def test_only_disconnected_accessories_are_removed_before_meshing(self):
+        node = etree.Element(BLDG + "Building")
+
+        def surface(parent, kind, ring):
+            bound = etree.SubElement(parent, BLDG + "boundedBy")
+            polygon = etree.SubElement(etree.SubElement(bound, BLDG + kind), GML + "Polygon")
+            etree.SubElement(polygon, GML + "posList").text = ring
+
+        surface(node, "GroundSurface", "0 0 2  4 0 2  4 3 2  0 3 2  0 0 2")
+        surface(node, "RoofSurface", "0 0 8  4 0 8  4 3 9  0 3 9  0 0 8")
+        # A long connected projection, an accessory above the roof and
+        # a misattributed shaft. The last must not set the maximum height.
+        for ring in (
+            "100 1 4  100 1 8  4 1 8  4 1 4",
+            "3 1 8  3 1 10  2 1 10  2 1 8",
+            "1100 1 2  1100 1 20  1101 1 20  1101 1 2",
+        ):
+            outer = etree.SubElement(node, BLDG + "outerBuildingInstallation")
+            surface(etree.SubElement(outer, BLDG + "BuildingInstallation"), "WallSurface", ring)
+        surface(
+            etree.SubElement(node, BLDG + "BuildingPart"),
+            "WallSurface",
+            "142 1 2  142 1 7  143 1 7  143 1 2",
+        )
+        ground = outline(node)
+        self.assertEqual(remove_detached_installations(node, ground), 1)
+        self.assertEqual(remove_detached_installations(node, ground), 0)
+        result = geometry(Path("2/8019/8019.gml"), node, ground, detail=True)
+        self.assertEqual(len(result["surfaces"]), 5)
+        self.assertEqual(result["height"], 8)
+
     def test_selected_units_are_unique_and_outside_tour_catalogue(self):
         path = Path(__file__).with_name("selection.tsv")
         tiles = selection(path)

@@ -20,6 +20,7 @@ import numpy as np
 import shapely
 from survey import TO_MAP
 
+from region import BUILDINGS
 from region.pack import DEFAULT_TABLE
 from region.rank import read_only
 
@@ -30,7 +31,7 @@ MARGIN = 256
 LOW = -1024
 HIGH = 5120
 MAX_TILE = 2 * 1024**2
-MAX_FILE = 64 * 1024**2
+MAX_FILE = 88 * 1024**2
 
 
 def project(x, y):
@@ -137,7 +138,7 @@ def validate(raw):
         raise ValueError("Unsorted spans")
 
 
-def verify(file, expected=50000):
+def verify(file, expected=BUILDINGS):
     with file.open("rb") as src:
         magic, count, size, buildings = HEADER.unpack(src.read(HEADER.size))
         if (

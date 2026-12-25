@@ -12,7 +12,7 @@ REGION = ROOT / "android/app/src/libre/assets/landmarks/region"
 class ShippedDistricts(unittest.TestCase):
     def test_release_contains_complete_decodable_survey_and_matching_masks(self):
         totals = inspect(REGION, installed=True)
-        self.assertEqual(totals["buildings"], 50000)
+        self.assertEqual(totals["buildings"], 250_000)
         self.assertGreater(totals["triangles"], totals["overview_triangles"])
         self.assertGreater(totals["quads"], totals["lit_quads"])
         self.assertGreater(totals["lit_quads"], 0)

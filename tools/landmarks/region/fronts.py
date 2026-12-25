@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from survey import TO_MAP
 
+from region import BUILDINGS
 from region.extract import cache_path, cached, selection
 from region.pack import DEFAULT_TABLE
 
@@ -26,7 +27,7 @@ WALL = struct.Struct(">4hBB")
 STEP = 20000  # 0.002 degrees
 MAX_HEIGHT = 5.2
 HALF_LENGTH = 50
-LIMIT = 32 * 1024**2
+LIMIT = 88 * 1024**2
 
 
 def edges(ring):
@@ -112,7 +113,7 @@ def collect(inputs, table):
     return cells, count
 
 
-def verify(file, expected=50000):
+def verify(file, expected=BUILDINGS):
     with file.open("rb") as src:
         magic, count, size, buildings = HEADER.unpack(src.read(HEADER.size))
         if (
