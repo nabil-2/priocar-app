@@ -14,6 +14,7 @@ from mesh import Mesh
 from shapely import box
 from shapely.geometry import mapping
 
+from region.labels import sample
 from region.models import (
     DEGREE,
     QUAD,
@@ -63,6 +64,21 @@ def add_unit(db, data, family="homes", rank=1):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_only_highest_points_on_tall_buildings_reserve_extra_label_space(self):
+        vertices = np.zeros(5, dtype=VERTEX)
+        vertices["cm"] = [
+            (0, 0, 4000),
+            (0, 0, 4230),
+            (0, 0, 4110),
+            (2000, 0, 5000),
+            (0, 5000, 3999),
+        ]
+        points = list(sample(vertices, 10.0, 53.55))
+        self.assertEqual(len(points), 2)
+        self.assertEqual(points[0], (45, [10, 53.55]))
+        self.assertEqual(points[1][0], 50)
+        self.assertGreater(points[1][1][0], 10.0002)
+
     def test_intersecting_eaves_retry_without_grid_snap(self):
         data = home()
         ground = shapely.geometry.shape(data["footprint"])

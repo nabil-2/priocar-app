@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from region import coverage, fronts
+from region import coverage, fronts, labels
 from region.models import QUAD, VERTEX
 from region.pack import ENTRY, HEADER, MAX_BUFFER, MAX_DETAIL, SHARD, SHARD_BYTES
 
@@ -143,6 +143,11 @@ def inspect(directory, expected=50000, installed=False):
         for shard in resources:
             require(shard.tell() > SHARD.size and not shard.read(1), "Empty or trailing detail")
         require(total["buildings"] == expected and total["batches"] == count, "Incomplete city")
+    if installed:
+        require(
+            (directory / "clearance.json").read_text() == labels.combined(directory),
+            "Mismatched street-name anchors",
+        )
     return dict(total)
 
 

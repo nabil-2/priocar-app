@@ -83,6 +83,20 @@ cmp "$DATA/selection.tsv" "$REGION/selection.tsv"
 python -m unittest discover -s tools/landmarks -p 'test_*.py'
 ```
 
+The [coverage map](../../../docs/screens/hamburg-model-coverage.svg) uses
+the [20 May 2026 Hamburg ALKIS boundaries](https://suche.transparenz.hamburg.de/dataset/alkis-verwaltungsgrenzen-hamburg31).
+Download the archived [GeoJSON ZIP](https://archiv.transparenz.hamburg.de/hmbtgarchive/HMDK/verwaltungsgrenzen_json_255585_snap_14.zip)
+as `$DATA/administration.zip`. [distribution.py](distribution.py) checks its
+SHA-256, assigns exactly one quarter to each footprint using an interior
+point, and draws the density grid from the original ranking cells. The 50,000
+buildings cover seven boroughs and 103 quarters. Neuwerk lies outside this
+survey. District boundaries are simplified, © Freie und Hansestadt Hamburg,
+LGV, dl-de/by-2-0.
+
+```sh
+python -m region.distribution "$DATA/administration.zip" "$DATA/scores.db" docs/screens/hamburg-model-coverage.svg
+```
+
 ## Model and pack the buildings
 
 ```sh
@@ -136,6 +150,7 @@ together. All offsets are absolute within the named file.
 ```sh
 python -m region.coverage "$DATA/export/coverage.pc3" "$DATA/models.db"
 python -m region.fronts "$DATA/objects" "$DATA/export/fronts.pc3"
+python -m region.labels "$DATA/export"
 (cd "$DATA/export" && LC_ALL=C sha256sum *.pc3 > blocks.sha256)
 python -m region.audit --installed "$DATA/export"
 c++ -O2 -Wall -Wextra -Werror -std=c++17 -pthread tools/landmarks/test_district.cpp -lz -o "$DATA/check-district"
@@ -174,6 +189,15 @@ Each 10-byte segment has four signed 16-bit endpoints in ten-millionths of a
 degree relative to the cell origin, followed by the bottom and top heights in
 decimetres. Segments run along the face with the outward normal to the right.
 The app reads only cells near the car on the existing lighting worker.
+
+## Street names
+
+The base map still has the outlines of the original buildings. The road
+label layout uses those outlines for ordinary facades. [labels.py](labels.py)
+supplements the tour's collision points with measured vertices from roofs
+at least 40 m high. Each 18 m cell of a block contributes at most one point.
+The combined `clearance.json` replaces the tour-only source in memory. The
+map does not need a separate label layer for each building.
 
 ## Packaging
 
