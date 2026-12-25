@@ -18,6 +18,13 @@ class _Browse extends Drive {
   @override
   Future<CameraIndex> fixedCameraCatalog() => data.future;
   bool direct = false;
+  bool ready = true;
+  @override
+  bool get readyForRoute => ready;
+  @override
+  DateTime now = DateTime.utc(2026, 12, 24);
+  RouteCameraData cached = const RouteCameraData([Camera(hamburg, 'Fest')]);
+  Completer<RouteCameraData>? pending;
   @override
   CameraMode get cameraMode => direct ? CameraMode.direct : CameraMode.offline;
   final queries = <(List<double>, bool)>[];
@@ -27,7 +34,8 @@ class _Browse extends Drive {
     required bool refresh,
   }) async {
     queries.add((bounds, refresh));
-    return const RouteCameraData([Camera(hamburg, 'Fest')]);
+    if (pending case final delayed?) return delayed.future;
+    return cached;
   }
 }
 
@@ -138,6 +146,48 @@ void main() {
           hamburg.longitude,
         ]);
         expect(frames.where((f) => f.containsKey('camera')), hasLength(1));
+        if (direct) {
+          drive.cached = RouteCameraData(
+            const [
+              Camera(hamburg, 'Fest'),
+              Camera(hamburg, 'Mobil', mobile: true),
+            ],
+            mobile: drive.now.subtract(const Duration(minutes: 9, seconds: 58)),
+          );
+          String icon() =>
+              ((frames.last['pins'] as List).single as List)[3] as String;
+          await signal('bounds', [53, 9, 54, 10, 12]);
+          expect(icon(), 'mobile');
+          await t.pump(const Duration(seconds: 2));
+          expect(icon(), 'camera');
+          final delayed = drive.pending = Completer<RouteCameraData>();
+          await signal('bounds', [53, 9, 54, 10, 12]);
+          drive.ready = false;
+          drive.notifyListeners();
+          await t.pump();
+          expect(frames.last['pins'], isEmpty);
+          expect(find.textContaining('Warte auf GPS'), findsOneWidget);
+          drive.pending = null;
+          drive.now = drive.now.add(const Duration(seconds: 3));
+          drive.ready = true;
+          drive.notifyListeners();
+          await t.pump();
+          expect(icon(), 'camera');
+          delayed.complete(
+            RouteCameraData(const [
+              Camera(hamburg, 'Mobil', mobile: true),
+            ], mobile: drive.now),
+          );
+          await t.pump();
+          expect(icon(), 'camera');
+          drive.demo = true;
+          drive.notifyListeners();
+          await t.pump();
+          expect(frames.last['pins'], isEmpty);
+          drive.demo = false;
+          drive.notifyListeners();
+          await t.pump();
+        }
         await signal('bounds', [25, -90, 57, 90, 4]);
         expect(frames.last['pins'], isEmpty);
         expect(find.textContaining('heranzoomen'), findsOneWidget);

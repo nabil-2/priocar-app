@@ -191,6 +191,41 @@ void main() {
   );
 
   test(
+    'guidance starts in perspective when the preview closes a frame later',
+    () {
+      d.fix(_start);
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.zoom(-4);
+      scene.frame(d, _shared, phone: true);
+      d.navigateToGoal();
+      final pending = scene.frame(d, _shared, phone: true)!;
+      expect(pending.containsKey('camera'), isFalse);
+      expect(scene.follow, isFalse);
+      final started = scene.frame(d, null, phone: true)!;
+      expect(_camera(started)[4], 50.0);
+      expect(_camera(started)[2], greaterThan(16));
+      expect(scene.follow, isTrue);
+    },
+  );
+
+  test(
+    'a different destination starts a new driving view while replacing a live route',
+    () {
+      d.fix(_start);
+      d.navigateToGoal();
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.explore();
+      d.navigateToGoal();
+      d.destination = _shared;
+      final started = scene.frame(d, null, phone: true)!;
+      expect(_camera(started)[4], 50.0);
+      expect(scene.follow, isTrue);
+    },
+  );
+
+  test(
     'cold start shows no fictitious car and glides to the first distant fix',
     () {
       final initial = scene.frame(d, null)!;

@@ -33,6 +33,10 @@ class RouteCameraData {
   final List<Camera> rows;
   final DateTime? mobile;
   final bool busy;
+
+  static bool fresh(DateTime? stamp, DateTime now) =>
+      _recent(stamp, now, _mobileLifetime);
+  DateTime? get expires => mobile?.add(_mobileLifetime);
 }
 
 RouteCameraData _decodeRoute((String, DateTime) data) {

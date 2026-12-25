@@ -42,7 +42,7 @@ Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachan
 
 Mit **+** und **−** änderst du den Maßstab, während die Karte dem Fahrzeug folgt. Die vierte Kartentaste wechselt bei aktiver Route von der Fahransicht zur **gesamten Route**, dann zur **restlichen Route** und zurück zur **Fahransicht** mit dem vorherigen Maßstab. Das Symbol zeigt die jeweils nächste Aktion. Ohne verbleibenden Abschnitt entfällt die zweite Übersicht.
 
-Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das Fadenkreuz bringt dich wieder zum Fahrzeug. Welche Tasten und Gesten verfügbar sind, bestimmt Android Auto. Auf dem Handy gibt es dafür ein [eigenes Menü](navigation.md#zoom-und-routenübersicht).
+Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das Fadenkreuz bringt dich wieder zum Fahrzeug. Welche Tasten und Gesten verfügbar sind, bestimmt Android Auto. Auf dem Handy gibt es dafür zwei [eigene Tasten](navigation.md#zoom-und-routenübersicht).
 
 ### Nahansicht
 

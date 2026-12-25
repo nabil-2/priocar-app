@@ -46,7 +46,7 @@ enum Chapter {
     _Entry(
       'Häufige Ziele',
       'Ab zwei Starts zählt ein Ziel als häufig. Jeder Start erhält nach 30 Tagen noch das halbe Gewicht. Ein neuer Start zählt wieder voll. t ist das Alter in Tagen.',
-      formula: 'w(t) = 0,5 ^ (t / 30)',
+      formula: _Equation.weight,
     ),
     _Entry(
       'Löschen',
@@ -60,7 +60,7 @@ enum Chapter {
   planning(Icons.alt_route_rounded, 'Routen & Stopps', [
     _Entry(
       'Startpunkt',
-      'Tippe im Planer auf die erste Zeile für den aktuellen Standort, einen anderen Ort oder einen Kartenpunkt. Eine entfernte Route kannst du vorab ansehen. Die Navigation beginnt am Standort.',
+      'Tippe im Planer auf die erste Zeile für den aktuellen Standort, einen anderen Ort oder einen Kartenpunkt. Für einen gewählten Startpunkt ist die Vorschau überall möglich. Die Navigation kannst du im Umkreis von 35 m starten.',
     ),
     _Entry(
       'Reihenfolge',
@@ -79,6 +79,24 @@ enum Chapter {
       'Die beiden Routentasten zeigen die gesamte Strecke oder den verbleibenden Weg. Mit dem Pfeil kommst du zurück zur Navigation. Unter „Routenoptionen“ änderst du die Stopps.',
     ),
   ]),
+  offline(Icons.offline_pin_outlined, 'Offlinekarten', [
+    _Entry(
+      'Gebiet speichern',
+      'Wähle einen Rahmen für die ganze Strecke. PrioCar lädt Straßenkarten von OpenFreeMap und ein Wegenetz von BRouter. Mehrere Gebiete teilen sich dieselben Straßendateien.',
+    ),
+    _Entry(
+      'Suche und Route',
+      'Der lokale Index findet beschriftete Orte, Straßen und Einrichtungen. Hausnummern können fehlen. Wähle dann einen Kartenpunkt. Auch mit Zwischenstopps muss die ganze Route im gespeicherten Gebiet liegen.',
+    ),
+    _Entry(
+      'Netzverbindung',
+      'Offline nutzt die Karte die Straßenansicht. Satellit, Gelände und Verkehrsfarben sind im Download nicht enthalten. Live-Ampeln und aktuelle Kamerameldungen brauchen weiterhin Internet.',
+    ),
+    _Entry(
+      'Speicher',
+      'Karten, Suchindex und Straßendaten liegen im App-Speicher. Ein Update braucht vorübergehend Platz für eine zweite Kopie. Straßendateien werden beim Löschen des letzten zugehörigen Gebiets frei.',
+    ),
+  ]),
   signals(Icons.traffic_outlined, 'Ampeln & Prognose', [
     _Entry(
       'Quelle',
@@ -91,7 +109,7 @@ enum Chapter {
     _Entry(
       'Durchschnitt mit Halt',
       'Teile die Strecke s in Metern durch die Zeit t in Sekunden, einschließlich Wartezeit. Für 70 m in 42 s ergibt sich ein Durchschnitt von 6 km/h.',
-      formula: 'v = 3,6 × s / t',
+      formula: _Equation.speed,
     ),
     _Entry(
       'Anzeige',
@@ -110,7 +128,7 @@ enum Chapter {
     _Entry(
       'Korrektur prüfen',
       'Eine Korrektur darf Grün später und Gelb früher ansetzen. Die gemeldete Farbe bleibt gleich. Verglichen wird der mittlere absolute Zeitfehler über dieselben n Wechsel.',
-      formula: 'MAE = Σ |Prognose − Wechsel| / n',
+      formula: _Equation.error,
     ),
     _Entry(
       'Gespeicherte Werte',
@@ -119,6 +137,52 @@ enum Chapter {
     _Entry(
       'Sicherung',
       'Die JSON-Datei ist unverschlüsselt. Besuchstage und Kreuzungen können Wege verraten. Beim Import kommen nur neue Werte hinzu. Der erste Wert eines doppelten Eintrags bleibt erhalten.',
+    ),
+  ]),
+  vehicle(Icons.directions_car_outlined, 'Fahrzeug & GPS', [
+    _Entry(
+      'Gemessenes Tempo',
+      'Das aktuelle GPS-Tempo hat Vorrang, wenn seine Unsicherheit höchstens 2 m/s beträgt. Sonst kann ein freigegebenes Fahrzeugsignal einspringen. Das rot umrandete Schild zeigt das Tempolimit aus Kartendaten.',
+    ),
+    _Entry(
+      'Kurze GPS-Lücke',
+      'Mit Route, Fahrzeugtempo und Drehrate kann die Karte die Position bis sieben Sekunden nach dem letzten genauen Standort schätzen. Das Symbol bewegt sich höchstens 85 m. Ampeln, Warnungen und Routenfortschritt warten auf GPS.',
+    ),
+    _Entry(
+      'Lichter und Türen',
+      'Das 3D-Modell zeigt empfangene Lichtsignale. Fehlen sie, kann es Abblendlicht bei Nacht und Bremslicht bei sinkendem Tempo simulieren. Türen erscheinen bei passenden Messwerten im Stand oder bis 1,5 km/h. Prüfe sie am Fahrzeug.',
+    ),
+    _Entry(
+      'Letzter Parkplatz',
+      'Nach einer Fahrt ab 8 km/h und drei Sekunden Halt kann die getrennte Fahrzeugverbindung den Parkplatz vormerken. Der Zielverlauf muss aktiv sein.',
+    ),
+  ]),
+  carDisplay(Icons.dvr_outlined, 'Android Auto', [
+    _Entry(
+      'Karte bedienen',
+      'Mit + und − änderst du den Maßstab. Die Übersichtstaste wechselt von der Fahrt zur ganzen Route, zur restlichen Strecke und zurück. Nach dem Verschieben führt das Fadenkreuz wieder zum Fahrzeug.',
+    ),
+    _Entry(
+      'Nahansicht',
+      'Wähle am Handy unter „Fahrt & Daten → Fahrzeug“ ein Modell. In PrioCar Navi öffnet „360°“ den Rundblick. Mit „Zur Karte“ siehst du die Strecke wieder.',
+    ),
+    _Entry(
+      'Fahrtanzeige',
+      'Mit der Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Live-Werte und aktivierte Hinweise können auf dem Sperrbildschirm stehen. Beende die Anzeige in der Benachrichtigung.',
+    ),
+  ]),
+  reports(Icons.query_stats_rounded, 'Fahrtrückblick', [
+    _Entry(
+      'Fahrzeit',
+      'Die Messung beginnt ab 4 km/h und zählt Wartezeit mit. Das Hamburg-Beispiel bleibt außen vor. Nach freier Fahrt kannst du „Rückblick abschließen“ wählen.',
+    ),
+    _Entry(
+      'Ankunft',
+      'Bei höchstens 15 m Reststrecke prüft PrioCar den Standort und wartet auf sechs Sekunden unter 2 km/h. Eine erkannte Haltelinie in den nächsten 30 m verhindert die automatische Ankunft.',
+    ),
+    _Entry(
+      'Prognosen im Detail',
+      'Vergleiche den erwarteten mit dem gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet PrioCar Gelbbeginn und Countdown bis Rot getrennt.',
     ),
   ]),
   cameras(Icons.camera_alt_outlined, 'Kameras', [
@@ -158,7 +222,7 @@ enum Chapter {
   bool matches(String query) =>
       title.toLowerCase().contains(query) ||
       _entries.any(
-        (e) => '${e.heading} ${e.text} ${e.formula ?? ''}'
+        (e) => '${e.heading} ${e.text} ${e.formula?.label ?? ''}'
             .toLowerCase()
             .contains(query),
       );
@@ -172,7 +236,86 @@ enum Chapter {
 class _Entry {
   const _Entry(this.heading, this.text, {this.formula});
   final String heading, text;
-  final String? formula;
+  final _Equation? formula;
+}
+
+enum _Equation {
+  weight('w(t) = 0,5 ^ (t / 30)'),
+  speed('v = 3,6 × s / t'),
+  error('MAE = Σ |Prognose − Wechsel| / n');
+
+  const _Equation(this.label);
+  final String label;
+}
+
+/// Keep the equation on one line even with large text on a small screen.
+/// Assistive technology reads the expression in mathematical order.
+class _Formula extends StatelessWidget {
+  const _Formula(this.equation);
+  final _Equation equation;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fraction(String top, String bottom) => IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(' $top ', textAlign: TextAlign.center),
+          Divider(color: context.accent, height: 6, thickness: 1.4),
+          Text(bottom, textAlign: TextAlign.center),
+        ],
+      ),
+    );
+    return Semantics(
+      label: equation.label,
+      excludeSemantics: true,
+      child: Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        decoration: BoxDecoration(
+          color: context.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: DefaultTextStyle(
+            style: TextStyle(
+              color: context.accent,
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+              height: 1.25,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: switch (equation) {
+                _Equation.speed => [
+                  const Text('v = 3,6 × '),
+                  fraction('s', 't'),
+                ],
+                _Equation.error => [
+                  const Text('MAE = '),
+                  fraction('Σ |Prognose − Wechsel|', 'n'),
+                ],
+                _Equation.weight => [
+                  const Text('w(t) = 0,5'),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.textScalerOf(context).scale(23),
+                    ),
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(fontSize: 13),
+                      child: fraction('t', '30'),
+                    ),
+                  ),
+                ],
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class Handbook extends StatefulWidget {
@@ -254,24 +397,7 @@ class _ChapterPage extends StatelessWidget {
           for (final entry in chapter._entries) ...[
             SectionLabel(entry.heading),
             Text(entry.text, style: const TextStyle(height: 1.45)),
-            if (entry.formula case final formula?)
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.surface,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: SelectableText(
-                  formula,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: context.accent,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 17,
-                  ),
-                ),
-              ),
+            if (entry.formula case final formula?) _Formula(formula),
           ],
         ],
       ),

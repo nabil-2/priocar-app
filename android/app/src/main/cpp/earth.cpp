@@ -85,10 +85,22 @@ void main() {
 class Earth final : public mln::style::CustomLayerHost {
     JavaVM* vm;
     jweak owner;
-    jmethodID upload;
-    bool night, loaded = false, failed = false;
+    jmethodID upload, projectionChanged;
+    bool night, loaded = false, failed = false, spherical = false;
     GLuint program = 0, texture = 0;
     GLint projection{}, size{}, eye{}, mode{};
+
+    void markProjection(bool active) {
+        if (active == spherical) return;
+        Env thread(vm);
+        auto env = thread.env;
+        if (!env || env->ExceptionCheck()) return;
+        jobject layer = env->NewLocalRef(owner);
+        if (!layer) return;
+        spherical = active;
+        env->CallVoidMethod(layer, projectionChanged, jboolean(active));
+        env->DeleteLocalRef(layer);
+    }
 
     bool prepare() {
         if (loaded) return true;
@@ -125,8 +137,8 @@ class Earth final : public mln::style::CustomLayerHost {
     }
 
 public:
-    Earth(JavaVM* java, jweak weak, jmethodID method, bool dark)
-        : vm(java), owner(weak), upload(method), night(dark) {}
+    Earth(JavaVM* java, jweak weak, jmethodID method, jmethodID projectionMethod, bool dark)
+        : vm(java), owner(weak), upload(method), projectionChanged(projectionMethod), night(dark) {}
     ~Earth() override {
         Env thread(vm);
         if (thread.env) thread.env->DeleteWeakGlobalRef(owner);
@@ -137,6 +149,7 @@ public:
         if (failed || c.height <= 0 || c.width <= 0) return;
         const double minimum = std::max(0., std::log2(c.height/512.));
         const double z = std::max(0., c.zoom - minimum);
+        if (z >= 2.85) markProjection(false);
         if (z > 2.85 && (!night || c.zoom > 8.)) {
             if (texture && z > (night ? 9. : 4.)) {
                 glDeleteTextures(1, &texture);
@@ -175,12 +188,14 @@ public:
             glUniform2f(mode, night ? 1.f : 0.f, c.zoom);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glUseProgram(oldProgram);
+            markProjection(z < 2.85);
         }
         glBindTexture(GL_TEXTURE_2D,oldTexture);
         glActiveTexture(unit);
     }
 
     void contextLost() override {
+        markProjection(false);
         program = texture = 0;
         loaded = failed = false;
     }
@@ -200,6 +215,8 @@ Java_de_nabil_priocar_EarthLayer_create(JNIEnv* env, jobject surface, jboolean n
     if (!cls) return 0;
     auto upload = env->GetMethodID(cls,"upload","()Z");
     if (!upload) return 0;
+    auto change = env->GetMethodID(cls,"projection","(Z)V");
+    if (!change) return 0;
     auto owner = env->NewWeakGlobalRef(surface);
-    return owner ? reinterpret_cast<jlong>(new Earth(vm,owner,upload,night)) : 0;
+    return owner ? reinterpret_cast<jlong>(new Earth(vm,owner,upload,change,night)) : 0;
 }

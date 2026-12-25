@@ -811,6 +811,13 @@ class _RoadMapState extends State<RoadMap> {
       final right = space >= 48 ? width + 20 : 6.0;
       final above =
           bounds.maxWidth - left - right < 180 && space >= (split ? 138 : 82);
+      // When no horizontal slot remains beside the controls, reserve
+      // a short attribution row without letting it overlap a tap target.
+      final below =
+          !above &&
+          !d.googleMap &&
+          space >= 48 &&
+          bounds.maxWidth - left - right < 150;
       if (scene.viewport(
         bounds.maxWidth,
         bounds.maxHeight,
@@ -902,9 +909,10 @@ class _RoadMapState extends State<RoadMap> {
           else if (space >= 48) ...[
             Positioned(
               right: 14,
-              bottom: bottom,
+              bottom: below ? 30 : bottom,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
+                  maxHeight: below ? space - 16 : double.infinity,
                   maxWidth: math.max(0, bounds.maxWidth - 28),
                 ),
                 child: FittedBox(
@@ -940,14 +948,23 @@ class _RoadMapState extends State<RoadMap> {
           if (_ready && !d.googleMap)
             Positioned(
               key: ValueKey(_map),
-              left: above ? 6 : left,
-              right: above && short ? 6 : right,
-              bottom: above ? (split ? 134 : 78) : 5,
+              left: above || below ? 6 : left,
+              right: (above && short) || below ? 6 : right,
+              bottom: above
+                  ? (split ? 134 : 78)
+                  : below
+                  ? 2
+                  : 5,
               child: Center(
-                child: MapAttribution(
-                  key: ValueKey(d.layerCredit),
-                  label: d.layerCredit,
-                  persistent: d.showTraffic && d.tomTom,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: below ? 26 : double.infinity,
+                  ),
+                  child: MapAttribution(
+                    key: ValueKey(d.layerCredit),
+                    label: d.layerCredit,
+                    persistent: d.showTraffic && d.tomTom,
+                  ),
                 ),
               ),
             ),

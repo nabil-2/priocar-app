@@ -10,23 +10,46 @@ import androidx.annotation.Keep
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CustomLayer
+import org.maplibre.android.style.layers.PropertyFactory.visibility
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /** Load a single local mosaic on demand. A driving view never decodes one. */
 @Keep
-internal class EarthLayer(private val view: View, private val road: MapLibreMap, private val night: Boolean) {
+internal class EarthLayer(private val view: View, private val road: MapLibreMap,
+                          private val night: Boolean, private val changed: () -> Unit) {
     private external fun create(night: Boolean): Long
     private val pending = AtomicReference<Bitmap?>()
     private val reading = AtomicBoolean()
     @Volatile private var closed = false
+    private var layer: CustomLayer? = null
+    private var enabled = true
+    @Volatile private var projected = false
+    val ready get() = enabled && projected && !closed
+
+    // Route strokes and destination pins must stay in the same projection.
+    // Keep an overview on the flat map even for transcontinental trips.
+    fun update(frame: RoadFrame) {
+        val next = frame.route.isEmpty() && frame.alternatives.isEmpty() && frame.pins.none { it.routePlace }
+        if (enabled == next) return
+        enabled = next
+        layer?.setProperties(visibility(if (enabled) "visible" else "none"))
+        view.post { if (!closed) changed() }
+    }
+
+    /** Called only when the GPU enters or leaves the spherical projection. */
+    @Suppress("unused")
+    private fun projection(active: Boolean) {
+        projected = active
+        view.post { if (!closed) changed() }
+    }
 
     fun install(style: Style) {
         try {
             System.loadLibrary("priocar_city")
-            val layer = create(night)
-            if (layer != 0L) style.addLayer(CustomLayer("earth", layer))
+            val handle = create(night)
+            if (handle != 0L) layer = CustomLayer("earth", handle).also { style.addLayer(it) }
         } catch (error: LinkageError) {
             Log.w("PrioEarth", "Keeping the vector world map", error)
         }
@@ -71,6 +94,7 @@ internal class EarthLayer(private val view: View, private val road: MapLibreMap,
 
     fun close() {
         closed = true
+        layer = null
         pending.getAndSet(null)?.recycle()
     }
 

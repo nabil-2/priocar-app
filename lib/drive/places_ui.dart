@@ -373,19 +373,27 @@ class _PlaceRow extends StatelessWidget {
   }
 }
 
-class _PlaceRows extends StatelessWidget {
-  const _PlaceRows(this.rows);
-  final List<_PlaceRow> rows;
-
-  @override
-  Widget build(BuildContext context) => GroupPanel(
-    children: [
-      for (final (index, row) in rows.indexed) ...[
-        if (index != 0) const Divider(indent: 52),
-        row,
-      ],
-    ],
-  );
+/// Keep each row a direct child of the scrolling list. A retained history
+/// can contain years of destinations. Only visible rows need listeners,
+/// layout and bookmark lookups.
+Iterable<Widget> _placeRows(List<_PlaceRow> rows) sync* {
+  const edge = Radius.circular(16);
+  for (final (index, row) in rows.indexed) {
+    yield Builder(
+      builder: (context) => Material(
+        color: context.surface,
+        borderRadius: BorderRadius.vertical(
+          top: index == 0 ? edge : Radius.zero,
+          bottom: index == rows.length - 1 ? edge : Radius.zero,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [if (index != 0) const Divider(indent: 52), row],
+        ),
+      ),
+    );
+  }
 }
 
 class _Shortcut extends StatelessWidget {
@@ -595,11 +603,11 @@ List<Widget> _placeSuggestions(
       ),
     if (local.isNotEmpty) ...[
       if (!overview) const SectionLabel('Auf diesem Gerät'),
-      _PlaceRows(local),
+      ..._placeRows(local),
     ],
     if (additional.isNotEmpty) ...[
       const SectionLabel('Suchergebnisse'),
-      _PlaceRows(additional),
+      ..._placeRows(additional),
     ],
   ];
 }
@@ -655,6 +663,22 @@ class _PlacesPageState extends State<_PlacesPage> {
         context,
       ).showSnackBar(const SnackBar(content: Text(_writeError)));
     }
+  }
+
+  bool get hasJourney =>
+      library.unfinishedDestination != null || library.lastParking != null;
+
+  Future<void> toggleHistory(bool enabled) async {
+    if (!enabled && hasJourney) {
+      final confirmed = await _confirmRemoval(
+        context,
+        'Zielverlauf pausieren?',
+        'Die offene Route und der letzte Parkplatz werden gelöscht. Bisherige Ziele bleiben erhalten.',
+        'Löschen und pausieren',
+      );
+      if (!mounted || !confirmed) return;
+    }
+    await change(() => library.setHistoryEnabled(enabled));
   }
 
   Future<void> remove([PlaceEntry? entry]) async {
@@ -720,7 +744,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                         'Tippe neben einem Ziel auf das Lesezeichen.',
                       )
                     else
-                      _PlaceRows([
+                      ..._placeRows([
                         for (final entry in saved)
                           _PlaceRow(
                             widget.drive,
@@ -745,17 +769,11 @@ class _PlacesPageState extends State<_PlacesPage> {
                                 : 'Pausiert. Offene Route und Parkplatz gelöscht. Bisherige Ziele bleiben erhalten.',
                           ),
                           value: library.historyEnabled,
-                          onChanged: busy
-                              ? null
-                              : (enabled) => change(
-                                  () => library.setHistoryEnabled(enabled),
-                                ),
+                          onChanged: busy ? null : toggleHistory,
                         ),
                       ],
                     ),
-                    if (recent.isNotEmpty ||
-                        library.unfinishedDestination != null ||
-                        library.lastParking != null)
+                    if (recent.isNotEmpty || hasJourney)
                       TextButton.icon(
                         style: TextButton.styleFrom(
                           foregroundColor: context.signalRed,
@@ -796,7 +814,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                           'Ab der zweiten Fahrt zählt ein Ziel als häufig.',
                         )
                       else
-                        _PlaceRows([
+                        ..._placeRows([
                           for (final entry in entries)
                             _PlaceRow(
                               widget.drive,

@@ -13,6 +13,8 @@ class _Drive extends Drive {
 
   @override
   bool get located => here != null;
+  @override
+  bool tomTom = false;
 
   void fix(double speed) {
     here = LatLng(53.5 + speed / 100000, 10.1);
@@ -204,6 +206,35 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('a short route view leaves a readable TomTom attribution slot', (
+    t,
+  ) async {
+    drive.fix(18);
+    drive.tomTom = true;
+    drive.setTraffic(true);
+    drive.route = DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [10.1, 53.5],
+              [10.2, 53.55],
+            ],
+          },
+        },
+      ],
+    });
+    await start(t, size: const Size(320, 80));
+    await signal(t, 'loaded');
+    await t.pump(const Duration(seconds: 6));
+    final credit = find.text(drive.layerCredit!);
+    expect(credit.hitTestable(), findsOneWidget);
+    expect(t.getRect(credit).width, greaterThan(78));
+    expect(t.getTopLeft(credit).dy, greaterThan(t.getBottomLeft(center).dy));
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets(
     'a manual reload starts a fresh display on the replacement map only',

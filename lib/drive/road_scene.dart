@@ -116,6 +116,7 @@ class RoadScene {
   bool get focused => _focus == true;
   Place? _pin;
   DriveRoute? _route;
+  Place? _destination;
   ({int length, LatLng? head})? _progress;
   _View? _view;
   List<_Pin> _pins = const [];
@@ -140,6 +141,7 @@ class RoadScene {
     _approachingStop = null;
     _insets = null;
     _route = null;
+    _destination = null;
     _progress = null;
     _view = null;
     _pin = null;
@@ -209,13 +211,26 @@ class RoadScene {
     final pinChanged = _pin != pending;
     _pin = pending;
     final route = d.route;
-    if (phone && route != null && _route == null && pending == null) {
-      // Navigation starts in perspective even after browsing a flat map.
-      // Later GPS fixes, reroutes and layer changes respect manual choices.
+    final nextDestination = d.destination;
+    final previous = _destination;
+    final starting =
+        phone &&
+        route != null &&
+        (_route == null ||
+            (route != _route &&
+                nextDestination != null &&
+                previous != null &&
+                !PlaceLibrary.same(nextDestination, previous)));
+    _destination = nextDestination;
+    if (starting) {
+      // The first route update can precede dismissal of its preview pin.
+      // Prepare the driving view now and leave the pin in place until then.
       northUp = false;
       _manualTilt = null;
-      recenter(resetZoom: true);
-    } else if (pinChanged ||
+      _manualZoom = null;
+    }
+    if ((starting && pending == null) ||
+        pinChanged ||
         changedMode ||
         (_overview != null && route == null)) {
       recenter();

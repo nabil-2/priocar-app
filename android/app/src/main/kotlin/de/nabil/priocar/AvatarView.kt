@@ -45,11 +45,12 @@ internal data class AvatarPose(
 )
 
 /**
- * The SDK supplies the ground point and camera. Translation and scale happen
- * on the UI thread, so GPS updates never wait for decompression or GPU work.
+ * The SDK supplies the ground point and camera. MapLibre composites the
+ * vehicle in its depth pass. Other hosts display the same poses in this
+ * view. GPS updates never wait for decompression or GPU work.
  * No GL thread, buffers or surface are needed for the default arrow.
  */
-internal class AvatarView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
+internal class AvatarView(context: Context, private val ground: VehicleLayer? = null) : TextureView(context), TextureView.SurfaceTextureListener {
     var onReady: ((Boolean) -> Unit)? = null
     private var worker: AvatarWorker? = null
     private var closing: SurfaceTexture? = null
@@ -61,6 +62,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
     private var centerX = 0f
     private var centerY = 0f
     private var size = 0f
+    val diameter get() = size
 
     // Real indicator pulses are supplied by the car. Smooth only the edges.
     // These few updates also run when stopped, without a perpetual frame loop.
@@ -74,7 +76,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
             if (pose.doors != doors) {
                 val next = pose.copy(doors = doors)
                 current = next
-                worker?.request(next)
+                requestFrame(next)
             }
             if (doors != doorsTarget) postOnAnimation(this)
         }
@@ -89,7 +91,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
             if (pose.powers != powers) {
                 val next = pose.copy(powers = powers)
                 current = next
-                worker?.request(next)
+                requestFrame(next)
             }
             if (powers != target) postOnAnimation(this)
         }
@@ -181,8 +183,8 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         if (current?.id != id) visibleModel(false)
         current = next
         visibility = VISIBLE
-        if (worker == null) surfaceTexture?.let { connect(it) }
-        worker?.request(next)
+        if (ground == null && worker == null) surfaceTexture?.let { connect(it) }
+        requestFrame(next)
     }
 
     fun roll(distance: Float) {
@@ -190,13 +192,19 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         if (pose.distance == distance || visibility != VISIBLE) return
         val next = pose.copy(distance = distance)
         current = next
-        worker?.request(next)
+        requestFrame(next)
+    }
+
+    private fun requestFrame(pose: AvatarPose) {
+        if (ground == null) worker?.request(pose)
+        else ground.request(pose, ::visibleModel)
     }
 
     private fun visibleModel(show: Boolean) {
         if (ready == show) return
         ready = show
-        alpha = if (show) 1f else 0f
+        // Only the Google and standalone renderers use the view itself.
+        alpha = if (show && ground == null) 1f else 0f
         onReady?.invoke(show)
     }
 
@@ -207,6 +215,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
         current = null
         visibleModel(false)
         visibility = INVISIBLE
+        ground?.hide()
         // Never allow two EGL producers to contend for the same texture.
         val old = worker ?: return
         worker = null
@@ -229,7 +238,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
     }
 
     private fun connect(texture: SurfaceTexture) {
-        if (worker != null || disposed || closing === texture) return
+        if (ground != null || worker != null || disposed || closing === texture) return
         val pose = current ?: return
         val next = AvatarWorker(context.applicationContext, texture) { sender, rendered, ok ->
             if (worker === sender && current?.selection == rendered.selection) {
@@ -259,6 +268,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
     }
 
     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+        if (ground != null) return true
         val owner = worker
         worker = null
         visibleModel(false)
@@ -275,7 +285,7 @@ internal class AvatarView(context: Context) : TextureView(context), TextureView.
 }
 
 /** One pending pose maximum, even on a slow GPU. EGL is owned by this thread. */
-private class AvatarWorker(
+internal class AvatarWorker(
     private val context: Context,
     private val texture: SurfaceTexture,
     private val complete: (AvatarWorker, AvatarPose, Boolean) -> Unit

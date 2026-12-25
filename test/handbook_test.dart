@@ -19,7 +19,12 @@ void main() {
     expect(find.text('Lokales Lernen'), findsNothing);
     await t.tap(find.text('Ampeln & Prognose'));
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('v = 3,6 × s / t'), 200);
+    await t.scrollUntilVisible(find.text('v = 3,6 × '), 200);
+    expect(find.bySemanticsLabel('v = 3,6 × s / t'), findsOneWidget);
+    expect(
+      t.getBottomLeft(find.text(' s ')).dy,
+      lessThan(t.getTopLeft(find.text('t')).dy),
+    );
     expect(find.textContaining('70 m in 42 s'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pageBack();
@@ -29,4 +34,38 @@ void main() {
     expect(find.text('Routen & Stopps'), findsOneWidget);
     expect(find.text('Ampeln & Prognose'), findsNothing);
   });
+
+  for (final (chapter, label, top, bottom) in [
+    (
+      'Lokales Lernen',
+      'MAE = Σ |Prognose − Wechsel| / n',
+      ' Σ |Prognose − Wechsel| ',
+      'n',
+    ),
+    ('Suche & Verlauf', 'w(t) = 0,5 ^ (t / 30)', ' t ', '30'),
+  ]) {
+    testWidgets('typesets $chapter and announces the equation', (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 480));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(Brightness.light),
+          home: const Handbook(),
+        ),
+      );
+      await t.ensureVisible(find.text(chapter));
+      await t.pumpAndSettle();
+      await t.tap(find.text(chapter));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text(bottom), 200);
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+      expect(
+        t.getBottomLeft(find.text(top)).dy,
+        lessThan(t.getTopLeft(find.text(bottom)).dy),
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
 }

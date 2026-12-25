@@ -8,6 +8,7 @@ import 'drive.dart';
 import 'google_messages.dart';
 import 'maneuver.dart';
 import 'map.dart';
+import 'map_layers.dart';
 import 'road_scene.dart';
 import 'route.dart';
 import 'sheets.dart';
@@ -83,6 +84,19 @@ class GoogleSession {
     }
   }
 
+  Future<void> layers(BaseMap base, bool buildings) async {
+    if (_disposed || _ended || !_requested) return;
+    try {
+      await channel.invokeMethod<void>('layers', {
+        'satellite': base == BaseMap.satellite,
+        'terrain': base == BaseMap.terrain,
+        'buildings3d': buildings,
+      });
+    } on Exception {
+      // A detached map does not require another navigation request.
+    }
+  }
+
   Future<void> traffic(bool enabled) async {
     if (_disposed || _ended || !_requested) return;
     try {
@@ -129,6 +143,7 @@ class GoogleGuidance extends StatefulWidget {
 class _GoogleGuidanceState extends State<GoogleGuidance> {
   final _scene = RoadScene();
   GoogleSession? _session;
+  (BaseMap, bool)? _layers;
   bool _guiding = false;
   String? _error;
 
@@ -171,6 +186,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
       onPath: widget.drive.guidancePath,
     );
     _session = session;
+    _layers = (widget.drive.baseMap, widget.drive.buildings3d);
     unawaited(
       session.start(
         widget.goal,
@@ -188,8 +204,13 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
   void _pins() {
     final session = _session;
     if (session == null || _error != null) return;
-    // The SDK handles position, camera and the route. Only local overlays
-    // are sent through this channel. No second route is requested from OSRM.
+    final next = (widget.drive.baseMap, widget.drive.buildings3d);
+    if (_layers != next) {
+      _layers = next;
+      unawaited(session.layers(next.$1, next.$2));
+    }
+    // The SDK owns position, camera and route. Display changes never
+    // request another destination or a second route from OSRM.
     final frame = _scene.frame(widget.drive, null);
     if (frame != null) unawaited(session.pins(frame['pins']));
   }
@@ -258,6 +279,7 @@ class _GoogleGuidanceState extends State<GoogleGuidance> {
             onPressed: () => Navigator.pop(context, GuidanceResult.done),
             icon: const Icon(Icons.close_rounded),
           ),
+          MapLayers(d, credits: () => showMapCredits(context)),
           IconButton(
             tooltip: d.traffic ? 'Verkehr ausblenden' : 'Verkehr anzeigen',
             isSelected: d.traffic,

@@ -49,7 +49,7 @@ Der Schlüssel wird auf dem Gerät mit einem Schlüssel aus dem Android Keystore
 
 ## Was während einer Google-Route passiert
 
-Wähle unter **Fahrt & Daten → Grafik & GPS** die [Kartenansicht und Verkehrslage](map-layers.md#google-karte-auf-dem-handy). Auch auf einer laufenden Google-Route kannst du über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** wählen. Die integrierte Ansicht nutzt Googles Karten und Verkehrsdaten, sofern für das Gebiet verfügbar. Die separate Google-Maps-App hat eigene Einstellungen.
+Wähle unter **Fahrt & Daten → Grafik & GPS** die [Kartenansicht und Verkehrslage](map-layers.md#google-karte-auf-dem-handy). Während der Google-Route öffnet das Ebenensymbol die Kartenansichten und den Schalter für 3D-Gebäude. Ein Wechsel behält die Strecke bei. Über das Ampelsymbol kannst du **Verkehr anzeigen** oder **Verkehr ausblenden** wählen. Die integrierte Ansicht nutzt Googles Karten und Verkehrsdaten, sofern für das Gebiet verfügbar. Die separate Google-Maps-App hat eigene Einstellungen.
 
 Die [native Google-Navigationsansicht](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/NavigationView) übernimmt Karte, Fahrtrichtung, Abbiegehinweise und Ankunftszeit. Die App startet Sprachführung und überlässt Google die Neuberechnung. Die vollständige Google-Maps-App mit Nutzerkonto, gespeicherten Orten und allen Suchfunktionen ist separat verfügbar. Für die Zielsuche verwendet PrioCar je nach Verbindung und Einstellung Photon oder den lokalen Suchindex.
 

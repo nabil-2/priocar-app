@@ -416,6 +416,28 @@ void main() {
     expect(find.text('Verlauf löschen'), findsNothing);
   });
 
+  testWidgets('a pause cannot silently discard a retained journey', (
+    tester,
+  ) async {
+    initialize();
+    await library.record(_flat);
+    await library.parkAt(_park.point);
+    await library.unfinished(_office);
+    await open(tester);
+    await tap(tester, find.text('Verlauf'));
+    await tap(tester, find.text('Zielverlauf'));
+    await tap(tester, find.text('Abbrechen'));
+    expect(library.historyEnabled, isTrue);
+    expect(library.lastParking?.point, _park.point);
+    expect(library.unfinishedDestination?.point, _office.point);
+    await tap(tester, find.text('Zielverlauf'));
+    await tap(tester, find.text('Löschen und pausieren'));
+    expect(library.historyEnabled, isFalse);
+    expect(library.lastParking, isNull);
+    expect(library.unfinishedDestination, isNull);
+    expect(library.recent.single.original.point, _flat.point);
+  });
+
   testWidgets('empty places and paused history are distinct', (tester) async {
     initialize();
     await open(tester);
@@ -428,6 +450,35 @@ void main() {
     expect(find.text('Verlauf löschen'), findsNothing);
     expect(service.requests, isEmpty);
   });
+
+  testWidgets(
+    'long histories build visible rows and scroll to the oldest visit',
+    (tester) async {
+      initialize();
+      for (var i = 0; i < 120; i++) {
+        await library.record(Place('Besuch $i', LatLng(53.5 + i / 1000, 9.91)));
+      }
+      await open(tester);
+      await tap(tester, find.text('Verlauf'));
+      expect(find.text('Besuch 119'), findsOneWidget);
+      expect(find.text('Besuch 0'), findsNothing);
+      expect(
+        find.byTooltip('Aus Verlauf löschen').evaluate().length,
+        lessThan(20),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Besuch 0'),
+        450,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('history')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tap(tester, find.text('Besuch 0'));
+      expect(selected?.name, 'Besuch 0');
+      expect(service.requests, isEmpty);
+    },
+  );
 
   testWidgets('large print keeps history actions distinct and reachable', (
     tester,

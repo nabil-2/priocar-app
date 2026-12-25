@@ -304,7 +304,7 @@ class _SearchState extends State<SearchPage> {
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
                   labelText: largeText
-                      ? 'Ziel'
+                      ? (widget.onUseLocation != null ? 'Start' : 'Ziel')
                       : widget.drive.offlineMode
                       ? 'Offline · Ort oder Straße'
                       : assigning

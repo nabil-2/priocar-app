@@ -303,7 +303,9 @@ class AvatarFilmTest {
             // MapLibre's finished-rendering event can precede the texture by
             // a frame. Watch both actual consumers while preserving listeners.
             observeTexture(child<MapView>(road).renderView as TextureView, mapTexture)
-            observeTexture(child<AvatarView>(road), carFrame)
+            // The map samples the car texture itself. Observe an actual
+            // dequeue in the GL pass, then wait for the composed map frame.
+            road.vehicle.observed = { carFrame.incrementAndGet() }
         }
         check(::map.isInitialized && road.avatar.hasPixels) { "No map or vehicle texture after warm-up" }
     }

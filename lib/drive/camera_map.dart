@@ -57,7 +57,10 @@ class _CameraMapPageState extends State<CameraMapPage> {
   bool get direct => drive.cameraMode == CameraMode.direct;
   MethodChannel? _map;
   Future<CameraIndex>? _catalog;
-  Timer? _timeout, _refresh;
+  Timer? _timeout, _refresh, _expiry;
+  String? _paused;
+  DateTime? _mobile;
+  ({int total, List<Camera> sites})? _fixed;
   bool _ready = false, _failed = false;
   int _revision = 0, _request = 0;
   List<double>? _bounds;
@@ -68,12 +71,21 @@ class _CameraMapPageState extends State<CameraMapPage> {
   void initState() {
     super.initState();
     _direct = direct;
+    _paused = direct ? drive.directCameraPause : null;
     _visible = drive.visible;
     drive.addListener(_changes);
   }
 
   void _changes() {
-    if (_direct == direct && _visible == drive.visible) return;
+    final paused = direct ? drive.directCameraPause : null;
+    if (_direct == direct && _visible == drive.visible && _paused == paused) {
+      if (_mobile != null && !RouteCameraData.fresh(_mobile, drive.now)) {
+        _expire();
+      }
+      return;
+    }
+    _forgetMobile();
+    _paused = paused;
     _direct = direct;
     _visible = drive.visible;
     _refresh?.cancel();
@@ -86,6 +98,7 @@ class _CameraMapPageState extends State<CameraMapPage> {
   @override
   void dispose() {
     drive.removeListener(_changes);
+    _forgetMobile();
     _timeout?.cancel();
     _refresh?.cancel();
     _map?.setMethodCallHandler(null);
@@ -145,6 +158,7 @@ class _CameraMapPageState extends State<CameraMapPage> {
     _timeout?.cancel();
     _refresh?.cancel();
     _request++;
+    _forgetMobile();
     setState(() => _failed = true);
   }
 
@@ -160,6 +174,44 @@ class _CameraMapPageState extends State<CameraMapPage> {
     }
   }
 
+  void _forgetMobile() {
+    _expiry?.cancel();
+    _mobile = null;
+    _fixed = null;
+  }
+
+  void _expire() {
+    final fixed = _fixed;
+    _forgetMobile();
+    if (mounted && fixed != null) _display(fixed);
+  }
+
+  void _display(({int total, List<Camera> sites}) selection) {
+    final count = selection.total;
+    final label = count == 1 ? '1 Standort' : '$count Standorte';
+    _show(
+      selection.sites.length < count ? '$label · Für Details zoomen' : label,
+      selection.sites,
+    );
+  }
+
+  void _show(String status, [List<Camera> sites = const []]) {
+    setState(() => _status = status);
+    _render({
+      'pins': [
+        for (final c in sites)
+          [
+            'cam${c.point.latitude},${c.point.longitude}',
+            c.point.latitude,
+            c.point.longitude,
+            c.mobile ? 'mobile' : 'camera',
+            1,
+            0.0,
+          ],
+      ],
+    });
+  }
+
   Future<void> _select() async {
     final region = _bounds;
     if (!_visible || region == null) return;
@@ -167,26 +219,14 @@ class _CameraMapPageState extends State<CameraMapPage> {
     final request = ++_request;
     final [south, west, north, east, zoom] = region;
     final bounds = region.sublist(0, 4);
-    void show(String status, [List<Camera> sites = const []]) {
-      if (!mounted || request != _request) return;
-      setState(() => _status = status);
-      _render({
-        'pins': [
-          for (final c in sites)
-            [
-              'cam${c.point.latitude},${c.point.longitude}',
-              c.point.latitude,
-              c.point.longitude,
-              c.mobile ? 'mobile' : 'camera',
-              1,
-              0.0,
-            ],
-        ],
-      });
+    if (_paused case final reason?) {
+      _forgetMobile();
+      _show(reason);
+      return;
     }
-
     if (zoom < (direct ? 9 : 6)) {
-      show('Für Standorte näher heranzoomen');
+      _forgetMobile();
+      _show('Für Standorte näher heranzoomen');
       return;
     }
     try {
@@ -202,28 +242,40 @@ class _CameraMapPageState extends State<CameraMapPage> {
           wrap(east),
         ], refresh: false);
         if (!mounted || request != _request) return;
-        _refresh = Timer(const Duration(seconds: 30), _select);
-        if (local == null) {
-          show(drive.sourceStatus);
+        _forgetMobile();
+        if (drive.directCameraPause case final reason?) {
+          _show(reason);
           return;
         }
-        rows = local.rows;
+        _refresh = Timer(const Duration(seconds: 30), _select);
+        if (local == null) {
+          _show(drive.sourceStatus);
+          return;
+        }
+        final now = drive.now;
+        final fixed = local.rows.where((c) => !c.mobile);
+        if (RouteCameraData.fresh(local.mobile, now) &&
+            local.rows.any((c) => c.mobile)) {
+          // A report may expire between polls, even while a refresh is
+          // awaiting the device. Restore any fixed marker at the same site.
+          _mobile = local.mobile;
+          _fixed = cameraSites(fixed, bounds);
+          _expiry = Timer(local.expires!.difference(now), _expire);
+          rows = local.rows;
+        } else {
+          rows = fixed;
+        }
       } else {
         final index = await (_catalog ??= drive.fixedCameraCatalog());
         if (!mounted || request != _request) return;
         rows = index.inBounds(south, west, north, east);
       }
-      final selection = cameraSites(rows, bounds);
-      final count = selection.total;
-      final label = count == 1 ? '1 Standort' : '$count Standorte';
-      show(
-        selection.sites.length < count ? '$label · Für Details zoomen' : label,
-        selection.sites,
-      );
+      _display(cameraSites(rows, bounds));
     } on Exception {
       if (!mounted || request != _request) return;
       _catalog = null;
-      show('Standorte nicht verfügbar');
+      _forgetMobile();
+      _show('Standorte nicht verfügbar');
     }
   }
 

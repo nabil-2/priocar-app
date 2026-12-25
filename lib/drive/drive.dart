@@ -352,6 +352,14 @@ class Drive extends ChangeNotifier {
   RouteCameras? _routeCameras;
   List<Camera> get routeCameraPins => _routeCameras?.items ?? const [];
 
+  String? get directCameraPause => demo
+      ? 'Direktabruf im Beispiel pausiert'
+      : reversing
+      ? 'Direktabruf beim Rückwärtsfahren pausiert'
+      : !readyForRoute
+      ? 'Warte auf GPS für Kameras'
+      : null;
+
   Future<RouteCameraData?> routeCameraLookup(
     List<double> bounds, {
     required bool refresh,
