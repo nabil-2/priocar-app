@@ -82,3 +82,49 @@ python -m region.rank "$DATA/inventory.db" "$DATA/streets.db" "$DATA/scores.db" 
 cmp "$DATA/selection.tsv" "$REGION/selection.tsv"
 python -m unittest discover -s tools/landmarks -p 'test_*.py'
 ```
+
+## Model and pack the buildings
+
+```sh
+python -m region.models "$REGION/selection.tsv" "$DATA/objects" "$DATA/models.db"
+python -m region.pack "$DATA/export" "$DATA/models.db"
+python -m region.audit "$DATA/export"
+(cd "$DATA/export" && sha256sum -c blocks.sha256)
+```
+
+The modelling step can resume after any tile. Pass disjoint `--areas` with
+separate output databases to parallelise it. Supply all databases to the
+packer. The packer checks every ID against the selection and writes to a new
+directory. `--sample` is for testing incomplete input locally. The audit decodes
+every block, verifies the index, extents, triangle indices, lights and pane
+positions, and requires 50,000 buildings by default.
+
+[models.py](models.py) uses the tour's survey projection, wall and roof
+triangulation, architectural bays, colour samples and light flags. Openings,
+sills, cornices and lit rooms are illustrative. Each vertical rectangle only
+needs two opposite corners. The GPU reconstructs all four vertices on the
+original wall plane. At a distance each model uses its own footprint,
+including interior rings, an approximate flat roof and a few light points.
+
+### Disk layout
+
+The little-endian files use centimetres relative to a geographic origin.
+[pack.py](pack.py) groups buildings into 256 m squares in EPSG:25832 and
+subdivides dense areas along their longer axis. It keeps whole buildings
+together. All offsets are absolute within the named file.
+
+* `blocks.pc3` holds a 24-byte header (`PRIOHN01`, block count, file length,
+  shard count, building count), one 80-byte index entry per block and the
+  overview meshes. Each entry starts with longitude and latitude as doubles,
+  then half-width, half-depth, highest and lowest z in metres as floats.
+  Twelve unsigned 32-bit values give the building count, overview offset,
+  overview vertex, index and light counts, detailed vertex, index and panel
+  counts, shard number, offset in that shard, compressed length and best rank.
+* The overview has 10-byte vertices (three signed 16-bit coordinates, RGB and a
+  light byte), then points in the same format, then unsigned 16-bit indices.
+* Each `detail-NN.pc3` starts with `PRIOHD01`, its 32-bit shard number and a
+  reserved word. Each following block is an independent zlib stream. It
+  expands to 10-byte vertices, unsigned indices (16 bits up to 65,535 vertices,
+  otherwise 32) and 16-byte panels (two positions, RGB and a light byte).
+  The target per block is 900 KiB with a 4 MiB limit. Each shard is at most
+  32 MiB. No local database, XML or texture atlas ships with the app.
