@@ -94,6 +94,22 @@ class TerrainMeshTest {
         }
     }
 
+    @Test fun streetScaleAndScreenEdgesLimitTheStretchDuringARotation() {
+        for (precise in listOf(true, false)) for (angle in 0 until 360 step 30) {
+            val frame = pose.copy(precise = precise, metresPerPixel = .13, bearing = angle.toDouble())
+            val mesh = TerrainMesh(frame, 1280, 720) { lat, lon ->
+                if (lon < pose.lon - .0003 || lat > pose.lat + .0002) 12.0 else 23.0
+            }
+            for (x in listOf(20f, 1260f)) {
+                val edge = PointF(x, 400f)
+                val display = mesh.project(edge)
+                assertTrue(abs(display.y - edge.y) < 6)
+                near(edge, mesh.original(display))
+            }
+            near(PointF(640f, 360f), mesh.project(PointF(640f, 360f)))
+        }
+    }
+
     @Test fun ruggedReliefKeepsEveryTriangleUprightAndTheOffCentreDriverStationary() {
         for (precise in listOf(true, false)) {
             val eye = PointF(477.25f, 509.75f)

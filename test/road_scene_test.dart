@@ -166,6 +166,66 @@ void main() {
   );
 
   test(
+    'starting guidance resets a flat explored view once, rerouting and layers do not',
+    () {
+      d.fix(_start);
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.zoom(-4);
+      scene.explore();
+      d.navigateToGoal();
+      final initial = scene.frame(d, null, phone: true)!;
+      expect(scene.follow, isTrue);
+      expect(scene.northUp, isFalse);
+      expect(_camera(initial)[4], 50.0);
+      expect(_camera(initial)[2], greaterThan(16));
+      scene.tilt(0);
+      scene.frame(d, null, phone: true);
+      scene.explore();
+      d.setBaseMap(BaseMap.satellite);
+      d.navigateToGoal();
+      expect(scene.frame(d, null, phone: true)!.containsKey('camera'), isFalse);
+      expect(scene.follow, isFalse);
+      expect(scene.northUp, isTrue);
+    },
+  );
+
+  test(
+    'guidance starts in perspective when the preview closes a frame later',
+    () {
+      d.fix(_start);
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.zoom(-4);
+      scene.frame(d, _shared, phone: true);
+      d.navigateToGoal();
+      final pending = scene.frame(d, _shared, phone: true)!;
+      expect(pending.containsKey('camera'), isFalse);
+      expect(scene.follow, isFalse);
+      final started = scene.frame(d, null, phone: true)!;
+      expect(_camera(started)[4], 50.0);
+      expect(_camera(started)[2], greaterThan(16));
+      expect(scene.follow, isTrue);
+    },
+  );
+
+  test(
+    'a different destination starts a new driving view while replacing a live route',
+    () {
+      d.fix(_start);
+      d.navigateToGoal();
+      scene.frame(d, null, phone: true);
+      scene.tilt(0);
+      scene.explore();
+      d.navigateToGoal();
+      d.destination = _shared;
+      final started = scene.frame(d, null, phone: true)!;
+      expect(_camera(started)[4], 50.0);
+      expect(scene.follow, isTrue);
+    },
+  );
+
+  test(
     'cold start shows no fictitious car and glides to the first distant fix',
     () {
       final initial = scene.frame(d, null)!;
@@ -407,11 +467,25 @@ void main() {
     scene.tilt(27);
     scene.frame(d, null);
     scene.frame(d, _goal);
+    expect(scene.flat, isTrue);
+    expect(scene.toggleExploredPitch(), 27);
+    expect(scene.flat, isFalse);
     expect(scene.tilt(0), isFalse);
+    expect(scene.flat, isTrue);
     expect(scene.tilt(51), isFalse);
+    expect(scene.flat, isFalse);
     expect(scene.follow, isFalse);
     expect(scene.frame(d, _goal), isNull);
     expect(_camera(scene.frame(d, null)!)[4], 27);
+  });
+
+  test('a seeded picker toggles to 3D on the very first tap', () {
+    expect(_camera(scene.frame(d, _shared, phone: true)!)[4], 0);
+    expect(scene.flat, isTrue);
+    expect(scene.toggleExploredPitch(), 50);
+    expect(scene.flat, isFalse);
+    expect(scene.toggleExploredPitch(), 0);
+    expect(scene.frame(d, _shared, phone: true), isNull);
   });
 
   test(

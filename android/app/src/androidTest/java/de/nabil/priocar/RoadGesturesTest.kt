@@ -32,7 +32,8 @@ class RoadGesturesTest {
         override fun failure() = fail()
         override fun loaded() = Unit
 
-        fun send(action: Int, first: Float, second: Float? = null, vertical: Float = 100f) {
+        fun send(action: Int, first: Float, second: Float? = null, vertical: Float = 100f,
+                 secondY: Float = vertical) {
             elapsed += 40
             if (action == MotionEvent.ACTION_DOWN) down = elapsed
             val count = if (second == null) 1 else 2
@@ -42,7 +43,7 @@ class RoadGesturesTest {
             } }
             val coords = Array(count) { i -> MotionEvent.PointerCoords().apply {
                 x = if (i == 0) first else second!!
-                y = vertical
+                y = if (i == 0) vertical else secondY
                 pressure = 1f
                 size = 1f
             } }
@@ -123,6 +124,60 @@ class RoadGesturesTest {
                 gestures.idle()
                 assertEquals(listOf(1.0, -.5, 1.0), zooms)
                 assertEquals(0, pans)
+            }
+        }
+    }
+
+    @Test fun fingersAtDifferentHeightsCanTiltDespiteUnequalTravel() {
+        instrumentation.runOnMainSync {
+            with(Input()) {
+                var preview = -1.0
+                var finished = -1.0
+                host.readTiltPose = { MapAim(RoadPoint(53.55, 10.0), 16.0, 25.0, 35.0, 0.0, 0.0) }
+                host.previewTilt = { preview = it.tilt }
+                host.commitTilt = { finished = it }
+                val dp = host.resources.displayMetrics.density
+                send(MotionEvent.ACTION_DOWN, 100f, vertical = 240f)
+                send(MotionEvent.ACTION_POINTER_DOWN, 100f, 260f, 240f, 340f)
+                send(MotionEvent.ACTION_MOVE, 100f, 260f, 240f - 10*dp, 340f)
+                send(MotionEvent.ACTION_MOVE, 99f, 258f, 240f - 34*dp, 340f - 12*dp)
+                assertEquals(44.2, preview, .1)
+                lift()
+                assertEquals(preview, finished, .01)
+                assertFalse(gestures.active)
+                assertTrue(zooms.isEmpty())
+                assertEquals(0, pans)
+            }
+        }
+    }
+
+    @Test fun zoomingOutToTheGlobeDoesNotPullTheMapBackToTheDriver() {
+        instrumentation.runOnMainSync {
+            with(Input()) {
+                pinch()
+                pose = pose.copy(zoom = 1.0)
+                lift()
+                gestures.idle()
+                assertEquals(1, pans)
+                assertTrue(zooms.isEmpty())
+            }
+        }
+    }
+
+    @Test fun manualTwistReleasesFollowInsteadOfSnappingBackNorth() {
+        instrumentation.runOnMainSync {
+            with(Input()) {
+                pinch()
+                pose = pose.copy(bearing = 32.0)
+                lift()
+                // The compass can be tapped before the SDK reports idle.
+                assertFalse(gestures.active)
+                assertEquals(1, pans)
+                pose = pose.copy(bearing = 0.0)
+                gestures.idle()
+                assertEquals(1, pans)
+                assertEquals(1, releases)
+                assertTrue(zooms.isEmpty())
             }
         }
     }

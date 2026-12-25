@@ -1,10 +1,14 @@
 # Route planen und unterwegs ändern
 
-Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Die Route beginnt an deinem aktuellen Standort. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Bei selbst gesetzten Kartenpunkten siehst du die Koordinaten unter dem Namen.
 
-<p><img src="screens/trip-stops.png" width="245" alt="Landungsbrücken vor dem Hauptbahnhof als Stopp einfügen"> <img src="screens/trip-options.png" width="245" alt="Blaue Route mit nummeriertem Stopp, Ziel und Kamerapin"></p>
+Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation muss dein Standort zum Start passen. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
 
-Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der Verkehrsfluss lässt sich in der Vorschau am Ampelsymbol ein- und ausblenden.
+<p><img src="screens/manual-points.png" width="245" alt="Zwei frei gewählte Kartenpunkte mit getrennten Zeilen für Start und Ziel"> <img src="screens/manual-preview.png" width="245" alt="Zwei Kilometer durch die Hamburger Neustadt mit Start, Kamerapin und Ziel"></p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. Für diese Beispielroute von OSRM wurden beide Punkte ohne GPS auf der Karte gesetzt. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
+Am Ampelsymbol blendest du den Verkehrsfluss ein und aus. Wenn die Quellenangabe nach einigen Sekunden verschwindet, erreichst du die Kartendaten und Lizenzen über das Info-Symbol.
 
 ## Stopps festlegen
 
@@ -15,6 +19,19 @@ Beispiel mit simuliertem Startpunkt, fester Kamera und einer Route von OSRM. Der
 5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf.
 
 Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
+
+<p><img src="screens/picker-layers.png" width="245" alt="Gewählter Kartenpunkt in Hamburg mit aufgeklappter Ebenenauswahl"></p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit einem von Hand gesetzten Punkt. Die [Kartenebenen](map-layers.md) lassen sich wechseln, ohne den Punkt zu verschieben. Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
+<details>
+<summary>Beispiel mit Zwischenstopp aus PrioCar 2.22.1 vom 23. Dezember 2026</summary>
+
+<p><img src="screens/trip-stops.png" width="245" alt="Landungsbrücken vor dem Hauptbahnhof als Stopp einfügen"> <img src="screens/trip-options.png" width="245" alt="Blaue Route mit nummeriertem Stopp, Ziel und Kamerapin"></p>
+
+Simulierter Startpunkt, feste Kamera und Route von OSRM. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
+</details>
 
 ## Routen vergleichen
 
@@ -36,7 +53,7 @@ Unter **⋮ → Stopp hinzufügen** oder **Stopps bearbeiten** siehst du die off
 
 **Routen aktualisieren** berechnet den Vergleich vom neuen Standort. Vor dem Start ist das bei mehr als 35 m Abstand zur ursprünglichen Position nötig. Bei laufender Navigation bleibt der Vorschlag wählbar, solange du höchstens 15 m vom neuen Verlauf entfernt bist. PrioCar prüft die ersten 2 km, höchstens bis zum ersten offenen Stopp.
 
-Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps bis zu 24 Stunden auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
+Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps ohne Zeitlimit auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
 
 ## Android Auto
 

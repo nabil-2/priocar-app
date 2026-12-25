@@ -42,9 +42,16 @@ Bei knapper Fläche verkürzt PrioCar die Abbiegehinweise. Die deutsche Sprachan
 
 Mit **+** und **−** änderst du den Maßstab, während die Karte dem Fahrzeug folgt. Die vierte Kartentaste wechselt bei aktiver Route von der Fahransicht zur **gesamten Route**, dann zur **restlichen Route** und zurück zur **Fahransicht** mit dem vorherigen Maßstab. Das Symbol zeigt die jeweils nächste Aktion. Ohne verbleibenden Abschnitt entfällt die zweite Übersicht.
 
-Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das Fadenkreuz bringt dich wieder zum Fahrzeug. Welche Tasten und Gesten verfügbar sind, bestimmt Android Auto. Auf dem Handy gibt es dafür ein [eigenes Menü](navigation.md#zoom-und-routenübersicht).
+Verschiebst du die Karte in der Fahransicht, bleibt der Ausschnitt stehen. Das Fadenkreuz bringt dich wieder zum Fahrzeug. Welche Tasten und Gesten verfügbar sind, bestimmt Android Auto. Auf dem Handy gibt es dafür zwei [eigene Tasten](navigation.md#zoom-und-routenübersicht).
 
 ### Nahansicht
+
+<p>
+  <img src="screens/projection-day-model.png" width="49%" alt="Roter Golf 6 R auf der projizierten Karte mit Route, Ziel und Ampel">
+  <img src="screens/projection-night-orbit.png" width="49%" alt="Gedrehte Nahansicht bei Nacht mit Scheinwerfern auf der Fahrbahn">
+</p>
+
+Die beiden Aufnahmen zeigen die Kartenfläche von PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. Fahrzeugposition, Route, Ampel und Kamera sind simuliert. Die rechte Aufnahme entstand zwölf Sekunden nach dem Drehen im Stand. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 Wähle am Handy unter **Fahrt & Daten → Fahrzeug** ein 3D-Modell. In **PrioCar Navi** öffnet **360°** die Nahansicht auch ohne Route. Bei einer Standardroute startet sie im Stand auch automatisch zu Beginn und am Ende der Route. Die Kamera braucht rund 72 Sekunden für eine Runde und dreht sich weiter, bis du anfährst, die Ortung veraltet oder du **Zur Karte** wählst. Dann gleitet sie zurück in die Fahransicht.
 

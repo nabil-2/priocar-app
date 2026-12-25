@@ -8,6 +8,14 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
+## In Entwicklung für 2.30.0
+
+* **[Karte](docs/map-layers.md)** · Die Kompassnadel richtet den Ausschnitt nach Norden aus. Mit dem Ebenensymbol kannst du auch während der Fahrt die Ansicht wechseln. Beim Herauszoomen in der freien Karte siehst du die Erde bei Tag oder Nacht.
+* **[Navigation](docs/navigation.md#zoom-und-routenübersicht)** · Die Navigation beginnt in 3D. Zwei Tasten zeigen den gesamten oder den verbleibenden Weg. Hinter Gebäuden verschwindet das Fahrzeug auf der Standardkarte, die Route bleibt gestrichelt sichtbar.
+* **[Start und Ziel](docs/planner.md)** · Wähle im Planer deinen Standort, einen anderen Ort oder einen Punkt auf der Karte. Unter **Ziel suchen** erreichst du Orte und Verlauf getrennt. Es gibt keine automatische Löschung nach 24 oder 48 Stunden mehr.
+* **[Fahrt & Daten](docs/route-options.md)** · Öffne die **Dokumentation**, um nach Funktionen, Datenquellen und Berechnungen zu suchen. Bei den Routenoptionen bedeutet ein eingeschalteter Schalter, dass die Straße oder Fähre erlaubt ist. Deine gespeicherte Auswahl bleibt erhalten.
+* **[Kameras](#kameras)** · Im Stand kannst du die Karte mit Kamerastandorten auch ohne Route ansehen.
+
 ## Neu in 2.29.1
 
 Die [Schahāda auf dem Toyota Land Cruiser 70](docs/vehicles.md#dachschrift-des-land-cruiser) verläuft jetzt längs über fast das gesamte Dach. Die Schriftfarbe passt sich der Lackierung an. Öffne **Fahrzeug ansehen**, ziehe mit einem Finger nach unten und drehe die Ansicht, bis die Motorhaube nach links zeigt.
@@ -81,7 +89,7 @@ Mit **[3D](docs/navigation.md#karte-im-stand)** kannst du die Karte schon vor de
 ## Neu in 2.21.0
 
 * **[Rundfahrt in 3D](docs/vehicles.md#nahansicht-auf-handy-und-android-radio)** mit frei wählbarem Blickwinkel auf dem Handy und in Android Auto, auch ohne Route. In der Fahransicht wächst dein Modell beim Zoomen mit der Straße. Die Bremslichter reagieren auf Verzögerungen.
-* **[Kartenansicht](docs/navigation.md#zoom-und-routenübersicht)** mit dauerhaftem Zoom und zwei Übersichten für die gesamte Fahrt oder den restlichen Weg. Erst wenn du die Karte verschiebst, bleibt sie stehen.
+* **[Kartenansicht](docs/navigation.md#zoom-und-routenübersicht)** mit dauerhaftem Zoom und zwei Übersichten für die gesamte Fahrt oder den restlichen Weg. Verschiebe oder drehe die Karte zum Erkunden. Über die Kompassnadel richtest du den Ausschnitt nach Norden aus, über das Ebenensymbol wechselst du die Karte.
 * **[Lernen an Kreuzungen](docs/reports.md#lernen-an-kreuzungen)** behält ältere Beobachtungen und gewichtet neue stärker. Du kannst gespeicherte Beobachtungen selbst löschen.
 
 ## Spurwahl und Routen
@@ -140,6 +148,8 @@ Die Standardkarte und die Bedienelemente übernehmen das helle oder dunkle Desig
 
 Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest du Ziel, Einstellungen und Kartendaten unter **⋮**. Die Reststrecke und Ankunftszeit bleiben sichtbar. Die [Ampelsymbole](docs/design.md#ampel-im-detail) zeigen die letzte Meldung und die Prognose an.
 
+Die folgenden drei Aufnahmen zeigen die frühere Oberfläche aus Dezember 2026 mit Beispieldaten.
+
 <img src="docs/screens/phone-search.png" width="31%" alt="Zielsuche mit Vorschlägen in Hamburg"> <img src="docs/screens/phone-settings.png" width="31%" alt="Fahrt und Daten mit Abschnitten für Navigation und Ampeln"> <img src="docs/screens/phone-report.png" width="31%" alt="Fahrtrückblick vor der ersten Fahrt">
 
 [Tag und Nacht](docs/design.md#tag-und-nacht) · [Zielvorschau verkleinern](docs/design.md#zielvorschau-verkleinern)
@@ -154,13 +164,27 @@ Das Reglersymbol öffnet **Fahrt & Daten**. Während einer Standardroute findest
 
 Ab Version 2.5.0 lässt sich unter **Fahrt & Daten → Google Maps in PrioCar** ein eigener Schlüssel einfügen. Die [integrierte Google-Navigation](docs/navigation.md) braucht einen für das **Navigation SDK for Android** freigeschalteten Schlüssel. Google erlaubt das SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies) und [kann pro Ziel abrechnen](https://developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing). Ohne Schlüssel bleiben die Standardkarte mit OSRM oder Valhalla und die Übergabe an die separate Google-Maps-App verfügbar.
 
-Die 3D-Karte zeigt zunächst nach Norden. Sobald die Fahrtrichtung bekannt ist, dreht sich die Karte mit und die Positionsmarkierung rückt in den unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht. Mit **2D** wechselst du zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebst du die Karte in der Fahransicht, pausiert das Folgen. Das Fadenkreuz zentriert wieder.
+Auf dem Handy startet die Navigation in **3D**. Sobald die Fahrtrichtung bekannt ist, dreht sich die Karte mit und die Positionsmarkierung rückt in den unteren Teil des Bildschirms. Der Zoom passt sich an Tempo und nächste Abbiegung an. Wenn du selbst zoomst, folgt die Karte deiner Position in der gewählten Vergrößerung. Auch ohne Ziel funktioniert die Fahransicht.
 
-Während der Navigation öffnet das Routensymbol die **Routenübersicht**. Wähle **Gesamte Route** ab dem Start oder **Restliche Route** ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
+Mit **2D** wechselst du beim Folgen zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebe oder drehe die Karte zum Erkunden. Das Fadenkreuz folgt wieder deinem Standort. Die Kompassnadel richtet den Ausschnitt nach Norden aus. Über das Ebenensymbol änderst du die [Kartenansicht](docs/map-layers.md) auch während der Navigation.
+
+Die beiden Tasten **Gesamte Route** und **Restliche Route** zeigen die Strecke ab dem Start oder ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
 
 **In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und wähle [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten). [Details zu den Karten und zur Einrichtung](docs/navigation.md)
 
 <img src="docs/screens/phone-landscape.png" width="85%" alt="Querformat mit Karte links, Abbiegehinweis und Ampel rechts">
+
+## Dokumentation auf dem Gerät
+
+Öffne **Fahrt & Daten → Dokumentation** oder tippe oben auf das Buch. Die Suche findet auch Begriffe innerhalb der Kapitel, etwa „Photon“, „FOSSGIS“ und „Grünfenster“. Das Fragezeichen in der Planung, in den Routenoptionen, bei Google Maps und beim lokalen Lernen öffnet direkt das passende Kapitel. Die Texte und Rechenbeispiele funktionieren offline.
+
+<p>
+  <img src="docs/screens/destination-search.png" width="31%" alt="Zielsuche mit geöffneter Tastatur und eigenen Zeilen für gespeicherte Orte und Verlauf">
+  <img src="docs/screens/guide-chapters.png" width="31%" alt="Suche in den Kapiteln der Dokumentation">
+  <img src="docs/screens/guide-learning.png" width="31%" alt="Die Formel zum mittleren absoluten Prognosefehler im Kapitel Lokales Lernen">
+</p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit leerem Zielverlauf.
 
 ## Ziele speichern und wiederfinden
 
@@ -168,10 +192,10 @@ Während der Navigation öffnet das Routensymbol die **Routenübersicht**. Wähl
 
 Die Aufnahmen der Ortsverwaltung zeigen Version 2.7.0 mit Beispieldaten auf einem Android-16-Emulator.
 
-* Öffne **Ziel suchen**. Tippe auf **Zuhause** oder **Arbeit**, um ein Ziel für die Schnellwahl festzulegen. Beim nächsten Mal öffnet ein Tipp die Vorschau. Die Route startet erst nach deiner Bestätigung.
+* Öffne **Ziel suchen**. Die Tastatur öffnet sich sofort. Tippe auf **Zuhause** oder **Arbeit**, um ein Ziel für die Schnellwahl festzulegen. Beim nächsten Mal öffnet ein Tipp die Vorschau. Die Route startet erst nach deiner Bestätigung.
 * Tippe auf das Lesezeichen neben einem Suchtreffer oder in der Zielvorschau. Du kannst einen eigenen Namen eingeben, etwa „Sporthalle“. Auch ein lang gedrückter Kartenpunkt, ein geteiltes Ziel aus Google Maps und eingegebene Koordinaten lassen sich ohne Routenstart speichern. **Standort speichern** übernimmt die aktuelle GPS-Position.
 * Beim Tippen durchsucht PrioCar die Namen, Adressen und Koordinaten deiner Orte direkt auf dem Handy. „Müllerstraße“ findest du auch mit „Muellerstrasse“. Online ergänzt die App ab zwei Zeichen nach einer kurzen Pause Vorschläge von Photon. Für Koordinaten und Maps-Links drücke **Suchen**.
-* Unter **Alle Orte & Verlauf → Gespeichert** kannst du Orte umbenennen, neu zuordnen oder entfernen. In **Verlauf** kannst du nach **Zuletzt** oder **Häufig** sortieren, einzelne Ziele löschen, den gesamten Verlauf leeren oder die Aufzeichnung neuer Ziele pausieren. Die gespeicherten Orte bleiben dabei erhalten.
+* Unter **Gespeicherte Orte** kannst du Orte umbenennen, neu zuordnen oder entfernen. In **Verlauf** kannst du nach **Zuletzt** oder **Häufig** sortieren, einzelne Ziele löschen, den gesamten Verlauf leeren oder die Aufzeichnung neuer Ziele pausieren. Die gespeicherten Orte bleiben dabei erhalten.
 
 Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge unter **Ziel suchen** an. Wähle einen Ort und dann **Route starten** oder **Routen vergleichen**. Im Vergleich startet ein Tipp auf einen der bis zu drei Vorschläge direkt die gewählte Route. Bei einem gespeicherten Ort mit bevorzugter [Einfahrt](docs/commute.md#eine-einfahrt-statt-der-hausadresse-wählen) ist diese das Ziel.
 
@@ -221,6 +245,8 @@ Ampeln und Schilder vor Ort haben Vorrang. Nie für Grün beschleunigen. [Beispi
 
 **Bei einer Neuinstallation ist die Offline-Karte aktiviert.** In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden. Für die Planung im Stand einschalten und vor der Fahrt wieder ausschalten. [§ 23 Abs. 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html)
 
+Unter **Fahrt & Daten → Kameras → Blitzer auf Karte ansehen** kannst du im Stand auch ohne Route den Ausschnitt frei verschieben. Die Ansicht zeigt die festen Standorte aus OpenStreetMap oder bei aktivierter Direktquelle deren lokale Daten. Zoome für einzelne Standorte näher heran. Das Öffnen aktiviert keine Warnungen.
+
 Unter **Fahrt & Daten → Kameras → Blitzer auf der Karte** die Anzeige verwalten. Beim erneuten Einschalten die Quelle bestätigen. In der öffentlichen Version steht nur die Offline-Karte zur Verfügung. In der persönlichen Version gibt es zusätzlich **Blitzer.de direkt** und bei aktiver Anzeige **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
 
 Die [Routenvorschau und die Übersicht](docs/planner.md#kameras-entlang-der-route) zeigen bekannte Standorte bis zu 350 m links und rechts der angezeigten Wege. Dazu können Nebenstraßen und die Gegenrichtung gehören. PrioCar wählt die Punkte auf deinem Gerät aus. Der Direktabruf aktualisiert Daten am aktuellen Standort.
@@ -239,9 +265,9 @@ PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Ger�
 * **[Kartenansichten und Verkehrslage](docs/map-layers.md#verbindung-und-datenquellen)** laden je nach Auswahl Kartenbereiche von EOX, dem Hamburger LGV oder Mapzen auf AWS. Für die städtischen Verkehrsfarben erhält Hamburg einen gerundeten Kartenausschnitt. In Köln, Bordeaux, Nantes und Barcelona ruft PrioCar die jeweilige Übersicht ohne Standortkoordinaten ab. Bei Nutzung von TomTom gehen Anfragen für die Kartenkacheln mit deinem Schlüssel an TomTom. Bei aktiver Google-Karte kommen Bilder und Verkehrsdaten je nach Abdeckung von Google.
 * **Google-Fahrzeit mit Verkehr** sendet nach Bestätigung einmalig Start und Ziel an Google. Der Abruf steht bei Standardrouten ohne Zwischenstopp und ohne Tank- oder Ladestopp zur Verfügung. Für diese optionale [Abfrage](docs/reports.md#google-fahrzeit-mit-verkehr) brauchst du einen eigenen Routes-API-Schlüssel. Es können [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) entstehen. Die manuelle Zeitangabe funktioniert ohne Schlüssel.
 * **Gespeicherte Orte** enthalten den Namen des Ziels, seine Koordinaten sowie optional einen eigenen Namen, eine Einfahrt, die Zuordnung zu Zuhause oder Arbeit und die Auswahl für den Kurzbefehl. Die App übergibt den eigenen Namen beim Start einer Google-Route nicht als Wegpunkttitel. Der Android-Auto-Bildschirm kann die Namen der Orte anzeigen.
-* **Fahrt fortsetzen und Parkplatz** verwenden denselben Schalter wie der Zielverlauf. Eine unterbrochene Route einschließlich verbleibender Stopps steht bis zu 24 Stunden zur Auswahl. Beim Trennen einer erkannten Fahrzeugverbindung nach einem gemessenen Halt kann PrioCar einen einzelnen Parkplatz für bis zu 48 Stunden vormerken. Beim Ausschalten oder Löschen des Verlaufs entfernt die App beide Einträge.
+* **Fahrt fortsetzen und Parkplatz** verwenden denselben Schalter wie der Zielverlauf. Die letzte unterbrochene Route einschließlich der offenen Stopps und der letzte Parkplatz haben kein Zeitlimit. Sie werden bei einer neuen Fahrt ersetzt oder bei Ankunft bzw. Abfahrt entfernt. Du kannst beide einzeln in der Suche verwerfen. Beim Ausschalten oder Löschen des Verlaufs entfernt die App beide Einträge nach Bestätigung.
 * **Tank- und Ladestopp** verwendet die vom Auto gemeldete Reichweite. Erst auf Wunsch erhält Photon einen gerundeten Streckenpunkt zur Stationssuche. Die Prüfung eines Stopps sendet Start, Station und Ziel an OSRM oder Valhalla.
-* **Zielverlauf** ist standardmäßig aktiv. Er merkt sich bis zu 100 unterschiedliche Ziele mit Name, Koordinaten, Anzahl, letztem Startzeitpunkt und einem Wert für die Sortierung. Bei neuen Zielen fällt der jeweils älteste Verlaufseintrag heraus. Favoriten bleiben gespeichert. Gezählt werden erfolgreiche Routenstarts und die erfolgreiche Übergabe an die externe Maps-App. Das bestätigt keine Ankunft. Die Vorschau, eine abgebrochene Anfrage, eine Neuberechnung und das Hamburg-Beispiel zählen nicht. Ab zwei Starts kann ein Ort unter **Häufig** erscheinen. Das Gewicht eines Starts halbiert sich alle 30 Tage. Unter **Ziel suchen → Alle Orte & Verlauf → Verlauf** kannst du den Verlauf pausieren oder löschen.
+* **Zielverlauf** ist standardmäßig aktiv. Er merkt sich unterschiedliche Ziele bis zum Löschen mit Name, Koordinaten, Anzahl, letztem Startzeitpunkt und einem Wert für die Sortierung. Das Löschen des Verlaufs lässt Favoriten unverändert. Gezählt werden erfolgreiche Routenstarts und die erfolgreiche Übergabe an die externe Maps-App. Das bestätigt keine Ankunft. Die Vorschau, eine abgebrochene Anfrage, eine Neuberechnung und das Hamburg-Beispiel zählen nicht. Ab zwei Starts kann ein Ort unter **Häufig** erscheinen. Das Gewicht eines Starts halbiert sich alle 30 Tage. Unter **Ziel suchen → Verlauf** kannst du den Verlauf pausieren oder löschen.
 
 * **Hamburg** erhält die ID der angefragten Ampel. Quellen sind [Traffic Lights Data Hamburg](https://suche.transparenz.hamburg.de/dataset/traffic-lights-data-hamburg6) und [Lichtsignalanlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/lichtsignalanlagen-hamburg46) der Freien und Hansestadt Hamburg, zuständige Behörde – Landesbetrieb Straßen, Brücken und Gewässer. [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Kfz-Fahrbeziehungen wurden gefiltert, vereinfacht und mit Kreuzungsnamen verknüpft. [Leitfaden zu den Messwerten](https://www.daten-hamburg.de/tlf_public/TLD_UsageGuide_V1.2.pdf)
 * **Android Auto** kann bei laufender Verbindung die Karte, die gewählte Route, den Standort und aktivierte Hinweise anzeigen. Sprachanweisungen verwenden eine auf dem Handy installierte deutsche Offline-Stimme. [Einrichtung und Datenschutz](docs/android-auto.md)

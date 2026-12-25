@@ -1,4 +1,23 @@
-# Prüfstand vom 23. Dezember 2026
+# Prüfstand vom 25. Dezember 2026
+
+## Version 2.30
+
+Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) verwendet eine simulierte Position auf der Außenalster, eine künstliche Route und eine 26 m hohe Testwand. So lassen sich die Pixel von Fahrzeug, Weg und Gebäude bei identischer Kameraposition vergleichen. Die Aufnahmen stammen aus dem Android-16-Emulator. Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
+| Freie Sicht | Gebäude vor dem Fahrzeug |
+| --- | --- |
+| ![Roter Golf auf der durchgehenden blauen Teststrecke](screens/route-depth-open.png) | ![Eine graue Testwand verdeckt den Golf. Der verdeckte Abschnitt der Strecke ist blau gestrichelt.](screens/route-depth-covered.png) |
+
+* In der Draufsicht blieb die blaue Linie samt beiden Rändern über der Testwand sichtbar. Nach dem Neigen erschienen die Striche wieder. Beim Entfernen der Wand erschien das Fahrzeug wieder. Auch nach dem Wechsel zur Nachtansicht blieb es sichtbar.
+* Ohne Standortberechtigung ließen sich in der [Planung](planner.md) Start und Ziel auf der Karte wählen. OSRM lieferte eine Vorschau über 2,0 km. Das Info-Symbol öffnete die Kartenquellen. Die Schaltfläche unter der Karte führte zurück zur Planung.
+* Bei einem seitlichen Kameraschwenk um mehr als 190 Bildpunkte prüfte der Test sieben Einzelbilder. Der Mittelpunkt der roten Karosserie lag jeweils höchstens sechs Bildpunkte neben der aus den beiden sichtbaren Abschnitten ermittelten Straßenmitte.
+* Auf der Geländekarte war bei drei Blickrichtungen am Speersort das Höhennetz aktiv. Die [Tests der Höhenwerte](../android/app/src/androidTest/java/de/nabil/priocar/TerrainGridTest.kt) prüfen die schmale Störung bei 10° Ost und den Erhalt benachbarter Geländestrukturen.
+* Bei maximaler Entfernung waren die Erdkugel und der Atmosphärenrand bei Tag und bei Nacht sichtbar. Bei der anschließenden Vorschau einer künstlichen Strecke über den Atlantik blieben Auto, Ziel und Streckenlinie auf der flachen Karte sichtbar.
+* Bei acht Zoomstufen zwischen 4,5 und 17,7 prüfte der Kartentest die [Nachtbeleuchtung](map-layers.md) anhand warmer Bildpunkte. Die Aufnahmen zeigen den Übergang von Regionen zu beleuchteten Straßen und Fenstern.
+* Der [Projektionstest](../tools/projection_test/) der Debug-Version bestand mit einem roten Golf 6 R bei Tag mit 800 × 480 und bei Nacht mit 1.280 × 720 Bildpunkten. Er prüfte beide Streckenübersichten, die Nahansicht im Stand, die Rückkehr zur Fahrt und die Elbphilharmonie. Die erste Softwaregrafik lieferte das Fahrzeugbild zu spät. Mit Mesa llvmpipe lief der unveränderte Test innerhalb der Zeitlimits durch.
+* [LandCruiserRoof](../android/app/src/androidTest/java/de/nabil/priocar/LandCruiserRoof.kt) prüfte die sechs Lackierungen, beide Enden des Dachschriftzugs und die Ansicht mit geöffneten Türen bei Tag und Nacht. Bei einem ersten Vergleich zeigte das Display noch den vorigen Blickwinkel. Der Test wartet jetzt nach dem Schwenk auf zwei neue Kartenbilder und die anschließende Ausgabe auf dem virtuellen Display.
+
+Die Softwaregrafik des Emulators erlaubt keine Aussage zur Bildrate auf einem echten Telefon. Die eingebettete Google-Navigation und die Projektion in einem Fahrzeug wurden nicht mit einer realen Fahrt geprüft.
 
 ## Version 2.29.1
 

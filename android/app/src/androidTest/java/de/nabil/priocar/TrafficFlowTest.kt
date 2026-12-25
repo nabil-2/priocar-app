@@ -2,6 +2,7 @@ package de.nabil.priocar
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.net.URLDecoder
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -43,6 +44,26 @@ class TrafficFlowTest {
         assertNull(TrafficFlow.request(0.0, 0.0, 16.0))
     }
 
+    @Test fun hamburgOutageUsesTheSameRoundedViewportAndRoadClassesOnly() {
+        for (code in listOf(200, 400, 401, 403, 429, 500)) {
+            assertNull(TrafficFlow.hamburgBackup(city, code))
+        }
+        val cologne = checkNotNull(TrafficFlow.request(50.94, 6.96, 13.0))
+        assertNull(TrafficFlow.hamburgBackup(cologne, 503))
+        val local = checkNotNull(TrafficFlow.hamburgBackup(city, 503))
+        assertTrue(local.startsWith("https://geodienste.hamburg.de/wfs_hh_verkehrslage?"))
+        assertTrue(local.contains("count=5000&bbox=" + city.substringAfter("bbox=").substringBefore('&') + ",CRS:84"))
+        assertNull(TrafficFlow.hamburgBackup(local, 503))
+        val main = checkNotNull(TrafficFlow.request(53.55, 10.0, 11.0))
+        val wide = checkNotNull(TrafficFlow.hamburgBackup(main, 502))
+        val filter = URLDecoder.decode(wide.substringAfter("&FILTER="), "UTF-8")
+        val (w,s,e,n) = main.substringAfter("bbox=").substringBefore('&').split(',')
+        assertTrue(filter.contains("<gml:lowerCorner>$w $s</gml:lowerCorner>"))
+        assertTrue(filter.contains("<gml:upperCorner>$e $n</gml:upperCorner>"))
+        assertTrue(filter.contains("<Literal>Autobahn</Literal>"))
+        assertTrue(filter.contains("<Literal>Hauptverkehrsstraße</Literal>"))
+    }
+
     private fun codes(result: TrafficFlow.Snapshot): List<Int> {
         val data = JSONObject(result.geoJson).getJSONArray("features")
         return (0 until data.length()).map { data.getJSONObject(it).getJSONObject("properties").getInt("flow") }
@@ -58,6 +79,9 @@ class TrafficFlowTest {
         val raw = """{"type":"FeatureCollection","features":[${rows.joinToString(",")}]}"""
         val snapshot = TrafficFlow.decode(city, raw, now, now)
         assertEquals(listOf(1, 2, 3, 4), codes(snapshot))
+        // WFS uses an ISO T separator, while the datasets API uses a space.
+        val iso = raw.replace("2026-12-23 ", "2026-12-23T")
+        assertEquals(snapshot, TrafficFlow.decode(city, iso, now, now))
         assertTrue(snapshot.refreshAt in (now + 1) until snapshot.expires)
         val later = now + 9 * 60_000
         assertEquals(later, snapshot.expires)

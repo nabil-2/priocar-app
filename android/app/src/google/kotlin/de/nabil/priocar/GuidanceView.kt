@@ -67,7 +67,7 @@ internal class GuidanceView(
     private var request: Future<Navigator.RouteStatus>? = null
     private var map: GoogleMap? = null
     private var requested = false
-    private var trafficOverride: Boolean? = null
+    private var layers = GoogleLayers(false, false, false, true)
     private var guiding = false
     private var disposed = false
     private var terminal = false
@@ -105,15 +105,32 @@ internal class GuidanceView(
                         requested = true
                         performanceMode = args["performanceMode"] != false
                         val title = (args["title"] as? String).orEmpty().take(128)
-                        val layers = GoogleLayers(args["satellite"] == true, args["terrain"] == true,
+                        layers = GoogleLayers(args["satellite"] == true, args["terrain"] == true,
                             args["traffic"] == true, args["buildings3d"] != false)
-                        safely { start(lat, lon, title, options, layers) }
+                        safely { start(lat, lon, title, options) }
                     }
+                }
+                "layers" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (requested && !disposed && !terminal && args != null) {
+                        val previous = layers
+                        // getMapAsync may still be pending. Remember only the
+                        // newest visual settings, preserving the traffic switch.
+                        layers = previous.copy(satellite = args["satellite"] == true,
+                            terrain = args["terrain"] == true, buildings = args["buildings3d"] != false)
+                        try {
+                            map?.let { layers.applyTo(it, previous) }
+                        } catch (_: RuntimeException) {
+                            // A rejected layer must never terminate guidance.
+                            layers = previous
+                        }
+                    }
+                    result.success(null)
                 }
                 "traffic" -> {
                     val enabled = call.arguments as? Boolean
                     if (!disposed && !terminal && enabled != null) {
-                        trafficOverride = enabled
+                        layers = layers.copy(traffic = enabled)
                         map?.isTrafficEnabled = enabled
                     }
                     result.success(null)
@@ -140,7 +157,7 @@ internal class GuidanceView(
         }
     }
 
-    private fun start(lat: Double, lon: Double, title: String, options: RoutingOptions, layers: GoogleLayers) {
+    private fun start(lat: Double, lon: Double, title: String, options: RoutingOptions) {
         val navView = NavigationView(owner)
         owner.guidance = this
         screen = navView
@@ -149,7 +166,7 @@ internal class GuidanceView(
         owner.lifecycle.addObserver(this)
         navView.getMapAsync { ready -> safely {
             map = ready
-            layers.copy(traffic = trafficOverride ?: layers.traffic).applyTo(ready)
+            layers.applyTo(ready)
             updateMarkers()
             if (guiding) follow(ready)
         } }

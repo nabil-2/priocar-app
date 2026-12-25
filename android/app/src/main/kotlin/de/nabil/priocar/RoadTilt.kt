@@ -69,9 +69,14 @@ internal class RoadTilt(private val host: RoadTouch, slop: Float) {
                     // Withhold the first few pixels of motion. Passing them
                     // through would rotate the map before a tilt can lock.
                     if (max(abs(dx), abs(dy)) < threshold && shear < threshold * 1.65f) return true
-                    if (dy1 * dy2 <= 0f || abs(dy) < abs(dx) * 1.12f ||
-                        shear > max(threshold * 1.45f, abs(dy) * .84f) ||
-                        min(abs(dy1), abs(dy2)) < abs(dy) * .32f) {
+                    // Classify displacement, independent of the height at
+                    // which either finger landed. Wait through a short lag
+                    // from the second finger before handing off to the SDK.
+                    val both = dy1 * dy2 > 0 && min(abs(dy1), abs(dy2)) >= abs(dy) * .18f
+                    if (!both && abs(dy) > abs(dx) && shear < threshold * 2.4f &&
+                        min(abs(dy1), abs(dy2)) < threshold * .4f) return true
+                    if (!both || abs(dy) < abs(dx) ||
+                        shear > max(threshold * 1.7f, abs(dy) * 1.22f)) {
                         reset()
                         return false
                     }

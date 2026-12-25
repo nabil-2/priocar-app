@@ -75,6 +75,30 @@ void main() {
     },
   );
 
+  test(
+    'layer changes before and during guidance never submit a new destination',
+    () async {
+      await session.layers(BaseMap.terrain, false);
+      await session.start(destination);
+      await session.layers(BaseMap.satellite, false);
+      await native('guiding');
+      await session.layers(BaseMap.terrain, true);
+      await native('ended', 'closed');
+      await session.layers(BaseMap.standard, true);
+      expect(outgoing.map((c) => c.method), ['start', 'layers', 'layers']);
+      expect(outgoing[1].arguments, {
+        'satellite': true,
+        'terrain': false,
+        'buildings3d': false,
+      });
+      expect(outgoing[2].arguments, {
+        'satellite': false,
+        'terrain': true,
+        'buildings3d': true,
+      });
+    },
+  );
+
   test('a personal nickname is not passed to the navigation SDK', () async {
     final library = PlaceLibrary.memory();
     await library.save(destination, label: 'Mein Treffpunkt');
@@ -279,6 +303,17 @@ void main() {
       expect(find.text(destination.name), findsNothing);
       expect(find.text('Google berechnet die Route …'), findsNothing);
       expect(find.byTooltip('Navigation beenden'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kartenebenen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Satellit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('3D-Gebäude'));
+      await tester.pumpAndSettle();
+      expect(drive.satellite, isTrue);
+      expect(drive.buildings3d, isFalse);
+      expect(calls.where((e) => e == 'layers'), hasLength(2));
+      await tester.tap(find.byTooltip('Kartenebenen'));
+      await tester.pumpAndSettle();
       drive.setLive(false);
       await tester.pump();
       expect(calls.where((e) => e == 'start'), hasLength(1));

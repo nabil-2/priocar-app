@@ -4,13 +4,13 @@
 
 Öffne **Fahrt & Daten → Routenoptionen**. In der Zielvorschau öffnet die aktuelle Auswahl neben dem Reglersymbol dieselben Optionen. Im [Routenplaner](planner.md) findest du das Reglersymbol oben rechts. PrioCar speichert die Einstellung auf dem Handy. Sie gilt ab der nächsten Berechnung, auch in [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi). Eine laufende Route bleibt zunächst unverändert. Während der Berechnung kannst du die Optionen nicht ändern.
 
-<img src="screens/route-options.png" width="32%" alt="Kürzeste Strecke mit Vermeidung von Mautstraßen und Autobahnen">
+<img src="screens/allowed-roads.png" width="32%" alt="Unter Erlauben sind Mautstraßen, Autobahnen und Fähren eingeschaltet">
 
-Die Aufnahme der Routenoptionen stammt aus PrioCar 2.20.0.
+Grundeinstellung von PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. In der [früheren Ansicht aus 2.20.0](screens/route-options.png) bedeutete ein eingeschalteter Schalter, dass du die Straße meiden wolltest.
 
 * **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**, auch wenn du die [Verkehrslage](map-layers.md#verkehrslage) eingeblendet hast.
 * **Kürzeste Strecke** bevorzugt weniger Kilometer. Das kann über kleinere Straßen führen und länger dauern.
-* Unter **Vermeiden** kannst du **Mautstraßen**, **Autobahnen** und **Fähren** einzeln oder gemeinsam auswählen. Prüfe den Weg vor der Abfahrt, wenn du einen Abschnitt unbedingt meiden musst. Online können solche Abschnitte im Vorschlag bleiben.
+* Unter **Erlauben** sind **Mautstraßen**, **Autobahnen** und **Fähren** anfangs eingeschaltet. Schalte aus, was du meiden möchtest. Gespeicherte Wünsche gelten weiterhin. Prüfe den Weg vor der Abfahrt, wenn du einen Abschnitt unbedingt meiden musst. Online können solche Abschnitte im Vorschlag bleiben.
 
 | Navigation | Wie die Auswahl wirkt |
 |---|---|
@@ -19,7 +19,7 @@ Die Aufnahme der Routenoptionen stammt aus PrioCar 2.20.0.
 | [Google-Navigation in PrioCar](navigation.md#was-während-einer-google-route-passiert) | [Googles Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions.RoutingStrategy) nutzt für **Schnellste Route** seine Standardbewertung (`DEFAULT_BEST`) mit Verkehrslage. Für **Kürzeste Strecke** sortiert es die verfügbaren Wege nach Entfernung (`SHORTER`). Google erhält auch deine [Vermeidungswünsche](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions). |
 | **In Google Maps starten** | Der [Link zu Google Maps](https://developers.google.com/maps/documentation/urls/get-started#directions-action) übergibt Ziel, ausstehende Zwischenstopps und Vermeidungswünsche. Google Maps berechnet den Weg selbst. Die Auswahl zwischen schnell und kurz wird dabei nicht übertragen. |
 
-Wählst du zum Beispiel **Kürzeste Strecke** und **Autobahnen** unter **Vermeiden**, fragt PrioCar bei [Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) zuerst Wege mit möglichst wenig Autobahn an. Für eine Fahrt von A nach B vergleicht es bis zu drei Vorschläge und wählt davon den kürzesten. Bei einem Tank- oder Ladestopp gibt es nur einen Vorschlag. Keiner der Dienste garantiert die kürzeste mögliche Strecke oder Fahrzeit.
+Wählst du zum Beispiel **Kürzeste Strecke** und schaltest unter **Erlauben** die **Autobahnen** aus, fragt PrioCar bei [Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) zuerst Wege mit möglichst wenig Autobahn an. Für eine Fahrt von A nach B vergleicht es bis zu drei Vorschläge und wählt davon den kürzesten. Bei einem Tank- oder Ladestopp gibt es nur einen Vorschlag. Keiner der Dienste garantiert die kürzeste mögliche Strecke oder Fahrzeit.
 
 ## Eine Route auswählen
 

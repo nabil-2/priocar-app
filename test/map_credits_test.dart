@@ -6,12 +6,15 @@ import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/map.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/sheets.dart';
+import 'package:priobike/drive/route.dart';
 
 class _Drive extends Drive {
   _Drive() : super(places: PlaceLibrary.memory());
 
   @override
   bool get located => here != null;
+  @override
+  bool tomTom = false;
 
   void fix(double speed) {
     here = LatLng(53.5 + speed / 100000, 10.1);
@@ -151,6 +154,87 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'layer picker, two direct overview actions and fading traffic credits share a small map',
+    (t) async {
+      drive.fix(18);
+      drive.route = DriveRoute.fromOsrm({
+        'code': 'Ok',
+        'routes': [
+          {
+            'geometry': {
+              'coordinates': [
+                [10.1, 53.5],
+                [10.2, 53.55],
+              ],
+            },
+          },
+        ],
+      });
+      final route = drive.route;
+      drive.setTraffic(true);
+      await start(t, size: const Size(320, 220));
+      await signal(t, 'loaded');
+      expect(find.text(drive.layerCredit!), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text(drive.layerCredit!), findsNothing);
+      for (final name in [
+        'Gesamte Route',
+        'Restliche Route',
+        'Zurück zur Navigation',
+        'Kartenebenen',
+      ]) {
+        await t.tap(find.byTooltip(name));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byTooltip('Satellit'));
+      await t.pumpAndSettle();
+      expect(drive.baseMap, BaseMap.satellite);
+      await t.tap(find.byTooltip('Gelände'));
+      await t.pumpAndSettle();
+      expect(drive.baseMap, BaseMap.terrain);
+      await t.tap(find.byTooltip('3D-Gebäude'));
+      await t.pumpAndSettle();
+      expect(drive.buildings3d, isFalse);
+      expect(drive.route, same(route));
+      expect(road, hasLength(1));
+      await t.tap(find.byTooltip('Kartendaten und Lizenzen'));
+      await t.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('a short route view leaves a readable TomTom attribution slot', (
+    t,
+  ) async {
+    drive.fix(18);
+    drive.tomTom = true;
+    drive.setTraffic(true);
+    drive.route = DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [10.1, 53.5],
+              [10.2, 53.55],
+            ],
+          },
+        },
+      ],
+    });
+    await start(t, size: const Size(320, 80));
+    await signal(t, 'loaded');
+    await t.pump(const Duration(seconds: 6));
+    final credit = find.text(drive.layerCredit!);
+    expect(credit.hitTestable(), findsOneWidget);
+    expect(t.getRect(credit).width, greaterThan(78));
+    expect(t.getTopLeft(credit).dy, greaterThan(t.getBottomLeft(center).dy));
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets(
     'a manual reload starts a fresh display on the replacement map only',

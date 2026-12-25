@@ -42,9 +42,9 @@ Für die Anzeige auf der Karte braucht PrioCar eine aktuelle Ortung mit höchste
 
 ## Weiterfahren und Parkplatz
 
-Mit aktivem Zielverlauf merkt sich PrioCar bei einer Unterbrechung das Ziel und die noch offenen [Zwischenstopps](planner.md#unterwegs) bis zu 24 Stunden auf dem Gerät. In der App und in der Android-Auto-Suche kannst du es erneut auswählen. Die Route wird von der aktuellen Position berechnet. Für die Fortsetzung wird kein Fahrtverlauf gespeichert.
+Mit aktivem Zielverlauf merkt sich PrioCar bei einer Unterbrechung das Ziel und die noch offenen [Zwischenstopps](planner.md#unterwegs) ohne Zeitlimit auf dem Gerät. In der App und in der Android-Auto-Suche kannst du es erneut auswählen. Die Route wird von der aktuellen Position berechnet. Für die Fortsetzung wird kein Fahrtverlauf gespeichert.
 
-Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindestens drei Sekunden kann das Trennen einer erkannten Fahrzeugverbindung den letzten Parkplatz für bis zu 48 Stunden vormerken. Ein Verbindungsabbruch während der Fahrt genügt nicht. Das Löschen oder Pausieren des Verlaufs entfernt beide Vorschläge.
+Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindestens drei Sekunden kann das Trennen einer erkannten Fahrzeugverbindung den letzten Parkplatz ohne Zeitlimit vormerken. Ein Verbindungsabbruch während der Fahrt genügt nicht. Das Löschen oder Pausieren des Verlaufs entfernt beide Vorschläge.
 
 ## Reichweite und Zwischenstopp
 

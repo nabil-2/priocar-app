@@ -43,7 +43,7 @@ internal object TerrainGrid {
     fun prepare(context: Context) {
         if (!prepared.compareAndSet(false, true)) return
         val app = context.applicationContext
-        worker.execute { cache.open(File(app.cacheDir, "terrain-v1")) }
+        worker.execute { cache.open(File(app.cacheDir, "terrain-v2")) }
     }
 
     // A native cache hit bypasses OkHttp. MapLibre may still have the

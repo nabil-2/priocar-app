@@ -11,7 +11,7 @@ void main() {
   const origin = LatLng(53.5, 10), end = LatLng(53.503, 10);
   const goal = Place('Hafen', end);
   test(
-    'local suggestions survive restart, expire separately and clear with history',
+    'route and parking survive time and restart until explicitly cleared',
     () async {
       String? state;
       var time = start;
@@ -37,16 +37,17 @@ void main() {
       expect(second.recent, isEmpty);
       time = start.add(const Duration(hours: 24));
       final today = await load();
-      expect(today.unfinishedDestination, isNull);
+      expect(today.unfinishedDestination?.point, end);
       expect(today.lastParking?.point, origin);
-      expect(jsonDecode(state!)['unfinished'], isNull);
-      time = start.add(const Duration(hours: 48));
+      time = start.add(const Duration(days: 365));
+      await today.save(goal);
       final later = await load();
-      expect(later.lastParking, isNull);
-      expect(jsonDecode(state!)['parking'], isNull);
-      await later.unfinished(goal);
-      await later.parkAt(origin);
+      expect(later.lastParking?.point, origin);
+      expect(later.unfinishedDestination?.point, end);
       await later.clearHistory();
+      expect(jsonDecode(state!)['parking'], isNull);
+      expect(jsonDecode(state!)['unfinished'], isNull);
+      expect(later.saved.single.place.point, end);
       expect(later.unfinishedDestination, isNull);
       expect(later.lastParking, isNull);
       await later.setHistoryEnabled(false);

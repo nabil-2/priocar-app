@@ -53,6 +53,19 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
         val horizon = cos(pitch)
         val up = sin(pitch)
         if (anchor != null) {
+            // At street scale a DEM pixel covers several metres. Avoid
+            // stretching a whole facade across a single ground sample.
+            // Use ground coverage so the result is independent of density.
+            fun smooth(t: Double): Double {
+                val x = t.coerceIn(0.0, 1.0)
+                return x * x * (3 - 2 * x)
+            }
+            val relief = smooth((scale * height - 160) / 1400)
+            val exaggeration = .36 + 1.39 * relief
+            val sides = DoubleArray(cols + 1) { col ->
+                val gap = min(across.pixels[col], width - across.pixels[col])
+                gap * (.17 + .55 * smooth(gap / (.24 * width)))
+            }
             for (row in 1 until rows) {
                 val screenY = down.pixels[row]
                 val y = pose.cy - screenY
@@ -69,7 +82,7 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                     // Exaggerate relative height before the perspective divide.
                     // Give each peak all the headroom available to that row.
                     // A fixed screen-wide ceiling flattens distant ridgelines.
-                    val delta = 1.75 * (z - anchor) * factor / (scale * horizon)
+                    val delta = exaggeration * (z - anchor) * factor / (scale * horizon)
                     val lift = delta * up * (1 + y * horizon / focal) /
                         max(.45, 1 - delta * horizon / focal)
                     // Bound both sides of the lift. A peak rising near the
@@ -77,12 +90,12 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                     // the foreground. Blend the limits at the four corners.
                     val top = screenY * (if (lift > 0) .64 else .95)
                     val bottom = (height - screenY) * (if (lift > 0) .95 else .64)
-                    val side = min(across.pixels[col], width - across.pixels[col]) * .72
+                    val side = sides[col]
                     val room = 1 / sqrt(1 / (top * top) + 1 / (bottom * bottom) + 1 / (side * side))
                     dy[row * stride + col] = (-room * tanh(lift / room)).toFloat()
                 }
             }
-            fitSlopes()
+            fitSlopes(relief)
             widen(focal, horizon)
         }
         var vi = 0
@@ -111,14 +124,15 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
      * minimum of 35% of each triangle's height for taps and road markings.
      * Pooling adjacent inverted spans keeps a single peak or missing sample
      * from pushing an entire valley out of view. */
-    private fun fitSlopes() {
+    private fun fitSlopes(relief: Double) {
+        val gradient = (.19 + .63 * relief).toFloat()
         val means = DoubleArray(rows)
         val counts = IntArray(rows)
-        val floor = DoubleArray(rows + 1) { down.pixels[it] * .65 }
+        val floor = DoubleArray(rows + 1) { down.pixels[it] * (.21 + .44 * relief) }
         val stretch = FloatArray(rows) { row ->
             val step = down.pixels[row + 1] - down.pixels[row]
             val distance = (down.pixels[row] - pose.cy) / (.21 * height)
-            (step * (1.1 + 1.3 / (1 + distance * distance))).toFloat()
+            (step * (.26 + relief * (.84 + 1.3 / (1 + distance * distance)))).toFloat()
         }
         fun fit(col: Int, from: Int, to: Int) {
             var groups = 0
@@ -157,17 +171,30 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
                 dy[i] = min(dy[i], dy[i - stride] + stretch[row - 1])
             }
         }
+        // A sweep from the driver can carry a steep displacement into
+        // the outermost cell. Bound each column by its distance to both
+        // fixed sides first. This envelope changes by at most one gradient
+        // step per cell, so both following sweeps preserve it. Using a
+        // constant cap per column preserves the fitted vertical slopes.
+        for (col in 1 until cols) {
+            val x = across.pixels[col]
+            val bound = gradient * min(x, width - x).toFloat()
+            for (row in 1 until rows) {
+                val i = row * stride + col
+                dy[i] = dy[i].coerceIn(-bound, bound)
+            }
+        }
         // Keep adjacent columns close enough for a road across the
         // hillside to remain readable, including at a missing DEM seam.
         for (row in 1 until rows) {
             for (col in across.middle - 1 downTo 1) {
                 val i = row * stride + col
-                val step = .82f * (across.pixels[col + 1] - across.pixels[col]).toFloat()
+                val step = gradient * (across.pixels[col + 1] - across.pixels[col]).toFloat()
                 dy[i] = dy[i].coerceIn(dy[i + 1] - step, dy[i + 1] + step)
             }
             for (col in across.middle + 1 until cols) {
                 val i = row * stride + col
-                val step = .82f * (across.pixels[col] - across.pixels[col - 1]).toFloat()
+                val step = gradient * (across.pixels[col] - across.pixels[col - 1]).toFloat()
                 dy[i] = dy[i].coerceIn(dy[i - 1] - step, dy[i - 1] + step)
             }
         }
@@ -179,7 +206,7 @@ internal class TerrainMesh(val pose: Pose, val width: Int, val height: Int,
     private fun widen(focal: Double, horizon: Double) {
         val around = intArrayOf(-1, -stride, 1-stride, 1, stride, stride-1, -1)
         for (row in 1 until rows) {
-            val ratio = .55 * horizon / (focal + (pose.cy - down.pixels[row]) * horizon)
+            val ratio = .24 * horizon / (focal + (pose.cy - down.pixels[row]) * horizon)
             for (col in 1 until cols) {
                 val i = row * stride + col
                 val x = across.pixels[col]

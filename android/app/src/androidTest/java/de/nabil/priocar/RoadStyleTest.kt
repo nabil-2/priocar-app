@@ -16,6 +16,33 @@ class RoadStyleTest {
         (0 until list.length()).map(list::getJSONObject).associateBy { it.getString("id") }
     }
 
+    @Test fun nightLightsOverlapAtEveryScaleAndDoNotRequestNewData() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        for (input in listOf(base, TerrainStyle.apply(base, true), SatelliteStyle.apply(base, true))) {
+            val result = JSONObject(NightLights.apply(input))
+            assertEquals(JSONObject(input).getJSONObject("sources").toString(), result.getJSONObject("sources").toString())
+            val layers = result.getJSONArray("layers")
+            val ids = (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
+            assertTrue(ids.indexOf("night-towns") in 0 until ids.indexOf("water"))
+            val lights = (0 until layers.length()).map(layers::getJSONObject)
+                .filter { it.getString("id").startsWith("night-") }
+            assertEquals(4, lights.size)
+            for (zoom in 6..16) assertTrue(lights.any {
+                it.getInt("minzoom") <= zoom && it.getInt("maxzoom") > zoom
+            })
+            // A visible last overlap with façade windows, then fade out
+            // before street scale so road markings remain legible.
+            val lamps = lights.single { it.getString("id") == "night-lamps" }
+            val stops = lamps.getJSONObject("paint").getJSONArray("line-opacity")
+            val n = stops.length()
+            assertEquals(16, stops.getInt(n - 4))
+            assertTrue(stops.getDouble(n - 3) in 0.01..0.15)
+            assertEquals(0.0, stops.getDouble(n - 1), 0.0)
+            assertTrue(lights.all { it.getString("source") == "streets" })
+        }
+    }
+
     @Test fun splitRoadsHaveNoRingsAtTheirEndpoints() {
         // With a gap the cap outlines a semicircle on each side of a split.
         // Keep the solid road rounded so real bends and junctions stay closed.
@@ -59,7 +86,34 @@ class RoadStyleTest {
             }
         }
         for (layer in listOf("route-border", "next-border", "route", "next")) {
+            val ground = layers.getValue("pavement-$layer")
+            assertEquals(layers.getValue("buildings").getDouble("minzoom"), layers.getValue(layer).getDouble("minzoom"), 0.0)
+            assertFalse(ground.has("minzoom"))
+            assertTrue(order.indexOf("pavement-$layer") < order.indexOf("buildings"))
             assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
+            assertEquals(ground.getString("source"), layers.getValue(layer).getString("source"))
+            val solid = ground.getJSONObject("paint")
+            val dashed = layers.getValue(layer).getJSONObject("paint")
+            val flat = layers.getValue("flat-$layer")
+            assertEquals("none", flat.getJSONObject("layout").getString("visibility"))
+            assertEquals(ground.getString("source"), flat.getString("source"))
+            assertTrue(order.indexOf("flat-$layer") > order.indexOf("buildings"))
+            val overview = flat.getJSONObject("paint")
+            assertFalse(overview.has("line-dasharray"))
+            assertEquals(solid.getString("line-color"), overview.getString("line-color"))
+            assertEquals(solid.getDouble("line-width"), overview.getDouble("line-width"), 0.0)
+            assertFalse(solid.has("line-dasharray"))
+            assertEquals(solid.getString("line-color"), dashed.getString("line-color"))
+            if (layer.endsWith("-border")) {
+                // Leave the interior transparent so antialiasing at each
+                // dash cannot draw dark seams across a visible blue road.
+                assertEquals(7.5, dashed.getDouble("line-gap-width"), .001)
+                assertEquals(solid.getDouble("line-width"), dashed.getDouble("line-gap-width") +
+                    2 * dashed.getDouble("line-width"), .001)
+            }
+            val pattern = dashed.getJSONArray("line-dasharray")
+            assertEquals(16.5, pattern.getDouble(0) * dashed.getDouble("line-width"), .001)
+            assertEquals(13.75, pattern.getDouble(1) * dashed.getDouble("line-width"), .001)
         }
     }
 

@@ -303,7 +303,9 @@ class AvatarFilmTest {
             // MapLibre's finished-rendering event can precede the texture by
             // a frame. Watch both actual consumers while preserving listeners.
             observeTexture(child<MapView>(road).renderView as TextureView, mapTexture)
-            observeTexture(child<AvatarView>(road), carFrame)
+            // The map samples the car texture itself. Observe an actual
+            // dequeue in the GL pass, then wait for the composed map frame.
+            road.vehicle.observed = { carFrame.incrementAndGet() }
         }
         check(::map.isInitialized && road.avatar.hasPixels) { "No map or vehicle texture after warm-up" }
     }
@@ -372,10 +374,33 @@ class AvatarFilmTest {
             }
             var afterTextures = -1
             var confirmed = false
+            var poseSettled = !preview
+            var retry = minimum
             while (true) {
                 frames.poll()
                 val time = now()
                 check(time < minimum + 8000) { "Stalled display at frame $index" }
+                if (!poseSettled) {
+                    // A preview can jump several seconds in one step. The
+                    // worker may have latched a fresh paint while the map
+                    // still shows the camera from before the orbit/drag.
+                    // After settling, require two new map buffers and a
+                    // later display composition for this same timestamp.
+                    if (time >= minimum && (roof == null || !moving || carFrame.get() > previousCar)) {
+                        instrumentation.runOnMainSync {
+                            previousMap = mapTexture.get()
+                            map.triggerRepaint()
+                        }
+                        poseSettled = true
+                        retry = time + 350
+                    }
+                    SystemClock.sleep(8)
+                    continue
+                }
+                if (preview && time >= retry && afterTextures < 0 && mapTexture.get() <= previousMap) {
+                    instrumentation.runOnMainSync { map.triggerRepaint() }
+                    retry = time + 350
+                }
                 if (afterTextures >= 0) {
                     if (time >= minimum && frames.count > afterTextures) {
                         if (index !in 315..812 || frames.roadSignature() != lastRoad) break

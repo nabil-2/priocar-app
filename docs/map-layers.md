@@ -1,6 +1,8 @@
 # Kartenansicht und Verkehrslage
 
-Öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
+Tippe auf das Ebenensymbol am Kartenrand. Auch bei laufender Navigation wechselst du so zwischen Straßenkarte, Satellitenbild und Gelände und schaltest 3D-Gebäude ein oder aus. Das Info-Symbol öffnet die Quellen und Lizenzen.
+
+Für weitere Einstellungen öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
 
 ## Ohne Google-Schlüssel
 
@@ -11,6 +13,28 @@ Die Auswahl gilt auf dem Handy, direkt auf einem Android-Radio und für die Kart
 | **Standard** | Die Straßenkarte im hellen oder dunklen Design. Das ist auch die Ansicht für [Offlinekarten](offline.md). |
 | **Satellit** | Ein weltweites Mosaik aus Satellitenaufnahmen mit Straßen und Namen. In Hamburg erscheinen beim Hineinzoomen höher aufgelöste Luftbilder. Das Aufnahmejahr kann vom heutigen Straßenverlauf abweichen. |
 | **Gelände** | Höhenlinien und Schattierung zeigen Hügel und Täler. Bei passenden Kartenmaßstäben siehst du die Höhe von Gipfeln und Pässen in Metern. Neige die Karte mit **3D** oder auf dem Handy mit zwei Fingern. In der geneigten Ansicht folgen Karte und Route gemeinsam dem Höhenprofil. |
+
+Wenn du auf dem Handy die freie Karte ganz herauszoomst, erscheint die Erde als Kugel. Bei einer Route oder einem gewählten Ziel bleibt die Karte flach, damit auch lange Strecken und alle Stopps sichtbar bleiben. Die Tagesansicht zeigt die [Blue Marble vom August 2004](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), die Nachtansicht die [Black Marble von 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Die Bilder von NASA Earth Observatory sind in der App enthalten. PrioCar lädt nur das gerade benötigte Bild in den Grafikspeicher.
+
+<p>
+  <img src="screens/earth-day.png" width="370" alt="Blaue Atmosphäre und Tageslicht über Europa, Afrika und dem Atlantik">
+  <img src="screens/earth-night.png" width="370" alt="Die Erde bei Nacht mit beleuchteten Städten in Europa und entlang des Nils">
+</p>
+
+Kartenausschnitte aus dem Android-Emulator vom 25. Dezember 2026 mit simulierter Kameraposition. Bilddaten von NASA Earth Observatory.
+
+Im Nachtmodus überlappen sich mehrere Maßstäbe. Aus der Ferne siehst du die Lichter des Satellitenbildes. In der Region und der Stadt schätzt PrioCar die Beleuchtung anhand der Orte, der Landnutzung und der Straßen. Bei den Hamburger Wahrzeichen bleiben Lichtpunkte aus den echten Modellfenstern auch dann erhalten, wenn die einzelnen Fenster zu klein zum Zeichnen sind. Die Lichter zeigen keine aktuellen Messungen.
+
+<p>
+  <img src="screens/hamburg-night-streets.png" width="49%" alt="Beleuchtete Straßen entlang des Hamburger Hafens">
+  <img src="screens/hamburg-night-region.png" width="49%" alt="Lichter um Hamburg, Lübeck und Bremerhaven bei größerer Entfernung">
+</p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 mit simulierter Kameraposition. Kartendaten von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+Auf der Standardkarte können Gebäude das [3D-Fahrzeug](vehicles.md#größe-auf-der-karte) verdecken. Bei geneigter Karte siehst du die Route auf der Straße als blaue Linie und hinter einem Gebäude als blaue Striche. In der Draufsicht bleibt die Linie auch in engen Straßen durchgehend sichtbar.
+
+Auf der Geländekarte nimmt die Überhöhung am Rand und bei kurzen Sichtweiten ab. In Hamburg prüft die App die Höhendaten entlang des 10. Längengrads auf einen schmalen, wiederkehrenden Einbruch. Erkennt sie das Muster, interpoliert sie die betroffenen Höhen für Schattierung und Gelände aus den Nachbarwerten.
 
 **3D-Gebäude** zeigt die in der Karte erfassten Baukörper. In Hamburg siehst du beim Hineinzoomen [520 Orte in allen sieben Bezirken und 104 Stadtteilen](hamburg-3d.md#alle-orte) mit eigenen Modellen. Neige die Karte, um zum Beispiel die Flügel der Reitbrooker Mühle oder die Solaranlage am Energiebunker in Wilhelmsburg zu sehen.
 
@@ -24,7 +48,7 @@ Für die übrigen Gebäude gilt die jeweilige Kartenabdeckung. Die Höhe ist tei
 
 Die Linien verbinden Punkte gleicher Höhe. Je näher die Linien beieinanderliegen, desto steiler ist das Gelände. Die Abstände in Höhenmetern passen sich dem Kartenmaßstab an. PrioCar berechnet die [Höhenlinien](../android/app/src/libre/kotlin/de/nabil/priocar/ContourLines.kt) auf dem Gerät aus denselben Höhendaten wie das Relief. Wenn du die Karte stark neigst, blendet PrioCar die Höhenangaben aus.
 
-Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Für die geneigte Ansicht verstärkt PrioCar die Höhenunterschiede vor der Projektion um den Faktor 1,75. Die Darstellung glättet steile Flanken und läuft zum Bildrand aus, damit Straßen und Ziele bedienbar bleiben. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
+Das [Geländemodell](../android/app/src/libre/kotlin/de/nabil/priocar/TerrainMesh.kt) verwendet Höhen relativ zur Kartenmitte. Der Höhenfaktor passt sich dem sichtbaren Ausschnitt an. Er reicht von 0,36 auf kurze Entfernung bis 1,75 im Überblick. Die Darstellung glättet steile Flanken und läuft zum Bildrand aus, damit Straßen und Ziele bedienbar bleiben. Bei fehlenden Höhenwerten oder auf Geräten ohne passende Grafikunterstützung bleibt die Karte flach. Die Schattierung funktioniert unabhängig von der 3D-Ansicht. Steigungen oder Durchfahrtshöhen lassen sich daraus nicht ablesen.
 
 <p><img src="screens/terrain-stelvio.png" width="49%" alt="Stilfser Joch mit Passhöhe und Höhenlinien"> <img src="screens/terrain-alps.png" width="49%" alt="Blick über den Eibsee zur Zugspitze"></p>
 
@@ -41,6 +65,8 @@ Die Farben ändern weder die [Auswahl der Standardroute](route-options.md) noch 
 ### Stadtverkehr ohne Schlüssel
 
 Auf der Standardkarte und in **PrioCar Navi** siehst du in **Hamburg und Teilen des Umlands, Köln, Bordeaux, Nantes und Barcelona** die gemeldete Verkehrslage. Grün bedeutet fließenden Verkehr, Orange dichten Verkehr, Rot stockenden Verkehr und Dunkelrot Stau. Köln meldet keine eigene Stufe für dichten Verkehr. Eine Straße ohne Farbe kann auch bedeuten, dass dort Messwerte fehlen. Zoome näher heran, um kleinere Straßen zu sehen. Bei größerem Ausschnitt erscheinen im Raum Hamburg vor allem Autobahnen und Hauptverkehrsstraßen.
+
+Bei einem Ausfall der Hamburger Datenschnittstelle (HTTP 502 bis 504) fragt PrioCar denselben gerundeten Ausschnitt einmal beim [Geodienst der Stadt](https://geodienste.hamburg.de/wfs_hh_verkehrslage?SERVICE=WFS&REQUEST=GetCapabilities) ab. Beim Herauszoomen bleibt die Abfrage auf Autobahnen und Hauptverkehrsstraßen beschränkt. Es gelten dieselben Grenzen für Datenmenge und Alter.
 
 Hamburg aktualisiert die Werte etwa alle fünf Minuten. Für Hamburg, Bordeaux, Nantes und Barcelona blendet PrioCar Messungen ab einem Alter von zwölf Minuten aus. Für Barcelona zählt der aktuelle Zustand des Abschnitts, die 15-Minuten-Prognose bleibt unberücksichtigt. Köln liefert keine Zeitstempel für einzelne Abschnitte. PrioCar verwendet eine Antwort aus Köln höchstens zehn Minuten. Die Messung selbst kann älter sein.
 

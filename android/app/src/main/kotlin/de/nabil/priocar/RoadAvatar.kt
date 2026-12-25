@@ -98,6 +98,7 @@ internal class RoadAvatar(
     private val fallback: (Boolean) -> Unit
 ) : View.OnAttachStateChangeListener {
     private val dp = host.resources.displayMetrics.density
+    var ground: VehicleLayer? = null
     private var model: AvatarView? = null
     private var signal: FocusSignal? = null
     private var id = "arrow"
@@ -232,6 +233,25 @@ internal class RoadAvatar(
         if (!active) return
         dismissed = true
         reconcile()
+    }
+
+    /** A compass or pitch tap takes over the current lens immediately.
+     * A pending approach or return must not fly back over the new view. */
+    fun releaseCamera(): Boolean {
+        if (requested == Mode.CLOSE && !dismissed) return false
+        road = null
+        dismissed = requested != Mode.FOLLOW
+        if (active) {
+            mode = Mode.FOLLOW
+            start = null
+            initial = null
+            firstPixel = null
+            returning = null
+            manual = null
+            amount = 0f
+            signal?.visibility = View.INVISIBLE
+        }
+        return true
     }
 
     private fun reconcile() {
@@ -399,7 +419,7 @@ internal class RoadAvatar(
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */
     fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0,
-              google: Boolean = false, heading: Double? = null) {
+              google: Boolean = false, heading: Double? = null, following: Boolean = false) {
         val car = driver
         if (!enabled || disposed || !selected || car == null || !host.isAttachedToWindow) {
             hideModel()
@@ -415,10 +435,11 @@ internal class RoadAvatar(
             pixel.x > host.width + diameter || pixel.y > host.height + diameter) {
             // A pan can cross the edge repeatedly. Keep the texture and its
             // worker alive without issuing GL requests for an off-screen car.
+            ground?.offscreen()
             model?.visibility = View.INVISIBLE
             return
         }
-        val view = model ?: AvatarView(host.context).also { view ->
+        val view = model ?: AvatarView(host.context, ground).also { view ->
             model = view
             view.onReady = { ready ->
                 if (!disposed && model === view) {
@@ -446,6 +467,7 @@ internal class RoadAvatar(
         val distance = if (performanceMode) wheels.distance(time()) else sampledDistance
         view.pose(id, pixel.x, pixel.y - (rise * anchor).toFloat(), diameter, ((heading ?: car.rotation) - bearing).toFloat(),
             tilt.toFloat(), night, perspective, distance, vehicleLights, vehiclePaint, vehicleDoors, performanceMode)
+        ground?.place(car.point, view.diameter, (rise * anchor).toFloat(), mode == Mode.CLOSE, following)
     }
 
     /** True when a single live focus signal replaces the small map icon. */

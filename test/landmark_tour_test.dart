@@ -64,6 +64,21 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('tour credits remain accessible after the label fades', (
+    t,
+  ) async {
+    await start(t, reduced: true);
+    expect(find.text('© OpenStreetMap'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('© OpenStreetMap'), findsNothing);
+    await t.tap(find.byTooltip('Kartendaten und Lizenzen'));
+    await t.pumpAndSettle();
+    expect(find.text('Kartendaten und Lizenzen'), findsOneWidget);
+    expect(find.text('© OpenMapTiles'), findsOneWidget);
+    await stop(t);
+  });
+
   testWidgets(
     'Hamburg tour aims at half-height, orbits by elapsed time and pauses',
     (t) async {

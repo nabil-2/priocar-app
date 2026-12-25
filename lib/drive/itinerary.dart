@@ -10,13 +10,14 @@ class PlannedTrip {
     required this.origin,
     required this.preferences,
     this.demo = false,
+    this.customOrigin = false,
   });
   final DriveRoute route;
   final List<double> arrivals;
   final List<Place> stops;
   final LatLng origin;
   final RoutePreferences preferences;
-  final bool demo;
+  final bool demo, customOrigin;
 }
 
 class _StopProgress {
@@ -104,7 +105,7 @@ extension TripPlanning on Drive {
       routePreferences.bits == plan.preferences.bits &&
       here != null &&
       (CameraIndex.distance(plan.origin, here!) <= 35 ||
-          route != null && plan.route.passes(here!)) &&
+          !plan.customOrigin && route != null && plan.route.passes(here!)) &&
       (!offlineMode || plan.route.offline);
 
   Future<String?> startPlan(PlannedTrip plan) async {

@@ -61,9 +61,6 @@ class RouteCameras extends ChangeNotifier {
   String? _status, _paused;
   List<Camera> _items = const [], _fixed = const [];
   DateTime? _next, _mobile;
-  static const _lifetime = Duration(minutes: 10);
-  static bool _fresh(DateTime? stamp, DateTime now) =>
-      stamp != null && !stamp.isAfter(now) && now.difference(stamp) < _lifetime;
   bool _retryLocal = false;
   bool get busy => _busy;
   String? get status => _status;
@@ -108,15 +105,7 @@ class RouteCameras extends ChangeNotifier {
     final index = offline ? d.cameraIndex : null;
     // Loss of the measured fix invalidates a direct request even if it
     // completes after GPS recovers. Offline pins are independent of GPS.
-    final paused = mode != CameraMode.direct
-        ? null
-        : d.demo
-        ? 'Direktabruf im Beispiel pausiert'
-        : d.reversing
-        ? 'Direktabruf beim Rückwärtsfahren pausiert'
-        : !d.readyForRoute
-        ? 'Warte auf GPS für Kameras'
-        : null;
+    final paused = mode == CameraMode.direct ? d.directCameraPause : null;
     if (mode != _source || index != _index || _paused != paused) {
       _paused = paused;
       _source = mode;
@@ -131,7 +120,7 @@ class RouteCameras extends ChangeNotifier {
     }
     if (mode == null || paused != null || _paths.isEmpty) return;
     final at = d.now;
-    if (_mobile != null && !_fresh(_mobile, at)) {
+    if (_mobile != null && !RouteCameraData.fresh(_mobile, at)) {
       _items = _fixed;
       _mobile = null;
       _status = 'Keine aktuellen mobilen Meldungen';
@@ -177,7 +166,7 @@ class RouteCameras extends ChangeNotifier {
       if (_closed || revision != _revision) return;
       final at = _drive.now;
       final stamp = data?.mobile;
-      final live = _fresh(stamp, at);
+      final live = RouteCameraData.fresh(stamp, at);
       _mobile = live ? stamp : null;
       _fixed = result.fixed;
       _items = live ? result.live : _fixed;

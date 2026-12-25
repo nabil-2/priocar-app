@@ -30,10 +30,17 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+private val routeStrokes = listOf("route", "route-border", "next", "next-border")
+
 /** Swap the two layers in place, keeping tiles, labels and camera untouched. */
 internal fun Style.showBuildings3d(enabled: Boolean) {
     val raised = visibility(if (enabled) "visible" else "none")
     getLayer("buildings")?.setProperties(raised)
+    // The solid ground route stays active. Matching dashes above the
+    // roofs become visible only where a facade covers that ground stroke.
+    for (name in routeStrokes) {
+        getLayer(name)?.setProperties(raised)
+    }
     getLayer(CityLandmarks.ID)?.setProperties(raised)
     getLayer("headlight-wash")?.setProperties(raised)
     getLayer("footprints")?.setProperties(visibility(if (enabled) "none" else "visible"))
@@ -76,11 +83,23 @@ class NativeRoad(
     private var night: Boolean = false,
     initialCamera: RoadCamera? = null
 ) : RoadSurface {
-    private val host = RoadTouch(context) { x, y ->
-        map?.projection?.fromScreenLocation(undrape(PointF(x, y)))?.let {
-            events.choose(it.latitude, it.longitude)
+    private val host = RoadTouch(context, ::choose)
+
+    private fun choose(x: Float, y: Float) {
+        val road = map ?: return
+        val point = road.projection.fromScreenLocation(undrape(PointF(x, y)))
+        val current = road.cameraPosition
+        val centre = current.target
+        if (centre != null && earth?.ready == true) {
+            val level = GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density)
+            val picked = GlobeProjection.pick(RoadPoint(centre.latitude, centre.longitude), current.bearing,
+                level, host.width, host.height, x, y, RoadPoint(point.latitude, point.longitude)) ?: return
+            events.choose(picked.lat, picked.lon)
+        } else {
+            events.choose(point.latitude, point.longitude)
         }
     }
+
     override val view: View get() = host
     private val surface: MapView
     private val car = ImageView(context)
@@ -89,8 +108,10 @@ class NativeRoad(
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var flagFrames: FlagFrames? = null
+    private var earth: EarthLayer? = null
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
+    private var flatRoute = false
     private var satellite = false
     private var terrain = false
     private var traffic = false
@@ -127,8 +148,10 @@ class NativeRoad(
     private var latest: RoadFrame? = null
     private var driver: RoadPin? = null
     private val phone = initialCamera == null
+    private var worldView = false
+    internal val vehicle = VehicleLayer(host)
     internal val avatar = RoadAvatar(host, events, ::snapshot, ::move, ::placeOverlays) { visible ->
-        car.visibility = if (visible && driver != null) View.VISIBLE else View.INVISIBLE
+        car.visibility = if (visible && driver != null && !worldView) View.VISIBLE else View.INVISIBLE
         // A stopped car can finish loading after the last camera callback.
         if (visible) headlights?.clear()
         else if (headlights != null && !turning && !paused && !destroyed) {
@@ -162,6 +185,7 @@ class NativeRoad(
     init {
         MapLibre.getInstance(context.applicationContext)
         OfflineTiles.prepareMap(context.applicationContext)
+        avatar.ground = vehicle
         surface = MapView(context, MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true).compassEnabled(false).logoEnabled(false)
             .attributionEnabled(false).foregroundLoadColor(if (night) 0xff172332.toInt() else 0xffe6edf2.toInt())
@@ -191,6 +215,7 @@ class NativeRoad(
                     if (!destroyed && !ready) {
                         ready = true
                         events.loaded()
+                        map?.let { publishBounds(it) }
                     }
                 }
             }
@@ -209,7 +234,7 @@ class NativeRoad(
         surface.getMapAsync { road ->
             if (destroyed) return@getMapAsync
             map = road
-            road.setMinZoomPreference(2.0)
+            road.setMinZoomPreference(if (phone) 0.0 else 2.0)
             road.setMaxZoomPreference(23.5)
             road.setMaxPitchPreference(60.0)
             road.gesturesManager.standardGestureDetector.setIsLongpressEnabled(false)
@@ -260,6 +285,7 @@ class NativeRoad(
             }
             road.addOnCameraMoveListener {
                 host.gestures?.moving()
+                if (phone) events.bearing(road.cameraPosition.bearing)
                 // Following GPS can keep the map moving without an idle event.
                 if (cameraLocations.isNotEmpty() && SystemClock.uptimeMillis() >= nextVisibilityCheck) {
                     refreshCameraMotion()
@@ -268,6 +294,10 @@ class NativeRoad(
             }
             road.addOnCameraIdleListener {
                 host.gestures?.idle()
+                if (phone && !destroyed) {
+                    publishBounds(road)
+                    events.bearing(road.cameraPosition.bearing)
+                }
                 refreshCameraMotion()
                 refreshTraffic()
                 placeOverlays()
@@ -298,6 +328,9 @@ class NativeRoad(
         TrafficFlow.release(style)
         headlights?.dispose()
         headlights = null
+        vehicle.remove()
+        earth?.close()
+        earth = null
         streetLabels = null
         style = null
         roofs?.close()
@@ -313,13 +346,14 @@ class NativeRoad(
             tomTom -> TomTomFlow.apply(background, night)
             else -> TrafficFlow.apply(background, night)
         }
-        road.setStyle(Style.Builder().fromJson(json)) { loaded ->
+        road.setStyle(Style.Builder().fromJson(if (night) NightLights.apply(json) else json)) { loaded ->
             if (destroyed || revision != styleRevision) return@setStyle
             // Sources and images are local to a style. Restore the last route and
             // pins without changing the camera or requesting a new route.
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
+            flatRoute = false
             flagFrames = CityLandmarks.install(loaded, surface, road, night)
             alternatives = emptyList()
             pins = emptyList()
@@ -336,10 +370,12 @@ class NativeRoad(
                 loaded.addLayer(this)
             }
             loaded.addLayer(symbols("pins", false))
+            vehicle.install(loaded, road)
             if (terrain) {
                 contours = TerrainContours(road, loaded)
                 relief.install(loaded)
             }
+            if (phone) earth = EarthLayer(surface, road, night, ::placeOverlays).also { it.install(loaded) }
             style = loaded
             streetLabels = StreetLabelOcclusion(loaded, host.context.assets)
             refreshTraffic()
@@ -347,6 +383,13 @@ class NativeRoad(
             latest?.let { paint(loaded, it) } ?: refreshFlags()
             placeOverlays()
         }
+    }
+
+    private fun publishBounds(road: MapLibreMap) {
+        if (!events.watchBounds || surface.width == 0 || surface.height == 0) return
+        val bounds = road.projection.visibleRegion.latLngBounds
+        events.bounds(bounds.latitudeSouth, bounds.longitudeWest, bounds.latitudeNorth,
+            bounds.longitudeEast, road.cameraPosition.zoom + 1)
     }
 
     private fun emptyFeatures() = FeatureCollection.fromFeatures(emptyArray<Feature>())
@@ -361,7 +404,7 @@ class NativeRoad(
                 style.addSource(it)
                 style.addLayerBelow(LineLayer("alternatives", "alternatives").withProperties(
                     lineColor(if (night) 0xff8296b1.toInt() else 0xff7a8eac.toInt()),
-                    lineWidth(7f), lineCap("round"), lineJoin("round")), "route-border")
+                    lineWidth(7f), lineCap("round"), lineJoin("round")), "pavement-route-border")
             }
         source.setGeoJson(FeatureCollection.fromFeatures(paths.mapIndexedNotNull { index, path ->
             if (path.size < 2) return@mapIndexedNotNull null
@@ -378,10 +421,10 @@ class NativeRoad(
         for (dp in intArrayOf(0, 6, 14)) {
             val r = dp * host.resources.displayMetrics.density
             val hits = if (dp == 0) {
-                road.queryRenderedFeatures(point, "route-border", "next-border", "alternatives")
+                road.queryRenderedFeatures(point, "pavement-route-border", "pavement-next-border", "alternatives")
             } else {
                 val area = RectF(point.x - r, point.y - r, point.x + r, point.y + r)
-                road.queryRenderedFeatures(area, "route-border", "next-border", "alternatives")
+                road.queryRenderedFeatures(area, "pavement-route-border", "pavement-next-border", "alternatives")
             }
             if (hits.isEmpty()) continue
             if (hits.any { !it.hasProperty("choice") }) return false
@@ -406,6 +449,20 @@ class NativeRoad(
             if (path.size < 2) line.setGeoJson(emptyFeatures())
             else line.setGeoJson(LineString.fromLngLats(path.map { it.point() }))
         }
+    }
+
+    // Change the lens of an explored map without substituting a GPS fix.
+    override fun orient(north: Boolean, tilt: Double?): Boolean {
+        if (!phone || paused || destroyed || host.touching) return false
+        host.gestures?.reset()
+        map?.cancelTransitions()
+        val from = snapshot() ?: return false
+        if (!avatar.releaseCamera()) return false
+        resumeCommand = false
+        camera = null
+        motion.move(from, from.copy(bearing = if (north) 0.0 else from.bearing,
+            tilt = tilt ?: from.tilt), true)
+        return true
     }
 
     override fun render(frame: RoadFrame) {
@@ -503,12 +560,30 @@ class NativeRoad(
         placed = true
     }
 
+    // At zero pitch the thick overview line can be wider than a street.
+    // Keep its outline continuous past roofs, and use dashes for real
+    // occlusion in a tilted view. All strokes reuse the same two sources.
+    private fun routePitch(tilt: Double) {
+        val current = style ?: return
+        val flat = buildings3d && tilt < 1.0 && !latest?.route.isNullOrEmpty()
+        if (flatRoute == flat) return
+        flatRoute = flat
+        val solid = visibility(if (flat) "visible" else "none")
+        val dashed = visibility(if (buildings3d && !flat) "visible" else "none")
+        for (id in routeStrokes) {
+            current.getLayer("flat-$id")?.setProperties(solid)
+            current.getLayer(id)?.setProperties(dashed)
+        }
+    }
+
     private fun paint(style: Style, frame: RoadFrame) {
+        earth?.update(frame)
         if (frame.buildings3d != buildings3d) {
             buildings3d = frame.buildings3d
             style.showBuildings3d(buildings3d)
             map?.cameraPosition?.let { streetLabels?.update(buildings3d, it.tilt, it.target?.latitude ?: 0.0) }
         }
+        map?.let { routePitch(it.cameraPosition.tilt) }
         refreshFlags()
         if (frame.satellite && buildings3d) {
             if (roofs == null) roofs = PhotoRoofs(style, night)
@@ -549,7 +624,7 @@ class NativeRoad(
         nextVisibilityCheck = SystemClock.uptimeMillis() + 250L
         detailedMotion = latest?.performanceMode != false
         val road = map
-        val visible = if (!destroyed && !paused && road != null && cameraSymbols != null &&
+        val visible = if (!destroyed && !paused && !worldView && road != null && cameraSymbols != null &&
             cameraLocations.isNotEmpty() && surface.width > 0 && surface.height > 0) {
             val bounds = road.projection.visibleRegion.latLngBounds
             cameraLocations.any { bounds.contains(it) }
@@ -580,6 +655,27 @@ class NativeRoad(
         roofs?.update(road, latest)
         contours?.update(latest?.performanceMode != false)
         if (terrain) relief.update(road, latest?.performanceMode != false)
+        // Screen-space overlays use a planar SDK projection. Don't float
+        // the location arrow or the live signal in space beside the globe.
+        val current = road.cameraPosition
+        routePitch(current.tilt)
+        if (phone && earth?.ready == true && current.zoom < 5.0 &&
+            GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
+            if (!worldView) {
+                worldView = true
+                refreshCameraMotion()
+            }
+            car.visibility = View.INVISIBLE
+            light.view.visibility = View.INVISIBLE
+            headlights?.clear()
+            avatar.place(null, current.bearing, current.tilt, night, current.zoom + 1.0)
+            return
+        }
+        if (worldView) {
+            worldView = false
+            refreshCameraMotion()
+            car.visibility = if (driver == null || avatar.hasPixels) View.INVISIBLE else View.VISIBLE
+        }
         val lamp = light.pin
         val lampPoint = if (avatar.docked) null else lamp?.point?.let {
             project(road.projection.toScreenLocation(LatLng(it.lat, it.lon)))
@@ -587,7 +683,6 @@ class NativeRoad(
         if (avatar.light(lamp, lampPoint)) light.view.visibility = View.INVISIBLE
         else lampPoint?.let(light::place)
         val pin = driver
-        val current = road.cameraPosition
         // MapLibre projects the translation through the pitched map even
         // for upright icons. Bound the compensation near the foreground.
         liftScale = (1.0 / kotlin.math.cos(Math.toRadians(current.tilt))).coerceAtMost(1.6).toFloat()
@@ -605,7 +700,7 @@ class NativeRoad(
             turning = true
             host.postOnAnimation(turnFrame)
         }
-        avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0, heading = yaw)
+        avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0, heading = yaw, following = point != null)
         // The beam and model share the interpolated ground point and geographic
         // heading. Orbiting or panning the map must never steer the headlights.
         headlights?.let { glow ->
@@ -674,6 +769,9 @@ class NativeRoad(
         headlights = null
         avatar.dispose()
         map = null
+        vehicle.remove()
+        earth?.close()
+        earth = null
         streetLabels = null
         style = null
         surface.onDestroy()

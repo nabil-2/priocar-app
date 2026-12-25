@@ -338,7 +338,7 @@ class CameraMotionTest {
             main { road.render(frame) }
             await("preview strokes", 30000) {
                 it.at(view) && map.queryRenderedFeatures(pixel(south), "alternatives").isNotEmpty() &&
-                    map.queryRenderedFeatures(pixel(shared), "next-border").isNotEmpty()
+                    map.queryRenderedFeatures(pixel(shared), "pavement-next-border").isNotEmpty()
             }
             tap(shared, emptyList())
             tap(p, emptyList())
@@ -347,7 +347,7 @@ class CameraMotionTest {
                 alternatives = listOf(branch(p), branch(north)))) }
             await("new route order") {
                 map.queryRenderedFeatures(pixel(p), "alternatives").isNotEmpty() &&
-                    map.queryRenderedFeatures(pixel(south), "route-border").isNotEmpty()
+                    map.queryRenderedFeatures(pixel(south), "pavement-route-border").isNotEmpty()
             }
             tap(p, listOf(1, 0))
             main { road.render(frame.copy(alternatives = emptyList())) }

@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'design.dart';
-import 'map.dart' show MapAttribution;
+import 'map.dart' show MapAttribution, showMapCredits;
 
 /// Independent map, catalog and camera. Opening the tour never touches the
 /// trip, the selected map provider, tracking or saved navigation preferences.
@@ -422,6 +422,11 @@ class _LandmarkTourState extends State<LandmarkTour>
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                tooltip: 'Kartendaten und Lizenzen',
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => showMapCredits(context),
+              ),
               IconButton(
                 tooltip: _playing ? 'Drehung pausieren' : 'Drehung starten',
                 icon: Icon(

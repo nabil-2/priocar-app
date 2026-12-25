@@ -111,7 +111,10 @@ class CameraPinsTest {
                     abs(current.tilt - camera.tilt) < .2 &&
                     abs(target.latitude - camera.target.lat) < .00002 &&
                     abs(target.longitude - camera.target.lon) < .00002 &&
-                    map.queryRenderedFeatures(area, "route").isNotEmpty() &&
+                    // This scene intentionally disables buildings. The
+                    // pavement stays solid and the roof dashes must be off.
+                    map.queryRenderedFeatures(area, "pavement-route").isNotEmpty() &&
+                    map.queryRenderedFeatures(area, "route").isEmpty() &&
                     map.queryRenderedFeatures(area, "street").isNotEmpty() &&
                     map.queryRenderedFeatures(area, "road-names").isNotEmpty()
             }

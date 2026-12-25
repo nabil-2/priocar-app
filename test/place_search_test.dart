@@ -83,36 +83,32 @@ void main() {
   }
 
   testWidgets(
-    'empty search shows compact tips and discloses sharing on demand',
+    'search opens the keyboard immediately and keeps help behind the info button',
     (tester) async {
       initialize();
       await open(tester);
-      final tips = find.text('Aus Google Maps übernehmen');
-      expect(tips, findsOneWidget);
-      expect(find.textContaining('gedrückt halten'), findsNothing);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(find.text('Aus Google Maps übernehmen'), findsNothing);
       expect(find.textContaining('an Photon'), findsNothing);
       expect(find.text(credits), findsNothing);
-      await tap(tester, tips);
-      expect(find.textContaining('„Teilen“ → „PrioCar“'), findsOneWidget);
-      expect(find.textContaining('gedrückt halten'), findsOneWidget);
+      expect(
+        tester.getSize(find.widgetWithText(ListTile, 'Verlauf')).width,
+        tester.getSize(find.byType(TextField)).width,
+      );
+      await tap(tester, find.byTooltip('Suche & Datenschutz'));
       expect(find.textContaining('an Photon'), findsOneWidget);
       expect(find.textContaining('Ab 2 Zeichen'), findsOneWidget);
       expect(
         find.textContaining('erst mit „Suchen“ an Google'),
         findsOneWidget,
       );
-      expect(find.text(credits), findsOneWidget);
-      await tap(tester, tips);
-      await tester.tap(find.byType(TextField));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('an Photon'), findsOneWidget);
-      expect(find.text(credits), findsOneWidget);
+      await tap(tester, find.text('Schließen'));
       expect(service.requests, isEmpty);
       await tester.enterText(find.byType(TextField), 'Büro');
       await tester.pump(const Duration(milliseconds: 280));
       await tester.pumpAndSettle();
       expect(find.text('Suchergebnisse'), findsOneWidget);
-      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.textContaining('an Photon'), findsNothing);
       expect(find.text(credits), findsOneWidget);
       expect(service.suggestions, ['Büro']);
       expect(service.requests, isEmpty);
@@ -144,7 +140,7 @@ void main() {
       ]) {
         expect(find.text(item), findsOneWidget, reason: item);
       }
-      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.testTextInput.isVisible, isTrue);
       await tester.enterText(find.byType(TextField), 'schoe');
       await tester.pump();
       expect(find.text('Schöner Park'), findsOneWidget);
@@ -276,7 +272,7 @@ void main() {
       expect(find.textContaining('Koordinaten oder Maps-Link'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '53.6, 9.95');
       await tester.pumpAndSettle();
-      expect(find.textContaining('an Photon'), findsOneWidget);
+      expect(find.textContaining('an Photon'), findsNothing);
       expect(find.text(credits), findsOneWidget);
       await tap(tester, find.byTooltip('Suchen'));
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -296,8 +292,7 @@ void main() {
       await library.record(_office);
       await library.record(_office);
       await open(tester);
-      await tap(tester, find.text('Alle Orte & Verlauf'));
-      // With no bookmarks the library opens on the populated history tab.
+      await tap(tester, find.text('Verlauf'));
       expect(find.text('Zielverlauf').hitTestable(), findsOneWidget);
       await tap(tester, find.text('Zielverlauf'));
       expect(library.historyEnabled, isFalse);
@@ -335,7 +330,7 @@ void main() {
       }
       await open(tester);
       expect(find.text('Am Wasser'), findsNothing);
-      await tap(tester, find.byTooltip('Orte verwalten'));
+      await tap(tester, find.text('Gespeicherte Orte'));
       await tap(tester, find.text('Am Wasser'));
       expect(selected?.name, 'Am Wasser');
       expect(selected?.originalName, _flat.name);
@@ -401,10 +396,52 @@ void main() {
     },
   );
 
+  testWidgets('history can clear parking and unfinished stops without visits', (
+    tester,
+  ) async {
+    initialize();
+    await library.save(_flat);
+    await library.parkAt(_park.point);
+    await library.unfinished(_office, via: [_park]);
+    await open(tester);
+    await tap(tester, find.text('Verlauf'));
+    await tap(tester, find.text('Verlauf löschen'));
+    await tap(tester, find.text('Abbrechen'));
+    expect(library.unfinishedVia.single.name, _park.name);
+    await tap(tester, find.text('Verlauf löschen'));
+    await tap(tester, find.text('Löschen'));
+    expect(library.lastParking, isNull);
+    expect(library.unfinishedDestination, isNull);
+    expect(library.saved.single.original.point, _flat.point);
+    expect(find.text('Verlauf löschen'), findsNothing);
+  });
+
+  testWidgets('a pause cannot silently discard a retained journey', (
+    tester,
+  ) async {
+    initialize();
+    await library.record(_flat);
+    await library.parkAt(_park.point);
+    await library.unfinished(_office);
+    await open(tester);
+    await tap(tester, find.text('Verlauf'));
+    await tap(tester, find.text('Zielverlauf'));
+    await tap(tester, find.text('Abbrechen'));
+    expect(library.historyEnabled, isTrue);
+    expect(library.lastParking?.point, _park.point);
+    expect(library.unfinishedDestination?.point, _office.point);
+    await tap(tester, find.text('Zielverlauf'));
+    await tap(tester, find.text('Löschen und pausieren'));
+    expect(library.historyEnabled, isFalse);
+    expect(library.lastParking, isNull);
+    expect(library.unfinishedDestination, isNull);
+    expect(library.recent.single.original.point, _flat.point);
+  });
+
   testWidgets('empty places and paused history are distinct', (tester) async {
     initialize();
     await open(tester);
-    await tap(tester, find.text('Alle Orte & Verlauf'));
+    await tap(tester, find.text('Gespeicherte Orte'));
     expect(find.text('Noch keine gespeicherten Orte'), findsOneWidget);
     await tap(tester, find.text('Verlauf'));
     expect(find.text('Noch keine Ziele im Verlauf.'), findsOneWidget);
@@ -413,6 +450,35 @@ void main() {
     expect(find.text('Verlauf löschen'), findsNothing);
     expect(service.requests, isEmpty);
   });
+
+  testWidgets(
+    'long histories build visible rows and scroll to the oldest visit',
+    (tester) async {
+      initialize();
+      for (var i = 0; i < 120; i++) {
+        await library.record(Place('Besuch $i', LatLng(53.5 + i / 1000, 9.91)));
+      }
+      await open(tester);
+      await tap(tester, find.text('Verlauf'));
+      expect(find.text('Besuch 119'), findsOneWidget);
+      expect(find.text('Besuch 0'), findsNothing);
+      expect(
+        find.byTooltip('Aus Verlauf löschen').evaluate().length,
+        lessThan(20),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Besuch 0'),
+        450,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('history')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tap(tester, find.text('Besuch 0'));
+      expect(selected?.name, 'Besuch 0');
+      expect(service.requests, isEmpty);
+    },
+  );
 
   testWidgets('large print keeps history actions distinct and reachable', (
     tester,
@@ -430,7 +496,6 @@ void main() {
       tester.getTopLeft(find.text('Arbeit')).dy,
       greaterThan(tester.getBottomLeft(find.text('Zuhause')).dy),
     );
-    await tap(tester, find.text('Alle Orte & Verlauf'));
     await tap(tester, find.text('Verlauf'));
     await tester.scrollUntilVisible(
       find.byTooltip('Ort speichern'),
@@ -458,7 +523,7 @@ void main() {
     await open(tester);
     await tester.enterText(find.byType(TextField), 'kontor');
     await tester.pump();
-    expect(find.textContaining('an Photon'), findsOneWidget);
+    expect(find.textContaining('an Photon'), findsNothing);
     expect(find.text('Auf diesem Gerät'), findsOneWidget);
     await tester.tap(find.text('Mein Kontor'));
     await tester.pumpAndSettle();

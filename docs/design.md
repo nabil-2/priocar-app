@@ -67,7 +67,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 <img src="screens/phone-start.png" width="32%" alt="Start mit Standortfreigabe und Hamburg-Beispiel"> <img src="screens/phone-search.png" width="32%" alt="Zielsuche mit Vorschlägen während der Eingabe"> <img src="screens/phone-preview.png" width="32%" alt="Zielvorschau mit Routenvergleich und Übergabe an Google Maps">
 
 * **Standort verwenden** öffnet die freie Fahrt. Zum Kennenlernen kannst du **Hamburg ausprobieren** wählen. Dabei ist die Position simuliert. Über **Zum GPS** wechselst du zurück. Das Beispiel kann echte Online-Anfragen auslösen.
-* **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Lokale Treffer erscheinen sofort. Ab zwei Zeichen kann PrioCar nach einer kurzen Pause [Online-Vorschläge von Photon](navigation.md#vorschläge-beim-tippen) ergänzen. Unter **Aus Google Maps übernehmen** findest du die Anleitung zum Teilen eines Orts. Du kannst einen Punkt auch auf der Karte gedrückt halten.
+* **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Lokale Treffer erscheinen sofort. Ab zwei Zeichen kann PrioCar nach einer kurzen Pause [Online-Vorschläge von Photon](navigation.md#vorschläge-beim-tippen) ergänzen. Das Info-Symbol öffnet **Suche & Datenschutz**. Die Anleitung zum Teilen eines Orts steht unter **Dokumentation → Suche & Verlauf**. Du kannst einen Punkt auch auf der Karte gedrückt halten.
 * Für [mehrere Ziele](planner.md) tippe neben der Suche auf **Route planen** oder in der Vorschau auf **Stopp hinzufügen**.
 * In der Vorschau kannst du den Ort speichern, auf der Standardkarte [Routen vergleichen](planner.md#routen-vergleichen) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
 * **In Google Maps starten** öffnet die separate Maps-App. Wenn du dabei die Fahrtanzeige nutzen möchtest, tippe vor dem Start auf den Pfeil neben der Schaltfläche und aktiviere [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten). Diese Option erscheint bei ausgeschaltetem Beispiel und inaktiver Fahrtanzeige. Die Auswahl gilt für dieses Ziel. GPS bleibt während der Fahrtanzeige aktiv.
@@ -82,10 +82,10 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 |---|---|
 | Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
-| Kameras | [Anzeige und Datenquelle](../README.md#kameras) |
+| Kameras | [Standorte vor der Fahrt ansehen](#feste-blitzer-auf-der-karte), [Anzeige und Datenquelle](../README.md#kameras) |
 | Grafik & GPS | [Leistungsmodus](#grafik-und-gps), [3D-Gebäude, Kartenansicht und Verkehrslage](map-layers.md) sowie [Tempolimits](planner.md#tempolimits) |
 | Auswertung | [Fahrtrückblick, lokales Lernen und Datensicherung](reports.md) |
-| Hilfe & Datenschutz | Beispiel, Bedienung der Karte, Standort, Datenquellen und Lizenzen |
+| Hilfe & Datenschutz | Dokumentation mit Suche, Beispiel, Bedienung der Karte, Standort, Datenquellen und Lizenzen |
 
 ### Grafik und GPS
 
@@ -98,6 +98,12 @@ Unter **Fahrt & Daten → Grafik & GPS** ist der **Leistungsmodus** anfangs eing
 Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioCar GPS alle 500 ms an und reduziert Bildrate und Auflösung bei der Fahrzeugdarstellung. Routenberechnung und [Live-Ampeln](forecast.md#wann-sieht-priocar-einen-wechsel) arbeiten in beiden Modi nach denselben Regeln.
 
 ### Feste Blitzer auf der Karte
+
+Über **Fahrt & Daten → Blitzer auf Karte ansehen** kannst du vor der Fahrt ohne Ziel und ohne Standortfreigabe nachsehen. Verschiebe die Karte und zoome näher heran, wenn du mehr Standorte sehen möchtest. Das Öffnen der Karte schaltet keine Warnungen ein.
+
+<p><img src="screens/camera-browser.png" width="245" alt="Karte mit sechs Kamerastandorten im Hamburger Zentrum ohne aktive Route"></p>
+
+PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026 ohne Standortfreigabe. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 | Amsinckstraße am Tag | Amsinckstraße bei Nacht |
 |---|---|

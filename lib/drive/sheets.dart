@@ -8,13 +8,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../maps_share/resolve.dart';
 import 'design.dart';
+import 'handbook.dart';
 import 'drive.dart';
 import 'camera_feed.dart';
+import 'camera_map.dart';
 import 'coverage.dart';
 import 'google_messages.dart';
 import 'garage_page.dart';
 import 'landmark_tour.dart';
-import 'map.dart' show RoadMap;
+import 'map.dart' show MapPointPicker, RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
 import 'routes_comparison.dart';
@@ -47,9 +49,19 @@ class SearchPage extends StatefulWidget {
   final Drive drive;
   final String query;
   final PlaceTag? _assignment;
-  const SearchPage(this.drive, {super.key, this.query = ''})
-    : _assignment = null;
-  const SearchPage._assign(this.drive, this._assignment) : query = '';
+  final VoidCallback? onUseLocation;
+  final Place? seed;
+  const SearchPage(
+    this.drive, {
+    super.key,
+    this.query = '',
+    this.onUseLocation,
+    this.seed,
+  }) : _assignment = null;
+  const SearchPage._assign(this.drive, this._assignment)
+    : query = '',
+      onUseLocation = null,
+      seed = null;
   @override
   State<SearchPage> createState() => _SearchState();
 }
@@ -99,12 +111,28 @@ class _SearchState extends State<SearchPage> {
     }
   }
 
-  Future<void> manage() async {
+  Future<void> _pickMapPoint() async {
+    field.unfocus();
+    setState(_cancelQueries);
+    final point = await Navigator.push<Place>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPointPicker(widget.drive, widget.seed),
+      ),
+    );
+    if (mounted && point != null && ModalRoute.isCurrentOf(context) == true) {
+      await choose(point);
+    }
+  }
+
+  Future<void> manage(bool history) async {
     FocusScope.of(context).unfocus();
     setState(_cancelQueries);
     final selected = await Navigator.push<Place>(
       context,
-      MaterialPageRoute(builder: (_) => _PlacesPage(widget.drive)),
+      MaterialPageRoute(
+        builder: (_) => _PlacesPage(widget.drive, history: history),
+      ),
     );
     if (mounted &&
         selected != null &&
@@ -195,37 +223,23 @@ class _SearchState extends State<SearchPage> {
     super.dispose();
   }
 
-  Widget _disclosure() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _SearchPrivacy(widget.drive.offlineMode),
-      TextButton(
-        onPressed: () => openLink(copyrightUrl),
-        child: const Text(credits),
+  Future<void> _searchInfo() => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Suche & Datenschutz'),
+      scrollable: true,
+      content: Text(
+        widget.drive.offlineMode
+            ? 'Offline-Vorschläge enthalten keine Hausnummern. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.'
+            : 'Ab 2 Zeichen gehen Suchtext und ggf. dein ungefährer Standort an Photon. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.',
       ),
-    ],
-  );
-
-  Widget _tips() => ExpansionTile(
-    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-    shape: const Border(),
-    collapsedShape: const Border(),
-    leading: const Icon(Icons.share_outlined, size: 20),
-    title: const Text(
-      'Aus Google Maps übernehmen',
-      style: TextStyle(fontSize: 15),
-    ),
-    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(
-          'Ort öffnen und „Teilen“ → „PrioCar“ wählen. In PrioCar kannst du auch einen Kartenpunkt gedrückt halten.',
-          style: TextStyle(color: context.muted),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Schließen'),
         ),
-      ),
-      if (!field.hasFocus && text.text.trim().isEmpty) _disclosure(),
-    ],
+      ],
+    ),
   );
 
   @override
@@ -241,21 +255,33 @@ class _SearchState extends State<SearchPage> {
         title: Text(
           assigning
               ? '${_tagName(widget._assignment!)} festlegen'
+              : widget.onUseLocation != null
+              ? 'Startpunkt wählen'
               : 'Ziel wählen',
           maxLines: assigning || wrapTitle ? 2 : 1,
         ),
         actions: [
+          IconButton(
+            tooltip: 'Auf Karte wählen',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: _pickMapPoint,
+          ),
           if (!assigning && query.isNotEmpty)
             IconButton(
               tooltip: 'Orte verwalten',
               icon: const Icon(Icons.bookmarks_outlined),
-              onPressed: manage,
+              onPressed: () => manage(false),
             ),
+          IconButton(
+            tooltip: 'Suche & Datenschutz',
+            icon: const Icon(Icons.info_outline),
+            onPressed: _searchInfo,
+          ),
         ],
       ),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([widget.drive.places, field]),
+          listenable: widget.drive.places,
           builder: (context, _) => ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -264,7 +290,7 @@ class _SearchState extends State<SearchPage> {
                 controller: text,
                 focusNode: field,
                 autofocus:
-                    widget.query.isNotEmpty ||
+                    !assigning ||
                     (assigning &&
                         !widget.drive.located &&
                         widget.drive.places.loaded &&
@@ -278,7 +304,7 @@ class _SearchState extends State<SearchPage> {
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
                   labelText: largeText
-                      ? 'Ziel'
+                      ? (widget.onUseLocation != null ? 'Start' : 'Ziel')
                       : widget.drive.offlineMode
                       ? 'Offline · Ort oder Straße'
                       : assigning
@@ -328,18 +354,30 @@ class _SearchState extends State<SearchPage> {
                     child: Text(notice!, style: TextStyle(color: context.gold)),
                   ),
                 ),
-              if (field.hasFocus || query.isNotEmpty) _disclosure(),
+              if (widget.onUseLocation != null && query.isEmpty)
+                ListTile(
+                  leading: Icon(Icons.my_location, color: context.accent),
+                  title: const Text('Aktueller Standort'),
+                  onTap: () {
+                    widget.onUseLocation!();
+                    Navigator.pop(context);
+                  },
+                ),
               if (!assigning && query.isEmpty && !widget.drive.demo) ...[
-                if (widget.drive.resumeGoal case final goal?)
+                if (widget.onUseLocation == null &&
+                    widget.drive.resumeGoal != null)
                   ListTile(
                     leading: Icon(Icons.route_outlined, color: context.accent),
                     title: Text(
-                      widget.drive.places.displayName(goal),
+                      widget.drive.places.displayName(widget.drive.resumeGoal!),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: const Text('Route fortsetzen'),
-                    onTap: () => choose(goal),
+                    onTap: () {
+                      final goal = widget.drive.resumeGoal;
+                      if (goal != null) choose(goal);
+                    },
                     trailing: IconButton(
                       tooltip: 'Route verwerfen',
                       icon: const Icon(Icons.close),
@@ -375,7 +413,11 @@ class _SearchState extends State<SearchPage> {
                 manage: manage,
                 assigning: assigning,
               ),
-              if (!assigning && results.isEmpty && !busy) _tips(),
+              if (query.isNotEmpty)
+                TextButton(
+                  onPressed: () => openLink(copyrightUrl),
+                  child: const Text(credits),
+                ),
             ],
           ),
         ),
@@ -533,7 +575,19 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Fahrt & Daten')),
+    appBar: AppBar(
+      title: const Text('Fahrt & Daten'),
+      actions: [
+        IconButton(
+          tooltip: 'Dokumentation',
+          icon: const Icon(Icons.menu_book_rounded),
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => const Handbook()),
+          ),
+        ),
+      ],
+    ),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: Listenable.merge([d, d.reports.learning]),
@@ -647,6 +701,12 @@ class SettingsPage extends StatelessWidget {
                   value: d.warnings,
                   onChanged: (v) => toggle(ctx, v),
                 ),
+                _SettingsLink(
+                  Icons.map_outlined,
+                  'Blitzer auf Karte ansehen',
+                  (_) => CameraMapPage(d),
+                  detail: 'Nur im Stand',
+                ),
                 if (d.warnings) ...[
                   if (d.supportsDirect)
                     ListTile(
@@ -659,9 +719,9 @@ class SettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(switch (d.cameraMode) {
                       CameraMode.direct =>
-                        'Mobile Meldungen alle 5 Minuten, feste Standorte wöchentlich. Abruf in der App, in PrioCar Navi oder mit Fahrtanzeige. Ohne aktuelle Meldungen nur feste Standorte.',
+                        'Mobil alle 5 Minuten · Feste Standorte wöchentlich',
                       CameraMode.offline =>
-                        'OpenStreetMap kann Lücken oder Punkte der Gegenrichtung enthalten. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.',
+                        'Feste Standorte aus OpenStreetMap, auch aus der Gegenrichtung.',
                     }, style: TextStyle(color: ctx.muted)),
                   ),
                 ],
@@ -840,6 +900,11 @@ class SettingsPage extends StatelessWidget {
                   },
                 ),
                 _SettingsLink(
+                  Icons.menu_book_outlined,
+                  'Dokumentation',
+                  (_) => const Handbook(),
+                ),
+                _SettingsLink(
                   Icons.info_outline,
                   'Karte & Navigation',
                   (_) => const _DrivingGuide(),
@@ -919,11 +984,19 @@ class _DrivingGuide extends StatelessWidget {
         children: const [
           SectionLabel('Karte bedienen'),
           Text(
-            'Über „Route planen“ neben der Suche kannst du bis zu neun Ziele anordnen. Vergleiche die Linien auf der Karte. Während der Navigation findest du „Routen vergleichen“ und deine Stopps unter „Routenoptionen“. Das Fadenkreuz führt die Karte zurück zu deinem Standort. 2D zeigt Norden oben, 3D neigt die Karte auch im Stand.',
+            'Verschiebe oder drehe die Karte zum Erkunden. Das Fadenkreuz folgt wieder deinem Standort. Tippe auf die Kompassnadel, um Norden nach oben zu drehen.',
           ),
           SizedBox(height: 12),
           Text(
-            'Wische mit zwei Fingern nach oben für mehr Neigung oder nach unten bis zur 2D-Ansicht. Beim Zoomen und Neigen folgt die Karte deinem Standort. Verschieben pausiert die Verfolgung. Über das Routensymbol siehst du die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
+            'Neige die Karte mit zwei Fingern. Über das Ebenensymbol wechselst du auch während der Fahrt zwischen Standard, Satellit und Gelände und schaltest 3D-Gebäude ein oder aus.',
+          ),
+          SectionLabel('Route planen'),
+          Text(
+            'Wähle einen Start und bis zu neun Ziele. Vergleiche die Linien auf der Karte. Während der Navigation findest du „Routen vergleichen“ und deine Stopps unter „Routenoptionen“.',
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Die beiden Routentasten zeigen die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
           Text(
@@ -956,7 +1029,7 @@ class _DataSources extends StatelessWidget {
         children: [
           const SectionLabel('Auf diesem Gerät'),
           const Text(
-            'Mit PrioCar Navi oder aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar speichert keine GPS-Spuren. Unter „Alle Orte & Verlauf“ kannst du den Zielverlauf pausieren und löschen.',
+            'Mit PrioCar Navi oder aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar speichert keine GPS-Spuren. Unter „Ziel suchen → Verlauf“ kannst du den Zielverlauf pausieren und löschen.',
           ),
           const SizedBox(height: 12),
           const Text(

@@ -47,7 +47,10 @@ internal class CameraPath(val start: MapAim, val end: MapAim, extentDp: Double) 
         val width = sinh(length) / (left + right)
         val point = RoadPoint(Math.toDegrees(atan(sinh(y0 + dy * progress))),
             wrapDegrees(start.point.lon + dx * progress))
-        return base.copy(point = point, zoom = log2(span / width).coerceAtLeast(3.0))
+        // A globe or a long route can start or finish wider than the
+        // normal pullback limit. Keep both ends of the flight continuous.
+        val floor = minOf(3.0, start.zoom, end.zoom)
+        return base.copy(point = point, zoom = log2(span / width).coerceAtLeast(floor))
     }
 }
 

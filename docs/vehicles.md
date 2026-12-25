@@ -4,6 +4,8 @@
 
 ## Größe auf der Karte
 
+Die Standardkarte zeichnet das Fahrzeug an seinem Kartenpunkt im selben Bild wie die Gebäude. Beim Verschieben folgt es dem Boden. Steht ein Gebäude im Blickfeld, verdeckt es das Fahrzeug ganz oder teilweise. In der 360°-Nahansicht bleibt das Modell sichtbar. Die Google-Kartenvorschau zeichnet das Modell separat.
+
 Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Als Mindestbreite der Karosserie dient ungefähr die Breite eines auf der Karte dargestellten Fahrstreifens, soweit der Platz reicht. PrioCar schätzt diesen Wert aus der Kartendarstellung. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
 
 Das gilt auf dem Handy, auf Android-Radios mit direkt installierter App und in PrioCar Navi auf Android Auto. Der Navigationspfeil bleibt unverändert. Beim Übergang zur 360°-Nahansicht passt PrioCar das Fahrzeug wieder an den Kartenmaßstab und die hinterlegten Modellmaße an.

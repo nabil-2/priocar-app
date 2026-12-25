@@ -40,10 +40,13 @@ void main() {
   late _Drive drive;
   late MethodChannel channel;
   final cameras = <List>[];
+  final orientation = <Map>[];
+  bool acceptOrientation = true;
   final spoken = <Object?>[];
 
   setUp(() {
     drive = _Drive();
+    acceptOrientation = true;
     messenger.setMockMethodCallHandler(device, (call) async {
       if (call.method == 'repeatManeuver') spoken.add(call.arguments);
       return null;
@@ -59,6 +62,10 @@ void main() {
       final data = call.arguments as Map;
       channel = MethodChannel("priocar/road/${data['id']}");
       messenger.setMockMethodCallHandler(channel, (event) async {
+        if (event.method == 'orient') {
+          orientation.add(event.arguments as Map);
+          return acceptOrientation;
+        }
         if (event.method == 'render') {
           final camera = (event.arguments as Map)['camera'];
           if (camera is List) cameras.add(camera);
@@ -75,6 +82,7 @@ void main() {
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
     cameras.clear();
     spoken.clear();
+    orientation.clear();
   });
 
   Future<void> signal(WidgetTester t, String event, [Object? value]) async {
@@ -160,6 +168,52 @@ void main() {
       await t.tap(find.byTooltip('Zentrieren'));
       await t.pump();
       expect(cameras.single.skip(3).take(3), [75.0, 42.0, true]);
+    },
+  );
+
+  testWidgets('a declined pitch change leaves the visible mode intact', (
+    t,
+  ) async {
+    await start(t);
+    await signal(t, 'gesture');
+    cameras.clear();
+    acceptOrientation = false;
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(find.text('2D'), findsOneWidget);
+    acceptOrientation = true;
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(orientation, [
+      {'north': false, 'tilt': 0.0},
+      {'north': false, 'tilt': 0.0},
+    ]);
+    expect(find.text('3D'), findsOneWidget);
+    expect(cameras, isEmpty);
+  });
+
+  testWidgets(
+    'compass and pitch keep a manually rotated map at the explored point',
+    (t) async {
+      await start(t);
+      await t.tap(find.text('2D'));
+      await t.pump();
+      cameras.clear();
+      await signal(t, 'bearing', 73.0);
+      await signal(t, 'gesture');
+      drive.setBuildings3d(false);
+      await t.pump();
+      await t.tap(find.byTooltip('Nach Norden ausrichten'));
+      await t.pump();
+      expect(orientation.single, {'north': true});
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(orientation.last, {'north': false, 'tilt': 50.0});
+      expect(find.byTooltip('Karte von oben'), findsOneWidget);
+      expect(cameras, isEmpty);
+      await t.tap(find.byTooltip('Zentrieren'));
+      await t.pump();
+      expect(cameras.single[4], 50.0);
     },
   );
 
@@ -294,6 +348,59 @@ void main() {
     expect(await press(t, follow), isFalse);
     expect(cameras, isEmpty);
   });
+
+  testWidgets('a picker without a seed or GPS can tilt on the first tap', (
+    t,
+  ) async {
+    drive.here = null;
+    await t.pumpWidget(
+      MaterialApp(theme: driveTheme(), home: MapPointPicker(drive, null)),
+    );
+    await t.pumpAndSettle();
+    await signal(t, 'loaded');
+    expect(cameras.single[4], 0);
+    await t.tap(find.text('3D'));
+    await t.pump();
+    expect(orientation.single, {'north': false, 'tilt': 50.0});
+    await t.tap(find.text('2D'));
+    await t.pump();
+    expect(orientation.last, {'north': false, 'tilt': 0.0});
+    drive.here = const LatLng(53.59, 10.13);
+    drive.notifyListeners();
+    await t.pump();
+    expect(cameras, hasLength(1));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'seeded map picker updates pitch and credits without recentering',
+    (t) async {
+      final seed = Place('Ziel', const LatLng(53.59, 10.13));
+      await t.pumpWidget(
+        MaterialApp(theme: driveTheme(), home: MapPointPicker(drive, seed)),
+      );
+      await t.pumpAndSettle();
+      await signal(t, 'loaded');
+      expect(cameras.single.take(2), [53.59, 10.13]);
+      expect(cameras.single[4], 0);
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(orientation.single, {'north': false, 'tilt': 50.0});
+      expect(find.text('2D'), findsOneWidget);
+      await signal(t, 'tilt', 0);
+      expect(find.text('3D'), findsOneWidget);
+      drive.setBaseMap(BaseMap.satellite);
+      await t.pumpAndSettle();
+      final satellite = drive.layerCredit!;
+      expect(find.text(satellite), findsOneWidget);
+      drive.setBaseMap(BaseMap.terrain);
+      await t.pumpAndSettle();
+      expect(find.text(satellite), findsNothing);
+      expect(find.text(drive.layerCredit!), findsOneWidget);
+      expect(cameras, hasLength(1));
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('destination preview remains on its pin', (t) async {
     await start(t, pending: Place('Ziel', const LatLng(53.59, 10.13)));
