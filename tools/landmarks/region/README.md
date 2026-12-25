@@ -53,6 +53,16 @@ overlaps before reaching 250,000. The final numeric rank sorts all accepted
 buildings by score and ID, so a reserved local leader can move down the
 list. Use `--total 50000` to reproduce the earlier selection.
 
+To check continuity against the published Lite/Full split, extract the
+original table from that revision. Run the audit after packing. It checks
+the 50,000 original IDs, their exact source positions and facade hints,
+rejects duplicate or substituted IDs and counts the 200,000 additions.
+
+```sh
+git show e27c0806ab9cbf928d143a5b56d3d5b59474acee:tools/landmarks/region/selection.tsv > "$DATA/previous.tsv"
+python -m region.audit --previous "$DATA/previous.tsv" "$DATA/export"
+```
+
 ## Reproduce the input
 
 Use a separate working directory and Python 3.12. Run from the repository

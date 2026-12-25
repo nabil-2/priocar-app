@@ -1,6 +1,7 @@
 """Read back every installed survey batch, including compressed panels and indices."""
 
 import argparse
+import csv
 import hashlib
 import zlib
 from collections import Counter
@@ -26,6 +27,31 @@ from region.pack import (
 def require(condition, label):
     if not condition:
         raise ValueError(label)
+
+
+def verify_extension(previous, current, retained=50_000, expected=BUILDINGS):
+    """Compare survey identities even when a reserved local leader changed rank."""
+
+    def objects(path):
+        used = set()
+        with path.open(newline="") as src:
+            for record in csv.DictReader(src, delimiter="\t"):
+                uid = record["id"]
+                require(uid and uid not in used, f"Repeated or empty building ID {uid}")
+                used.add(uid)
+                yield uid, tuple(record[k] for k in ("zone", "tile", "ordinal", "family", "cues"))
+
+    pending = dict(objects(previous))
+    require(len(pending) == retained, "Unexpected previous selection size")
+    added = 0
+    for uid, source in objects(current):
+        if uid in pending:
+            require(pending.pop(uid) == source, f"Changed source or facade for {uid}")
+        else:
+            added += 1
+    require(not pending, f"Missing {len(pending)} previous buildings")
+    require(retained + added == expected, "Unexpected selection size")
+    return {"retained": retained, "added": added}
 
 
 def verify_files(directory):
@@ -186,7 +212,12 @@ if __name__ == "__main__":
     cli.add_argument("directory", type=Path)
     cli.add_argument("--expected", type=int, default=BUILDINGS)
     cli.add_argument(
+        "--previous", type=Path, help="Also verify the extension of the original 50,000 selections"
+    )
+    cli.add_argument(
         "--installed", action="store_true", help="Also require masks and light geometry"
     )
     args = cli.parse_args()
+    if args.previous:
+        print(verify_extension(args.previous, Path(__file__).with_name("selection.tsv")))
     print(inspect(args.directory, args.expected, args.installed))

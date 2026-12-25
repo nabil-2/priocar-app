@@ -15,6 +15,7 @@ from city import describe as geometry
 from city_zip import RELEASES
 from lxml import etree
 
+from region.audit import verify_extension
 from region.extract import (
     cached,
     extract_tile,
@@ -27,6 +28,27 @@ from region.survey_source import LocalSurvey, metadata
 
 
 class SelectionTest(unittest.TestCase):
+    def test_extension_preserves_sources_and_rejects_replacements(self):
+        header = "zone\ttile\tordinal\tid\tfamily\tcues\trank\n"
+        old = "1\t6431\t32\tretained\thomes\t8\t1\n"
+        reranked = old[:-2] + "2\n"
+        extra = "2\t4141\t12\tadded\t\t0\t1\n"
+        with tempfile.TemporaryDirectory() as work:
+            before, after = Path(work) / "old.tsv", Path(work) / "new.tsv"
+            before.write_text(header + old)
+            after.write_text(header + reranked + extra)
+            self.assertEqual(verify_extension(before, after, 1, 2), {"retained": 1, "added": 1})
+            for damaged in (
+                reranked.replace("retained", "replacement"),
+                reranked.replace("6431", "6432"),
+                reranked.replace("homes", "shops"),
+                reranked + extra,
+                "",
+            ):
+                with self.subTest(damaged=damaged), self.assertRaises(ValueError):
+                    after.write_text(header + damaged + extra)
+                    verify_extension(before, after, 1, 2)
+
     def test_only_disconnected_accessories_are_removed_before_meshing(self):
         node = etree.Element(BLDG + "Building")
 
