@@ -1,10 +1,17 @@
 # Hamburg in 3D
 
-Auf der Karte zeigt PrioCar 2.31.0 die [520 Stationen der Tour in allen 104 Hamburger Stadtteilen](#alle-orte) und **50.000 weitere Gebäude**. Zoome in Ottensen oder Eimsbüttel bis auf Straßenniveau und neige die Karte mit zwei Fingern. Beim Drehen erkennst du einzelne Dachformen, Fassaden und Innenhöfe. In der Tour kannst du direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen.
+Beide Ausgaben von PrioCar enthalten die [520 Stationen der Tour in allen 104 Hamburger Stadtteilen](#alle-orte) mit ihren 3D-Modellen. Du kannst direkt zum Bergedorfer Schloss oder zum Reetdachhof in Gut Moor springen. Unter **Fahrt & Daten → Grafik & GPS → Hamburg in 3D** siehst du, welche Ausgabe installiert ist.
+
+* **Lite** spart rund 424 MB in der APK. Außerhalb der Tourmodelle zeigt die Karte die üblichen Gebäude der Grundkarte.
+* **Full** enthält **50.000 weitere Gebäude**. Zoome in Ottensen oder Eimsbüttel bis auf Straßenniveau und neige die Karte mit zwei Fingern. Beim Drehen erkennst du einzelne Dachformen, Fassaden und Innenhöfe.
+
+Die Auswahl gilt auch für das Android-Radio und Android Auto. Beim [Wechsel zwischen den Ausgaben](../README.md#lite-und-full-bauen) per Update bleiben die Einstellungen und gespeicherten Orte erhalten.
 
 [![Die Elbphilharmonie am Wasser, mit dem Backsteinsockel, der Glasfassade und dem gewellten Dach](screens/city-harbour.png)](screens/city-harbour.png)
 
 ## Häuser zwischen den Tourstationen
+
+Die Aufnahmen zeigen die zusätzlichen Modelle aus Full.
 
 | Ansichten bei Tag | Ansichten bei Nacht |
 | --- | --- |

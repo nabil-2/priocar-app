@@ -27,6 +27,7 @@ internal object CityLandmarks {
     // keep the standard extrusions and the original landmark tour.
     @Synchronized
     fun coverage(assets: AssetManager): DistrictCoverage? {
+        if (BuildConfig.PRIOCAR_LITE) return null
         if (!checked) {
             districts = runCatching {
                 System.loadLibrary("priocar_city")

@@ -754,7 +754,9 @@ class SettingsPage extends StatelessWidget {
                 ListTile(
                   title: const Text('Hamburg in 3D'),
                   subtitle: const Text(
-                    '520 Tourstopps · 50.000 weitere Gebäude auf der Karte',
+                    liteEdition
+                        ? 'PrioCar Lite · 520 Tourstopps mit 3D-Modellen'
+                        : '520 Tourstopps · 50.000 weitere Gebäude auf der Karte',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(ctx).push<void>(

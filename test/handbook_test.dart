@@ -16,10 +16,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Karte & Ansicht'));
     await t.pumpAndSettle();
-    final paragraph = find.textContaining('50.000 weitere Gebäude');
+    final paragraph = find.textContaining('520 Stationen');
     await t.scrollUntilVisible(paragraph, 160);
     final text = t.widget<Text>(paragraph).data!;
-    expect(text, contains('520 Stationen'));
+    const lite = bool.fromEnvironment('PRIOCAR_LITE');
+    expect(text.contains('PrioCar Lite'), lite);
+    expect(text.contains('50.000 weitere Gebäude'), !lite);
     expect(text, contains('Offlinekarte'));
     expect(t.takeException(), isNull);
   });
