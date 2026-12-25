@@ -29,6 +29,14 @@ class RoadStyleTest {
             for (zoom in 6..16) assertTrue(lights.any {
                 it.getInt("minzoom") <= zoom && it.getInt("maxzoom") > zoom
             })
+            // A visible last overlap with façade windows, then fade out
+            // before street scale so road markings remain legible.
+            val lamps = lights.single { it.getString("id") == "night-lamps" }
+            val stops = lamps.getJSONObject("paint").getJSONArray("line-opacity")
+            val n = stops.length()
+            assertEquals(16, stops.getInt(n - 4))
+            assertTrue(stops.getDouble(n - 3) in 0.01..0.15)
+            assertEquals(0.0, stops.getDouble(n - 1), 0.0)
             assertTrue(lights.all { it.getString("source") == "streets" })
         }
     }

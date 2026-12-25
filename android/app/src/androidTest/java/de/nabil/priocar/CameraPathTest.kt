@@ -10,6 +10,16 @@ import org.junit.runner.RunWith
 class CameraPathTest {
     private val here = MapAim(RoadPoint(53.55, 10.0), 17.0, 350.0, 50.0, 120.0, 0.0)
 
+    @Test fun globeAndLongRouteFlightsDoNotJumpAtEitherEnd() {
+        for (zoom in listOf(1.0, 2.0)) {
+            val wide = here.copy(point = RoadPoint(14.0, -55.0), zoom = zoom)
+            val outward = CameraPath(here, wide, 400.0)
+            val inward = CameraPath(wide, here, 400.0)
+            assertEquals(zoom, outward.at(.99999).zoom, .001)
+            assertEquals(zoom, inward.at(.00001).zoom, .001)
+        }
+    }
+
     @Test fun followDurationTracksEachDisplayWithoutAddingLagAtFourHertz() {
         val phone = FollowTiming()
         val car = FollowTiming()

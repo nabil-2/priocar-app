@@ -1,4 +1,18 @@
-# Prüfstand vom 23. Dezember 2026
+# Prüfstand vom 25. Dezember 2026
+
+## Version 2.30
+
+Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) verwendet eine simulierte Position auf der Außenalster, eine künstliche Route und eine 26 m hohe Testwand. So lassen sich die Pixel von Fahrzeug, Weg und Gebäude bei identischer Kameraposition vergleichen. Die Aufnahmen stammen aus dem Android-16-Emulator. Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+
+| Freie Sicht | Gebäude vor dem Fahrzeug |
+| --- | --- |
+| ![Roter Golf auf der durchgehenden blauen Teststrecke](screens/route-depth-open.png) | ![Eine graue Testwand verdeckt den Golf. Der verdeckte Abschnitt der Strecke ist blau gestrichelt.](screens/route-depth-covered.png) |
+
+* Beim Entfernen der Wand erschien das Fahrzeug wieder. Auch nach dem Wechsel zur Nachtansicht blieb es sichtbar.
+* Bei einem seitlichen Kameraschwenk um mehr als 190 Bildpunkte prüfte der Test sieben Einzelbilder. Der Mittelpunkt der roten Karosserie lag jeweils höchstens sechs Bildpunkte neben der aus den beiden sichtbaren Abschnitten ermittelten Straßenmitte.
+* Auf der Geländekarte war bei drei Blickrichtungen am Speersort das Höhennetz aktiv. Die [Tests der Höhenwerte](../android/app/src/androidTest/java/de/nabil/priocar/TerrainGridTest.kt) prüfen die schmale Störung bei 10° Ost und den Erhalt benachbarter Geländestrukturen.
+
+Die Softwaregrafik des Emulators erlaubt keine Aussage zur Bildrate auf einem echten Telefon. Die eingebettete Google-Navigation und die Projektion in einem Fahrzeug wurden nicht mit einer realen Fahrt geprüft.
 
 ## Version 2.29.1
 

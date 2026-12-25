@@ -69,14 +69,20 @@ internal class EarthLayer(private val view: View, private val road: MapLibreMap,
                 reading.set(false)
             }
         }
-        if (reading.compareAndSet(false, true)) worker.execute {
+        if (!reading.compareAndSet(false, true)) return false
+        val limit = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, limit, 0)
+        val detailed = night && limit[0] >= 3600
+        worker.execute {
             if (closed) return@execute
             val bitmap = runCatching {
                 val options = BitmapFactory.Options().apply {
-                    // 1800x900 or 1350x675. Both fit even a 2048px texture limit.
-                    inSampleSize = if (night) 2 else 4
+                    // Resolving smaller towns needs the original 0.1° sampling.
+                    // An opaque RGB565 texture holds that at about 12 MiB.
+                    // Fall back to 1800x900 on a 2048px GPU.
+                    inSampleSize = if (detailed) 1 else if (night) 2 else 4
                     inScaled = false
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inPreferredConfig = if (detailed) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
                 }
                 val path = if (night) "earth/night.jpg" else "earth/day.jpg"
                 view.context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }

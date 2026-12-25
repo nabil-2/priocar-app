@@ -22,8 +22,8 @@ internal object NightLights {
          "filter":["in","class","city","town","village","suburb","neighbourhood"],
          "paint":{"circle-color":"#ffc175","circle-blur":0.93,
           "circle-radius":["interpolate",["linear"],["zoom"],4,2,8,
-            ["match",["get","class"],"city",22,"town",9,4],12,38],
-          "circle-opacity":["interpolate",["linear"],["zoom"],4,0,7,0.82,10,0.61,13,0]}}
+            ["match",["get","class"],"city",22,"town",9,4],12,28],
+          "circle-opacity":["interpolate",["linear"],["zoom"],4,0,7,0.73,10,0.5,13,0]}}
     """
     private const val ARTERIES = """
         {"id":"night-arteries","type":"line","source":"streets","source-layer":"transportation",
@@ -39,9 +39,9 @@ internal object NightLights {
          "minzoom":8,"maxzoom":17,"filter":["all",["!=","brunnel","tunnel"],
            ["in","class","primary","secondary","tertiary","residential","minor","living_street"]],
          "layout":{"line-cap":"round","line-join":"round"},
-         "paint":{"line-color":"#ffdf95","line-dasharray":[0.5,4.7],
-          "line-width":["interpolate",["linear"],["zoom"],8,0.6,13,1.35,16,2.1],
-          "line-opacity":["interpolate",["linear"],["zoom"],8,0,10,0.76,13,0.85,15,0.42,17,0]}}
+         "paint":{"line-color":"#ffdf95","line-dasharray":[0.16,4.9],
+          "line-width":["interpolate",["linear"],["zoom"],8,0.6,13,1.3,16,1.5],
+          "line-opacity":["interpolate",["linear"],["zoom"],8,0,10,0.76,13,0.85,14.5,0.42,16,0.08,16.7,0]}}
     """
 
     fun apply(base: String): String {

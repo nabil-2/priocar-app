@@ -40,11 +40,26 @@ float stars(vec2 p) {
     return smoothstep(.971, 1., seed.z) * exp(-dot(d,d)*1.6);
 }
 
+// Only the luminous component remains over the regional vector map.
+// Preserve dim suburbs and distinguish a bright core from its outskirts.
+vec4 cities(float red, float y) {
+    float town = clamp((red - .095) / .905, 0., 1.);
+    float lit = mode.x * pow(town, .82) * (1.-smoothstep(4.4,7.85,mode.y));
+    if (y < 0. || y > 1. || mercator.z <= 0.) lit = 0.;
+    vec3 lamps = mix(vec3(1.,.61,.26), vec3(1.,.94,.76), town*town);
+    return vec4(lamps, 1.) * (.72*lit);
+}
+
 void main() {
     vec2 plane = mercator.xy / max(.00001, mercator.z);
     float flatLat = atan(sinh(clamp(pi * (1. - 2.*plane.y), -pi, pi)));
     float flatLon = tau*(plane.x - .5);
     float z = eye.w;
+    if (z >= 2.85) {
+        // Most views of cities don't need spherical math, stars or sky.
+        result = cities(texture(atlas, vec2(plane.x,.5-flatLat/pi)).r, plane.y);
+        return;
+    }
     float blend = smoothstep(.60, 1.70, z);
     float fade = smoothstep(1.70, 2.85, z);
     vec2 pixels = .5*size*screen;
@@ -74,12 +89,9 @@ void main() {
     float edge = 1.4 / radius;
     float coverage = mix(1.-smoothstep(1.-edge,1.+edge,r),1.,blend);
     vec3 earth = mix(space, globe, coverage);
-    // Keep real population centres visible through the regional zooms.
-    // Only the luminous component remains once the vector map is legible.
-    float lit = night * smoothstep(.18,.65,land.r) * (1.-smoothstep(5.5,8.,mode.y));
-    if (plane.y < 0. || plane.y > 1. || mercator.z <= 0.) lit = 0.;
-    float opacity = mix(1.,.82*lit,fade);
-    result = vec4(mix(earth, vec3(1.,.76,.44),fade)*opacity, opacity);
+    // Interpolate premultiplied colours. Otherwise the sky and day map
+    // briefly turn yellow while the regional light layer is transparent.
+    result = mix(vec4(earth, 1.), cities(land.r, plane.y), fade);
 })";
 
 class Earth final : public mln::style::CustomLayerHost {

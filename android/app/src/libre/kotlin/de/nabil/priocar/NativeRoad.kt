@@ -599,7 +599,7 @@ class NativeRoad(
         nextVisibilityCheck = SystemClock.uptimeMillis() + 250L
         detailedMotion = latest?.performanceMode != false
         val road = map
-        val visible = if (!destroyed && !paused && road != null && cameraSymbols != null &&
+        val visible = if (!destroyed && !paused && !worldView && road != null && cameraSymbols != null &&
             cameraLocations.isNotEmpty() && surface.width > 0 && surface.height > 0) {
             val bounds = road.projection.visibleRegion.latLngBounds
             cameraLocations.any { bounds.contains(it) }
@@ -635,15 +635,19 @@ class NativeRoad(
         val current = road.cameraPosition
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
-            worldView = true
+            if (!worldView) {
+                worldView = true
+                refreshCameraMotion()
+            }
             car.visibility = View.INVISIBLE
             light.view.visibility = View.INVISIBLE
             headlights?.clear()
-            vehicle.offscreen()
+            avatar.place(null, current.bearing, current.tilt, night, current.zoom + 1.0)
             return
         }
         if (worldView) {
             worldView = false
+            refreshCameraMotion()
             car.visibility = if (driver == null || avatar.hasPixels) View.INVISIBLE else View.VISIBLE
         }
         val lamp = light.pin

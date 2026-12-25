@@ -4,6 +4,7 @@ import android.app.Presentation
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
 import android.os.SystemClock
@@ -23,6 +24,10 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,6 +41,7 @@ class MapCompositionTest {
     private val app = instrumentation.targetContext.applicationContext
     private val failed = AtomicBoolean()
     private val frames = AtomicInteger()
+    private val complete = AtomicBoolean()
     private lateinit var reader: ImageReader
     private lateinit var road: NativeRoad
     private lateinit var surface: MapView
@@ -62,12 +68,12 @@ class MapCompositionTest {
         error("Timed out at $label after ${frames.get()} frames")
     }
 
-    private fun capture(label: String, settle: Long = 850L): Bitmap {
+    private fun capture(label: String, settle: Long = 850L, tiles: Boolean = false): Bitmap {
         val minTime = SystemClock.elapsedRealtime() + settle
         val before = frames.get()
-        await(label) {
+        await(label, if (tiles) 75000L else 35000L) {
             map.triggerRepaint()
-            frames.get() >= before + 3 && SystemClock.elapsedRealtime() >= minTime
+            (!tiles || complete.get()) && frames.get() >= before + 3 && SystemClock.elapsedRealtime() >= minTime
         }
         SystemClock.sleep(140)
         var shot: Bitmap? = null
@@ -79,7 +85,8 @@ class MapCompositionTest {
         return bitmap
     }
 
-    private fun frame(label: String, input: RoadFrame, night: Boolean = false, settle: Long = 850L): Bitmap {
+    private fun frame(label: String, input: RoadFrame, night: Boolean = false, settle: Long = 850L,
+                      tiles: Boolean = false): Bitmap {
         main {
             road.appearance(night)
             road.render(input)
@@ -89,19 +96,23 @@ class MapCompositionTest {
             style?.isFullyLoaded == true && style.getLayer("earth") != null &&
                 (input.avatar == "arrow" || road.avatar.hasPixels)
         }
-        return capture(label, settle)
+        return capture(label, settle, tiles)
     }
 
-    private fun position(label: String, image: Bitmap, point: RoadPoint): Int {
-        var x = 0
-        var y = 0
-        main {
+    private fun position(label: String, image: Bitmap, point: RoadPoint? = null): Int {
+        // The followed point is always at the centre of the padded viewport.
+        // Querying it from a later animation frame would measure camera motion
+        // between frames rather than the alignment of the rendered car.
+        var x = image.width / 2
+        var y = (image.height * .69).roundToInt()
+        if (point != null) main {
             val pixel = map.projection.toScreenLocation(LatLng(point.lat, point.lon))
             x = pixel.x.roundToInt()
             y = pixel.y.roundToInt()
         }
         var count = 0
         var sum = 0L
+        var rows = 0L
         for (i in max(0, x-70)..min(image.width-1, x+70)) {
             for (j in max(0, y-65)..min(image.height-1, y+65)) {
                 val rgb = image.getPixel(i,j)
@@ -109,22 +120,56 @@ class MapCompositionTest {
                     Color.red(rgb) > Color.blue(rgb) * 1.45) {
                     count++
                     sum += i
+                    rows += j
                 }
             }
         }
         if (count > 30) {
             val centre = sum.toDouble() / count
-            assertEquals("Vehicle alignment in $label", x.toDouble(), centre, 8.0)
+            assertEquals("Vehicle x in $label", x.toDouble(), centre, 8.0)
+            assertEquals("Vehicle y in $label", y.toDouble(), rows.toDouble()/count, 8.0)
         }
         return count
     }
 
+    /** Measure both objects in a single frame, without relying on the
+     * UI thread's idea of the current camera or its animation progress. */
+    private fun alignment(image: Bitmap): Double {
+        val cx = image.width/2
+        val cy = image.height/2
+        fun roadCentre(y: Int): Double {
+            val strip = (cx-245..cx+245).filter { x ->
+                val color = image.getPixel(x,y)
+                Color.red(color) < 80 && Color.blue(color) > 180 && Color.green(color) < 175
+            }
+            assertTrue("Missing blue road at row $y", strip.size >= 3)
+            return strip.average()
+        }
+        // Perspective keeps a straight road straight. Interpolate through
+        // the two rows where the vehicle does not cover the ground.
+        val roadCentre = (roadCentre(cy-55) + roadCentre(cy+55)) / 2
+        var n = 0
+        var sum = 0L
+        for (x in cx-245..cx+245) for (y in cy-40..cy+40) {
+            val color = image.getPixel(x,y)
+            if (Color.red(color) > 125 && Color.green(color) < 80 && Color.blue(color) < 80) {
+                n++
+                sum += x
+            }
+        }
+        assertTrue("No red car while panning", n > 35)
+        assertEquals("Vehicle drifting across road", roadCentre, sum.toDouble()/n, 6.0)
+        return roadCentre
+    }
+
+    private val p = RoadPoint(53.56630, 10.0084) // Außenalster
+    private val driver = RoadPin("car", p, "car", 5, 0.0)
+
+    private fun input(dx: Double) = RoadFrame(
+        RoadCamera(p.copy(lon = p.lon + dx), 19.35, 0.0, 55.0, false, false),
+        listOf(driver), emptyList(), avatar = "golf6r", vehiclePaint = 0xfc1814)
+
     private fun verifyVehicle() {
-        val p = RoadPoint(53.56630, 10.0084) // Außenalster
-        val driver = RoadPin("car", p, "car", 5, 0.0)
-        fun input(dx: Double) = RoadFrame(
-            RoadCamera(p.copy(lon = p.lon + dx), 19.35, 0.0, 55.0, false, false),
-            listOf(driver), emptyList(), avatar = "golf6r", vehiclePaint = 0xfc1814)
         for ((i, dx) in listOf(0.0, .00019, -.00019).withIndex()) {
             val name = "driver-$i"
             val shot = frame(name, input(dx))
@@ -154,31 +199,83 @@ class MapCompositionTest {
             SystemClock.sleep(42)
             reader.acquireLatestImage()?.close()
             var sample: Bitmap? = null
-            var point = p
-            main {
-                val centre = checkNotNull(map.cameraPosition.target)
-                point = RoadPoint(centre.latitude, centre.longitude)
-                sample = (surface.renderView as TextureView).bitmap
-            }
+            main { sample = (surface.renderView as TextureView).bitmap }
             val image = checkNotNull(sample)
-            assertTrue("Vehicle slipped away during follow step $i", position("step-$i", image, point) > 35)
+            assertTrue("Vehicle slipped away during follow step $i", position("step-$i", image) > 35)
             image.recycle()
         }
+    }
+
+    // GeoJSON is tiled asynchronously. Wait for the new geometry on both
+    // sides of the car before checking actual GPU pixels, even on a slow GPU.
+    private fun onRoad(label: String, frame: RoadFrame): Bitmap {
+        main { road.render(frame) }
+        await(label) {
+            map.triggerRepaint()
+            val path = frame.route
+            road.avatar.hasPixels && listOf(.375, .625).all { t ->
+                val a = path.first()
+                val b = path.last()
+                val point = map.projection.toScreenLocation(
+                    LatLng(a.lat + t*(b.lat-a.lat), a.lon + t*(b.lon-a.lon)))
+                map.queryRenderedFeatures(point, "pavement-next-border").isNotEmpty()
+            }
+        }
+        return capture(label, 1500)
+    }
+
+    private fun verifyPan() {
+        val street = listOf(p.copy(lat = p.lat - .0006), p.copy(lat = p.lat + .0006))
+        val lateral = input(-.00018).copy(route = street)
+        val first = onRoad("pan-start", lateral)
+        val initial = alignment(first)
+        first.recycle()
+        val right = input(.00018)
+        main { road.render(right.copy(route = street, camera = checkNotNull(right.camera).copy(animate = true))) }
+        for (i in 0..4) {
+            reader.acquireLatestImage()?.close()
+            SystemClock.sleep(42)
+            var sample: Bitmap? = null
+            main { sample = (surface.renderView as TextureView).bitmap }
+            val image = checkNotNull(sample)
+            alignment(image)
+            image.recycle()
+        }
+        val last = capture("pan-end")
+        assertTrue("Map did not pan", initial - alignment(last) > 190)
+        last.recycle()
+    }
+
+    private fun verifyOcclusion() {
         val path = listOf(p.copy(lon = p.lon - .0006), p.copy(lon = p.lon + .0006))
         val at = input(0.0).copy(route = path)
-        frame("approach", at).recycle()
+        val exposed = onRoad("approach", at)
+        assertTrue("Car must be visible before the wall", position("approach", exposed, p) > 35)
+        for (x in exposed.width/2 - 100..exposed.width/2 - 45) {
+            val pixel = exposed.getPixel(x, exposed.height / 2)
+            assertTrue("A visible route must stay solid", Color.blue(pixel) > 180 && Color.red(pixel) < 80)
+        }
+        exposed.recycle()
         main {
             val style = checkNotNull(map.style)
             val points = listOf(-.00025 to -.00017, .00025 to -.00017,
-                .00025 to -.00011, -.00025 to -.00011, -.00025 to -.00017)
-                .joinToString(",") { (x,y) -> "[${p.lon+x},${p.lat+y}]" }
-            val wall = """{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[$points]]}}"""
-            style.addSource(GeoJsonSource("occluder", wall))
+                .00025 to -.00009, -.00025 to -.00009, -.00025 to -.00017)
+                .map { (x,y) -> Point.fromLngLat(p.lon+x, p.lat+y) }
+            val wall = Feature.fromGeometry(Polygon.fromLngLats(listOf(points)))
+            style.addSource(GeoJsonSource("occluder", FeatureCollection.fromFeature(wall)))
             style.addLayerAbove(FillExtrusionLayer("occluder", "occluder").withProperties(
-                fillExtrusionBase(0f), fillExtrusionHeight(50f), fillExtrusionOpacity(1f),
+                fillExtrusionBase(0f), fillExtrusionHeight(26f), fillExtrusionOpacity(1f),
                 fillExtrusionColor(Color.rgb(178,181,183))), "buildings")
         }
-        val behind = capture("occluded", 1400)
+        await("test facade") {
+            map.triggerRepaint()
+            map.queryRenderedFeatures(RectF(0f,0f,surface.width.toFloat(),surface.height.toFloat()),
+                "occluder").isNotEmpty()
+        }
+        val behind = capture("occluded", 1800)
+        val wallPixel = behind.getPixel(behind.width/2 + 60, behind.height/2 + 24)
+        assertTrue("Expected a grey wall between camera and car",
+            abs(Color.red(wallPixel) - Color.blue(wallPixel)) < 22)
         assertTrue("A vehicle must not paint through a facade", position("occluded", behind, p) < 12)
         // The middle of the road lies fully behind the wall, so this row
         // should contain blue runs interrupted by sections of the facade.
@@ -198,7 +295,12 @@ class MapCompositionTest {
             style.removeLayer("occluder")
             style.removeSource("occluder")
         }
-        frame("night-car", input(0.0), night = true, settle = 1800).recycle()
+        val exposedAgain = capture("exposed-again")
+        assertTrue("Car did not reappear after removing the wall", position("after", exposedAgain, p) > 35)
+        exposedAgain.recycle()
+        val night = frame("night-car", input(0.0), night = true, settle = 1800)
+        assertTrue("Night style lost the vehicle", position("night", night, p) > 35)
+        night.recycle()
     }
 
     private fun verifyEarth() {
@@ -225,9 +327,12 @@ class MapCompositionTest {
     private fun verifyLongRoute() {
         val west = RoadPoint(0.0,-54.0)
         val east = RoadPoint(0.0,54.0)
+        val start = RoadPoint(0.0, -32.0)
         val input = RoadFrame(RoadCamera(RoadPoint(0.0, 0.0),2.0,0.0,0.0,false,false),
-            listOf(RoadPin("goal",east,"goal",4,0.0)), listOf(west, east))
-        val image = frame("world-route", input, night = true, settle = 1600)
+            listOf(driver.copy(point = start), RoadPin("goal",east,"goal",4,0.0)),
+            listOf(west, east), avatar = "golf6r", vehiclePaint = 0xfc1814)
+        val image = frame("world-route", input, night = true, settle = 1600, tiles = true)
+        assertTrue("Long overview lost the vehicle", position("world", image, start) > 35)
         val y = image.height/2
         val blue = (image.width/2-110..image.width/2+110).count { x ->
             val pixel = image.getPixel(x,y)
@@ -246,7 +351,8 @@ class MapCompositionTest {
                  tilt: Double, night: Boolean, terrain: Boolean = false) {
             val input = RoadFrame(RoadCamera(RoadPoint(lat,lon),zoom,angle,tilt,false,false),
                 emptyList(), emptyList(), terrain = terrain)
-            frame(label,input,night,2200).recycle()
+            frame(label,input,night,2500, tiles = true).recycle()
+            if (terrain) main { assertTrue("No relief mesh for $label", road.hasTerrainMesh) }
         }
         for (zoom in listOf(4.5, 8.0, 12.0, 15.9, 17.7)) {
             city("lights-$zoom", 53.5498,9.99198,zoom,17.0,if (zoom >= 12) 48.0 else 0.0,true)
@@ -276,7 +382,10 @@ class MapCompositionTest {
                 val group = road.view as ViewGroup
                 surface = (0 until group.childCount).map(group::getChildAt).filterIsInstance<MapView>().single()
                 surface.addOnDidFinishRenderingFrameListener(
-                    MapView.OnDidFinishRenderingFrameListener { _, _, _ -> frames.incrementAndGet() })
+                    MapView.OnDidFinishRenderingFrameListener { full, _, _ ->
+                        complete.set(full)
+                        frames.incrementAndGet()
+                    })
                 surface.getMapAsync { map = it }
                 presentation.setContentView(group)
                 presentation.show()
@@ -285,7 +394,10 @@ class MapCompositionTest {
             }
             await("map startup") { ::map.isInitialized && map.style?.isFullyLoaded == true }
             val part = args.getString("part")
-            if (part == null || part == "vehicle") verifyVehicle()
+            val allCars = part == null || part == "vehicle"
+            if (allCars || part == "tracking") verifyVehicle()
+            if (allCars || part == "pan") verifyPan()
+            if (allCars || part == "wall") verifyOcclusion()
             if (part == null || part == "earth") {
                 verifyEarth()
                 verifyLongRoute()

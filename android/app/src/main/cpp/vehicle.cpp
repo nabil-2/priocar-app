@@ -54,7 +54,8 @@ class Vehicle final : public mln::style::CustomLayerHost {
     }
 
     void draw(const Camera& c, const double* pose) {
-        if (c.zoom < 2.5) return;
+        // The spherical view suspends the avatar in NativeRoad. An equally
+        // wide flat view can still be following a long route or Android Auto.
         // Project after the camera for this precise map frame is known.
         // During GPS interpolation the same target drives road and vehicle.
         const bool tracking = pose[6] != 0.;

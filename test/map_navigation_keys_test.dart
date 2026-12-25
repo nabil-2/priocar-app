@@ -323,6 +323,36 @@ void main() {
     expect(cameras, isEmpty);
   });
 
+  testWidgets(
+    'seeded map picker updates pitch and credits without recentering',
+    (t) async {
+      final seed = Place('Ziel', const LatLng(53.59, 10.13));
+      await t.pumpWidget(
+        MaterialApp(theme: driveTheme(), home: MapPointPicker(drive, seed)),
+      );
+      await t.pumpAndSettle();
+      await signal(t, 'loaded');
+      expect(cameras.single.take(2), [53.59, 10.13]);
+      expect(cameras.single[4], 0);
+      await t.tap(find.text('3D'));
+      await t.pump();
+      expect(orientation.single, {'north': false, 'tilt': 50.0});
+      expect(find.text('2D'), findsOneWidget);
+      await signal(t, 'tilt', 0);
+      expect(find.text('3D'), findsOneWidget);
+      drive.setBaseMap(BaseMap.satellite);
+      await t.pumpAndSettle();
+      final satellite = drive.layerCredit!;
+      expect(find.text(satellite), findsOneWidget);
+      drive.setBaseMap(BaseMap.terrain);
+      await t.pumpAndSettle();
+      expect(find.text(satellite), findsNothing);
+      expect(find.text(drive.layerCredit!), findsOneWidget);
+      expect(cameras, hasLength(1));
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('destination preview remains on its pin', (t) async {
     await start(t, pending: Place('Ziel', const LatLng(53.59, 10.13)));
     drive.maneuverToRepeat = prompt;
