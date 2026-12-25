@@ -92,8 +92,10 @@ python -m region.audit "$DATA/export"
 (cd "$DATA/export" && sha256sum -c blocks.sha256)
 ```
 
-The modelling step can resume after any tile. Pass disjoint `--areas` with
-separate output databases to parallelise it. Supply all databases to the
+The modelling step can resume after any tile. Use `--part 1 3`, `--part 2 3`
+and `--part 3 3` with separate output databases to balance three processes
+by the number of buildings. Each tile belongs to exactly one job. Alternatively
+use disjoint `--areas`. Supply all databases to the
 packer. The packer checks every ID against the selection and writes to a new
 directory. `--sample` is for testing incomplete input locally. The audit decodes
 every block, verifies the index, extents, triangle indices, lights and pane
@@ -133,7 +135,9 @@ together. All offsets are absolute within the named file.
 
 ```sh
 python -m region.coverage "$DATA/export/coverage.pc3" "$DATA/models.db"
-(cd "$DATA/export" && sha256sum coverage.pc3 > coverage.sha256)
+python -m region.fronts "$DATA/objects" "$DATA/export/fronts.pc3"
+(cd "$DATA/export" && LC_ALL=C sha256sum *.pc3 > blocks.sha256)
+python -m region.audit --installed "$DATA/export"
 c++ -O2 -Wall -Wextra -Werror -std=c++17 -pthread tools/landmarks/test_district.cpp -lz -o "$DATA/check-district"
 "$DATA/check-district" "$DATA/export"
 ```
@@ -154,3 +158,31 @@ a damaged stream, invalid indices and stopping with a full queue. They
 run on a host with a C++17 compiler and zlib headers. No Android device is
 needed. The Android instrumentation tests additionally exercise compressed
 tile responses, map presentation, the 3D switch, lighting and GL uploads.
+
+## Headlights
+
+The headlight ray caster normally reads walls from the vector tiles. A
+replaced footprint no longer has a visible vector extrusion. [fronts.py](fronts.py)
+therefore cuts the survey walls at jambs and records the lower 5.2 metres
+for this pass. It preserves the space below elevated walkways. It skips
+surfaces that are too short, sloped or entirely above the beam.
+
+`fronts.pc3` uses big-endian integers and a 20-byte header (`PRIOHW01`,
+cell count, length, building count). Each cell has two 16-bit geographic grid
+coordinates (in 0.002 degrees), a 32-bit file offset and a 32-bit segment count.
+Each 10-byte segment has four signed 16-bit endpoints in ten-millionths of a
+degree relative to the cell origin, followed by the bottom and top heights in
+decimetres. Segments run along the face with the outward normal to the right.
+The app reads only cells near the car on the existing lighting worker.
+
+## Packaging
+
+The verified output goes into `android/app/src/libre/assets/landmarks/region/`.
+Keep the PC3 files uncompressed in the APK. The indexed detail streams are
+already compressed. The native reader maps the overview and uses random reads
+for individual blocks. It shares the file descriptors across map views.
+Each active view has its own GL buffers, a 24 MiB detail limit, and at most
+one decoder. Each request replaces the previous camera's pending block list.
+The staging queue holds up to six ready blocks, normally up to 3 MiB. A
+single larger block can occupy the queue alone. The HTTP tile worker keeps
+at most 4 MiB of decoded coverage. No new map service is required.

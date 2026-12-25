@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from region import coverage, fronts
 from region.models import QUAD, VERTEX
 from region.pack import ENTRY, HEADER, MAX_BUFFER, MAX_DETAIL, SHARD, SHARD_BYTES
 
@@ -19,9 +20,7 @@ def require(condition, label):
 
 
 def verify_files(directory):
-    expected = {
-        p.name for p in directory.glob("*.pc3") if p.name.startswith(("detail-", "blocks."))
-    }
+    expected = {p.name for p in directory.glob("*.pc3")}
     for line in (directory / "blocks.sha256").read_text().splitlines():
         digest, name = line.split()
         require(name in expected, f"Extra or duplicate checksum for {name}")
@@ -52,8 +51,11 @@ def check_triangles(vertices, indices):
     require(np.all(np.any(np.cross(b - a, c - a), axis=1)), "Collapsed geometry")
 
 
-def inspect(directory, expected=50000):
+def inspect(directory, expected=50000, installed=False):
     verify_files(directory)
+    if installed:
+        coverage.verify(directory / "coverage.pc3", expected)
+        fronts.verify(directory / "fronts.pc3", expected)
     total = Counter()
     seen_rank = set()
     with ExitStack() as stack:
@@ -61,6 +63,10 @@ def inspect(directory, expected=50000):
         magic, count, size, parts, buildings = HEADER.unpack(file.read(HEADER.size))
         require(magic == b"PRIOHN01" and buildings == expected, "Wrong release")
         require(0 < count <= 20000 and 0 < parts <= 64 and size <= MAX_BUFFER, "Index limits")
+        if installed:
+            names = {"coverage.pc3", "fronts.pc3", "blocks.pc3"}
+            names.update(f"detail-{part:02}.pc3" for part in range(parts))
+            require(names == {p.name for p in directory.glob("*.pc3")}, "Unexpected asset set")
         index = file.read(count * ENTRY.size)
         resources = []
         for number in range(parts):
@@ -144,5 +150,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("directory", type=Path)
     cli.add_argument("--expected", type=int, default=50000)
+    cli.add_argument(
+        "--installed", action="store_true", help="Also require masks and light geometry"
+    )
     args = cli.parse_args()
-    print(inspect(args.directory, args.expected))
+    print(inspect(args.directory, args.expected, args.installed))

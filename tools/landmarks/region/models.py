@@ -168,7 +168,18 @@ def roof_outline(data, ground):
             if not polygon.is_valid:
                 polygon = polygon.buffer(0)
             roofs.append(polygon)
-    above = shapely.union_all([ground, *roofs], grid_size=0.04) if roofs else ground
+    above = ground
+    if roofs:
+        parts = [ground, *roofs]
+        try:
+            above = shapely.union_all(parts, grid_size=0.04)
+        except shapely.errors.GEOSException:
+            # At the adjoining eaves of DEHHALKAJ0000zbc a four-centimetre
+            # snap creates a conflict between otherwise valid polygons. Keep
+            # the full survey precision before simplifying the silhouette.
+            above = shapely.union_all(parts)
+    if above.is_empty or not above.is_valid:
+        raise ValueError(f"Invalid roof outline for {data['id']}")
     return above.simplify(0.12, preserve_topology=True)
 
 
@@ -263,10 +274,26 @@ def open_work(path):
     return db
 
 
-def generate(table, inputs, destination, areas, available=False, limit=None):
+def partition(tiles, areas, part):
+    """Split whole tiles into disjoint jobs balanced by building count."""
+    index, count = part
+    if not 1 <= index <= count <= 64:
+        raise ValueError("Expected 1 <= job number <= job count <= 64")
+    loads = [0] * count
+    selected = {}
+    keys = [key for key in tiles if key[0] in areas]
+    for key in sorted(keys, key=lambda k: (-len(tiles[k]), k)):
+        slot = loads.index(min(loads))
+        loads[slot] += len(tiles[key])
+        if slot + 1 == index:
+            selected[key] = tiles[key]
+    return selected
+
+
+def generate(table, inputs, destination, areas, available=False, limit=None, part=(1, 1)):
     """A tile and its receipt commit together. Edits invalidate previous results."""
     start = time.monotonic()
-    tiles, saved = selection(table), 0
+    tiles, saved = partition(selection(table), areas, part), 0
     code = hashlib.sha256()
     for path in (
         table,
@@ -278,8 +305,6 @@ def generate(table, inputs, destination, areas, available=False, limit=None):
         code.update(path.read_bytes())
     db = open_work(destination)
     for (zone, tile), wanted in sorted(tiles.items()):
-        if zone not in areas:
-            continue
         file = cache_path(inputs, zone, tile)
         if available and not file.exists():
             continue
@@ -334,5 +359,15 @@ if __name__ == "__main__":
     cli.add_argument(
         "--limit", type=int, help="Stop after the first tile reaching this sample size"
     )
+    cli.add_argument(
+        "--part",
+        type=int,
+        nargs=2,
+        metavar=("JOB", "TOTAL"),
+        default=(1, 1),
+        help="One numbered job, using a separate database per job",
+    )
     args = cli.parse_args()
-    generate(args.table, args.inputs, args.database, args.areas, args.available, args.limit)
+    generate(
+        args.table, args.inputs, args.database, args.areas, args.available, args.limit, args.part
+    )

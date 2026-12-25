@@ -5,8 +5,10 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
+import shapely
 import survey
 from mesh import Mesh
 from shapely import box
@@ -21,6 +23,8 @@ from region.models import (
     finishes,
     open_work,
     panels,
+    partition,
+    roof_outline,
 )
 from region.pack import ENTRY, HEADER, SHARD, Unit, batches, encode, write_blocks
 
@@ -59,6 +63,32 @@ def add_unit(db, data, family="homes", rank=1):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_intersecting_eaves_retry_without_grid_snap(self):
+        data = home()
+        ground = shapely.geometry.shape(data["footprint"])
+        original = shapely.union_all
+
+        def snapped(parts, **kwargs):
+            if "grid_size" in kwargs:
+                raise shapely.errors.GEOSException("side location conflict")
+            return original(parts)
+
+        with patch.object(shapely, "union_all", side_effect=snapped) as union:
+            outline = roof_outline(data, ground)
+            self.assertEqual(union.call_count, 2)
+            self.assertTrue(outline.is_valid and outline.equals(ground))
+
+    def test_parallel_jobs_are_disjoint_complete_and_independent_of_input_order(self):
+        tiles = {(1, i): list(range(n)) for i, n in enumerate((16, 8, 8, 1, 7, 7, 1))}
+        tiles[2, 0] = list(range(56))
+        groups = [partition(tiles, [1], (i, 3)) for i in range(1, 4)]
+        self.assertEqual(set().union(*groups), set(tiles) - {(2, 0)})
+        self.assertEqual(sum(map(len, groups)), 7)
+        self.assertTrue(all(sum(map(len, g.values())) == 16 for g in groups))
+        self.assertEqual(partition(dict(reversed(tiles.items())), [1], (2, 3)), groups[1])
+        with self.assertRaises(ValueError):
+            partition(tiles, [1, 2], (0, 3))
+
     def test_facade_instances_match_original_panels_including_paint_and_night(self):
         for family in ("homes", "brick", "church", "industrial", "glass", "hall"):
             with self.subTest(family=family):
