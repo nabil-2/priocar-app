@@ -26,6 +26,10 @@ enum Chapter {
           : 'PrioCar Full enthält neben den 520 Stationen der Tour 250.000 weitere Gebäude. Schalte auf der PrioCar-Karte die 3D-Gebäude ein, zoome in eine Hamburger Straße und neige die Karte. Die Modelle sind in der App gespeichert. Für Straßen ohne Internet brauchst du die Offlinekarte.',
     ),
     _Entry(
+      'Von Ort zu Ort',
+      'Wähle einen Ort über die Lupe oder wechsle mit den Pfeilen. Die Kamera fliegt auch bei pausierter Drehung zum nächsten Gebäude. Über die Wiedergabetaste drehst du dich am Ziel weiter. Wenn du in Android Animationen deaktiviert hast, wechselt die Ansicht direkt.',
+    ),
+    _Entry(
       'Wie die Häuser entstehen',
       liteEdition
           ? 'Für 498 Orte der Tour stammen die Gebäudeformen aus dem Hamburger Stadtmodell von 2020. Weitere 22 Modelle entstanden von Hand. Fensterteilung und Beleuchtung sind gestaltet.'

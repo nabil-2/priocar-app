@@ -141,7 +141,8 @@ class NativeRoad(
         if (!paused && !destroyed) placeOverlays()
     }
     private var placed = false
-    private val motion = CameraMotion(host, ::move)
+    private val motion = CameraMotion(host, ::move) { map?.triggerRepaint() }
+    private var tourFrames: MapView.OnDidFinishRenderingFrameListener? = null
     private var resumeCommand = false
     private var camera: RoadCamera? = initialCamera
     private val viewport = Rect()
@@ -545,6 +546,10 @@ class NativeRoad(
     }
 
     private fun position(command: RoadCamera, tracking: Boolean = false) {
+        if (paused && command.tourFlight != null) {
+            resumeCommand = true
+            return
+        }
         if (map == null || surface.height == 0 || surface.width == 0) return
         if (host.touching || host.gestures?.active == true) {
             resumeCommand = true
@@ -561,7 +566,16 @@ class NativeRoad(
         val next = MapAim(command.target, command.zoom, command.bearing, command.tilt,
             bounds.top + lead, (surface.height - bounds.bottom).toDouble(),
             bounds.left.toDouble(), (surface.width - bounds.right).toDouble())
-        motion.move(snapshot(), next, placed && command.animate, tracking)
+        val flight = command.tourFlight
+        if (flight != null && tourFrames == null) {
+            val listener = MapView.OnDidFinishRenderingFrameListener { _, _, _ -> motion.renderedFrame() }
+            tourFrames = listener
+            surface.addOnDidFinishRenderingFrameListener(listener)
+        }
+        val arrived: (() -> Unit)? = if (flight != null) {
+            { if (!destroyed) events.tourArrived(flight) }
+        } else null
+        motion.move(snapshot(), next, placed && command.animate, tracking, arrived)
         placed = true
     }
 
@@ -741,7 +755,7 @@ class NativeRoad(
         turning = false
         headlights?.clear()
         host.gestures?.reset()
-        resumeCommand = motion.running
+        resumeCommand = motion.running || (resumeCommand && camera?.tourFlight != null)
         motion.cancel()
         avatar.pause()
         surface.onPause()
@@ -750,6 +764,8 @@ class NativeRoad(
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
         destroyed = true
+        tourFrames?.let { surface.removeOnDidFinishRenderingFrameListener(it) }
+        tourFrames = null
         flagFrames?.close()
         flagFrames = null
         cameraSymbols = null

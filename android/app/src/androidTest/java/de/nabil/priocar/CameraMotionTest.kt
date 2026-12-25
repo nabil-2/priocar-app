@@ -57,7 +57,9 @@ class CameraMotionTest {
     private val tilts = mutableListOf<Double>()
     private val zooms = mutableListOf<Double>()
     private val choices = mutableListOf<Int>()
+    private val arrivals = mutableListOf<Int>()
     private val events = object : RoadEvents {
+        override fun tourArrived(flight: Int) { arrivals += flight }
         override fun gesture() { pans++ }
         override fun tilt(degrees: Double) { tilts += degrees }
         override fun zoom(delta: Double) { zooms += delta }
@@ -302,6 +304,90 @@ class CameraMotionTest {
             replaceDestination()
             recenter()
             interrupt()
+        }
+    }
+
+    @Test fun tourAwaitsTheVisibleMapAndOnlyTheCurrentFlightResumesRotation() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("cameraMotion") == "true")
+        val frames = RoadFrames()
+        fun select(id: Int, stop: RoadCamera) {
+            val point = stop.target
+            road.render(frames.decode(mapOf(
+                "camera" to listOf(point.lat, point.lon, stop.zoom, stop.bearing, stop.tilt, false, true),
+                "tourFlight" to id)))
+        }
+        withDisplay(start) {
+            await("tour map", 30000) { loaded.get() && it.at(start) }
+            awaitStreets()
+            // A visible host does not guarantee that the renderer is making
+            // progress. Supply render acknowledgements by hand for this part.
+            var moves = 0
+            var retries = 0
+            var arrived = false
+            val origin = MapAim(start.target, start.zoom, start.bearing, start.tilt, 0.0, 0.0)
+            val destination = origin.copy(point = station.target)
+            var last: MapAim? = null
+            val motion = main {
+                CameraMotion(road.view, { moves++; last = it }, { retries++ }).also {
+                    it.move(origin, destination, true) { arrived = true }
+                }
+            }
+            await("missing frames") {
+                check(moves <= 1 && !arrived && motion.running)
+                retries >= 3
+            }
+            await("intermediate frames", 15000) {
+                check(!arrived && motion.running)
+                if (last == destination) true else {
+                    motion.renderedFrame()
+                    false
+                }
+            }
+            main {
+                check(!arrived && moves >= 4)
+                motion.renderedFrame()
+            }
+            await("final frame acknowledged") { arrived && !motion.running }
+            main {
+                road.pause()
+                select(99, station)
+            }
+            val pausedUntil = now() + 450
+            await("paused while still visible") {
+                check(it.at(start) && arrivals.isEmpty())
+                now() >= pausedUntil
+            }
+            main {
+                road.view.visibility = android.view.View.INVISIBLE
+                select(1, station)
+                road.resume()
+            }
+            // Model a directory covering the map longer than the old timer.
+            val covered = now() + 1950
+            await("directory") {
+                check(it.at(start) && arrivals.isEmpty())
+                now() >= covered
+            }
+            main { road.view.visibility = android.view.View.VISIBLE }
+            recording = true
+            val intermediate = mutableSetOf<Double>()
+            await("directory selection", 20000) {
+                if (it.progress() in .005..0.995) intermediate.add(it.progress())
+                it.at(station) && arrivals == listOf(1)
+            }
+            recording = false
+            check(intermediate.size >= 3) { "Too few distinct poses: ${intermediate.size}" }
+            save("camera-tour")
+            main { select(2, start) }
+            await("return flight", 12000) { it.progress() in .05..0.96 }
+            main {
+                val interrupted = map.cameraPosition
+                select(3, townHall)
+                check(abs(interrupted.progress() - map.cameraPosition.progress()) < .0001)
+            }
+            await("redirected flight", 20000) { it.at(townHall) && arrivals == listOf(1, 3) }
+            main { select(4, start) }
+            await("next arrow", 20000) { it.at(start) && arrivals == listOf(1, 3, 4) }
         }
     }
 

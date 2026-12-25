@@ -1,5 +1,9 @@
 # Prüfstand vom 25. Dezember 2026
 
+## Version 2.33.1
+
+* **Hamburg-Tour** · Die [Bedientests](../test/landmark_tour_test.dart) prüfen Listenauswahl, Play und Pause, schnelles Vor- und Zurückblättern sowie verspätete Rückmeldungen zu früheren Zielen. Der [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/CameraMotionTest.kt) verzögert die Anzeige der Karte und prüft beim Wechsel, dass mehrere Zwischenansichten gerendert werden. Im Android-16-Emulator wurden außerdem Tag, Nacht und der Übergang zwischen Neuwerk und der Elbphilharmonie angesehen.
+
 ## Version 2.33.0
 
 * **Auswahl und Abdeckung** · Der [Abgleich](../tools/landmarks/region/audit.py) mit der vorigen Auswahl hat alle 50.000 IDs und 200.000 weitere Gebäude bestätigt. Bei acht Gebäuden wurden weit abgesetzte Anbauten aus den Vermessungsdaten ausgefiltert. Zwei davon gehörten zur vorigen Auswahl. Die 520 Stationen der Tour bleiben in beiden Ausgaben unverändert.
