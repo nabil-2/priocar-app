@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/cameras.dart';
 import 'package:priobike/drive/itinerary_page.dart';
+import 'package:priobike/drive/journey_planner.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/sheets.dart';
@@ -95,7 +96,7 @@ void main() {
     WidgetTester t,
     List<Place> stops, {
     bool gps = true,
-    Future<PlannedTrip?> Function(BuildContext, List<Place>)? compare,
+    Future<PlannedTrip?> Function(BuildContext, JourneyDraft)? compare,
   }) async {
     service = _Service();
     d = _Drive(service);
@@ -453,11 +454,18 @@ void main() {
       await open(
         t,
         const [_first, _goal],
-        compare: (_, stops) async {
+        compare: (_, draft) async {
+          expect(draft.cautious, isTrue);
+          final stops = [for (final visit in draft.visits) visit.place];
           expect(stops, [_first, _goal]);
           return compared = await d.planTrip(stops);
         },
       );
+      await tap(t, find.text('Abfahrt planen'));
+      await tap(t, find.text('Vorsichtig planen'));
+      final confirm = find.text('Zeiten und Fixierungen übernehmen');
+      await t.scrollUntilVisible(confirm, 180);
+      await tap(t, confirm);
       await tap(t, find.text('Routen vergleichen'));
       expect(accepted, isNotNull);
       expect(accepted, same(compared));

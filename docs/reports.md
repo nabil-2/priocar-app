@@ -4,7 +4,7 @@
 
 ## Eine Fahrt abschließen
 
-PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fahrzeit. Auf einer Standardroute müssen für die automatische Ankunft noch höchstens 15 m Strecke verbleiben. Der Standort muss bei höchstens 12 m gemeldeter Ungenauigkeit innerhalb von 20 m um das Routenende liegen. Die App wartet auf sechs Sekunden unter 2 km/h ohne erkannte Haltelinie in den nächsten 30 m. Sie wertet dann den Beginn des Halts als Ankunft. Die integrierte Google-Navigation kann die Ankunft selbst melden.
+PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fahrzeit. Auf einer Standardroute müssen für die automatische Ankunft noch höchstens 15 m Strecke verbleiben. Der Standort muss bei höchstens 12 m gemeldeter Ungenauigkeit innerhalb von 20 m um das Routenende liegen. Die App wartet auf sechs Sekunden unter 2 km/h ohne erkannte Haltelinie in den nächsten 30 m. Sie wertet dann den Beginn des Halts als Ankunft.
 
 Bei freier Fahrt oder nach Übergabe an eine externe App am Ziel **Rückblick abschließen** wählen. **Ankunft bestätigen** gilt für dieselbe Strecke ohne Umweg und Zwischenstopp. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
 
@@ -39,17 +39,19 @@ Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendert
 
 ## Google-Fahrzeit mit Verkehr
 
-Für einen Vergleich ohne Schlüssel wähle im Abschnitt **Vor der Abfahrt** die Taste **Google-Fahrzeit eintragen**. Gib die Dauer in Minuten ein und tippe auf **Übernehmen**. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück. Bei der [integrierten Google-Navigation](navigation.md) übernimmt PrioCar die erste verfügbare Dauer beim Start aus dem [Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/Navigator). Ein späterer Routenwechsel macht den Vergleich ungültig.
+Für einen Vergleich ohne Schlüssel wähle im Abschnitt **Vor der Abfahrt** die Taste **Google-Fahrzeit eintragen**. Gib die Dauer in Minuten ein und tippe auf **Übernehmen**. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück.
 
-Bei einer Standardroute ohne Zwischenstopp kannst du eine einzelne Fahrzeit mit Verkehr von Google abrufen. Google erhält nur Start und Ziel. Bei mehreren Etappen oder einem geplanten Tank- oder Ladestopp kannst du die Vergleichszeit für die gesamte Fahrt von Hand eingeben.
+Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) kann PrioCar für eine direkte Fahrt eine zum gewählten Streckenverlauf passende Google-Schätzung beim Start übernehmen. Die Zeit im Rückblick bleibt von den späteren Verkehrsaktualisierungen getrennt. Ein Routenwechsel macht den Vergleich ungültig.
 
-1. Starte eine Standardroute direkt zum Ziel. Öffne vor der Abfahrt **⋮ → Fahrt & Daten → Fahrtrückblick**. **Routes API einrichten** erscheint, solange die erste Vergleichszeit noch fehlt. Die aktuelle GPS-Position muss höchstens 50 m vom Routenstart entfernt sein und die gemeldete Ungenauigkeit darf höchstens 12 m betragen.
-2. Richte in Google Cloud einen separaten Schlüssel für die Routes API ein. Prüfe [Kosten und Kontingente](https://developers.google.com/maps/documentation/routes/usage-and-billing) und die [Beschränkungen für die Android-App](https://developers.google.com/maps/api-security-best-practices#secure-direct-mobile). Paketname und SHA-1 der installierten App stehen im Dialog. Prüfe, dass andere Apps abgewiesen werden. Verwende keinen Serverschlüssel. Der Schlüssel für die integrierte Navigation bleibt getrennt.
-3. Füge den Schlüssel ein und wähle **Lokal speichern**. Er wird verschlüsselt auf dem Gerät abgelegt. Damit wird noch keine Fahrzeit angefordert.
-4. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Die Anfrage kann Kosten verursachen. Die App fordert nur Dauer und Entfernung an. Sie wiederholt den Abruf weder während der Fahrt noch bei einem Fehler automatisch.
-5. Mit **Routes-Schlüssel löschen** entfernst du den Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
+### Bisheriger Einzelabruf
 
-Google kann einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft den Vergleich bei stark abweichender Streckenlänge, veraltetem Standort oder nach der Abfahrt. Das gilt auch bei mehr als 15 m Abstand zur angefragten Startposition oder mehr als zwölf Sekunden Wartezeit. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Ein manueller Vergleich bleibt möglich, wenn kein Wert übernommen wurde.
+Ein vor dem Update gespeicherter Schlüssel für den Einzelabruf (lokal v1) erlaubt weiterhin nur den ausdrücklich bestätigten Vergleich. Für automatische Anfragen musst du **Routes API einrichten** öffnen und die neue Verwendung bestätigen. Das gilt auch für die Einrichtung aus dem Fahrtrückblick. Mit **Aktivieren** ersetzt du den bisherigen Schlüssel.
+
+1. Starte eine direkte Route ohne Zwischen-, Tank- oder Ladestopp. Öffne vor der Abfahrt **⋮ → Fahrt & Daten → Fahrtrückblick**. Für den Einzelabruf muss die erste Vergleichszeit noch fehlen und die GPS-Position zum Start passen.
+2. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Das kann [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) verursachen. Die App fragt nur Dauer und Entfernung ab.
+3. Über **Routes-Schlüssel löschen** entfernst du den alten Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
+
+Google kann für den Einzelabruf einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft diesen Vergleich bei stark abweichender Streckenlänge, veraltetem Standort oder nach der Abfahrt. Das gilt auch bei mehr als 15 m Abstand zur angefragten Startposition oder mehr als zwölf Sekunden Wartezeit. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Der Einzelabruf ändert die Navigation nicht.
 
 ## Lernen an Kreuzungen
 

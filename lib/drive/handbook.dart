@@ -38,6 +38,10 @@ enum Chapter {
       'Hamburg liefert die Verkehrslage im Kartenausschnitt. Köln, Barcelona, Bordeaux und Nantes liefern eine Stadtübersicht. Mit eigenem Schlüssel kann TomTom die Verkehrskacheln liefern.',
     ),
     _Entry(
+      'Verkehr auf der Route',
+      'Die Verkehrsebene zeigt die Umgebung. Für die Ankunft nutzt PrioCar separat die Meldungen zu passenden Abschnitten. „Fahrt & Daten → Verkehr & Routes API → Offene Verkehrsdaten“ ist anfangs eingeschaltet. In den fünf Städten schätzt PrioCar aus den gemeldeten Verkehrsarten einen Zuschlag. Fehlende Meldungen sind kein Zeichen für freie Fahrt.',
+    ),
+    _Entry(
       'Leistung',
       'Der Leistungsmodus aktualisiert Bild und Standort häufiger. Mit weniger Grafiklast bleiben Ampelprognose, Navigation und Fahrzeuganimation aktiv.',
     ),
@@ -72,15 +76,39 @@ enum Chapter {
     ),
     _Entry(
       'Reihenfolge',
-      'Ziehe einen Stopp am Griff. Bis zu acht Zwischenstopps sind möglich. Die angezeigte Fahrzeit enthält keine Pausen. Beim Starten übernimmt PrioCar die geprüfte Vorschau.',
+      'Ziehe einen der bis zu acht Zwischenstopps am Griff. Unter „Abfahrt planen“ trägst du Aufenthalte ein und fixierst Termine mit dem Schloss. „Reihenfolge prüfen“ vergleicht die Fahrzeit bei anderer Reihenfolge zwischen festen Stopps. Prüfe den Vorschlag. Erst „Reihenfolge übernehmen“ ändert den Plan.',
+    ),
+    _Entry(
+      'Abfahrt und Termin',
+      'Tippe am Ziel auf „Abfahrt prüfen“ oder bei Zuhause und Arbeit auf die Uhr. Vergleiche jetzt, in 15 und in 30 Minuten. Unter „Ankunft festlegen“ wählst du den Termin. Parken und Fußweg zählen zur Ankunft. Der Puffer bestimmt die letzte geprüfte Abfahrt. „Termin gefährdet“ warnt im Vergleich, wenn keine Zeit mehr passt.',
+    ),
+    _Entry(
+      'Vorsichtig planen',
+      'Ein ungünstiger Verkehrsverlauf ist eine Möglichkeit. Ohne Google-Prognose nutzt PrioCar die eigene Route und ab fünf passenden Vergleichsfahrten frühere Zeiten. Die vorsichtige Variante nimmt dann den oberen Zeitwert. Ohne Vergleichsdaten dient für spätere Abfahrten die Streckenzeit als Näherung.',
+    ),
+    _Entry(
+      'Parken, tanken oder laden',
+      'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für Parken und Fußweg. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
     ),
     _Entry(
       'Routenberechnung',
-      'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vermeidungen rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
+      'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
     _Entry(
       'Straßen und Fähren',
       'Eingeschaltet bedeutet erlaubt. Schalte eine Option aus, um sie zu meiden. Online kann es unvermeidbare Abschnitte geben. Bei „Kürzeste Strecke“ vergleicht PrioCar dann die Länge der angebotenen Ausweichrouten.',
+    ),
+    _Entry(
+      'Tunnel und Einfahrt',
+      'Schalte „Tunnel“ unter „Routenoptionen → Erlauben“ aus, wenn du andere Wege bevorzugst. In Hamburg hilft ein lokaler OpenStreetMap-Auszug bei der Zuordnung von Tunneln und Brücken. Die Abdeckung hat Lücken. Für die Anfahrt kannst du die Einfahrt selbst setzen oder bei Google Maps die Zielseite und einen Abholpunkt bevorzugen.',
+    ),
+    _Entry(
+      'Verkehr, Abfahrt & Kosten',
+      'Öffne die Details der Route. Wenn verfügbar, siehst du die Zeitquelle, die nächste Staustrecke und Mautangaben. „Preis unbekannt“ heißt, dass für die erkannte Maut der Betrag fehlt. Antrieb, Verbrauch, Energiepreis und Mautpass wählst du unter „Verkehr & Routes API“. Ersetze die Beispielwerte durch deine eigenen.',
+    ),
+    _Entry(
+      'Umweg',
+      'Bei einer passenden Alternative mit zunächst mindestens fünf Minuten Ersparnis siehst du die Zeit und die Entfernung bis zum Abzweig. Tippe auf die Ersparnis, um zu wechseln. Die übrigen Stopps bleiben erhalten. Mit „Auf Route bleiben“ verwirfst du den Vorschlag. Die Mindestersparnis stellst du unter „Verkehr & Routes API“ ein.',
     ),
     _Entry(
       'Während der Fahrt',
@@ -197,6 +225,10 @@ enum Chapter {
       'Die Messung beginnt ab 4 km/h und zählt Wartezeit mit. Das Hamburg-Beispiel bleibt außen vor. Nach freier Fahrt kannst du „Rückblick abschließen“ wählen.',
     ),
     _Entry(
+      'Vergleichszeit',
+      'Du kannst vor dem Losfahren eine Google-Fahrzeit von Hand eintragen. Der frühere Schlüssel für Einzelabrufe erlaubt nur bestätigte Vergleiche für direkte Fahrten. Mit aktivierter Routes API kann PrioCar die passende Schätzung zum Start übernehmen. Spätere Änderungen der Restzeit ändern diesen Vergleichswert nicht.',
+    ),
+    _Entry(
       'Ankunft',
       'Bei höchstens 15 m Reststrecke prüft PrioCar den Standort und wartet auf sechs Sekunden unter 2 km/h. Eine erkannte Haltelinie in den nächsten 30 m verhindert die automatische Ankunft.',
     ),
@@ -221,16 +253,20 @@ enum Chapter {
   ]),
   google(Icons.navigation_outlined, 'Google Maps', [
     _Entry(
+      'Verkehr & Routes API',
+      'PrioCar führt dich auf der eigenen Karte. Öffne „Fahrt & Daten → Verkehr & Routes API“ für zusätzliche Schätzungen von Google Maps. Beschränke deinen Schlüssel auf die Routes API und die angezeigte Android-App mit ihrer Signatur. Mit „Aktivieren“ erlaubst du automatische, eventuell kostenpflichtige Anfragen auf Handy und Android Auto.',
+    ),
+    _Entry(
+      'Tageslimit',
+      'PrioCar zählt anfangs bis zu 96 Einheiten pro Gerät und Tag. Eine Route zählt einmal, eine Matrix je Ziel. Auch Fehler können mitzählen. Der Zähler beginnt um Mitternacht neu. Preise und Projektkontingente prüfst du in Google Cloud. „Routes-Schlüssel löschen“ beendet die automatischen Google-Anfragen auf dem Gerät.',
+    ),
+    _Entry(
+      'Weg und Zeit',
+      'PrioCar vergleicht den Straßenverlauf mit der eigenen Route. Auf einer Parallelstraße kann der Verkehr anders sein. Fehlt eine passende Schätzung, bleiben die eigenen Fahrzeiten und verfügbare Meldungen der Stadt. Im Offline-Modus pausieren die automatischen Google-Anfragen.',
+    ),
+    _Entry(
       'Separate Maps-App',
       '„In Google Maps starten“ übergibt Ziel, Zwischenstopps und Vermeidungswünsche an Google. Du brauchst keinen eigenen Schlüssel. Mit der Fahrtanzeige bleiben Hinweise im Hintergrund erreichbar.',
-    ),
-    _Entry(
-      'Integrierte Navigation',
-      'Google übernimmt Karte und Navigation. Die Suche nutzt weiterhin Photon oder lokale Offlinekarten. Das Navigation SDK erfordert einen freigeschalteten Schlüssel und eine zulässige kommerzielle Nutzung. Google erhält Standort und Ziel. Kosten sind möglich.',
-    ),
-    _Entry(
-      'Schlüssel',
-      'Unter „Fahrt & Daten → Google Maps in PrioCar“ findest du Paketname und Signatur für die Einschränkung in Google Cloud. Löschen entfernt den Schlüssel vom Gerät. In Google Cloud bleibt er gültig.',
     ),
   ]);
 

@@ -44,6 +44,19 @@ class TrafficFlowTest {
         assertNull(TrafficFlow.request(0.0, 0.0, 16.0))
     }
 
+    @Test fun unsupportedOriginsFinishWithoutSubscribingToAFeed() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((lat, lon) in listOf(0.0 to 0.0, Double.NaN to 10.0, 53.55 to Double.NaN)) {
+                var delivered = 0
+                TrafficFlow.roadFlow(this, lat, lon) {
+                    delivered++
+                    assertNull(it)
+                }
+                assertEquals(1, delivered)
+            }
+        }
+    }
+
     @Test fun hamburgOutageUsesTheSameRoundedViewportAndRoadClassesOnly() {
         for (code in listOf(200, 400, 401, 403, 429, 500)) {
             assertNull(TrafficFlow.hamburgBackup(city, code))
@@ -79,6 +92,18 @@ class TrafficFlowTest {
         val raw = """{"type":"FeatureCollection","features":[${rows.joinToString(",")}]}"""
         val snapshot = TrafficFlow.decode(city, raw, now, now)
         assertEquals(listOf(1, 2, 3, 4), codes(snapshot))
+        val sections = snapshot.roadFlow(now)
+        assertEquals(listOf(0, 1, 1, 2), sections.map { it["level"] })
+        for (section in sections) {
+            assertEquals("Hamburg", section["source"])
+            assertEquals(now - 180_000, section["noticedAt"])
+            assertEquals(snapshot.expires, section["expiresAt"])
+            assertEquals(false, section["directed"])
+            assertArrayEquals(doubleArrayOf(53.53997983, 9.99510409, 53.54018208, 9.99637765),
+                section["points"] as DoubleArray, .00000001)
+        }
+        assertSame(sections, snapshot.roadFlow(snapshot.expires - 1))
+        assertTrue(snapshot.roadFlow(snapshot.expires).isEmpty())
         // WFS uses an ISO T separator, while the datasets API uses a space.
         val iso = raw.replace("2026-12-23 ", "2026-12-23T")
         assertEquals(snapshot, TrafficFlow.decode(city, iso, now, now))
@@ -97,8 +122,18 @@ class TrafficFlowTest {
         val raw = """{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4258},"features":[$rows]}"""
         val result = TrafficFlow.decode(url, raw, now, now)
         assertEquals(listOf(1, 1, 3, 3, 4, 4), codes(result))
+        assertEquals(listOf(0, 0, 1, 1, 2, 2), result.roadFlow(now).map { it["level"] })
+        assertTrue(result.roadFlow(now).all { it["source"] == "Köln" && it["noticedAt"] == now })
         assertEquals(now + 600_000, result.expires)
         assertTrue(runCatching { TrafficFlow.decode(url, raw, now, now - 900_000) }.isFailure)
+    }
+
+    @Test fun repeatedPointsAndInvalidLinesCannotContributeToTheEstimate() {
+        val url = checkNotNull(TrafficFlow.request(50.94, 6.96, 13.0))
+        val raw = """{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4258},
+            "features":[{"attributes":{"auslastung":2},"geometry":{"paths":[
+                [[6.94,50.96],[6.94,50.96]], [[6.94,50.96],[0,0]], [[6.94,50.96]] ]}}]}"""
+        assertTrue(TrafficFlow.decode(url, raw, now, now).roadFlow(now).isEmpty())
     }
 
     @Test fun frenchFeedsUseLocalLegendsAndObservationDatesRatherThanResponseDate() {
@@ -113,6 +148,8 @@ class TrafficFlowTest {
             val raw = """{"type":"FeatureCollection","features":[${rows.joinToString(",")}]}"""
             val result = TrafficFlow.decode(url, raw, now, now)
             assertEquals(listOf(1, 2, 3, 4), codes(result))
+            val name = if (key == "etat") "Bordeaux" else "Nantes"
+            assertTrue(result.roadFlow(now).all { it["source"] == name })
             assertEquals(now + 480_000, result.expires)
         }
         feed(-0.60, 44.82, "etat", "mdate",
@@ -130,6 +167,7 @@ class TrafficFlowTest {
         } + "\r\n8#20261223063000#4#1\r\n9#20261223075000#1#5\r\n10#20261223065000#2#2"
         val result = TrafficFlow.decode(url, raw, now, now, roads)
         assertEquals(listOf(1, 1, 2, 3, 4), codes(result))
+        assertEquals("Barcelona", result.roadFlow(now).first()["source"])
         assertEquals(now + 540_000, result.expires)
     }
 }

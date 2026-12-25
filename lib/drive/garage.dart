@@ -118,7 +118,6 @@ class Garage {
       car &&
       !_drive._disposed &&
       _drive.visible &&
-      !_drive._googleGuidance &&
       _drive.here != null &&
       (_drive.demo || _drive.stoppedForComparison);
 
@@ -129,11 +128,7 @@ class Garage {
   bool _rollingPreview = false;
 
   bool get projectedAvailable =>
-      car &&
-      !_drive._disposed &&
-      _drive.projecting &&
-      !_drive._googleGuidance &&
-      _drive._stationaryFix;
+      car && !_drive._disposed && _drive.projecting && _drive._stationaryFix;
 
   bool _bookend = false;
 
@@ -146,7 +141,6 @@ class Garage {
   bool get _reliable =>
       car &&
       !_drive._disposed &&
-      !_drive._googleGuidance &&
       !_drive.demo &&
       !_drive._reverse &&
       (_drive.visible || _drive.projecting) &&
@@ -338,7 +332,6 @@ class Garage {
       final elapsed = _drive.now.difference(requested);
       if (!_drive.tripActive ||
           (!_drive.visible && !_drive.projecting) ||
-          _drive._googleGuidance ||
           elapsed.isNegative ||
           elapsed >= const Duration(seconds: 8)) {
         _cancel();

@@ -5,6 +5,8 @@ import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'fuel.dart';
+import 'journey_planner.dart';
+import 'journey_tools.dart';
 import 'map.dart' show meters;
 import 'route.dart';
 
@@ -37,6 +39,7 @@ class _FuelPage extends StatefulWidget {
 class _FuelState extends State<_FuelPage> {
   Drive get d => widget.drive;
   late final _original = d.route;
+  late final _options = d.routePreferences.bits;
   late final bool _active =
       _original != null && identical(_original, widget.route);
   DriveRoute? _route;
@@ -48,6 +51,10 @@ class _FuelState extends State<_FuelPage> {
   List<FuelCandidate>? _stations;
   ({DriveRoute route, double toStop})? _via;
   Place? _stop;
+  final _minutes = <Place, int>{};
+  final _checked = <Place, ({DriveRoute route, double toStop})>{};
+  DetourTimes? _detours;
+  String? _source;
 
   bool get _valid =>
       mounted &&
@@ -56,6 +63,7 @@ class _FuelState extends State<_FuelPage> {
           : d.canCompare) &&
       !d.demo &&
       identical(_original, d.route) &&
+      _options == d.routePreferences.bits &&
       d.here != null &&
       CameraIndex.distance(widget.origin, d.here!) <= 35 &&
       (!_active || d.progress?.offRoute == false);
@@ -117,6 +125,9 @@ class _FuelState extends State<_FuelPage> {
       _stations = null;
       _stop = null;
       _via = null;
+      _detours = null;
+      _checked.clear();
+      _minutes.clear();
       _error = null;
     });
     try {
@@ -138,6 +149,73 @@ class _FuelState extends State<_FuelPage> {
     }
   }
 
+  Future<({DriveRoute route, double toStop})> _through(Place station) async {
+    final cached = _checked[station];
+    if (cached != null) return cached;
+    return _checked[station] = await d.services.viaStation(
+      widget.origin,
+      station,
+      widget.goal.point,
+      electric: _electric!,
+    );
+  }
+
+  bool get _canRank =>
+      _allowed &&
+      ModalRoute.isCurrentOf(context) == true &&
+      (d.vehicleElectric == null || d.vehicleElectric == _electric);
+
+  Future<void> _rank() async {
+    if (_busy || !_canRank || _stations == null) return;
+    final stops = [for (final s in _stations!) s.place];
+    setState(() {
+      _busy = true;
+      _error = null;
+      _detours = null;
+      _via = null;
+      _stop = null;
+    });
+    try {
+      if (d.routing.available && d.routing.left > stops.length) {
+        _source = 'Google Maps · Verkehrsprognose';
+        _detours = await compareDetours(stops, (station) async {
+          if (!_canRank || !d.routing.enabled) return null;
+          final trips = await d.routing.compute([
+            widget.origin,
+            if (station != null) station.point,
+            widget.goal.point,
+          ], current: () => _canRank);
+          return trips.firstOrNull?.seconds;
+        });
+      }
+      if (_detours == null && _canRank) {
+        _source = 'PrioCar';
+        // A previously selected route may already have Google traffic
+        // attached. Keep both sides of this fallback on the road router.
+        final direct = _active ? d.progress?.remainingSeconds : _route!.seconds;
+        if (direct == null || direct <= 0) {
+          throw const RouteException('Keine Fahrzeit für die direkte Route.');
+        }
+        final driving = <Place, double>{};
+        for (final stop in stops) {
+          if (!_canRank) return;
+          try {
+            final via = await _through(stop);
+            final seconds = via.route.seconds;
+            if (seconds != null && seconds > 0) driving[stop] = seconds;
+          } on RouteException {
+            // Leave unavailable stations visible, after the timed ones.
+          }
+        }
+        _detours = DetourTimes(direct, driving);
+      }
+    } catch (_) {
+      _error = 'Zeitvergleich nicht verfügbar. Station einzeln prüfen.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _check(Place station) async {
     if (!_allowed || _busy) return;
     setState(() {
@@ -147,12 +225,7 @@ class _FuelState extends State<_FuelPage> {
       _via = null;
     });
     try {
-      final result = await d.services.viaStation(
-        widget.origin,
-        station,
-        widget.goal.point,
-        electric: _electric!,
-      );
+      final result = await _through(station);
       if (_allowed) _via = result;
     } catch (e) {
       _error = e is RouteException
@@ -174,7 +247,16 @@ class _FuelState extends State<_FuelPage> {
   List<Widget> _details(double range) {
     final muted = TextStyle(color: context.muted);
     final via = _via;
-    final stations = _stations;
+    final times = _detours;
+    final candidates = _stations;
+    final stations = candidates == null || times == null
+        ? candidates
+        : [
+            for (final place in times.ranked([
+              for (final station in candidates) station.place,
+            ], (place) => _minutes[place] ?? 0))
+              candidates.firstWhere((s) => s.place == place),
+          ];
     final short = needsFuelStop(range, _meters);
     final kind = d.vehicleElectric;
     final compatible = kind == null || kind == _electric;
@@ -232,6 +314,24 @@ class _FuelState extends State<_FuelPage> {
                 style: muted,
               ),
               const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.timer_outlined),
+                onPressed: _busy ? null : _rank,
+                label: const Text('Gesamtzeit vergleichen'),
+              ),
+              if (times != null)
+                Text(
+                  '$_source · Gegenüber der direkten Fahrt. Aufenthalt selbst eintragen. Station antippen, um Zufahrt und Reichweite zu prüfen.',
+                  style: muted,
+                )
+              else
+                Text(
+                  d.routing.enabled
+                      ? 'Start, Stationen und Ziel an Google Maps. Bei Ausfall rechnet ${d.routePreferences.router}.'
+                      : 'Alle Stationen mit ${d.routePreferences.router} prüfen.',
+                  style: muted,
+                ),
+              const SizedBox(height: 8),
               GroupPanel(
                 children: [
                   for (final s in stations) ...[
@@ -240,11 +340,32 @@ class _FuelState extends State<_FuelPage> {
                       selected: _stop == s.place,
                       title: Text(s.place.name),
                       subtitle: Text(
-                        'Bei km ${(s.along / 1000).toStringAsFixed(1).replaceFirst('.', ',')} · ${meters(s.offset)} abseits',
+                        [
+                          'Bei km ${(s.along / 1000).toStringAsFixed(1).replaceFirst('.', ',')} · ${meters(s.offset)} abseits',
+                          if (times != null)
+                            if (times.extra(s.place, _minutes[s.place] ?? 0)
+                                case final extra?)
+                              '${((times.direct + extra) / 60).ceil()} Min. gesamt · ${detourLabel(extra)}'
+                            else
+                              'Fahrzeit unbekannt',
+                        ].join('\n'),
                       ),
                       trailing: const Icon(Icons.route_outlined),
                       onTap: _busy ? null : () => _check(s.place),
                     ),
+                    if (times?.driving.containsKey(s.place) == true)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: MinuteChoice(
+                          _electric == true
+                              ? 'Laden und Warten'
+                              : 'Tanken und Warten',
+                          _minutes[s.place] ?? 0,
+                          _busy
+                              ? null
+                              : (v) => setState(() => _minutes[s.place] = v),
+                        ),
+                      ),
                     if (_stop == s.place && via != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

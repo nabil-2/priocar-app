@@ -87,7 +87,7 @@ internal class AvatarTiming {
     }
 }
 
-/** Camera-only controller shared by the independent phone maps. Navigation,
+/** Camera-only controller shared by the phone and car maps. Navigation,
  * lane matching and route geometry never see these interpolated positions. */
 internal class RoadAvatar(
     private val host: RoadTouch,
@@ -419,7 +419,7 @@ internal class RoadAvatar(
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */
     fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0,
-              google: Boolean = false, heading: Double? = null, following: Boolean = false) {
+              heading: Double? = null, following: Boolean = false) {
         val car = driver
         if (!enabled || disposed || !selected || car == null || !host.isAttachedToWindow) {
             hideModel()
@@ -428,7 +428,7 @@ internal class RoadAvatar(
         val normal = 56f * dp
         val dimensions = VehicleCamera.sizes.getValue(id)
         val ppm = VehicleCamera.pixelsPerMetre(car.point.lat, zoom, dp)
-        val diameter = VehicleCamera.navigationDiameter(dimensions, dp, zoom, ppm, google,
+        val diameter = VehicleCamera.navigationDiameter(dimensions, dp, zoom, ppm,
             usable() * .94, amount.toDouble()).toFloat()
         if (pixel == null || !pixel.x.isFinite() || !pixel.y.isFinite() ||
             host.width <= 0 || host.height <= 0 || pixel.x < -diameter || pixel.y < -diameter ||

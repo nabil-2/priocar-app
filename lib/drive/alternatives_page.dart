@@ -8,6 +8,7 @@ import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'fuel.dart';
+import 'journey_planner.dart';
 import 'route_fuel_stop.dart';
 import 'signals.dart';
 import 'lanes.dart';
@@ -25,11 +26,13 @@ class AlternativesPage extends StatefulWidget {
     this.goal, {
     super.key,
     this.via = const [],
+    this.draft,
   });
   final Drive drive;
   final LatLng origin;
   final Place goal;
   final List<Place> via;
+  final JourneyDraft? draft;
 
   @override
   State<AlternativesPage> createState() => _AlternativesState();
@@ -58,6 +61,7 @@ class _AlternativesState extends State<AlternativesPage> {
               _routes![_selected].passes(d.here!));
   String? _error;
   int _selected = 0;
+  bool _manualChoice = false;
   bool _checking = false;
   bool _cancelled = false;
   Drive get d => widget.drive;
@@ -101,6 +105,7 @@ class _AlternativesState extends State<AlternativesPage> {
       _lights = null;
       _samples = const {};
       _selected = 0;
+      _manualChoice = false;
       _error = null;
     });
     unawaited(_load());
@@ -113,7 +118,7 @@ class _AlternativesState extends State<AlternativesPage> {
       final choices = await d.compareRoutes(_origin, [
         ...widget.via,
         widget.goal,
-      ]);
+      ], current: () => current() && _canRefresh);
       if (!current()) return;
       if (choices.isEmpty) {
         setState(() => _error = 'Keine Route zu diesem Ziel gefunden.');
@@ -139,6 +144,31 @@ class _AlternativesState extends State<AlternativesPage> {
         if (_valid && d.live) {
           _samples = samples;
           _lights = lights;
+          if (!_manualChoice &&
+              !d.routePreferences.shortest &&
+              !d.routing.avoidTunnels) {
+            final stops = [
+              for (final (i, option) in choices.indexed)
+                estimateStops(
+                  option,
+                  lights[i],
+                  d.now,
+                  d.reports.stopProbability,
+                  samples,
+                ),
+            ];
+            if (StopEstimate.comparable(stops)) {
+              // Break close ETA ties with signal evidence. Do not add a
+              // second traffic-light penalty to the provider's ETA.
+              final best = d.routing.estimate(choices.first);
+              for (final (i, option) in choices.indexed) {
+                if (d.routing.estimate(option) <= best + 45 &&
+                    stops[i].expected + .5 < stops[_selected].expected) {
+                  _selected = i;
+                }
+              }
+            }
+          }
         }
         _checking = false;
       });
@@ -162,7 +192,9 @@ class _AlternativesState extends State<AlternativesPage> {
     StopEstimate? stats,
   ) {
     final active = _selected == i;
-    final seconds = route.seconds;
+    final info = d.routing.info(route);
+    final crossings = d.routing.crossings(route);
+    final seconds = info?.seconds ?? route.seconds;
 
     final via = route.via;
     final distance = meters(route.totalMeters);
@@ -214,6 +246,30 @@ class _AlternativesState extends State<AlternativesPage> {
                         'Route ${i + 1}${via.isEmpty ? '' : ' · über $via'}',
                         style: TextStyle(color: context.muted),
                       ),
+                      if (seconds != null)
+                        Text(
+                          [
+                            'Ankunft ${TimeOfDay.fromDateTime(d.now.toLocal().add(Duration(seconds: seconds.round()))).format(context)}',
+                            info?.source ?? 'PrioCar',
+                            if ((info?.delay ?? 0) > 30)
+                              '+${(info!.delay! / 60).round()} Min.',
+                            if (info?.google?.eco == true) 'Eco',
+                          ].join(' · '),
+                        ),
+                      if (crossings.any((c) => c.name.isNotEmpty))
+                        Text(
+                          crossings
+                              .map((c) => c.name)
+                              .where((n) => n.isNotEmpty)
+                              .toSet()
+                              .take(2)
+                              .join(' · '),
+                        ),
+                      if (d.routing.avoidTunnels && d.routing.hasTunnel(route))
+                        Text(
+                          'Enthält Tunnel',
+                          style: TextStyle(color: context.gold),
+                        ),
                       if (stats != null && d.live && stats.known > 0) ...[
                         const SizedBox(height: 4),
                         if (comparable)
@@ -244,6 +300,7 @@ class _AlternativesState extends State<AlternativesPage> {
   static const _optionWidth = 104.0;
 
   void _select(int i) {
+    _manualChoice = true;
     if (i == _selected) return;
     setState(() => _selected = i);
     if (_strip.hasClients) {
@@ -259,7 +316,7 @@ class _AlternativesState extends State<AlternativesPage> {
 
   Widget _compact(DriveRoute route, int i) {
     final active = i == _selected;
-    final seconds = route.seconds;
+    final seconds = d.routing.info(route)?.seconds ?? route.seconds;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Semantics(
@@ -443,6 +500,7 @@ class _AlternativesState extends State<AlternativesPage> {
         routes: routes,
         origin: _origin,
         stops: [...widget.via, widget.goal],
+        draft: widget.draft,
         selected: _selected,
         onSelected: _select,
         startLabel: _valid

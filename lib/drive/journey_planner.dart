@@ -1,0 +1,281 @@
+import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
+
+import 'route.dart';
+
+/// Identity belongs to a visit. Two errands can share the exact same pin.
+class JourneyVisit {
+  JourneyVisit(this.place, {this.minutes = 0, this.locked = false});
+  final Place place;
+  final int minutes;
+  final bool locked;
+
+  JourneyVisit edit({int? minutes, bool? locked}) => JourneyVisit(
+    place,
+    minutes: minutes ?? this.minutes,
+    locked: locked ?? this.locked,
+  );
+}
+
+/// User estimates, in minutes. The reserve is for deciding when to leave.
+/// It never changes the reported arrival or a route's own driving time.
+typedef JourneyExtras = ({int parking, int walking, int reserve});
+const noExtras = (parking: 0, walking: 0, reserve: 0);
+
+class JourneyDraft {
+  JourneyDraft(
+    List<JourneyVisit> visits, {
+    this.extras = noExtras,
+    this.deadline,
+    this.cautious = false,
+  }) : visits = List.unmodifiable(visits);
+
+  final List<JourneyVisit> visits;
+  final JourneyExtras extras;
+  final DateTime? deadline;
+  final bool cautious;
+}
+
+class JourneySlot {
+  JourneySlot._(this.departure, this.driving, this.arrivals, this.ready);
+
+  final DateTime departure;
+  final Duration driving;
+  final List<DateTime> arrivals;
+  final DateTime ready;
+
+  /// Use elapsed seconds, including across midnight and daylight saving time
+  /// changes. Round the accumulated driving time only once at each arrival.
+  static JourneySlot? fromLegs(
+    JourneyDraft draft,
+    DateTime departure,
+    List<double> seconds,
+  ) {
+    if (seconds.isEmpty || seconds.length != draft.visits.length) return null;
+    final arrivals = <DateTime>[];
+    var micros = 0, spent = 0;
+    int driveSeconds() => (micros / Duration.microsecondsPerSecond).ceil();
+    for (final (i, leg) in seconds.indexed) {
+      if (!leg.isFinite || leg < 0 || leg > 31 * 86400) return null;
+      micros += (leg * Duration.microsecondsPerSecond).round();
+      arrivals.add(
+        departure.add(Duration(seconds: driveSeconds(), minutes: spent)),
+      );
+      if (i < seconds.length - 1) spent += draft.visits[i].minutes;
+    }
+    if (micros == 0) return null;
+    return JourneySlot._(
+      departure,
+      Duration(seconds: driveSeconds()),
+      List.unmodifiable(arrivals),
+      arrivals.last.add(
+        Duration(minutes: draft.extras.parking + draft.extras.walking),
+      ),
+    );
+  }
+}
+
+class DepartureForecast {
+  DepartureForecast(this.draft, List<JourneySlot> choices)
+    : slots = List.unmodifiable(
+        List.of(choices)..sort((a, b) => a.departure.compareTo(b.departure)),
+      );
+
+  final JourneyDraft draft;
+  final List<JourneySlot> slots;
+
+  JourneySlot get earliest =>
+      slots.reduce((a, b) => b.ready.isBefore(a.ready) ? b : a);
+  JourneySlot get shortest =>
+      slots.reduce((a, b) => b.driving < a.driving ? b : a);
+
+  bool fits(JourneySlot slot) {
+    final deadline = draft.deadline;
+    return deadline == null ||
+        !slot.ready
+            .add(Duration(minutes: draft.extras.reserve))
+            .isAfter(deadline);
+  }
+
+  /// Only recommend departures for which we actually checked the duration.
+  JourneySlot? get latest =>
+      draft.deadline == null ? null : slots.where(fits).lastOrNull;
+}
+
+/// Three fixed samples and at most two refinements near an appointment.
+/// Never submit an arrivalTime for driving, interpolate across congestion,
+/// or keep spending requests when the provider stops returning estimates.
+Future<DepartureForecast?> sampleDepartures(
+  JourneyDraft draft,
+  DateTime now,
+  Future<List<double>?> Function(DateTime departure) forecast,
+) async {
+  final slots = <JourneySlot>[];
+  Future<bool> sample(DateTime departure) async {
+    final times = await forecast(departure);
+    if (times == null) return false;
+    final slot = JourneySlot.fromLegs(draft, departure, times);
+    if (slot == null) return false;
+    slots.add(slot);
+    return true;
+  }
+
+  for (final offset in [0, 15, 30]) {
+    if (!await sample(now.add(Duration(minutes: offset)))) return null;
+  }
+  final deadline = draft.deadline;
+  if (deadline != null) {
+    final target = deadline.subtract(Duration(minutes: draft.extras.reserve));
+    var estimate = slots.reduce(
+      (a, b) =>
+          a.ready.difference(target).abs() <= b.ready.difference(target).abs()
+          ? a
+          : b,
+    );
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final correction = target.difference(estimate.ready);
+      final predicted = estimate.departure.add(correction);
+      final next = predicted.subtract(
+        Duration(
+          seconds: predicted.second,
+          milliseconds: predicted.millisecond,
+          microseconds: predicted.microsecond,
+        ),
+      );
+      if (!next.isAfter(now) || slots.any((s) => s.departure == next)) break;
+      if (!await sample(next)) return null;
+      estimate = slots.last;
+    }
+  }
+  return DepartureForecast(draft, slots);
+}
+
+List<double>? journeyLegs(
+  DriveRoute route,
+  List<double> arrivals, {
+  double factor = 1,
+}) {
+  final times = <double>[];
+  var previous = 0.0;
+  for (final at in arrivals) {
+    final seconds = route.secondsAt(at);
+    if (seconds == null || seconds < previous) return null;
+    times.add((seconds - previous) * factor);
+    previous = seconds;
+  }
+  return times;
+}
+
+/// Each appointment and the destination are fixed boundaries. Only groups
+/// with two or more flexible visits need an optimization request.
+Iterable<({int first, int end})> flexibleGroups(
+  List<JourneyVisit> visits,
+) sync* {
+  var first = 0;
+  for (var end = 0; end < visits.length; end++) {
+    if (end == visits.length - 1 || visits[end].locked) {
+      if (end - first >= 2) yield (first: first, end: end);
+      first = end + 1;
+    }
+  }
+}
+
+Future<List<JourneyVisit>?> proposeVisitOrder(
+  LatLng origin,
+  List<JourneyVisit> visits,
+  Future<List<int>?> Function(List<LatLng> points) optimize,
+) async {
+  final proposed = List.of(visits);
+  for (final group in flexibleGroups(visits)) {
+    final start = group.first;
+    final count = group.end - start;
+    final order = await optimize([
+      start == 0 ? origin : visits[start - 1].place.point,
+      for (var i = start; i <= group.end; i++) visits[i].place.point,
+    ]);
+    if (order == null ||
+        order.length != count ||
+        order.toSet().length != count ||
+        order.any((i) => i < 0 || i >= count)) {
+      return null;
+    }
+    for (final (i, index) in order.indexed) {
+      proposed[start + i] = visits[start + index];
+    }
+  }
+  return proposed;
+}
+
+/// Candidate generation for routing without Google. Minimize the straight
+/// line distance through at most eight flexible points. Compare actual routes
+/// before offering a change, since roads can make the ordering worse.
+List<int>? localVisitOrder(List<LatLng> points) {
+  const distance = DistanceHaversine(roundResult: false);
+  final count = points.length - 2;
+  if (count < 2 || count > 8) return null;
+  final costs = [
+    for (final p in points) [for (final q in points) distance(p, q)],
+  ];
+  var best = double.infinity;
+  List<int>? order;
+  final path = <int>[];
+  void visit(int previous, int remaining, double length) {
+    if (remaining == 0) {
+      final last = costs[previous].last;
+      if (last >= 1 && length + last < best) {
+        best = length + last;
+        order = List.of(path);
+      }
+      return;
+    }
+    for (var i = 0; i < count; i++) {
+      final bit = 1 << i;
+      if (remaining & bit == 0) continue;
+      final step = costs[previous][i + 1];
+      if (step < 1 || length + step >= best) continue;
+      path.add(i);
+      visit(i + 1, remaining ^ bit, length + step);
+      path.removeLast();
+    }
+  }
+
+  visit(0, (1 << count) - 1, 0);
+  return order;
+}
+
+/// One comparison always uses the same provider for the direct trip and all
+/// alternatives. Unknown durations stay unknown and sort behind timed stops.
+class DetourTimes {
+  DetourTimes(this.direct, this.driving);
+  final double direct;
+  final Map<Place, double> driving;
+
+  double? extra(Place stop, int minutes) {
+    final via = driving[stop];
+    return via == null ? null : via + minutes * 60 - direct;
+  }
+
+  List<Place> ranked(List<Place> candidates, int Function(Place) minutes) {
+    final positions = candidates.asMap().entries.toList();
+    double cost(Place p) => extra(p, minutes(p)) ?? double.infinity;
+    positions.sort((a, b) {
+      final rank = cost(a.value).compareTo(cost(b.value));
+      return rank == 0 ? a.key.compareTo(b.key) : rank;
+    });
+    return [for (final row in positions) row.value];
+  }
+}
+
+Future<DetourTimes?> compareDetours(
+  List<Place> candidates,
+  Future<double?> Function(Place? stop) duration,
+) async {
+  final direct = await duration(null);
+  if (direct == null || !direct.isFinite || direct <= 0) return null;
+  final times = <Place, double>{};
+  for (final stop in candidates) {
+    final seconds = await duration(stop);
+    if (seconds == null || !seconds.isFinite || seconds <= 0) return null;
+    times[stop] = seconds;
+  }
+  return DetourTimes(direct, times);
+}

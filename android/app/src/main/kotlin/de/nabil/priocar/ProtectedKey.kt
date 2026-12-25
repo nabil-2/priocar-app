@@ -15,12 +15,18 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** The SDK and Routes API have separate keys and independent deletion. */
-object NavigationKey {
-    private val key = ProtectedKey("de.nabil.priocar.navigation.v1", "navigation-key.v1")
-    @JvmStatic fun read(context: Context): String? = key.read(context)
-    @JvmStatic fun save(context: Context, key: String) = this.key.save(context, key)
-    @JvmStatic fun clear(context: Context) = key.clear(context)
+/** Delete the retired credential without reading it or touching the Routes or TomTom keys. */
+internal fun removeRetiredCredential(context: Context) {
+    try {
+        val migrations = context.getSharedPreferences("migrations", Context.MODE_PRIVATE)
+        if (migrations.getBoolean("removedNavigationV1", false)) return
+        ProtectedKey("de.nabil.priocar.navigation.v1", "navigation-key.v1").clear(context)
+        if (context.deleteSharedPreferences("navigation")) {
+            migrations.edit().putBoolean("removedNavigationV1", true).apply()
+        }
+    } catch (_: Exception) {
+        // Storage or Keystore may be temporarily unavailable. Retry on the next launch.
+    }
 }
 
 /** Call on a worker thread. Only an absent file means no credential was saved. */
@@ -66,7 +72,7 @@ internal class ProtectedKey @JvmOverloads constructor(
             return null
         }
         val iv = ByteArray(IV_BYTES)
-        // Existing Google files keep their IV + 39 bytes + GCM tag format.
+        // The Routes key keeps its IV + 39 bytes + GCM tag format.
         // Bound provider-specific lengths before allocating or decrypting.
         val encrypted = DataInputStream(Channels.newInputStream(channel)).use { input ->
             val length = channel.size() - IV_BYTES - TAG_BITS / 8

@@ -29,7 +29,6 @@ bool _ready(Drive d, TripReport? trip) {
       !d.working &&
       d.readyForComparison &&
       !d.demo &&
-      !d.googleMap &&
       !trip.free &&
       !trip.detour &&
       !trip.interrupted &&
@@ -117,7 +116,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
             scrollable: true,
             content: delete
                 ? const Text(
-                    'Der Schlüssel wird vom Gerät entfernt. Er bleibt in Google Cloud gültig. Der separate Navigationsschlüssel bleibt erhalten.',
+                    'Der Schlüssel wird vom Gerät entfernt. Er bleibt in Google Cloud gültig.',
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,
@@ -200,12 +199,14 @@ class _RoutesComparisonState extends State<RoutesComparison> {
       if (compare && !await _confirm(delete: false)) return;
       if (!mounted || !identical(trip, _pending) || !_ready(d, trip)) return;
       if (!compare) {
-        final status = await _call('setup');
+        final status = await d.routing.edit();
         if (!mounted) return;
-        _saved = status == 'saved';
+        _saved = false;
         _notice = switch (status) {
-          'saved' => 'Verschlüsselt gespeichert. Noch keine Anfrage gesendet.',
+          'saved' =>
+            'Automatische Anfragen aktiviert. Unter Fahrt & Daten verwalten.',
           'cancelled' => null,
+          'moving' => 'Bitte im Stand einrichten.',
           'reused' => 'Bitte einen separaten Routes-API-Schlüssel verwenden.',
           _ =>
             'Einrichtung nicht möglich. Die manuelle Eingabe bleibt verfügbar.',
@@ -273,6 +274,12 @@ class _RoutesComparisonState extends State<RoutesComparison> {
   Widget build(BuildContext context) {
     final trip = d.reports.current;
     final ready = _ready(d, trip);
+    if (d.routing.saved) {
+      return const ListTile(
+        title: Text('Verkehr & Routes API'),
+        subtitle: Text('Automatische Anfragen unter Fahrt & Daten verwalten.'),
+      );
+    }
     if (!ready && !_saved && _notice == null && !_busy) {
       return const SizedBox.shrink();
     }

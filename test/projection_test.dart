@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -281,7 +280,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const host = MethodChannel('priocar/projection');
   const media = MethodChannel('priocar/device');
-  const google = MethodChannel('priocar/google');
   const codec = StandardMethodCodec();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -321,7 +319,6 @@ void main() {
     outputs.clear();
     SharedPreferences.setMockInitialValues({'lights': false});
     messenger.setMockMessageHandler('flutter/assets', (_) async => null);
-    messenger.setMockMethodCallHandler(google, (_) async => null);
     messenger.setMockMethodCallHandler(media, (call) async {
       outputs.add(call.method);
       if (call.method == 'startTrip') return true;
@@ -337,7 +334,7 @@ void main() {
     GeolocatorPlatform.instance = old;
     gps.fixes.close();
     messenger.setMockMessageHandler('flutter/assets', null);
-    for (final channel in [host, media, google]) {
+    for (final channel in [host, media]) {
       messenger.setMockMethodCallHandler(channel, null);
     }
   });
@@ -390,6 +387,30 @@ void main() {
         fail('Unexpected car prompt ${call.method}');
       });
     }
+
+    testWidgets(
+      'a station chosen from the alternative map survives a plain destination plan',
+      (t) async {
+        await setup(t);
+        final via = await service.viaStation(
+          _start,
+          _fuelStop,
+          _fuelGoal,
+          electric: false,
+        );
+        final plan = PlannedTrip(
+          route: via.route,
+          arrivals: [via.route.totalMeters],
+          stops: [goal],
+          origin: _start,
+          preferences: d.routePreferences,
+        );
+        expect(await d.startPlan(plan), isNull);
+        expect(d.remainingStops, [_fuelStop, goal]);
+        expect(d.toNextStop, closeTo(via.toStop, 1));
+        d.dispose();
+      },
+    );
 
     for (final choice in ['direct', 'fuel', 'cancel']) {
       testWidgets('phone commits only the explicit $choice decision', (
@@ -938,15 +959,11 @@ void main() {
     'removing the phone window restores native GPS on the surviving engine',
     (tester) async {
       await start(tester);
-      d.googleEnabled = true;
-      d.setGoogleGuidance(true);
-      d.guidancePath(Float64List.fromList([53.5, 10, 53.501, 10.001]));
       d.active(false);
       expect(gps.starts, 1);
       d.phoneDetached();
       await tester.pump();
       expect(gps.starts, 2);
-      expect(frames.last['google'], false);
       expect(frames.last['located'], false);
       gps.emit(d.now);
       await tester.pump(const Duration(milliseconds: 500));
@@ -1177,9 +1194,6 @@ void main() {
         ]);
         expect(await old, isEmpty);
       }
-      d.setGoogleGuidance(true);
-      expect(await send('suggest', ''), isEmpty);
-      d.setGoogleGuidance(false);
       d.example();
       expect(await send('suggest', ''), isEmpty);
       expect(routes.searches, 2);
@@ -1238,39 +1252,23 @@ void main() {
     },
   );
 
-  testWidgets('GPS loss, Google guidance and demo clear sensitive map data', (
-    tester,
-  ) async {
+  testWidgets('GPS loss and demo clear sensitive map data', (tester) async {
     await start(tester);
-    d.googleEnabled = true;
-    expect(frames.last['google'], false);
-    d.setGoogleGuidance(true);
-    d.guidancePath(Float64List.fromList([53.5, 10, 53.501, 10.001]));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(frames.last['google'], true);
-    expect(frames.last['road']['camera'], isNull);
-    expect(frames.last['road']['path'], isEmpty);
-    expect(frames.last['road']['pins'], isEmpty);
-    expect(frames.last['nav'], isNull);
-    d.guidancePath(null);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(frames.last['google'], true);
-    expect(
-      await send('route', {'name': 'Ort', 'lat': 53.5, 'lon': 10}),
-      isA<String>(),
-    );
-    expect(routes.requests, 0);
-    d.setGoogleGuidance(false);
-    d.guidancePath(Float64List.fromList([53.5, 10, 53.501, 10.001]));
-    await send('attach');
-    expect(frames.last['google'], false);
     expect(d.progress, isNull);
     expect(frames.last['road']['pins'], isNotEmpty);
     d.now = d.now.add(const Duration(milliseconds: 2201));
     await tester.pump(const Duration(milliseconds: 500));
     expect(frames.last['located'], false);
+    expect(frames.last['road']['camera'], isNull);
+    expect(frames.last['road']['path'], isEmpty);
     expect(frames.last['road']['pins'], isEmpty);
     expect(frames.last['panel'], isEmpty);
+    expect(frames.last['nav'], isNull);
+    expect(
+      await send('route', {'name': 'Ort', 'lat': 53.5, 'lon': 10}),
+      isA<String>(),
+    );
+    expect(routes.requests, 0);
     d.example();
     expect(frames.last['demo'], true);
     expect(frames.last['located'], false);

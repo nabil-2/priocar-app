@@ -315,9 +315,13 @@ class RouteService {
 
   /// A single coarse focus for an explicit station search. Never query
   /// Photon's public instance automatically or send it the route polyline.
-  Future<List<Place>> stations(LatLng near, {required bool electric}) async {
+  Future<List<Place>> stations(LatLng near, {required bool electric}) =>
+      _nearbyAmenity(near, electric ? 'charging_station' : 'fuel');
+
+  Future<List<Place>> parking(LatLng near) => _nearbyAmenity(near, 'parking');
+
+  Future<List<Place>> _nearbyAmenity(LatLng near, String amenity) async {
     if (!_valid(near)) throw const RouteException('Ungültiger Suchbereich.');
-    final amenity = electric ? 'charging_station' : 'fuel';
     String coarse(double coordinate) =>
         ((coordinate * 50).round() / 50).toStringAsFixed(2);
     final uri = Uri.https('photon.komoot.io', '/reverse', {
@@ -330,8 +334,11 @@ class RouteService {
     });
     return _resolve(
       (budget) => _cachedPlaces(uri, budget, amenity: amenity),
-      (_) async =>
-          throw const RouteException('Stationssuche benötigt Internet.'),
+      (_) async => throw RouteException(
+        amenity == 'parking'
+            ? 'Parkplatzsuche benötigt Internet.'
+            : 'Stationssuche benötigt Internet.',
+      ),
     );
   }
 
@@ -768,6 +775,58 @@ int? _stepEnd(Map step, int start, List<LatLng> points) {
   return cursor > start ? cursor : null;
 }
 
+typedef RoadCrossing = ({double start, double end, String name, String kind});
+
+// OSRM classes describe the outgoing stretch at an intersection. Keep them
+// only on a verified step geometry, with every boundary in travel order.
+void _collectCrossings(
+  List<RoadCrossing> result,
+  Map step,
+  String street,
+  List<LatLng> points,
+  List<double> offsets,
+  int start,
+  int end,
+) {
+  final rows = step['intersections'];
+  if (rows is! List ||
+      !rows.any((row) => row is Map && row['classes'] is List)) {
+    return;
+  }
+  final vertices = <int>[];
+  var cursor = start;
+  for (final row in rows) {
+    if (row is! Map) return;
+    final location = _point(row['location']);
+    if (location == null) return;
+    while (cursor < end && points[cursor] != location) {
+      cursor++;
+    }
+    if (cursor >= end) return;
+    vertices.add(cursor++);
+  }
+  vertices.add(end);
+  for (var i = 0; i < rows.length; i++) {
+    final classes = (rows[i] as Map)['classes'];
+    if (classes is! List) continue;
+    for (final kind in const ['toll', 'tunnel', 'bridge']) {
+      if (!classes.contains(kind)) continue;
+      result.add((
+        start: offsets[vertices[i]],
+        end: offsets[vertices[i + 1]],
+        kind: kind,
+        name: street.isNotEmpty
+            ? street
+            : switch (kind) {
+                'toll' => 'Mautstraße',
+                'bridge' => 'Brücke',
+                _ => 'Tunnel',
+              },
+      ));
+    }
+  }
+}
+
 /// One active journey. Feed fixes in chronological order. A new route gets a
 /// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
 class DriveRoute {
@@ -779,6 +838,7 @@ class DriveRoute {
     this._profile = const [],
     this.offline = false,
     this._lanePoints = const [],
+    this.classCrossings = const [],
   ]);
 
   final List<LatLng> points;
@@ -786,6 +846,7 @@ class DriveRoute {
   final bool offline;
   final List<_Step> _steps;
   final List<_LanePoint> _lanePoints;
+  final List<RoadCrossing> classCrossings;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
   Place? _station;
@@ -835,6 +896,27 @@ class DriveRoute {
   double _travelled = 0;
 
   double get totalMeters => _offsets.last;
+  double offsetAtVertex(int index) => _offsets[index];
+
+  LatLng positionAt(double metres) {
+    if (metres <= 0) return points.first;
+    if (metres >= totalMeters) return points.last;
+    var low = 0, high = points.length - 1;
+    while (high - low > 1) {
+      final mid = (low + high) ~/ 2;
+      if (_offsets[mid] <= metres) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    final a = points[low], b = points[high];
+    final t = (metres - _offsets[low]) / (_offsets[high] - _offsets[low]);
+    return LatLng(
+      a.latitude + (b.latitude - a.latitude) * t,
+      (a.longitude + _wrap(b.longitude - a.longitude) * t + 540) % 360 - 180,
+    );
+  }
 
   bool samePath(DriveRoute other) {
     if (points.length != other.points.length) return false;
@@ -858,27 +940,6 @@ class DriveRoute {
         [for (final lane in point.lanes) lane.wire],
       ],
   ];
-
-  /// In-memory only. Native navigation provides the map, maneuvers and voice.
-  /// This cursor lets PrioCar match the same route to local traffic lights.
-  static DriveRoute? fromGuidance(Float64List? coords) {
-    if (coords == null || coords.length < 4 || coords.length.isOdd) return null;
-    final points = <LatLng>[];
-    final offsets = <double>[];
-    const distance = DistanceHaversine(roundResult: false);
-    for (int i = 0; i < coords.length; i += 2) {
-      final p = LatLng(coords[i], coords[i + 1]);
-      if (!_valid(p)) return null;
-      final length = points.isEmpty ? 0.0 : distance(points.last, p);
-      if (!length.isFinite) return null;
-      if (points.isNotEmpty && length < .01) continue;
-      offsets.add(offsets.isEmpty ? 0 : offsets.last + length);
-      points.add(p);
-    }
-    return points.length < 2
-        ? null
-        : DriveRoute._(List.unmodifiable(points), offsets, const []);
-  }
 
   /// Parse the first alternative of an OSRM route with a full GeoJSON overview.
   factory DriveRoute.fromOsrm(Map<String, dynamic> response) {
@@ -927,6 +988,7 @@ class DriveRoute {
 
     final steps = <_Step>[];
     final lanePoints = <_LanePoint>[];
+    final crossings = <RoadCrossing>[];
     void Function(int)? pendingLanes;
     var index = 0;
     int? expected;
@@ -984,6 +1046,17 @@ class DriveRoute {
         }
         final name = _text(step['name']);
         final street = name.isEmpty ? _text(step['ref']) : name;
+        if (expected != null) {
+          _collectCrossings(
+            crossings,
+            step,
+            street,
+            points,
+            offsets,
+            i,
+            expected,
+          );
+        }
         steps.add((
           at: offsets[i],
           street: street,
@@ -1029,6 +1102,7 @@ class DriveRoute {
       times,
       response['offline'] == true,
       lanePoints,
+      List.unmodifiable(crossings),
     );
   }
 

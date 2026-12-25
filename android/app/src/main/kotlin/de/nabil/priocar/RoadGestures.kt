@@ -6,7 +6,7 @@ import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** Both SDKs report the same "gesture" for a drag, pinch, tilt and double
+/** MapLibre reports the same "gesture" for a drag, pinch, tilt and double
  * tap. In particular a pinch around an off-centre focal point *also* moves
  * the map target. Compare the SDK's actual before/after zoom, never that
  * target displacement, to decide whether to leave following. */

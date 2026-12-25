@@ -82,7 +82,7 @@ Die folgenden Kartenaufnahmen stammen aus PrioCar 2.26.0 im Android-Emulator. Di
 
 ## Unterwegs
 
-**3D-Gebäude** ist ab Werk eingeschaltet. Auf dem Handy, dem Android-Radio und in PrioCar Navi unter Android Auto erscheinen die Modelle in der Straßen-, Satelliten- und Geländeansicht von PrioCar. Bei deaktivierter Option zeigt die Karte Grundrisse. Die Medienkarte hat keine eigene Kartenansicht. Die optionale Google-Karte verwendet die von Google angebotenen Gebäude. Die separate Tour auf dem Handy und Android-Radio nutzt immer die PrioCar-Karte.
+**3D-Gebäude** ist ab Werk eingeschaltet. Auf dem Handy, dem Android-Radio und in PrioCar Navi unter Android Auto erscheinen die Modelle in der Straßen-, Satelliten- und Geländeansicht von PrioCar. Bei deaktivierter Option zeigt die Karte Grundrisse. Die Medienkarte hat keine eigene Kartenansicht. Die separate Tour auf dem Handy und Android-Radio nutzt immer die PrioCar-Karte.
 
 Die Modelle sind in der App enthalten. Für Straßen, Wasser und die übrige Umgebung brauchst du eine Verbindung oder eine [gespeicherte Karte](offline.md). Die Ansicht zeigt die Bauwerke an ihren Kartenpositionen. Die App startet bei der Vorbeifahrt keinen automatischen Rundflug.
 

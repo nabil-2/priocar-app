@@ -62,9 +62,7 @@ class RouteOptionsPage extends StatelessWidget {
                   mode(
                     false,
                     'Schnellste Route',
-                    drive.googleMap
-                        ? 'Google berücksichtigt die aktuelle Verkehrslage.'
-                        : 'Nach geschätzter Fahrzeit, ohne Live-Verkehr.',
+                    'Nach Fahrzeit, mit Verkehr wo verfügbar.',
                     Icons.schedule_rounded,
                   ),
                   mode(
@@ -81,19 +79,33 @@ class RouteOptionsPage extends StatelessWidget {
                   allow('Mautstraßen', 2),
                   allow('Autobahnen', 4),
                   allow('Fähren', 8),
+                  SwitchListTile.adaptive(
+                    title: const Text('Tunnel'),
+                    subtitle: const Text(
+                      'Wenn möglich eine andere Strecke wählen',
+                    ),
+                    value: !drive.routing.avoidTunnels,
+                    onChanged: enabled
+                        ? (v) => drive.routing.configure(tunnels: !v)
+                        : null,
+                  ),
                 ],
               ),
               _SettingsNote(
                 [
-                  if (drive.googleMap)
-                    'Google Navigation'
-                  else if (drive.offlineMode)
+                  if (drive.offlineMode)
                     'BRouter · offline'
                   else
                     selected.router,
                   if (selected.avoid.isNotEmpty && !drive.offlineMode)
                     'Ausweichrouten können unvermeidbare Abschnitte enthalten.',
                 ].join(' · '),
+              ),
+              _SettingsLink(
+                Icons.departure_board_outlined,
+                'Verkehr & Routes API',
+                (_) => RoutingSettings(drive),
+                detail: drive.routing.status,
               ),
             ],
           );

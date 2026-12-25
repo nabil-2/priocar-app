@@ -14,6 +14,8 @@ import androidx.lifecycle.LifecycleOwner
 internal fun RoadFrame.forCluster(active: Boolean) = copy(
     pins = pins.filter { it.id == "car" || it.savedPlace || (active && it.routePlace) },
     route = if (active) route else emptyList(),
+    routeTraffic = if (active) routeTraffic else null,
+    routeSource = if (active) routeSource else null,
     alternatives = emptyList(),
     avatar = "arrow",
     focus = false,
@@ -61,8 +63,7 @@ internal class ClusterSession : Session() {
     fun sample(data: Map<*, *>) {
         val change = data["road"] as? Map<*, *>
         val active = data["activeRoute"] == true
-        val road = if (change != null && data["located"] == true && data["google"] != true &&
-            data["demo"] != true) {
+        val road = if (change != null && data["located"] == true && data["demo"] != true) {
             frames.decode(change, retainCamera = true).forCluster(active)
         } else null
         map?.update(road, null, carContext.isDarkMode)

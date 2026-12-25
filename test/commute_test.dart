@@ -119,6 +119,22 @@ void main() {
   );
 
   test(
+    'retired routing choice keeps the address but requires new consent',
+    () async {
+      final restored = PlaceLibrary(
+        read: () async =>
+            '{"enabled":true,"items":[{"saved":true,"tag":"work",'
+            '"name":"Büro","lat":53.5,"lon":9.91,"commute":"google"}]}',
+      );
+      addTearDown(restored.dispose);
+      await restored.ready;
+      final entry = restored.tagged(PlaceTag.work)!;
+      expect(entry.defaultTarget.point, office.point);
+      expect(entry.commute, isNull);
+    },
+  );
+
+  test(
     'confirmation follows only one assigned address and survives reload',
     () async {
       String? json;
@@ -411,7 +427,8 @@ void main() {
       }
 
       await tap('Open');
-      expect(find.byType(RadioListTile<CommuteMode>), findsNWidgets(3));
+      expect(find.byType(RadioListTile<CommuteMode>), findsNWidgets(2));
+      expect(find.text('Standardroute'), findsOneWidget);
       await tap('Externe Google-Maps-App');
       expect(find.textContaining('GPS bleibt aktiv'), findsOneWidget);
       await tap('Fahrtanzeige vor Maps starten');

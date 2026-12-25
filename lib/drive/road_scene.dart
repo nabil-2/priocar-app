@@ -122,6 +122,7 @@ class RoadScene {
   bool get focused => _focus == true;
   Place? _pin;
   DriveRoute? _route;
+  List<List<double>>? _routeTraffic;
   Place? _destination;
   ({int length, LatLng? head})? _progress;
   _View? _view;
@@ -147,6 +148,7 @@ class RoadScene {
     _approachingStop = null;
     _insets = null;
     _route = null;
+    _routeTraffic = null;
     _destination = null;
     _progress = null;
     _view = null;
@@ -436,6 +438,13 @@ class RoadScene {
       _force = false;
     }
 
+    final flowSections = d.routing.active?.wire;
+    if (flowSections != _routeTraffic ||
+        (first || route != _route) && flowSections != null) {
+      row['routeTraffic'] = flowSections ?? const <List<double>>[];
+      row['routeSource'] = d.routing.active?.source ?? '';
+      _routeTraffic = flowSections;
+    }
     if (first || route != _route) {
       final points = route?.points ?? const <LatLng>[];
       final geometry = Float64List(points.length * 2);

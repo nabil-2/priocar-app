@@ -8,12 +8,35 @@ import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
+/** Retain the identity of the offered plan across distance-only updates. */
+internal data class CarDetour(val id: Long, val minutes: Int, val metres: Int) {
+    val distance: String get() = if (metres < 1000) "$metres m"
+        else String.format(java.util.Locale.GERMAN, "%.1f km", metres / 1000.0)
+
+    companion object {
+        fun read(value: Any?, remaining: Double?): CarDetour? {
+            val row = value as? Map<*, *> ?: return null
+            val id = when (val key = row["id"]) {
+                is Long -> key
+                is Int -> key.toLong()
+                else -> return null
+            }
+            val seconds = (row["saving"] as? Number)?.toDouble() ?: return null
+            val fork = (row["untilFork"] as? Number)?.toDouble() ?: return null
+            if (id <= 0 || seconds !in 60.0..86400.0 || remaining == null ||
+                fork !in 180.0..remaining || fork > 5000) return null
+            return CarDetour(id, (seconds / 60).toInt(), (fork / 50).roundToInt() * 50)
+        }
+    }
+}
+
 /** Immutable presentation values. The host can throttle template updates independently
  * of the surface, and does not need a new turn card for every metre of GPS noise. */
 internal data class CarTurn(
     val destination: String, val cue: String, val kind: Int, val next: Int, val left: Int,
     val seconds: Long?, val nextSeconds: Long?, val offRoute: Boolean,
-    val lanes: TurnLanes? = null
+    val lanes: TurnLanes? = null, val trafficSource: String? = null,
+    val queue: String? = null, val detour: CarDetour? = null
 ) {
     companion object {
         private val roundabout = Regex("""Im Kreisverkehr die ([1-9][0-9]*)[.] Ausfahrt nehmen""")
@@ -61,9 +84,16 @@ internal data class CarTurn(
                     else -> Maneuver.TYPE_UNKNOWN
                 }
             }
+            val offRoute = nav["offRoute"] == true
+            val seconds = number("remainingSeconds")?.takeIf { it <= 31 * 86400 }?.roundToLong()
+            val source = text("trafficSource").takeIf {
+                !offRoute && seconds != null && it.length in 1..48 && it.none(Char::isISOControl)
+            }
             return CarTurn(text("name").ifEmpty { "Ziel" }, cue, kind, distance("turn"),
-                distance("remaining"), number("remainingSeconds")?.roundToLong(),
-                number("turnSeconds")?.roundToLong(), nav["offRoute"] == true, lanes)
+                distance("remaining"), seconds,
+                number("turnSeconds")?.roundToLong(), offRoute, lanes, source,
+                text("queueLabel").takeIf { source != null && it.length in 1..80 && it.none(Char::isISOControl) },
+                if (source != null) CarDetour.read(nav["detour"], number("remaining")) else null)
         }
 
         private fun distance(m: Int): Distance = when {
@@ -71,10 +101,22 @@ internal data class CarTurn(
             else -> Distance.create(m / 1000.0, Distance.UNIT_KILOMETERS_P1)
         }
 
-        private fun estimate(m: Int, s: Long): TravelEstimate =
+        private fun estimate(m: Int, s: Long, api: Int = 2, label: CarText? = null): TravelEstimate =
             TravelEstimate.Builder(distance(m),
                 DateTimeWithZone.create(System.currentTimeMillis() + s * 1000L, TimeZone.getDefault()))
-                .setRemainingTimeSeconds(s).build()
+                .setRemainingTimeSeconds(s).apply {
+                    if (api >= 5 && label != null) setTripText(label)
+                }.build()
+    }
+
+    private fun trafficText(): CarText? {
+        val source = trafficSource ?: return null
+        val fork = detour?.let { "Abzweig in ${it.distance}" }
+        val detail = listOfNotNull(source, fork, queue).joinToString(" · ")
+        return CarText.Builder(detail).apply {
+            if (fork != null && queue != null) addVariant("$source · $fork")
+            if (detail != source) addVariant(source)
+        }.build()
     }
 
     /** GPS jitter can bounce a rounded turn distance across the 100 m
@@ -86,7 +128,7 @@ internal data class CarTurn(
 
     // Keep the original phrasing for CarVoice. The cue suffix is the road
     // after the turn. The separate GNSS street field describes the current road.
-    private fun step(): Step {
+    private fun step(api: Int): Step {
         val action = cue.substringBefore(" · ")
         val road = cue.substringAfter(" · ", "").trim()
         val exit = roundabout.matchEntire(action)?.groupValues?.get(1)
@@ -95,7 +137,12 @@ internal data class CarTurn(
             road.isNotEmpty() && action.endsWith(" abbiegen") -> action.removeSuffix(" abbiegen")
             else -> action
         }
-        val text = CarText.Builder(if (road.isEmpty()) short else "$short · $road").apply {
+        val turn = if (road.isEmpty()) short else "$short · $road"
+        // Older hosts have no extra ETA text. Preserve the actual turn, its
+        // road and the short variant. Voice always uses the unmodified cue.
+        val additional = if (api < 5) trafficText() else null
+        val text = CarText.Builder(if (additional == null) turn else "$turn · $additional").apply {
+            if (additional != null) addVariant(turn)
             if (road.isNotEmpty()) addVariant(short)
             if (exit != null) addVariant("$exit. Ausfahrt")
         }.build()
@@ -106,7 +153,7 @@ internal data class CarTurn(
         }.build()
     }
 
-    fun describe(template: NavigationTemplate.Builder) {
+    fun describe(template: NavigationTemplate.Builder, api: Int = 2) {
         if (offRoute) {
             template.setNavigationInfo(MessageInfo.Builder("Route verlassen").build())
         } else {
@@ -115,21 +162,24 @@ internal data class CarTurn(
             template.setNavigationInfo(RoutingInfo.Builder().apply {
                 if (lanes?.intermediate == true) {
                     setCurrentStep(lanes.step(), distance(lanes.meters))
-                    setNextStep(step())
-                } else setCurrentStep(step(), distance(next))
+                    setNextStep(step(api))
+                } else setCurrentStep(step(api), distance(next))
             }.build())
-            seconds?.let { template.setDestinationTravelEstimate(estimate(left, it)) }
+            seconds?.let { template.setDestinationTravelEstimate(estimate(left, it, api, trafficText())) }
         }
     }
 
-    fun trip(): Trip = Trip.Builder().apply {
+    @JvmOverloads
+    fun trip(api: Int = 2): Trip = Trip.Builder().apply {
         if (offRoute) setLoading(true) else {
-            seconds?.let { addDestination(Destination.Builder().setName(destination).build(), estimate(left, it)) }
+            seconds?.let {
+                addDestination(Destination.Builder().setName(destination).build(), estimate(left, it, api, trafficText()))
+            }
             if (lanes?.intermediate == true && lanes.seconds != null) {
                 val duration = nextSeconds?.let { minOf(it, lanes.seconds) } ?: lanes.seconds
                 addStep(lanes.step(), estimate(lanes.meters, duration))
             }
-            nextSeconds?.let { addStep(step(), estimate(next, it)) }
+            nextSeconds?.let { addStep(step(api), estimate(next, it)) }
         }
     }.build()
 

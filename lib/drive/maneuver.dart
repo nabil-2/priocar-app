@@ -416,11 +416,10 @@ class NavigationSummary extends StatelessWidget {
                   value: _RouteAction.settings,
                   child: Text('Fahrt & Daten'),
                 ),
-                if (!d.googleMap)
-                  const PopupMenuItem(
-                    value: _RouteAction.credits,
-                    child: Text('Kartendaten'),
-                  ),
+                const PopupMenuItem(
+                  value: _RouteAction.credits,
+                  child: Text('Kartendaten'),
+                ),
               ],
             ),
           ],
@@ -436,6 +435,7 @@ class NavigationSummary extends StatelessWidget {
     final hasAlerts =
         d.toNextStop != null ||
         d.openDoors != 0 ||
+        d.routing.active != null ||
         d.fuelWarning ||
         !d.located ||
         d.progress?.offRoute == true ||
@@ -493,6 +493,51 @@ class NavigationSummary extends StatelessWidget {
               ),
             if (d.openDoors != 0) DoorNotice(d.openDoors),
             if (d.fuelWarning) RangeNotice(d),
+            if (d.routing.offer case final offer?)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          final error = await d.routing.accept();
+                          if (context.mounted && error != null) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(error)));
+                          }
+                        },
+                        icon: const Icon(Icons.alt_route_rounded),
+                        label: Text(
+                          '${(offer.saving / 60).floor()} Min. sparen · ab ${meters(d.routing.untilFork)}\n${offer.extra >= 0 ? '+' : '−'}${meters(offer.extra.abs())} · gleiche Stopps',
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: d.routing.decline,
+                      tooltip: 'Auf Route bleiben',
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            if (d.routing.active case final info?)
+              Text(
+                [
+                  d.routing.queueLabel,
+                  if ((info.delay ?? 0) > 60)
+                    '+${(info.delay! / 60).round()} Min.',
+                  info.source,
+                  'vor ${d.now.difference(info.updated).inSeconds.clamp(0, 9999)} s',
+                ].whereType<String>().join(' · '),
+                style: TextStyle(
+                  color: d.routing.queueLabel == null
+                      ? context.muted
+                      : context.gold,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             if (d.progress?.offRoute == true && !d.reversing)
               FilledButton.icon(
                 onPressed: d.working ? null : onRetry,

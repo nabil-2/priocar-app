@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'drive.dart';
+import 'journey_tools.dart';
 import 'map.dart';
 import 'offline_page.dart';
 import 'route.dart';
@@ -175,12 +176,8 @@ class _DestinationPanelState extends State<DestinationPanel> {
   Widget _start(BuildContext context) {
     final selected = widget.selection;
     final d = selected.drive;
-    final busy = d.working || selected.opening || d.googleBusy;
-    final label = d.demo
-        ? 'Beispielroute starten'
-        : d.googleMap
-        ? 'Google-Navigation starten'
-        : 'Route starten';
+    final busy = d.working || selected.opening;
+    final label = d.demo ? 'Beispielroute starten' : 'Route starten';
     const alternatives = 'Routen vergleichen';
     const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     final start = FilledButton(
@@ -188,7 +185,6 @@ class _DestinationPanelState extends State<DestinationPanel> {
       style: FilledButton.styleFrom(padding: padding),
       child: Text(label, textAlign: TextAlign.center),
     );
-    if (d.googleMap) return start;
     final compare = OutlinedButton(
       onPressed: !busy && d.canCompare ? widget.onCompare : null,
       style: OutlinedButton.styleFrom(padding: padding),
@@ -339,17 +335,25 @@ class _DestinationPanelState extends State<DestinationPanel> {
             LocationPrompt(d, compact: true, onGps: widget.onGps)
           else ...[
             Text(
-              d.googleMap
-                  ? 'Standort und Ziel gehen an Google. Routenanfragen können Kosten verursachen.'
-                  : d.offlineMode
+              d.offlineMode
                   ? 'Offline-Route im gespeicherten Gebiet.'
-                  : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS.',
+                  : 'Start und Ziel gehen an ${d.routePreferences.router} / FOSSGIS${d.routing.enabled ? ' und Google Maps' : ''}.',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             if (widget.onPlan != null || !d.demo)
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 children: [
+                  if (!d.demo && d.here != null)
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => showJourneyTools(context, d, d.here!, [
+                              goal,
+                            ], quick: true),
+                      icon: const Icon(Icons.schedule_rounded, size: 18),
+                      label: const Text('Abfahrt prüfen'),
+                    ),
                   if (widget.onPlan != null)
                     TextButton.icon(
                       onPressed: busy ? null : widget.onPlan,

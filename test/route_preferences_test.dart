@@ -440,15 +440,18 @@ void main() {
           tester
               .widgetList<SwitchListTile>(find.byType(SwitchListTile))
               .map((item) => item.value),
-          [true, true, true],
+          [true, true, true, true],
         );
         await tap(tester, 'Mautstraßen');
         expect(
           tester
               .widgetList<SwitchListTile>(find.byType(SwitchListTile))
               .map((item) => item.value),
-          [false, true, true],
+          [false, true, true, true],
         );
+        expect(drive.routePreferences.bits, 2);
+        await tap(tester, 'Tunnel');
+        expect(drive.routing.avoidTunnels, isTrue);
         expect(drive.routePreferences.bits, 2);
         await tap(tester, 'Kürzeste Strecke');
         expect(drive.routePreferences.bits, 3);

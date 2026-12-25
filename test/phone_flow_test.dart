@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -228,9 +227,19 @@ void main() {
       expect(routes.requests, 2);
       await tester.tap(find.byTooltip('Verwerfen'));
       routes.response.complete(
-        DriveRoute.fromGuidance(
-          Float64List.fromList([53.5475256, 9.9873799, 53.55, 10.01]),
-        )!,
+        DriveRoute.fromOsrm({
+          'code': 'Ok',
+          'routes': [
+            {
+              'geometry': {
+                'coordinates': [
+                  [9.9873799, 53.5475256],
+                  [10.01, 53.55],
+                ],
+              },
+            },
+          ],
+        }),
       );
       await tester.pumpAndSettle();
       expect(drive.destination, isNull);

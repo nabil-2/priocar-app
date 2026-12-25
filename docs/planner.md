@@ -15,10 +15,10 @@ Am Ampelsymbol blendest du den Verkehrsfluss ein und aus. Wenn die Quellenangabe
 1. Öffne **Ziel wählen** oder tippe auf das Kartensymbol. Halte einen Ort auf der Karte gedrückt und tippe auf **Punkt übernehmen**.
 2. **Zwischenstopp hinzufügen** fügt einen Ort vor dem Endziel ein. **Ziel anhängen** macht den neuen Ort zum Endziel. Möglich sind acht Zwischenstopps plus Endziel.
 3. Ziehe die Orte am Griff in die gewünschte Reihenfolge. Über **⋮** kannst du Orte verschieben, auf der Karte ersetzen oder entfernen. Ein Tipp auf den Namen öffnet die Suche.
-4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die Fahrzeit enthält keine Pausen an den Stopps.
+4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die reine Fahrzeit steht getrennt von den Ankunftszeiten mit eingetragenen Aufenthalten.
 5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf.
 
-Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
+Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. Bei aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) fragt PrioCar zusätzlich Google Maps an. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
 
 <p><img src="screens/picker-layers.png" width="245" alt="Gewählter Kartenpunkt in Hamburg mit aufgeklappter Ebenenauswahl"></p>
 
@@ -33,6 +33,33 @@ Simulierter Startpunkt, feste Kamera und Route von OSRM. Kartendaten © [OpenMap
 
 </details>
 
+## Abfahrt planen
+
+In der Zielvorschau startet **Abfahrt prüfen** den Vergleich. Für **Zuhause** und **Arbeit** findest du die Uhr neben dem gespeicherten Ort. In der Routenvorschau öffnest du **Verkehr, Abfahrt & Kosten → Abfahrtszeiten vergleichen**. Wenn du Änderungen übernehmen möchtest, beginne mit **Route planen → Abfahrt planen**.
+
+1. Wähle **Ankunft festlegen** für einen Termin. Trage die Zeit zum **Parken**, für den **Fußweg** und deinen **Puffer** ein. Der Puffer bestimmt, ob eine Abfahrt noch passt. Die angezeigte Ankunft enthält nur Fahrt, Aufenthalte, Parken und Fußweg.
+2. **Abfahrten vergleichen** prüft jetzt, in 15 und in 30 Minuten. Für einen Termin berechnet PrioCar aus den vorliegenden Fahrzeiten bis zu zwei weitere Abfahrten und prüft sie. Angezeigt wird die letzte geprüfte Abfahrt, die den Puffer einhält. **Termin gefährdet** bedeutet, dass keine der aktuellen Stichproben mehr reicht. Über **Zeiten aktualisieren** kannst du neu rechnen.
+3. **Vorsichtig planen** fragt mit aktivierter Routes API ein ungünstiges Verkehrsszenario an. Das Ergebnis ist eine mögliche Entwicklung. Der Termin löst keinen Hintergrundalarm aus.
+
+Ein Rechenbeispiel mit simulierten Zeiten zeigt den Unterschied. Bei Abfahrt um 07:30 Uhr und 35 Minuten Fahrt kommst du um 08:05 Uhr an. Bei Abfahrt um 07:45 Uhr und 26 Minuten Fahrt bist du um 08:11 Uhr da. Neun Minuten weniger am Steuer bedeuten hier sechs Minuten später am Ziel.
+
+Der Vergleich braucht mit Google Maps drei bis fünf Routenanfragen. Bei fehlendem Schlüssel, unvollständiger Antwort oder knappem Tageslimit nutzt PrioCar die eigene Route. Ab fünf passenden [lokalen Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) kann die Dauer je nach Abfahrtszeit variieren. Die vorsichtige Variante nimmt dann den oberen Zeitwert. Ohne Vergleichsdaten dient für spätere Abfahrten die Streckenzeit als Näherung.
+
+### Termine und Reihenfolge
+
+Trage bei den Zwischenstopps den erwarteten **Aufenthalt** ein. PrioCar addiert ihn ab dem nächsten Abschnitt. Die Verkehrsprognose der Gesamtfahrt rechnet für die Zeit im Stand keine neuen Verkehrsdaten aus. Mit dem Schloss fixierst du einen Besuch. Die Optimierung kann nur flexible Stopps vor, zwischen oder nach solchen Terminen tauschen. Das Endziel bleibt fest.
+
+**Reihenfolge prüfen** fragt für jede Gruppe mit mindestens zwei flexiblen Stopps eine Reihenfolge an. Ohne passende Antwort sucht PrioCar auf dem Gerät nach einer kurzen Verbindung der Punkte in Luftlinie. Anschließend vergleicht die App beide vollständigen Fahrten auf der Straße. Nur bei Zeitgewinn erscheint ein Vorschlag. Prüfe den Ablauf und tippe auf **Reihenfolge übernehmen** oder behalte mit **Zeiten und Fixierungen übernehmen** die bisherige Reihenfolge. Die Angaben dienen der Vorschau im Planer.
+
+### Parken, tanken oder laden
+
+* Öffne **Parken am Ziel**. **Parkplätze suchen** fragt mit einem gerundeten Zielpunkt bei Photon nach und zeigt bis zu acht Orte im Umkreis von zwei Kilometern. Mit **Auf Karte wählen** setzt du einen Punkt selbst. Trage die erwarteten Minuten für Parken und Fußweg je Ort ein.
+* **Gesamtzeit vergleichen** prüft die direkte Fahrt und bis zu vier vollständige Fahrten mit allen Zwischenstopps. Bei mehr Treffern kann die Google-Routenmatrix die letzte Etappe vorab vergleichen. Dabei zählt jedes Ziel einzeln. Ohne Matrix dienen eigene Punkte und die Nähe zum Ziel zur Vorauswahl. Ein Beispiel mit sechs Matrixzielen und fünf Routen kostet elf [Geräteeinheiten](navigation.md#verbrauch-und-kosten).
+* Über **Als Einfahrt übernehmen** änderst du in der Planung den Anfahrtspunkt für diese Fahrt. Die ursprüngliche Adresse und die übrigen Stopps bleiben erhalten. Die angegebene Entfernung vom Stellplatz zur Adresse ist die Luftlinie.
+* Bei [knapper Reichweite](vehicle-inputs.md) kannst du Tankstellen oder Ladepunkte an der Strecke suchen und die Gesamtzeit mit deiner eigenen Warte-, Tank- oder Ladedauer vergleichen. Mit einem Tipp auf die Station prüfst du die Straßenverbindung und die Reichweite bis zum Stopp.
+
+Die Differenz in Minuten bezieht sich auf die Fahrt ohne den zusätzlichen Halt beziehungsweise ohne Parken und Fußweg am bisherigen Ziel. Die eingegebenen Minuten können die Reihenfolge ändern. Für freie Plätze, Ladeverfügbarkeit, Stecker, Preise und Öffnungszeiten liegen keine Live-Angaben vor.
+
 ## Routen vergleichen
 
 Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.
@@ -41,13 +68,17 @@ Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Plan
 * Verschiebe oder vergrößere die Karte. **Gesamte Route** zeigt wieder alle Wege. Ziehe das untere Feld für Entfernungen, Straßen und gegebenenfalls [geschätzte Ampelstopps](route-options.md#was-zählt-als-erwarteter-stopp) nach oben.
 * Erst die Starttaste, etwa **Route 2 starten**, ersetzt die laufende Navigation.
 
-PrioCar kann die Abschnitte einzeln anfragen. Jede Alternative ändert einen Abschnitt und behält die Reihenfolge der Stopps. Manchmal gibt es nur einen Weg. Die Zeiten der Standardroute berücksichtigen keinen Live-Verkehr.
+PrioCar kann die Abschnitte einzeln anfragen. Jede Alternative ändert einen Abschnitt und behält die Reihenfolge der Stopps. Manchmal gibt es nur einen Weg. Unter **Verkehr, Abfahrt & Kosten** siehst du die Zeitquelle, die geschätzte Ankunft und gegebenenfalls Verzögerungen, Tunnel, Energie- und Mautkosten. Für die [Verkehrsschätzung](route-options.md#ankunftszeit-am-ziel) zählt der Verlauf der gewählten Strecke.
 
 <img src="screens/compare-routes.png" width="285" alt="Zwei Wege zum Hamburger Flughafen mit aktueller Verkehrslage und Kameramarkierungen">
 
-Im Beispiel liegt die längere Strecke über Barmbek bei 21 Minuten. Der Weg über Eppendorf dauert laut OSRM eine Minute weniger. Android-Emulator mit simuliertem Startpunkt, Verkehrsfarben nach Daten der Freien und Hansestadt Hamburg, BVM, bearbeitet · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).
+Im Beispiel vom 23. Dezember 2026 liegt die längere Strecke über Barmbek bei 21 Minuten. Der Weg über Eppendorf dauert laut OSRM eine Minute weniger. Android-Emulator mit simuliertem Startpunkt, Verkehrsfarben nach Daten der Freien und Hansestadt Hamburg, BVM, bearbeitet · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).
 
 ## Unterwegs
+
+Zeigt PrioCar eine Alternative mit Zeitgewinn, prüfe die Entfernung bis zum Abzweig und die zusätzlichen Kilometer. Tippe auf die Ersparnis, um die Alternative zu übernehmen. **Auf Route bleiben** verwirft den Vorschlag. Die offenen Stopps bleiben erhalten. Unter **Fahrt & Daten → Verkehr & Routes API → Umweg anbieten ab** stellst du die gewünschte Mindestersparnis ein. Die Voreinstellung beträgt fünf Minuten.
+
+Bei mehreren eindeutigen GPS-Messungen abseits der Strecke kann PrioCar den Weg zu den noch offenen Stopps neu berechnen. Bei unsicherer Position wartet die App auf eine zuverlässige Ortung.
 
 Unter **⋮ → Stopp hinzufügen** oder **Stopps bearbeiten** siehst du die offenen Ziele. **Nächsten Stopp überspringen** berechnet den Weg zu den übrigen Zielen neu. **In Google Maps starten** übergibt die [verbleibenden Ziele](navigation.md#in-google-maps-fahren) an Google.
 

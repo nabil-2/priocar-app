@@ -19,35 +19,48 @@ import android.widget.ScrollView
 import android.widget.TextView
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
-import org.json.JSONObject
-import java.net.URL
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.Executors
-import javax.net.ssl.HttpsURLConnection
 
-/** One user-confirmed traffic lookup. No API key, server errors or geometry cross the channel. */
+/** Key management requires the phone. A previously authorized trip may start
+ * on Android Auto with no phone activity. A v1 key only allowed manual use. */
 internal class RoutesBridge(
     private val app: Context, messenger: BinaryMessenger, private val phone: () -> Activity?
 ) {
     private val channel = MethodChannel(messenger, "priocar/routes")
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
-    private val key = ProtectedKey("de.nabil.priocar.routes.v1", "routes-key.v1")
+    private val storage = Executors.newSingleThreadExecutor()
+    private val legacy = ProtectedKey("de.nabil.priocar.routes.v1", "routes-key.v1")
+    private val key = ProtectedKey("de.nabil.priocar.routes.v2", "routes-key.v2")
+    private val jobs = mutableSetOf<Lookup>()
     private var dialog: AlertDialog? = null
-    @Volatile private var generation = 0
-    @Volatile private var closed = false
-    private var busy = false
+    private var editing = false
+    private var closed = false
 
     init {
         channel.setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<*, *>
+            val automatic = args?.get("automatic") == true
             when {
                 call.method == "cancel" -> {
-                    cancel()
+                    if (automatic) cancelLookups { it != RoutesEndpoint.COMPARE } else cancel()
                     result.success(null)
                 }
-                busy || dialog != null -> result.success("busy")
-                call.method == "saved" -> work(result) { key.exists(app) }
-                call.method == "delete" -> work(result) { key.clear(app); "deleted" }
+                call.method == "saved" -> local(result) {
+                    if (automatic) key.exists(app) else legacy.exists(app)
+                }
+                editing || dialog != null -> result.success("busy")
+                call.method == "delete" -> local(result, edit = true) {
+                    // A stale manual-comparison screen must never delete a new key.
+                    if (automatic) {
+                        try { key.clear(app) } finally { legacy.clear(app) }
+                    } else legacy.clear(app)
+                    "deleted"
+                }
                 call.method == "setup" -> {
                     val activity = phone()
                     if (activity == null || activity.isFinishing || activity.isDestroyed) result.success("unavailable")
@@ -59,40 +72,105 @@ internal class RoutesBridge(
                     }
                 }
                 call.method == "compare" -> {
-                    val request = RoutesRequest.body(call.arguments as? Map<*, *>)
-                    val owner = phone()
-                    if (request == null || owner == null || !owner.hasWindowFocus()) result.success("cancelled")
-                    else {
-                        val deadline = SystemClock.elapsedRealtime() + 1500
-                        work(result) { ticket ->
-                            val credential = key.read(app) ?: return@work "missing"
-                            if (NavigationKey.read(app) == credential) return@work "reused"
-                            val cert = fingerprint()
-                            RoutesRequest.fetch(request, credential, app.packageName, cert) {
-                                ticket == generation && !closed && SystemClock.elapsedRealtime() <= deadline
-                            }
-                        }
-                    }
+                    if (phone()?.hasWindowFocus() != true) result.success("cancelled")
+                    else lookup(RoutesEndpoint.COMPARE, args, result)
                 }
+                call.method == "computeRoutes" -> lookup(RoutesEndpoint.ROUTE, args, result)
+                call.method == "computeRouteMatrix" -> lookup(RoutesEndpoint.MATRIX, args, result)
                 else -> result.notImplemented()
             }
         }
     }
 
-    private fun work(result: MethodChannel.Result, block: (Int) -> Any) {
-        busy = true
-        val ticket = generation
-        worker.execute {
-            val value = try {
-                if (ticket == generation && !closed) block(ticket) else "cancelled"
-            } catch (_: Exception) {
-                "unavailable"
-            }
+    private fun local(result: MethodChannel.Result, edit: Boolean = false, block: () -> Any) {
+        if (edit) {
+            editing = true
+            cancelLookups { true }
+        }
+        storage.execute {
+            val value = try { block() } catch (_: Exception) { "unavailable" }
             main.post {
-                busy = false
-                if (!closed) result.success(if (ticket == generation) value else "cancelled")
+                if (edit) editing = false
+                if (!closed) result.success(value)
             }
         }
+    }
+
+    private fun lookup(endpoint: RoutesEndpoint, args: Map<*, *>?, result: MethodChannel.Result) {
+        if (args == null) return result.success("invalid")
+        if (jobs.size >= 4 || (endpoint == RoutesEndpoint.COMPARE && jobs.any { it.endpoint == endpoint })) {
+            return result.success("busy")
+        }
+        val lookup = Lookup(endpoint, result)
+        jobs.add(lookup)
+        main.postDelayed(lookup.timeout, 12000)
+        storage.execute { lookup.start(args) }
+    }
+
+    /** Only the main thread owns jobs and completes results. The storage queue
+     * admits requests in order but never waits on the network, even on delete. */
+    private inner class Lookup(val endpoint: RoutesEndpoint, val result: MethodChannel.Result) {
+        private val manual = endpoint == RoutesEndpoint.COMPARE
+        private val started = SystemClock.elapsedRealtime()
+        @Volatile private var active = true
+        @Volatile private var call: Call? = null
+        val timeout = Runnable { cancel("offline") }
+
+        private fun current() = active &&
+            SystemClock.elapsedRealtime() - started < (if (manual) 1500 else 12000)
+
+        fun start(args: Map<*, *>) {
+            try {
+                if (!current()) return reply("cancelled")
+                val json = RoutesRequest.payload(endpoint, args) ?: return reply("invalid")
+                val credential = (if (manual) legacy else key).read(app) ?: return reply("missing")
+                val request = RoutesRequest.request(
+                    endpoint, args, json, credential, app.packageName, fingerprint(), ::current
+                )
+                val exchange = RoutesRequest.client.newCall(request)
+                call = exchange
+                if (!current()) return reply("cancelled")
+                exchange.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        reply(if (manual && !current()) "cancelled" else "offline")
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        val value = try {
+                            response.use { RoutesRequest.read(endpoint, it, credential) }
+                        } catch (_: IOException) {
+                            "offline"
+                        } catch (_: Exception) {
+                            "unavailable"
+                        }
+                        reply(value)
+                    }
+                })
+            } catch (_: Exception) {
+                reply("unavailable")
+            }
+        }
+
+        private fun reply(value: Any) {
+            main.post { finish(value) }
+        }
+
+        fun cancel(reason: String) {
+            active = false
+            call?.cancel()
+            finish(reason)
+        }
+
+        private fun finish(value: Any) {
+            if (!jobs.remove(this)) return
+            active = false
+            main.removeCallbacks(timeout)
+            if (!closed) result.success(value)
+        }
+    }
+
+    private fun cancelLookups(matches: (RoutesEndpoint) -> Boolean) {
+        jobs.filter { matches(it.endpoint) }.forEach { it.cancel("cancelled") }
     }
 
     @Suppress("DEPRECATION")
@@ -152,101 +230,34 @@ internal class RoutesBridge(
             if (!ProtectedKey.syntax.matches(value)) {
                 keyBox.error = activity.getString(R.string.routes_key_invalid)
             } else {
+                save.isEnabled = false
+                // Clear the dialog reference before dismiss to avoid a second
+                // cancellation reply if the phone detaches during the write.
+                dialog = null
                 prompt.dismiss()
-                work(result) {
-                    if (NavigationKey.read(app) == value) "reused"
-                    else {
-                        key.save(app, value)
-                        "saved"
-                    }
+                local(result, edit = true) {
+                    key.save(app, value)
+                    // The newly saved credential is authoritative. A failed
+                    // cleanup of a retired alias must not hide activation.
+                    runCatching { legacy.clear(app) }
+                    "saved"
                 }
             }
         }
     }
 
+    /** Phone activity changes leave authorized headless trips running. */
     fun cancel() {
-        generation++
+        cancelLookups { it == RoutesEndpoint.COMPARE }
         dialog?.cancel()
     }
 
     fun close() {
         closed = true
         cancel()
+        cancelLookups { true }
         channel.setMethodCallHandler(null)
-        worker.shutdownNow()
-    }
-}
-
-/** Fixed endpoint and response schema. No request URLs or HTTP clients are configurable by Dart. */
-internal object RoutesRequest {
-    private const val ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes"
-    private val duration = Regex("""[0-9]{1,5}(?:\.[0-9]{1,9})?s""")
-
-    fun body(args: Map<*, *>?): String? {
-        fun waypoint(lat: String, lng: String): JSONObject? {
-            val y = (args?.get(lat) as? Number)?.toDouble() ?: return null
-            val x = (args?.get(lng) as? Number)?.toDouble() ?: return null
-            if (y !in -90.0..90.0 || x !in -180.0..180.0) return null
-            val point = JSONObject().put("latitude", y).put("longitude", x)
-            return JSONObject().put("location", JSONObject().put("latLng", point))
-        }
-        return JSONObject().put("origin", waypoint("lat", "lon") ?: return null)
-            .put("destination", waypoint("endLat", "endLon") ?: return null)
-            .put("travelMode", "DRIVE").put("routingPreference", "TRAFFIC_AWARE").toString()
-    }
-
-    fun parse(text: String): Map<String, Number>? {
-        val routes = JSONObject(text).optJSONArray("routes") ?: return null
-        if (routes.length() != 1) return null
-        val row = routes.optJSONObject(0) ?: return null
-        val raw = row.opt("duration") as? String ?: return null
-        if (!duration.matches(raw)) return null
-        val seconds = raw.dropLast(1).toDoubleOrNull() ?: return null
-        val meters = (row.opt("distanceMeters") as? Number)?.toDouble() ?: return null
-        if (seconds !in 1.0..86400.0 || meters !in 1.0..5000000.0) return null
-        return mapOf("seconds" to seconds, "meters" to meters)
-    }
-
-    fun fetch(body: String, key: String, pkg: String, cert: String, current: () -> Boolean): Any {
-        val connection = URL(ENDPOINT).openConnection() as HttpsURLConnection
-        try {
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.connectTimeout = 4000
-            connection.readTimeout = 6000
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("X-Goog-Api-Key", key)
-            connection.setRequestProperty("X-Android-Package", pkg)
-            connection.setRequestProperty("X-Android-Cert", cert)
-            connection.setRequestProperty("X-Goog-FieldMask", "routes.duration,routes.distanceMeters")
-            val payload = body.toByteArray(Charsets.UTF_8)
-            connection.setFixedLengthStreamingMode(payload.size)
-            if (!current()) return "cancelled"
-            connection.outputStream.use {
-                // A TLS connection can take longer than the stop remains valid.
-                if (!current()) return "cancelled"
-                it.write(payload)
-            }
-            return when (connection.responseCode) {
-                200 -> connection.inputStream.bufferedReader().use {
-                    val chars = CharArray(8192)
-                    var size = 0
-                    while (size < chars.size) {
-                        val count = it.read(chars, size, chars.size - size)
-                        if (count < 0) break
-                        size += count
-                    }
-                    if (size == chars.size) "unavailable"
-                    else parse(String(chars, 0, size)) ?: "unavailable"
-                }
-                400, 401, 403 -> "denied"
-                429 -> "quota"
-                else -> "unavailable"
-            }
-        } finally {
-            connection.disconnect()
-        }
+        // Let edits explicitly requested by the user finish.
+        storage.shutdown()
     }
 }

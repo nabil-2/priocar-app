@@ -12,7 +12,7 @@ Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-M
 * **Kameras** – Die Spitze des roten Dreiecks mit weißem Stern zeigt auf den Standort. Das Zeichen hebt und senkt sich einmal in zwei Sekunden. Die aktuelle Warnung ist größer. Bei mobilen Meldungen ist der Rotton etwas heller. Wenn Android-Animationen ausgeschaltet sind, bleiben die Markierungen an Ort und Stelle. In der Entfernungszeile und auf der Medienkarte bewegt sich das Symbol nie. In der [Routenvorschau](planner.md#kameras-entlang-der-route) siehst du auch Standorte an Nebenstraßen. Die mitgelieferte Offline-Karte enthält feste Standorte.
 * **Ampel** – Von links nach rechts siehst du Rot, Rot-Gelb, Grün, Gelb und eine Ampel ohne aktuelle Farbinformation.
 
-Die Übersicht zeigt die Originalsymbole der App auf zwei Hintergründen. Die Standardkarte auf dem Handy und die [Karte in Android Auto](android-auto.md) verwenden dieselben Symbole. Bei aktiver Google-Routenführung zeichnet das Google Navigation SDK die eigene Position und das Ziel.
+Die Übersicht zeigt die Originalsymbole der App auf zwei Hintergründen. Die Standardkarte auf dem Handy und die [Karte in Android Auto](android-auto.md) verwenden dieselben Symbole.
 
 <img src="screens/camera-route-day.webp" width="49%" alt="Rote Dreiecke am Jungfernstieg und am Ballindamm bei Tag"> <img src="screens/camera-route-night.webp" width="49%" alt="Dieselbe Beispielroute bei Nacht mit drei Blitzern und einer Zielnadel">
 
@@ -69,7 +69,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 * **Standort verwenden** öffnet die freie Fahrt. Zum Kennenlernen kannst du **Hamburg ausprobieren** wählen. Dabei ist die Position simuliert. Über **Zum GPS** wechselst du zurück. Das Beispiel kann echte Online-Anfragen auslösen.
 * **Ziel suchen** bündelt häufige, letzte und gespeicherte Ziele. Jeder Ort erscheint einmal. Lokale Treffer erscheinen sofort. Ab zwei Zeichen kann PrioCar nach einer kurzen Pause [Online-Vorschläge von Photon](navigation.md#vorschläge-beim-tippen) ergänzen. Das Info-Symbol öffnet **Suche & Datenschutz**. Die Anleitung zum Teilen eines Orts steht unter **Dokumentation → Suche & Verlauf**. Du kannst einen Punkt auch auf der Karte gedrückt halten.
 * Für [mehrere Ziele](planner.md) tippe neben der Suche auf **Route planen** oder in der Vorschau auf **Stopp hinzufügen**.
-* In der Vorschau kannst du den Ort speichern, auf der Standardkarte [Routen vergleichen](planner.md#routen-vergleichen) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**, bei eingerichteter Google-Navigation **Google-Navigation starten**.
+* In der Vorschau kannst du den Ort speichern, auf der Standardkarte [Routen vergleichen](planner.md#routen-vergleichen) oder direkt starten. Die Zurück-Geste schließt die Vorschau. Die im Beispiel angezeigte Schaltfläche **Beispielroute starten** heißt mit GPS **Route starten**. Mit **Abfahrt prüfen** vergleichst du die Zeiten für drei Abfahrten.
 * **In Google Maps starten** öffnet die separate Maps-App. Wenn du dabei die Fahrtanzeige nutzen möchtest, tippe vor dem Start auf den Pfeil neben der Schaltfläche und aktiviere [Fahrtanzeige vor Maps starten](commute.md#fahrtanzeige-vor-maps-starten). Diese Option erscheint bei ausgeschaltetem Beispiel und inaktiver Fahrtanzeige. Die Auswahl gilt für dieses Ziel. GPS bleibt während der Fahrtanzeige aktiv.
 
 ## Einstellungen und Rückblick
@@ -80,7 +80,7 @@ Tippe auf den Ortsnamen, um die Tasten auszublenden. Ein weiterer Tipp holt sie 
 
 | Abschnitt | Funktionen |
 |---|---|
-| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Google Maps in PrioCar](navigation.md), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
+| Oben auf der Seite | [Android Auto und Handy-Benachrichtigung](android-auto.md), [Verkehr & Routes API](navigation.md#verkehr-und-routes-api-einrichten), [Routenoptionen](route-options.md), [Kurzbefehle](commute.md), [Fahrzeug](vehicles.md) und [Offlinekarten](offline.md) |
 | Ampeln | Live-Ampeln, Ton bei Grün, Obergrenze der Temposchätzung und [Abdeckung](signals.md) |
 | Kameras | [Standorte vor der Fahrt ansehen](#feste-blitzer-auf-der-karte), [Anzeige und Datenquelle](../README.md#kameras) |
 | Grafik & GPS | [Leistungsmodus](#grafik-und-gps), [3D-Gebäude, Kartenansicht und Verkehrslage](map-layers.md) sowie [Tempolimits](planner.md#tempolimits) |

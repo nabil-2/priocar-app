@@ -2,18 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../maps_share/resolve.dart';
 import 'design.dart';
 import 'handbook.dart';
+import 'journey_tools.dart';
+import 'routes_api.dart' show googleTollPasses;
 import 'drive.dart';
 import 'camera_feed.dart';
 import 'camera_map.dart';
 import 'coverage.dart';
-import 'google_messages.dart';
 import 'garage_page.dart';
 import 'landmark_tour.dart';
 import 'map.dart' show MapPointPicker, RoadMap;
@@ -26,8 +26,8 @@ import 'offline_page.dart';
 
 export 'design.dart';
 
-part 'google_settings.dart';
 part 'traffic_settings.dart';
+part 'routing_settings.dart';
 part 'route_options_page.dart';
 part 'places_ui.dart';
 part 'places_commute.dart';
@@ -609,16 +609,16 @@ class SettingsPage extends StatelessWidget {
                   ].join(' · '),
                 ),
                 _SettingsLink(
-                  Icons.navigation_outlined,
-                  'Google Maps in PrioCar',
-                  (_) => GoogleSettingsPage(d),
-                  detail: _googleStatus(d),
-                ),
-                _SettingsLink(
                   Icons.alt_route_rounded,
                   'Routenoptionen',
                   (_) => RouteOptionsPage(d),
                   detail: d.routePreferences.summary,
+                ),
+                _SettingsLink(
+                  Icons.departure_board_outlined,
+                  'Verkehr & Routes API',
+                  (_) => RoutingSettings(d),
+                  detail: d.routing.status,
                 ),
                 _SettingsLink(
                   Icons.shortcut_rounded,
@@ -808,12 +808,10 @@ class SettingsPage extends StatelessWidget {
                       if (d.baseMap != BaseMap.standard) ...[
                         const SizedBox(height: 6),
                         Text(
-                          d.offlineMode && !d.googleMap
+                          d.offlineMode
                               ? 'Offline bleibt die Straßenkarte sichtbar'
                               : d.terrain
-                              ? d.googleMap
-                                    ? 'Gelände je nach Google-Ansicht'
-                                    : 'Online · Höhenlinien und 3D-Relief'
+                              ? 'Online · Höhenlinien und 3D-Relief'
                               : 'Online · Luftbilder mit Straßen und Namen',
                         ),
                       ],
@@ -823,9 +821,7 @@ class SettingsPage extends StatelessWidget {
                 SwitchListTile(
                   title: const Text('Verkehrslage'),
                   subtitle: Text(
-                    d.googleMap
-                        ? 'Google · je nach Abdeckung'
-                        : d.offlineMode
+                    d.offlineMode
                         ? 'Nur online verfügbar'
                         : d.tomTom
                         ? 'TomTom · je nach Abdeckung'
@@ -838,11 +834,9 @@ class SettingsPage extends StatelessWidget {
                   null,
                   'Verkehrsdaten',
                   (_) => TrafficSettingsPage(d),
-                  detail: d.googleMap
-                      ? 'Google · weitere Karten einrichten'
-                      : d.tomTom
+                  detail: d.tomTom
                       ? 'TomTom Traffic'
-                      : 'Offene Daten · TomTom oder Google einrichten',
+                      : 'Offene Daten · TomTom einrichten',
                 ),
                 SwitchListTile(
                   title: const Text('Tempolimits'),
@@ -914,7 +908,7 @@ class SettingsPage extends StatelessWidget {
                 _SettingsLink(
                   Icons.privacy_tip_outlined,
                   'Standort & Dienste',
-                  (_) => _DataSources(google: d.googleMap),
+                  (_) => const _DataSources(),
                   detail: 'Datenquellen & Lizenzen',
                 ),
               ],
@@ -998,6 +992,14 @@ class _DrivingGuide extends StatelessWidget {
           ),
           SizedBox(height: 12),
           Text(
+            'Mit „Abfahrt prüfen“ vergleichst du jetzt und zwei spätere Abfahrten. Wähle für einen Termin „Ankunft festlegen“ und trage Parken, Fußweg und Puffer ein. Unter „Route planen → Abfahrt planen“ kannst du Aufenthalte festlegen, Stopps fixieren und die Reihenfolge prüfen.',
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Öffne in der Vorschau „Verkehr, Abfahrt & Kosten“ für Fahrzeit, Zeitquelle und Kosten. Passe die Beispielwerte für Verbrauch und Preis unter „Fahrt & Daten → Verkehr & Routes API“ an. Dort stellst du auch ein, ab welcher Ersparnis PrioCar einen Umweg anbietet.',
+          ),
+          SizedBox(height: 12),
+          Text(
             'Die beiden Routentasten zeigen die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
@@ -1019,8 +1021,7 @@ class _DrivingGuide extends StatelessWidget {
 }
 
 class _DataSources extends StatelessWidget {
-  const _DataSources({required this.google});
-  final bool google;
+  const _DataSources();
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -1038,41 +1039,56 @@ class _DataSources extends StatelessWidget {
             'Lokales Lernen ist anfangs aktiv. Vergleichsfahrten speichert PrioCar auf Wunsch. Die Daten können Rückschlüsse auf deine Wege erlauben.',
           ),
           const SectionLabel('Online-Dienste'),
-          Text(
-            google
-                ? 'Das Navigation SDK von Google lädt die Karte. Bei der Navigation erhält Google den genauen Standort und das Ziel.'
-                : 'MapLibre lädt über OpenFreeMap die sichtbare Karte mit Daten aus OpenStreetMap.',
+          const Text(
+            'MapLibre lädt über OpenFreeMap die sichtbare Karte mit Daten aus OpenStreetMap.',
           ),
           const SizedBox(height: 12),
           const Text(
-            'Für Online-Vorschläge gehen ab 2 Zeichen nach einer Tipppause Suchtext und ggf. dein ungefährer Standort an Photon. Koordinaten und Maps-Links verarbeitet PrioCar erst mit „Suchen“. Maps-Kurzlinks öffnet Google. Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start, Stopps und Ziel. Für Tempolimits gehen gerundete Punkte (0,001°) der Umgebung und ggf. der vorausliegenden Strecke an Valhalla. Für Gelände gehen Kartenausschnitte an Mapzen (AWS), für die Verkehrslage an die Stadt Hamburg. Für Köln, Barcelona, Bordeaux und Nantes wird die stadtweite Übersicht ohne Koordinaten abgerufen. Bei Auswahl von TomTom erhält TomTom den Kartenausschnitt. Bei Google-Karten erhält Google die Daten. Für Satellitenbilder gehen Kartenausschnitte an EOX und in Hamburg an den LGV oder bei Google-Karte an Google. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
+            'Für Online-Vorschläge gehen ab 2 Zeichen nach einer Tipppause Suchtext und ggf. dein ungefährer Standort an Photon. Koordinaten und Maps-Links verarbeitet PrioCar erst mit „Suchen“. Maps-Kurzlinks öffnet Google. Online erhält je nach Routenoption OSRM oder Valhalla bei FOSSGIS Start, Stopps und Ziel. Für Tempolimits gehen gerundete Punkte (0,001°) der Umgebung und ggf. der vorausliegenden Strecke an Valhalla. Für Gelände gehen Kartenausschnitte an Mapzen (AWS), für die Verkehrslage an die Stadt Hamburg. Für Köln, Barcelona, Bordeaux und Nantes wird die stadtweite Übersicht ohne Koordinaten abgerufen. Bei Auswahl von TomTom erhält TomTom den Kartenausschnitt. Für Satellitenbilder gehen Kartenausschnitte an EOX und in Hamburg an den LGV. Offline berechnet BRouter die Route auf dem Gerät. Hamburg erhält bei aktiven Live-Ampeln die ID der angefragten Ampel.',
           ),
           const SizedBox(height: 12),
           const Text(
             'Ziele aus Google Maps kannst du über „Teilen“ übernehmen. Google löst Maps-Kurzlinks auf und erhält bei der Übergabe an die Maps-App die Zielkoordinaten.',
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'Auf Wunsch erhält Photon einen gerundeten Strecken- oder Zielpunkt für Tankstellen, Ladepunkte oder Parkplätze. Beim Zeitvergleich können die Koordinaten mehrerer Kandidaten an die Routendienste gehen.',
+          ),
+          const SectionLabel('Verkehr auf der Route'),
+          const Text(
+            '„Offene Verkehrsdaten“ ist anfangs aktiv. Auch bei ausgeblendeter Verkehrsebene kann PrioCar die städtischen Meldungen für passende Streckenabschnitte nutzen. Hamburg erhält einen gerundeten Ausschnitt. Bei den übrigen vier Städten fragt die App die Übersicht ohne Ziel und Standort ab.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Mit „Verkehr & Routes API → Routes API einrichten“ kannst du automatische, eventuell kostenpflichtige Google-Anfragen erlauben, auch über Android Auto. Dabei erhält Google den genauen Start oder Standort, Ziele, Zwischenpunkte und je nach Funktion Fahrtrichtung, Abfahrtszeit, Routenoptionen, Antrieb und Mautpassart.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Android speichert den Schlüssel verschlüsselt auf dem Gerät. Unter „Verkehr & Routes API“ siehst du die gezählten Anfragen und kannst den Schlüssel löschen. Der frühere Schlüssel für Einzelabrufe im Rückblick erlaubt keine automatischen Anfragen.',
+          ),
+          const _Link(
+            'Google Maps Routes API · Abrechnung und Kontingente',
+            'https://developers.google.com/maps/documentation/routes/usage-and-billing',
+          ),
           const SectionLabel('Datenquellen'),
-          if (google) ...[
-            const _Link(
-              'Google Maps · Rechtliche Hinweise',
-              'https://www.google.com/intl/de_de/help/legalnotices_maps/',
-            ),
-            const _Link(
-              'Google Maps · Nutzungsbedingungen',
-              'https://maps.google.com/help/terms_maps/',
-            ),
-            const _Link(
-              'Google · Datenschutz',
-              'https://policies.google.com/privacy',
-            ),
-          ] else ...[
-            const _Link('OpenFreeMap', 'https://openfreemap.org/'),
-            const _Link('© OpenMapTiles', 'https://openmaptiles.org/'),
-            const _Link(
-              'MapLibre Native · Lizenz',
-              'https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md',
-            ),
-          ],
+          const _Link(
+            'Google Maps · Nutzungsbedingungen',
+            'https://maps.google.com/help/terms_maps/',
+          ),
+          const _Link(
+            'Google · Datenschutz',
+            'https://policies.google.com/privacy',
+          ),
+          const _Link(
+            'Tunnel und Brücken in Hamburg · © OpenStreetMap-Mitwirkende · ODbL 1.0',
+            'https://www.openstreetmap.org/copyright',
+          ),
+          const _Link('OpenFreeMap', 'https://openfreemap.org/'),
+          const _Link('© OpenMapTiles', 'https://openmaptiles.org/'),
+          const _Link(
+            'MapLibre Native · Lizenz',
+            'https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md',
+          ),
           const _Link(
             'Hamburg in 3D · LoD3.0-HH · Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung · Geometrien und Farben bearbeitet',
             'https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod3-0-hh-hamburg17',

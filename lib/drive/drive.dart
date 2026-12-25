@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,11 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'approach_motion.dart';
 import 'auto_panel.dart';
 import 'cameras.dart';
+import 'city_traffic.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
 import 'offline_access.dart';
 import 'forecast.dart';
-import 'google_messages.dart';
 import 'green_chime.dart';
 import 'green_wave.dart';
 import 'phone_estimate.dart';
@@ -23,11 +24,14 @@ import 'paint_catalog.dart';
 import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
+import 'road_crossings.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
 import 'fuel.dart';
 import 'route_eta.dart';
+import 'routes_api.dart';
+import 'traffic_match.dart';
 import 'signal_monitor.dart';
 import 'signal_push.dart';
 import 'signals.dart';
@@ -36,6 +40,7 @@ export 'paint_catalog.dart';
 
 part 'garage.dart';
 part 'itinerary.dart';
+part 'traffic_routing.dart';
 part 'brake_lights.dart';
 part 'vehicle_paints.dart';
 part 'projection.dart';
@@ -49,10 +54,15 @@ const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
 class Drive extends ChangeNotifier {
-  Drive({CameraFeed? feed, RouteService? services, PlaceLibrary? places})
-    : places = places ?? PlaceLibrary(),
-      _feed = feed ?? CameraFeed(),
-      services = services ?? RouteService(offline: OfflineAccess()) {
+  Drive({
+    CameraFeed? feed,
+    RouteService? services,
+    PlaceLibrary? places,
+    RoutesApi routesApi = const RoutesApi(),
+  }) : places = places ?? PlaceLibrary(),
+       _feed = feed ?? CameraFeed(),
+       services = services ?? RouteService(offline: OfflineAccess()) {
+    routing = TrafficRouting(this, routesApi);
     this.places.addListener(_emit);
     reports = TripReports(
       followUp: (stream) => hamburgHistory(_client, stream),
@@ -105,12 +115,14 @@ class Drive extends ChangeNotifier {
   };
 
   final RouteService services;
+  late final TrafficRouting routing;
   bool _changedRouting = false;
   RoutePreferences get routePreferences => services.preferences;
 
   void setRoutePreferences(RoutePreferences next) {
     if (working || _disposed) return;
     _changedRouting = true;
+    if (routePreferences.bits != next.bits) routing.reset();
     services.preferences = next;
     _prefs?.setInt('routeOptions.v1', next.bits);
     _emit();
@@ -159,21 +171,6 @@ class Drive extends ChangeNotifier {
     }
   }
 
-  bool _sdkTrip = false;
-  void sdkStarted(double? seconds, {Place? goal}) {
-    if (_disposed || demo || !_googleGuidance) return;
-    _sdkTrip = true;
-    if (goal != null) _vehicle.started(goal);
-    reports.start(now, live: live, googleSeconds: seconds);
-  }
-
-  void sdkEnded({bool arrived = false}) {
-    if (!_sdkTrip || _disposed) return;
-    _sdkTrip = false;
-    if (arrived) _vehicle.arrived();
-    reports.finish(now, arrived: arrived);
-  }
-
   late final _projection = _Projection(this);
   final _client = http.Client();
   SharedPreferences? _prefs;
@@ -183,8 +180,8 @@ class Drive extends ChangeNotifier {
   BaseMap get baseMap => _baseMap;
   bool get satellite => _baseMap == BaseMap.satellite;
   bool get terrain => _baseMap == BaseMap.terrain;
-  bool get showSatellite => satellite && (!offlineMode || googleMap);
-  bool get showTerrain => terrain && (!offlineMode || googleMap);
+  bool get showSatellite => satellite && !offlineMode;
+  bool get showTerrain => terrain && !offlineMode;
   void setBaseMap(BaseMap mode) {
     if (_disposed) return;
     _mapChosen = true;
@@ -223,7 +220,7 @@ class Drive extends ChangeNotifier {
   bool _trafficChosen = false;
   bool _traffic = false;
   bool get traffic => _traffic;
-  bool get showTraffic => _traffic && (!offlineMode || googleMap);
+  bool get showTraffic => _traffic && !offlineMode;
   void setTraffic(bool enabled) {
     if (_disposed) return;
     _trafficChosen = true;
@@ -232,9 +229,13 @@ class Drive extends ChangeNotifier {
     _emit();
   }
 
-  String? get layerCredit {
-    if (!showSatellite && !showTraffic && !showTerrain) return null;
+  String? get layerCredit => creditsFor(null);
+  String? creditsFor(String? source) {
+    if (!showSatellite && !showTraffic && !showTerrain && source == null) {
+      return null;
+    }
     return [
+      ?source,
       if (showSatellite) 'EOX · Copernicus · LGV HH',
       if (showTerrain) 'Mapzen',
       if (showTraffic) tomTom ? '© TomTom' : 'Verkehr',
@@ -283,60 +284,18 @@ class Drive extends ChangeNotifier {
   StreamSubscription<ServiceStatus>? _status;
   Timer? _timer, _panelTimer;
   bool _visible = true, _startingTrip = false, _publishing = false;
-  int _tripRequest = 0, _googleRequest = 0;
+  int _tripRequest = 0;
   bool get projecting => _projection.attached;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
-  static const _google = MethodChannel('priocar/google');
-  bool googleEnabled = false, googleSaved = false, googleBusy = false;
-  String? googleIssue;
-
-  // A local route and the Hamburg simulation always stay on the local map.
   bool offlineMode = false;
-  bool get googleMap =>
-      googleEnabled &&
-      !demo &&
-      destination == null &&
-      (!offlineMode || _googleGuidance);
-  bool get useGoogleRoute => googleMap && !googleBusy;
-
   Future<void> protectKey(bool visible) async {
     try {
-      await _google.invokeMethod<void>('secure', visible);
+      await _device.invokeMethod<void>('secure', visible);
     } on PlatformException {
       // The input itself is always obscured.
     } on MissingPluginException {
       // No native window in widget tests.
-    }
-  }
-
-  Future<void> configureGoogle(String action, {String? key}) async {
-    if (_disposed ||
-        googleBusy ||
-        (action != 'status' && (destination != null || working))) {
-      return;
-    }
-    googleBusy = true;
-    final request = ++_googleRequest;
-    _emit();
-    try {
-      final status = await _google.invokeMapMethod<String, dynamic>(
-        action,
-        key == null ? null : {'key': key.trim()},
-      );
-      if (_disposed || request != _googleRequest) return;
-      googleSaved = status?['saved'] == true;
-      googleEnabled = googleSaved && status?['enabled'] == true;
-      googleIssue = googleMessage(status?['error'] as String?);
-    } catch (_) {
-      if (_disposed || request != _googleRequest) return;
-      googleEnabled = false;
-      googleIssue = action == 'status' ? null : googleMessage('unavailable');
-    } finally {
-      if (request == _googleRequest) {
-        googleBusy = false;
-        _emit();
-      }
     }
   }
 
@@ -417,7 +376,6 @@ class Drive extends ChangeNotifier {
       _active &&
       !demo &&
       !reversing &&
-      !_googleGuidance &&
       located &&
       _freshFix(now) &&
       estimatedPosition == null &&
@@ -481,8 +439,7 @@ class Drive extends ChangeNotifier {
       : _vehicle.visibleDoors;
   String? get maneuverToRepeat => _vehicle.prompt;
   RouteEstimate? get estimatedPosition => _vehicle.estimate;
-  Place? get resumeGoal =>
-      !demo && destination == null && !_googleGuidance && !_sdkTrip && !working
+  Place? get resumeGoal => !demo && destination == null && !working
       ? places.unfinishedDestination
       : null;
   bool get fuelWarning =>
@@ -572,7 +529,7 @@ class Drive extends ChangeNotifier {
   int get vehicleLights {
     final lamps = _lamps;
     final at = now;
-    if (demo || !_active || _googleGuidance || !_freshFix(at)) return 0;
+    if (demo || !_active || !_freshFix(at)) return 0;
     var mask = 0;
     if (lamps != null) {
       final age = at.difference(lamps.at);
@@ -667,14 +624,56 @@ class Drive extends ChangeNotifier {
   Place? destination;
   _StopProgress? _stops;
 
-  Future<PlannedTrip> planTrip(List<Place> stops, {LatLng? from}) async {
-    if ((from == null && !readyForRoute) || _googleGuidance || working) {
+  Future<({DriveRoute route, List<double> arrivals})> _preferredTrip(
+    LatLng from,
+    List<Place> stops,
+    bool traffic,
+    bool Function() current,
+  ) async {
+    final choices = await compareRoutes(
+      from,
+      stops,
+      current: current,
+      traffic: traffic,
+    );
+    if (choices.isEmpty) throw const RouteException('Keine passende Route.');
+    final plan = planForChoice(choices.first)!;
+    return (route: plan.route, arrivals: plan.arrivals);
+  }
+
+  Future<PlannedTrip> planTrip(
+    List<Place> stops, {
+    LatLng? from,
+    bool traffic = true,
+    bool Function()? current,
+  }) async {
+    if ((from == null && !readyForRoute) || working) {
       throw const RouteException('Zuerst Standort aktivieren.');
     }
     final start = from ?? here!, options = routePreferences, simulated = demo;
     final points = List<Place>.unmodifiable(stops);
-    final result = await services.itinerary(start, points);
-    if (_disposed ||
+    final revision = routing._revision;
+    bool valid() =>
+        !_disposed && revision == routing._revision && current?.call() != false;
+    final rank =
+        routing.preferAlternatives ||
+        (traffic && routing.available && points.length == 1);
+    final result = rank
+        ? await _preferredTrip(start, points, traffic, valid)
+        : await services.itinerary(start, points);
+    if (!rank &&
+        !_disposed &&
+        options.bits == routePreferences.bits &&
+        simulated == demo) {
+      await routing.check(
+        start,
+        points,
+        [result.route],
+        traffic: traffic,
+        current: valid,
+      );
+    }
+    if (!valid() ||
         simulated != demo ||
         options.bits != routePreferences.bits) {
       throw const RouteException('Routenoptionen geändert. Bitte neu planen.');
@@ -691,35 +690,24 @@ class Drive extends ChangeNotifier {
   }
 
   DriveRoute? route;
-  DriveRoute? _guidance;
-  bool _googleGuidance = false;
-
-  // A missing Google polyline can also mean that the SDK is rerouting.
-  // Keep the car map isolated for the entire native guidance session.
-  void setGoogleGuidance(bool active) {
-    if (_disposed || _googleGuidance == active) return;
-    _googleGuidance = active;
-    _brakeLights.reset();
-    if (active) garage.dismiss();
-    if (!active) sdkEnded();
-    if (!active && _guidance != null) guidancePath(null);
-    _projection.refresh();
-  }
-
-  void guidancePath(Float64List? coords) {
-    if (_disposed || !_googleGuidance && coords != null) return;
-    if (_sdkTrip && _guidance != null && coords == null) {
-      reports.start(now, live: live, reroute: true);
-    }
-    _guidance = googleMap ? DriveRoute.fromGuidance(coords) : null;
-    if (_guidance == null && route == null) progress = null;
-    _match();
-  }
-
   RouteProgress? progress;
   RouteEta? get eta {
     final active = route;
     if (!_canMatch || active == null) return null;
+    if (routing.active case final data?) {
+      final path = progress!;
+      final here = active.totalMeters - path.meters;
+      final seconds = data.remaining(here);
+      return RouteEta.traffic(
+        path,
+        seconds,
+        untilTurn: data.google != null || path.turnSeconds == null
+            ? null
+            : (seconds - data.remaining(here + path.turnMeters))
+                  .clamp(0, seconds)
+                  .toDouble(),
+      );
+    }
     final trip = reports.current;
     final at = now;
     final factors =
@@ -942,14 +930,16 @@ class Drive extends ChangeNotifier {
   }
 
   final motion = ApproachMotion();
-  ApproachState get approachState => motion.read(
-    approach: approach,
-    now: now,
-    history: current,
-    correction: _correction,
-    extraWait: _extraWait(),
-    unstable: _unstable,
-  );
+  ApproachState get approachState => approach != null && routing.queueNearSignal
+      ? const ApproachState(queued: true)
+      : motion.read(
+          approach: approach,
+          now: now,
+          history: current,
+          correction: _correction,
+          extraWait: _extraWait(),
+          unstable: _unstable,
+        );
 
   PhoneEstimate get phoneEstimate {
     final at = now;
@@ -957,6 +947,7 @@ class Drive extends ChangeNotifier {
     final state = approachState;
     final wave =
         band != null &&
+            !routing.queueNearWave &&
             state.steady &&
             _visible &&
             route != null &&
@@ -996,7 +987,12 @@ class Drive extends ChangeNotifier {
 
   SpeedBand? get speed {
     if (currentSpeedKmh == null || _unsafeStop) return null;
-    if (approachState.queued || _unstable || _correction != null) return null;
+    if (approachState.queued ||
+        routing.queueNearSignal ||
+        _unstable ||
+        _correction != null) {
+      return null;
+    }
     final window = current?.estimate(now);
     if (window == null || approach == null || !_freshFix(now)) {
       return null;
@@ -1017,6 +1013,7 @@ class Drive extends ChangeNotifier {
     _chime.update(
       enabled:
           greenChime &&
+          !routing.queueNearSignal &&
           _active &&
           live &&
           _stationaryFix &&
@@ -1091,6 +1088,7 @@ class Drive extends ChangeNotifier {
       }
       _refresh();
       _reportFix();
+      routing.tick();
       _emit();
     });
     final local = services.offline;
@@ -1098,11 +1096,11 @@ class Drive extends ChangeNotifier {
       local.watch((active) {
         if (!_disposed && offlineMode != active) {
           offlineMode = active;
+          routing.reset();
           _emit();
         }
       });
     }
-    unawaited(configureGoogle('status'));
     unawaited(trafficKey('status'));
     unawaited(_loadLights());
     try {
@@ -1192,6 +1190,7 @@ class Drive extends ChangeNotifier {
       /* Preferences are optional. */
     }
     if (_disposed) return;
+    if (_prefs != null) unawaited(routing.restore(_prefs!));
     if (warnings && !_useOriginal) unawaited(_loadCameras());
     _status = Geolocator.getServiceStatusStream().listen((s) {
       if (!_active || demo) return;
@@ -1303,6 +1302,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _loseFix(String reason) {
+    routing.lostFix();
     _brakeLights.reset();
     _vehicle.interruption();
     reports.interrupt();
@@ -1454,7 +1454,7 @@ class Drive extends ChangeNotifier {
     _panelTimer?.cancel();
     _panelTimer = null;
     if (!native) unawaited(_stopNativeTrip());
-    if (!_disposed && route == null && !_sdkTrip) {
+    if (!_disposed && route == null) {
       reports.finish(now);
       garage._trip();
     }
@@ -1493,17 +1493,9 @@ class Drive extends ChangeNotifier {
     if (changed && _active) _emit();
   }
 
-  /// Unlike a pause, removing the Activity stops Geolocator's native location
-  /// client and destroys Google's view. The cached engine can outlive both.
+  /// The cached engine can outlive Geolocator's native location client.
   void phoneDetached() {
     if (_disposed) return;
-    // The old activity's permission/terms dialog may never reply.
-    _googleRequest++;
-    googleBusy = false;
-    googleEnabled = false;
-    sdkEnded();
-    _googleGuidance = false;
-    _guidance = null;
     active(false);
     if (!_active || demo || _gps == null) return;
     _loseFix('Standort wird ermittelt');
@@ -1761,10 +1753,7 @@ class Drive extends ChangeNotifier {
 
   void _match({Position? fix}) {
     if (_canMatch && _active && !reversing) {
-      progress = (route ?? (googleMap ? _guidance : null))?.progress(
-        here!,
-        course: demo ? null : _routeCourse,
-      );
+      progress = route?.progress(here!, course: demo ? null : _routeCourse);
       _advanceStops();
       if (fix != null) _updateLimits();
       final path = progress?.offRoute == false ? progress!.remaining : null;
@@ -1965,8 +1954,7 @@ class Drive extends ChangeNotifier {
 
   bool get readyForRoute => _active && !_disposed && !reversing && _canMatch;
 
-  bool get canCompare =>
-      readyForRoute && visible && !_googleGuidance && !googleMap && !working;
+  bool get canCompare => readyForRoute && visible && !working;
 
   Future<History> comparisonSignal(int stream) {
     if (!live || !canCompare) throw const RouteException('Abfrage beendet.');
@@ -2009,12 +1997,12 @@ class Drive extends ChangeNotifier {
     DriveRoute? chosen,
     PlannedTrip? plan,
     List<Place>? via,
+    bool followOnRoad = false,
     Future<DriveRoute?> Function(LatLng, DriveRoute)? review,
   }) async {
     if (!readyForRoute) {
       return 'Zuerst Standort aktivieren';
     }
-    if (_googleGuidance) return 'Google-Navigation zuerst beenden.';
     final token = ++_routes;
     _routingFromCar = fromCar;
     working = true;
@@ -2026,9 +2014,21 @@ class Drive extends ChangeNotifier {
       final startStop = visitedStops;
       if (via != null) {
         final options = routePreferences;
-        final result = await services.itinerary(origin, via);
+        final result = routing.preferAlternatives
+            ? await _preferredTrip(
+                origin,
+                via,
+                true,
+                () =>
+                    token == _routes &&
+                    readyForRoute &&
+                    visitedStops == startStop,
+              )
+            : await services.itinerary(origin, via);
         if (token != _routes || _disposed) return null;
-        if (!readyForRoute || CameraIndex.distance(origin, here!) > 50) {
+        if (!readyForRoute ||
+            CameraIndex.distance(origin, here!) > 50 &&
+                (!followOnRoad || !result.route.passes(here!))) {
           return 'Standort geändert. Route erneut berechnen.';
         }
         plan = PlannedTrip(
@@ -2040,6 +2040,35 @@ class Drive extends ChangeNotifier {
           demo: demo,
         );
       }
+      final directRequest = plan == null && chosen == null;
+      final compare =
+          directRequest && !simulation && await routing.compareOnStart(origin);
+      if (token != _routes || _disposed) return null;
+      if (compare) {
+        try {
+          final options = await compareRoutes(
+            origin,
+            [goal],
+            current: () =>
+                token == _routes &&
+                readyForRoute &&
+                simulation == demo &&
+                settings == routePreferences.bits &&
+                (fromCar ? _projection.attached : _active),
+          );
+          if (token != _routes || _disposed) return null;
+          if (options.isNotEmpty) chosen = options.first;
+        } on RouteException {
+          // A router may support directions but no alternatives.
+          if (token != _routes ||
+              !readyForRoute ||
+              _disposed ||
+              demo != simulation ||
+              settings != routePreferences.bits) {
+            return null;
+          }
+        }
+      }
       var result =
           plan?.route ??
           chosen ??
@@ -2050,7 +2079,6 @@ class Drive extends ChangeNotifier {
       // external navigator. Preserve the active route on a stale reply.
       bool validRoute() =>
           readyForRoute &&
-          !_googleGuidance &&
           settings == routePreferences.bits &&
           simulation == demo &&
           (via == null || visitedStops == startStop) &&
@@ -2058,8 +2086,7 @@ class Drive extends ChangeNotifier {
       if (!validRoute()) {
         return 'Standort oder Navigation geändert. Route erneut berechnen.';
       }
-      if (plan == null &&
-          chosen == null &&
+      if (directRequest &&
           !demo &&
           (destination == null || !PlaceLibrary.same(goal, destination!)) &&
           needsFuelStop(vehicleRangeMeters, result.totalMeters) &&
@@ -2081,6 +2108,16 @@ class Drive extends ChangeNotifier {
       route = result;
       _routeCameras?.dispose();
       _routeCameras = RouteCameras(this, [result])..addListener(_emit);
+      if (result.station != null && result.stationMeters != null) {
+        plan = PlannedTrip(
+          route: result,
+          arrivals: [result.stationMeters!, result.totalMeters],
+          stops: [result.station!, goal],
+          origin: origin,
+          preferences: routePreferences,
+          demo: demo,
+        );
+      }
       _stops = plan == null ? null : _StopProgress(plan);
       _vehicle.interruption();
       _vehicle.started(goal);
@@ -2092,6 +2129,7 @@ class Drive extends ChangeNotifier {
         reroute: previous != null && PlaceLibrary.same(previous, goal),
       );
       _routeId++;
+      routing.started(previous != null && PlaceLibrary.same(previous, goal));
       if (previous == null || !PlaceLibrary.same(previous, goal)) {
         garage._trip();
       }
@@ -2146,6 +2184,7 @@ class Drive extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    routing.reset();
     _routeCameras?.dispose();
     _vehicle.dispose();
     _clearVehicleFeed();

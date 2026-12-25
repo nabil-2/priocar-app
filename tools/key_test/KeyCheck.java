@@ -13,10 +13,11 @@ import java.nio.file.Path;
 import java.security.KeyStore;
 import java.util.Arrays;
 
-/** Storage-only test. Never pass a credential to this runner or initialize Maps here. */
+/** Storage-only test. Only synthetic data in the dedicated test namespace. */
 public final class KeyCheck extends Instrumentation {
     private static final String PKG = "de.nabil.priocar";
-    private static final String ALIAS = PKG + ".navigation.v1";
+    private static final String ALIAS = PKG + ".test.credential";
+    private static final String FILE = "test-credential";
     private String stage = "target check";
 
     @Override public void onCreate(Bundle args) {
@@ -40,9 +41,9 @@ public final class KeyCheck extends Instrumentation {
         if (!ok) throw new AssertionError();
     }
 
-    private static void reject(Method save, Context app, String invalid) throws Exception {
+    private static void reject(Object key, Method save, Context app, String invalid) throws Exception {
         try {
-            save.invoke(null, app, invalid);
+            save.invoke(key, app, invalid);
             throw new AssertionError();
         } catch (InvocationTargetException e) {
             if (!(e.getCause() instanceof IllegalArgumentException)) throw e;
@@ -53,59 +54,60 @@ public final class KeyCheck extends Instrumentation {
         Context app = getTargetContext().getApplicationContext();
         check(PKG.equals(app.getPackageName()));
         check("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE));
-        Class<?> type = app.getClassLoader().loadClass(PKG + ".NavigationKey");
+        Class<?> type = app.getClassLoader().loadClass(PKG + ".ProtectedKey");
+        Object key = type.getConstructor(String.class, String.class).newInstance(ALIAS, FILE);
         Method read = type.getMethod("read", Context.class);
         Method save = type.getMethod("save", Context.class, String.class);
         Method clear = type.getMethod("clear", Context.class);
         Path dir = app.getNoBackupFilesDir().toPath();
-        Path file = dir.resolve("navigation-key.v1");
-        Path pending = dir.resolve("navigation-key.v1.new");
+        Path file = dir.resolve(FILE);
+        Path pending = dir.resolve(FILE + ".new");
 
         // Never enter cleanup when anything was present before this test.
         stage = "storage must be empty";
         check(Files.notExists(file) && Files.notExists(pending) && !aliasPresent());
-        check(read.invoke(null, app) == null);
+        check(read.invoke(key, app) == null);
         try {
             String first = synthetic('a');
             String second = synthetic('7');
             stage = "syntax before storage";
-            reject(save, app, "");
-            reject(save, app, first.substring(1));
-            reject(save, app, first + "x");
-            reject(save, app, first.replace('A', 'B'));
-            reject(save, app, first.replace('_', '/'));
+            reject(key, save, app, "");
+            reject(key, save, app, first.substring(1));
+            reject(key, save, app, first + "x");
+            reject(key, save, app, first.replace('A', 'B'));
+            reject(key, save, app, first.replace('_', '/'));
             check(Files.notExists(file) && !aliasPresent());
 
             stage = "encrypted round trip";
-            save.invoke(null, app, first);
-            check(first.equals(read.invoke(null, app)) && aliasPresent());
+            save.invoke(key, app, first);
+            check(first.equals(read.invoke(key, app)) && aliasPresent());
             byte[] original = Files.readAllBytes(file);
             check(!new String(original, StandardCharsets.ISO_8859_1).contains(first));
             check(Files.notExists(pending));
 
             stage = "failed validation preserves saved value";
-            reject(save, app, first + "\n");
+            reject(key, save, app, first + "\n");
             check(Arrays.equals(original, Files.readAllBytes(file)));
-            check(first.equals(read.invoke(null, app)));
+            check(first.equals(read.invoke(key, app)));
 
             stage = "fresh encryption and replacement";
-            save.invoke(null, app, first);
+            save.invoke(key, app, first);
             check(!Arrays.equals(original, Files.readAllBytes(file)));
-            save.invoke(null, app, second);
-            check(second.equals(read.invoke(null, app)) && Files.notExists(pending));
+            save.invoke(key, app, second);
+            check(second.equals(read.invoke(key, app)) && Files.notExists(pending));
 
             stage = "clear and recreate";
-            clear.invoke(null, app);
-            clear.invoke(null, app);
-            check(read.invoke(null, app) == null && !aliasPresent());
-            save.invoke(null, app, second);
-            check(second.equals(read.invoke(null, app)));
+            clear.invoke(key, app);
+            clear.invoke(key, app);
+            check(read.invoke(key, app) == null && !aliasPresent());
+            save.invoke(key, app, second);
+            check(second.equals(read.invoke(key, app)));
         } finally {
             String previous = stage;
             stage = "cleanup";
-            clear.invoke(null, app);
+            clear.invoke(key, app);
             check(Files.notExists(file) && Files.notExists(pending) && !aliasPresent());
-            check(read.invoke(null, app) == null);
+            check(read.invoke(key, app) == null);
             stage = previous;
         }
     }

@@ -111,6 +111,7 @@ internal class ReviewDrive(
         // The review car advances at the simulated pace. A real stationary
         // vehicle's open doors, brake lights or approach zoom do not apply.
         return road.copy(camera = camera, pins = pins, route = remaining, focus = false,
+            routeTraffic = null, routeSource = null,
             speedMps = pace, vehicleDoors = 0, vehicleLights = 0, approachingStop = false,
             slowOrbit = false, alternatives = emptyList()) to guidance()
     }
@@ -156,6 +157,9 @@ internal class ReviewDrive(
             put("modifier", modifier)
             remove("remainingSeconds")
             remove("turnSeconds")
+            remove("detour")
+            remove("trafficSource")
+            remove("queueLabel")
             // A review cursor moves independently. Never replay the lanes
             // from the phone's initial GPS fix after leaving that junction.
             remove("lanes")

@@ -14,7 +14,6 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
 data class RoadPoint(val lat: Double, val lon: Double)
-// Both SDKs place the same point on the bitmap at the geographic coordinate.
 // Horizontal alignment is always centred, independent of heading and tilt.
 enum class RoadAnchor(val y: Float, val alignment: String) {
     CENTER(.5f, "center"), BOTTOM(1f, "bottom")
@@ -48,7 +47,9 @@ data class RoadFrame @JvmOverloads constructor(
     val satellite: Boolean = false,
     val terrain: Boolean = false,
     val traffic: Boolean = false,
-    val tomTom: Boolean = false
+    val tomTom: Boolean = false,
+    val routeTraffic: RouteTraffic? = null,
+    val routeSource: String? = null
 )
 
 interface RoadEvents {
@@ -220,18 +221,17 @@ class RoadTouch(context: Context, private val select: (Float, Float) -> Unit) : 
     }
 }
 
-class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger, private val access: NavigationAccess) :
+class RoadFactory(private val owner: LifecycleOwner, private val messenger: BinaryMessenger) :
     PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
-            access.enabled && (args as? Map<*, *>)?.get("google") == true,
             (args as? Map<*, *>)?.get("night") == true,
             (args as? Map<*, *>)?.get("watchBounds") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
-    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, google: Boolean, night: Boolean,
+    context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, night: Boolean,
     override val watchBounds: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
@@ -239,13 +239,13 @@ private class RoadBridge(
     private var disposed = false
     private var listening = false
     private var state: String? = null
-    private val map: RoadSurface = if (google) GoogleRoad(context, this) else NativeRoad(context, this, night)
+    private val map = NativeRoad(context, this, night)
     private val frames = RoadFrames()
 
     init {
         owner.lifecycle.addObserver(this)
         channel.setMethodCallHandler { call, result ->
-            if (call.method == "appearance" && map is NativeRoad && !disposed) {
+            if (call.method == "appearance" && !disposed) {
                 map.appearance(call.arguments == true)
                 result.success(null)
             } else if (call.method == "orient" && !disposed) {
@@ -332,6 +332,8 @@ internal class RoadFrames {
     private var tomTom = false
     private var pins = emptyList<RoadPin>()
     private var geometry = emptyList<RoadPoint>()
+    private var routeTraffic: RouteTraffic? = null
+    private var routeSource: String? = null
     private var alternatives = emptyList<List<RoadPoint>>()
     val fullRoute: List<RoadPoint> get() = geometry
     private var remaining = emptyList<RoadPoint>()
@@ -347,9 +349,22 @@ internal class RoadFrames {
                 RoadPin(pin[0] as String, pin.point(1), pin[3] as String, pin[4] as Int, pin[5] as Double)
             }
         }
-        (data["path"] as? DoubleArray)?.let { coords ->
-            geometry = checkedPath(coords)
+        if ("path" in data) {
+            geometry = checkedPath(data["path"])
             remaining = geometry
+            // Fractions belong to this exact geometry, even when the new
+            // selection happens to have the same number of vertices.
+            routeTraffic = null
+            routeSource = null
+        }
+        if ("routeTraffic" in data) {
+            routeTraffic = RouteTraffic.read(geometry, data["routeTraffic"])
+            routeSource = null
+        }
+        if ("routeSource" in data && geometry.isNotEmpty()) {
+            routeSource = (data["routeSource"] as? String)?.trim()?.takeIf { label ->
+                label.length in 1..48 && label.none { it.isISOControl() }
+            }
         }
         if ("alternatives" in data) {
             // Preserve the channel index even if one of the paths is invalid.
@@ -421,7 +436,7 @@ internal class RoadFrames {
             vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors,
             slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
-            tomTom = tomTom)
+            tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {
@@ -440,7 +455,7 @@ internal class RoadFrames {
 }
 
 // Keep the unchanged suffix identical across fixes on the same road segment.
-// Both SDKs can then update just the short approach stroke at GPS frequency.
+// MapLibre can then update just the short approach stroke at GPS frequency.
 private class RouteTail(private val head: RoadPoint, val rest: List<RoadPoint>) : AbstractList<RoadPoint>() {
     override val size get() = 1 + rest.size
     override fun get(index: Int) = if (index == 0) head else rest[index - 1]

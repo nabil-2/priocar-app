@@ -177,22 +177,6 @@ class _TrafficSettingsState extends State<TrafficSettingsPage> {
                 child: const Text('Abbrechen'),
               ),
             ],
-            if (!_edit) ...[
-              const SectionLabel('Google-Karte auf dem Handy'),
-              GroupPanel(
-                children: [
-                  _SettingsLink(
-                    Icons.map_outlined,
-                    'Google Maps in PrioCar',
-                    (_) => GoogleSettingsPage(d),
-                    detail: _googleStatus(d),
-                  ),
-                ],
-              ),
-              const _SettingsNote(
-                'Auf der integrierten Google-Karte kommt die Verkehrslage von Google. Dafür brauchst du ein berechtigtes Projekt mit Navigation SDK for Android.',
-              ),
-            ],
           ],
         ),
       ),

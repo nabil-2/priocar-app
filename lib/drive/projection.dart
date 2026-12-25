@@ -22,7 +22,6 @@ class _Projection {
       !drive.demo &&
       drive.located &&
       drive._freshFix(drive.now);
-  bool get _google => drive._googleGuidance || drive._guidance != null;
 
   void start() {
     _registered = true;
@@ -146,11 +145,7 @@ class _Projection {
     final id = ++_queryId;
     final session = _session;
     bool current() =>
-        attached &&
-        !drive.demo &&
-        !_google &&
-        session == _session &&
-        id == _queryId;
+        attached && !drive.demo && session == _session && id == _queryId;
     if (!current() || query is! String) return const [];
     final text = query.trim();
     if (mode == 'search' && text.isEmpty) return const [];
@@ -248,7 +243,7 @@ class _Projection {
   Future<Object?> _chooseRoute(MethodCall call) async {
     const changed = 'Die Route hat sich geändert. Bitte erneut vergleichen.';
     final args = call.arguments;
-    if (args is! Map || !attached || !_fresh || _google || drive.working) {
+    if (args is! Map || !attached || !_fresh || drive.working) {
       return 'Route derzeit nicht verfügbar.';
     }
     final session = _session,
@@ -271,15 +266,29 @@ class _Projection {
     if (call.method == 'routeOptions') {
       _cancelOffers();
       final ticket = _offerEpoch;
+      // CarRouteOptions expires its panel at 35 s. Stop dispatching work
+      // a little earlier even if the native timeout event is still queued.
+      final elapsed = Stopwatch()..start();
       try {
-        final routes = await drive.compareRoutes(drive.here!, stops);
+        final routes = await drive.compareRoutes(
+          drive.here!,
+          stops,
+          current: () =>
+              attached &&
+              elapsed.elapsed < const Duration(seconds: 34) &&
+              session == _session &&
+              ticket == _offerEpoch &&
+              routeId == drive._routeId &&
+              visited == drive.visitedStops &&
+              _fresh &&
+              !drive.working,
+        );
         if (!attached ||
             session != _session ||
             ticket != _offerEpoch ||
             routeId != drive._routeId ||
             visited != drive.visitedStops ||
             !_fresh ||
-            _google ||
             drive.working) {
           return changed;
         }
@@ -294,7 +303,8 @@ class _Projection {
             'id': id,
             'title': 'Route ${result.length + 1}',
             'metres': route.totalMeters,
-            if (route.seconds != null) 'seconds': route.seconds!,
+            'seconds': ?(drive.routing.info(route)?.seconds ?? route.seconds),
+            'trafficSource': ?drive.routing.info(route)?.source,
             if (route.via.isNotEmpty) 'via': route.via,
           });
         }
@@ -330,6 +340,22 @@ class _Projection {
 
   Future<Object?> _handle(MethodCall call) async {
     switch (call.method) {
+      case 'acceptDetour':
+      case 'declineDetour':
+        final args = call.arguments, detour = drive.routing.offer;
+        if (!attached ||
+            !_fresh ||
+            detour == null ||
+            args is! Map ||
+            args['id'] != detour.at.microsecondsSinceEpoch ||
+            args['routeId'] != drive._routeId) {
+          return 'Vorschlag abgelaufen.';
+        }
+        if (call.method == 'acceptDetour') {
+          return drive.routing.accept(car: true);
+        }
+        drive.routing.decline();
+        return null;
       case 'attach':
         _attach();
         return null;
@@ -366,7 +392,6 @@ class _Projection {
         _queryId++;
         if (!attached) return 'Android Auto ist nicht verbunden.';
         if (drive.demo) return 'Hamburg-Beispiel auf dem Handy beenden.';
-        if (_google) return 'Google-Navigation auf dem Handy beenden.';
         if (call.method == 'stop') {
           drive.stopRoute();
           refresh();
@@ -410,7 +435,6 @@ class _Projection {
         token == drive._routes &&
         drive.readyForRoute &&
         !drive.demo &&
-        !_google &&
         CameraIndex.distance(origin, drive.here!) <= 35;
     try {
       final electric = drive.vehicleElectric;
@@ -484,7 +508,6 @@ class _Projection {
     if (drive.reversing) return 'Rückwärtsgang';
     if (drive.estimatedPosition != null) return 'Position geschätzt';
     if (drive.demo) return 'Hamburg-Beispiel auf dem Handy beenden';
-    if (_google) return 'Google-Navigation auf dem Handy';
     if (!_fresh) {
       if (drive.located && drive.parked) return 'Standort wird aktualisiert';
       if (drive.needsService) return 'GPS auf dem Handy einschalten';
@@ -507,12 +530,11 @@ class _Projection {
             (drive.parked ||
                 drive.estimatedPosition != null ||
                 drive.reversing));
-    final google = _google;
     final goal = drive.destination;
     final progress = drive.progress;
     final eta = drive.eta;
     final road = <String, Object>{};
-    if (located && !google) {
+    if (located) {
       // Stationary devices may report less often. Keep the map visible for
       // Drive's seven-second fix window, but expire live markers and turns.
       final parkedOnly = !fresh;
@@ -536,8 +558,6 @@ class _Projection {
         road['distance'] = drive.route!.totalMeters;
       }
     } else {
-      // Do not feed even a Google-derived bearing or simulated position into
-      // the independent map. The next valid fix must restore a full scene.
       _scene.reset();
       road['path'] = Float64List(0);
       road['pins'] = const [];
@@ -549,25 +569,32 @@ class _Projection {
     }
     return {
       'road': road,
-      if (fresh && !google) 'roadLimitKmh': ?drive.roadLimitKmh,
-      'canFocus': fresh && !google && drive.garage.canProjectPreview,
+      if (fresh) 'roadLimitKmh': ?drive.roadLimitKmh,
+      'canFocus': fresh && drive.garage.canProjectPreview,
       'panel': fresh ? drive.panel : const <String, Object>{},
       'located': located,
-      'fresh': fresh && !google,
-      'activeRoute': !google && !drive.demo && goal != null,
+      'fresh': fresh,
+      'activeRoute': !drive.demo && goal != null,
       'routeId': drive._routeId,
       'status': _status,
       'demo': drive.demo,
-      'google': google,
-      'working': drive.working && !drive.demo && !google,
+      'working': drive.working && !drive.demo,
       'routingFromCar': drive._routingFromCar,
-      if (fresh && !google && goal != null && progress != null)
+      if (fresh && goal != null && progress != null)
         'nav': {
           ..._place(goal),
           'offRoute': progress.offRoute,
           'remaining': progress.meters,
           'turn': progress.turnMeters,
           'remainingSeconds': ?eta?.remaining,
+          'trafficSource': ?drive.routing.active?.source,
+          'queueLabel': ?drive.routing.queueLabel,
+          if (drive.routing.offer case final detour?)
+            'detour': {
+              'id': detour.at.microsecondsSinceEpoch,
+              'saving': detour.saving,
+              'untilFork': drive.routing.untilFork,
+            },
           'turnSeconds': ?eta?.turn,
           'cue': progress.instruction,
           'street': progress.street,

@@ -266,6 +266,16 @@ public class CarHostTest {
         row.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
     }
 
+    private static void tap(NavigationTemplate template, String label) {
+        for (Action action : template.getActionStrip().getActions()) {
+            if (action.getTitle() != null && label.equals(action.getTitle().toString())) {
+                action.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});
+                return;
+            }
+        }
+        fail("No action " + label);
+    }
+
     private void checkRouteOptions() {
         AtomicReference<Function1<? super Object, Unit>> fetch = new AtomicReference<>();
         List<CarRouteOption> choices = new ArrayList<>();
@@ -290,6 +300,7 @@ public class CarHostTest {
         proposal.put("via", "Neuer Wall");
         proposal.put("metres", 3250);
         proposal.put("seconds", 480.0);
+        proposal.put("trafficSource", "Google Maps");
         Map<String, Object> second = new HashMap<>();
         second.put("id", 415L);
         second.put("metres", 925);
@@ -303,6 +314,7 @@ public class CarHostTest {
         assertTrue(first.getTitle().toString().contains("8 min"));
         assertTrue(first.getTitle().toString().contains("km"));
         assertTrue(first.getTexts().toString().contains("Neuer Wall"));
+        assertTrue(first.getTexts().toString().contains("Google Maps"));
         assertTrue(choice(options, 1).getTitle().toString().contains("925 m"));
         assertTrue(choices.isEmpty());
         tap(first);
@@ -413,6 +425,42 @@ public class CarHostTest {
         assertEquals("Routen vergleichen", choice(actions, 0).getTitle().toString());
         assertEquals("Ziel suchen", choice(actions, 1).getTitle().toString());
         screens.popToRoot();
+        assertEquals(0, navigation.getNavigationEndedCount());
+
+        // The host can keep delegates from a superseded template. Keep stop,
+        // voice, lane and turn guidance while the two choices are visible.
+        nav.put("trafficSource", "Google Maps");
+        nav.put("queueLabel", "Stau in 200 m");
+        nav.put("remainingSeconds", 720);
+        Map<String, Object> detour = new HashMap<>();
+        detour.put("id", 1700000000000000L);
+        detour.put("untilFork", 350.0);
+        detour.put("saving", 315.5);
+        nav.put("detour", detour);
+        drive.sample(input);
+        NavigationTemplate proposal = template("Route beenden", "Ansagen an", "5 Min sparen", "Route behalten");
+        assertTrue(proposal.getNavigationInfo() instanceof RoutingInfo);
+        assertEquals(720L, proposal.getDestinationTravelEstimate().getRemainingTimeSeconds());
+        detour.put("id", 1700000000000001L);
+        detour.put("saving", 360.0);
+        drive.sample(input);
+        tap(proposal, "5 Min sparen");
+        tap(template("6 Min sparen", "Route behalten"), "Route behalten");
+        drive.sample(input);
+        template("Route beenden", "Routen");
+        detour.put("id", 1700000000000002L);
+        drive.sample(input);
+        tap(template("6 Min sparen"), "6 Min sparen");
+        drive.sample(input);
+        template("Route beenden", "Routen");
+        detour.put("id", 1700000000000003L);
+        detour.put("untilFork", 45);
+        drive.sample(input);
+        template("Route beenden", "Routen");
+        nav.remove("detour");
+        nav.remove("trafficSource");
+        nav.remove("queueLabel");
+        nav.put("remainingSeconds", 160);
         assertEquals(0, navigation.getNavigationEndedCount());
 
         // Cancelling a replacement must not terminate the committed journey.

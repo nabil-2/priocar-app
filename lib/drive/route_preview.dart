@@ -8,11 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'design.dart';
+import 'cameras.dart';
 import 'drive.dart';
-import 'map.dart' show GoogleSurface, MapAttribution, meters;
+import 'map.dart' show MapAttribution, meters;
 import 'route.dart';
 import 'route_cameras.dart';
 import 'route_overview.dart';
+import 'journey_tools.dart';
+import 'journey_planner.dart';
 
 /// Separate from the in-trip map. Neither a pan nor a route comparison should
 /// affect navigation or the camera on a connected car display.
@@ -30,6 +33,8 @@ class RoutePreview extends StatefulWidget {
     this.selected = 0,
     this.onSelected,
     this.refresh = false,
+    this.customOrigin = false,
+    this.draft,
   });
   final Drive drive;
   final List<DriveRoute> routes;
@@ -42,6 +47,8 @@ class RoutePreview extends StatefulWidget {
   final String startLabel;
   final VoidCallback? onStart;
   final bool refresh;
+  final bool customOrigin;
+  final JourneyDraft? draft;
 
   @override
   State<RoutePreview> createState() => _RoutePreviewState();
@@ -56,6 +63,11 @@ class _RoutePreviewState extends State<RoutePreview> {
   bool _ready = false;
   bool _failed = false;
   bool? _night;
+  List<List<double>>? _flow;
+  List<List<double>>? get _sections =>
+      widget.drive.routing.info(widget.routes[widget.selected])?.wire;
+  String? get _source =>
+      widget.drive.routing.info(widget.routes[widget.selected])?.source;
   int _revision = 0;
   Size? _size;
   double _panelWidth = 0, _collapsed = 0;
@@ -73,7 +85,7 @@ class _RoutePreviewState extends State<RoutePreview> {
     if (night == _night) return;
     _night = night;
     final map = _map;
-    if (map != null && !widget.drive.googleMap) {
+    if (map != null) {
       unawaited(_send(map, 'appearance', night));
     }
   }
@@ -101,10 +113,99 @@ class _RoutePreviewState extends State<RoutePreview> {
     } else if (widget.selected != oldWidget.selected) {
       _steps = _directions();
       _render(lines: true);
+    } else if (_sections != _flow) {
+      _render();
     }
   }
 
   void _pins() => _render(pins: true);
+
+  Widget _traffic() {
+    final drive = widget.drive, routing = drive.routing;
+    final route = widget.routes[widget.selected];
+    final info = routing.info(route), google = info?.google;
+    final seconds = info?.seconds ?? route.seconds;
+    final now = drive.now;
+    final km = route.totalMeters - widget.routes.first.totalMeters;
+    final queue = info?.ahead(0);
+    final cost = routing.cost(route);
+    final crossings = routing.crossings(route);
+    final target = widget.stops.lastOrNull?.point;
+    final details = [
+      if (info != null)
+        '${info.source} · vor ${now.difference(info.updated).inSeconds.clamp(0, 9999)} s'
+      else if (route.offline)
+        'Offline · PrioCar'
+      else if (routing.enabled && routing.failure != null)
+        routing.status
+      else
+        'PrioCar · Streckenzeit',
+      if (seconds != null)
+        [
+          'Ankunft${widget.stops.length > 1 ? ' ohne Pause' : ''} ${TimeOfDay.fromDateTime(now.toLocal().add(Duration(seconds: seconds.round()))).format(context)}',
+          if (info?.delay case final double delay)
+            '${delay < 0 ? '−' : '+'}${(delay.abs() / 60).round()} Min. Verkehr',
+          if (km.abs() > 50)
+            '${km > 0 ? '+' : '−'}${meters(km.abs())} ggü. Route 1',
+        ].join(' · '),
+      if (queue != null)
+        '${queue.level == 2 ? 'Stau' : 'Zäh'} ab ${meters(queue.start)} · ${meters(queue.end - queue.start)} lang',
+      if (info != null)
+        for (final tunnel in info.tunnels.take(3))
+          if (!crossings.any(
+            (c) =>
+                c.kind == 'tunnel' &&
+                c.end > tunnel.start &&
+                c.start < tunnel.end,
+          ))
+            'Tunnel ab ${meters(tunnel.start)} · ${meters(tunnel.end - tunnel.start)} lang',
+      for (final c in crossings.where((c) => c.kind != 'toll').take(6))
+        '${c.name.isEmpty ? (c.kind == 'tunnel' ? 'Tunnel' : 'Brücke') : c.name} ab ${meters(c.start)} · ${meters(c.end - c.start)} lang',
+      if (routing.avoidTunnels && routing.hasTunnel(route))
+        'Tunnel nicht vermieden',
+      if (routing.avoidTunnels && google == null)
+        'Tunnelverlauf nur teilweise bekannt',
+      if (google?.eco == true) 'Google Maps · Eco-Route',
+      if (google?.fuelLitres case final double fuel)
+        '${fuel.toStringAsFixed(2)} l Kraftstoffäquivalent',
+      'Energie ca. ${cost.toStringAsFixed(2).replaceAll('.', ',')} € · ${TrafficRouting.engines[routing.engine]}',
+      if (google?.toll case final toll?) 'Maut · $toll',
+      if (google?.toll == null && crossings.any((c) => c.kind == 'toll'))
+        'Maut · Preis unbekannt',
+      if (target != null && (routing.pickup || routing.sideOfRoad))
+        [
+          if (routing.sideOfRoad)
+            'Zielseite ${routing.arrivalSide(route, target) ?? 'unklar'}',
+          if (routing.pickup)
+            'Zum Abholpunkt ca. ${meters(CameraIndex.distance(route.points.last, target))}',
+          'Zufahrt vor Ort prüfen',
+        ].join(' · '),
+      if (google != null) ...google.warnings,
+    ];
+    return ExpansionTile(
+      title: const Text('Verkehr, Abfahrt & Kosten'),
+      subtitle: Text(details.first),
+      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(details.skip(1).join('\n'), style: const TextStyle(height: 1.45)),
+        if (!drive.demo)
+          TextButton.icon(
+            icon: const Icon(Icons.schedule_rounded),
+            label: const Text('Abfahrtszeiten vergleichen'),
+            onPressed: () => showJourneyTools(
+              context,
+              drive,
+              widget.origin,
+              widget.stops,
+              quick: true,
+              customOrigin: widget.customOrigin,
+              draft: widget.draft,
+            ),
+          ),
+      ],
+    );
+  }
 
   void _attach(int id) {
     if (!mounted) return;
@@ -231,6 +332,11 @@ class _RoutePreviewState extends State<RoutePreview> {
         !initial,
       ];
     }
+    if (_sections != _flow || (initial || lines) && _sections != null) {
+      _flow = _sections;
+      frame['routeTraffic'] = _flow ?? const <List<double>>[];
+      frame['routeSource'] = _source ?? '';
+    }
     if (initial || lines) {
       frame['path'] = _line(widget.routes[widget.selected]);
       frame['alternatives'] = [
@@ -263,14 +369,6 @@ class _RoutePreviewState extends State<RoutePreview> {
           icon: const Icon(Icons.refresh),
           label: const Text('Karte neu laden'),
         ),
-      );
-    }
-    if (widget.drive.googleMap) {
-      return GoogleSurface(
-        key: ValueKey(_revision),
-        type: 'priocar/road',
-        ready: _attach,
-        failed: () => _fail(_map),
       );
     }
     return AndroidView(
@@ -387,7 +485,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                 controller: scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 itemCount:
-                    1 +
+                    2 +
                     widget.details.length +
                     (_steps.isEmpty ? 0 : _steps.length + 1),
                 itemBuilder: (context, index) {
@@ -441,6 +539,8 @@ class _RoutePreviewState extends State<RoutePreview> {
                       ),
                     );
                   }
+                  if (index == 1) return _traffic();
+                  index--;
                   if (index <= widget.details.length) {
                     return widget.details[index - 1];
                   }
@@ -510,7 +610,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                 right: 12,
                 child: IgnorePointer(child: _status()),
               ),
-              if (_ready && !widget.drive.googleMap)
+              if (_ready)
                 Positioned(
                   bottom: _panelWidth > 0 ? 0 : _collapsed,
                   left: _panelWidth + 6,
@@ -518,9 +618,10 @@ class _RoutePreviewState extends State<RoutePreview> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: MapAttribution(
-                      key: ValueKey(widget.drive.layerCredit),
-                      label: widget.drive.layerCredit,
+                      key: ValueKey(widget.drive.creditsFor(_source)),
+                      label: widget.drive.creditsFor(_source),
                       persistent:
+                          _source != null ||
                           widget.drive.showTraffic && widget.drive.tomTom,
                       keepInfoButton: true,
                     ),
