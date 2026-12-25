@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,97 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(_device, null);
   });
+
+  test(
+    'map reads have no location, speed, heading or refresh request',
+    () async {
+      final points = Float64List.fromList([53.55, 9.95]);
+      var stamp = _now;
+      messenger.setMockMethodCallHandler(_device, (call) async {
+        calls.add(call);
+        return {
+          'fixed': points,
+          'reports': points,
+          'mobile': stamp.millisecondsSinceEpoch,
+        };
+      });
+      final local = await feed.mapSnapshot(
+        [52, 9, 54, 10],
+        includeMobile: false,
+        clock: () => _now,
+      );
+      expect(local?.fixed, points);
+      expect(local?.reports, isNull);
+      expect(calls.single.method, 'mapCameras');
+      expect(calls.single.arguments, {
+        'bounds': [52, 9, 54, 10],
+        'includeMobile': false,
+      });
+      expect(feed.shouldPoll(_here, _now), isTrue);
+      expect(feed.fresh(_here, _now), isFalse);
+      final both = await feed.mapSnapshot(
+        [52, 170, 54, 190],
+        includeMobile: true,
+        clock: () => _now,
+      );
+      expect(calls.last.arguments, {
+        'bounds': [52, 170, 54, -170],
+        'includeMobile': true,
+      });
+      expect(both?.reports, points);
+      expect(both?.expires, _after(600));
+      for (final age in [-600, 1]) {
+        stamp = _after(age);
+        final stale = await feed.mapSnapshot(
+          [-84, -210, 84, 210],
+          includeMobile: true,
+          clock: () => _now,
+        );
+        expect(calls.last.arguments, {
+          'bounds': [-84, -180, 84, 180],
+          'includeMobile': true,
+        });
+        expect(stale?.fixed, points);
+        expect(stale?.reports, isNull);
+      }
+      feed.suspend();
+      expect(calls.map((c) => c.method).toSet(), {'mapCameras'});
+    },
+  );
+
+  test(
+    'missing or malformed map sources do not affect warning state',
+    () async {
+      final noProvider = CameraFeed(endpoint: '');
+      Future<CameraMapData?> fetch(CameraFeed f) => f.mapSnapshot(
+        [53, 9, 54, 10],
+        includeMobile: true,
+        clock: () => _now,
+      );
+      expect(await fetch(noProvider), isNull);
+      expect(
+        await feed.mapSnapshot(
+          [54, 10, 53, 9],
+          includeMobile: false,
+          clock: () => _now,
+        ),
+        isNull,
+      );
+      expect(calls, isEmpty);
+      expect(await fetch(feed), isNull);
+      messenger.setMockMethodCallHandler(
+        _device,
+        (call) async => {
+          'fixed': Float64List(1),
+          'reports': Float64List(0),
+          'mobile': 0,
+        },
+      );
+      expect(await fetch(feed), isNull);
+      expect(feed.failed, isFalse);
+      expect(feed.busy, isFalse);
+    },
+  );
 
   test('only the configured build can start a local lookup', () async {
     const original = bool.fromEnvironment('PRIOCAR_ORIGINAL');

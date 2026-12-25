@@ -46,7 +46,9 @@ class CameraPinsTest {
     private lateinit var map: MapLibreMap
     private lateinit var reader: ImageReader
     private val density get() = road.view.resources.displayMetrics.density
+    private var browser = false
     private val events = object : RoadEvents {
+        override val watchBounds get() = browser
         override fun gesture() = Unit
         override fun choose(lat: Double, lon: Double) = Unit
         override fun loaded() = Unit
@@ -273,6 +275,70 @@ class CameraPinsTest {
         val gallery = args.getString("cameraGallery") == "true"
         assumeTrue(gallery || args.getString("cameraPins") == "true")
         if (gallery) check(folder.isDirectory || folder.mkdirs())
+        withMap {
+            scene(night = false, gallery = gallery)
+            scene(night = true, gallery = gallery)
+            scene(night = true, gallery = gallery, driving = true)
+        }
+    }
+
+    @Test fun browserShowsDenseAndDetailedCameraLayersBelowTextInBothStyles() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("cameraGallery") == "true" || args.getString("cameraPins") == "true")
+        browser = true
+        val coordinates = (0 until 300).joinToString(",") {
+            "[${9.993 + (it % 20) * .00015},${53.5525 + it / 20 * .00009}]"
+        }
+        val dots = """{"type":"FeatureCollection","features":[
+            {"type":"Feature","properties":{"mobile":false},
+             "geometry":{"type":"MultiPoint","coordinates":[$coordinates]}},
+            {"type":"Feature","properties":{"mobile":true},
+             "geometry":{"type":"MultiPoint","coordinates":[[9.994,53.5522]]}}]}"""
+        val camera = RoadCamera(RoadPoint(53.55312, 9.99455), 16.44, 0.0, 0.0, false, false)
+        val frames = RoadFrames()
+        val overview = frames.decode(mapOf("buildings3d" to false, "cameraDots" to dots))
+            .copy(camera = camera)
+        check(frames.decode(emptyMap<String, Any>()).cameraDots == dots)
+        val detail = frames.decode(mapOf("cameraDots" to null, "pins" to listOf(
+            listOf("fixed", 53.55312, 9.99455, "camera", 1, 0.0),
+            listOf("mobile", 53.5524, 9.9953, "mobile", 1, 0.0))))
+        check(detail.cameraDots == null)
+        withMap {
+            val rect = RectF(0f, 0f, reader.width.toFloat(), reader.height.toFloat())
+            fun rendered(dense: Boolean) {
+                repeat(320) {
+                    check(!failed.get())
+                    reader.acquireLatestImage()?.close()
+                    val ready = main {
+                        if (!::map.isInitialized) return@main false
+                        val style = map.style ?: return@main false
+                        if (!style.isFullyLoaded) return@main false
+                        val order = style.layers.map { it.id }
+                        for (id in listOf("fixed-dots", "mobile-dots", "camera-pins")) {
+                            check(order.indexOf(id) in 0 until order.indexOf("road-names"))
+                            check(order.indexOf(id) < order.indexOf("towns"))
+                        }
+                        fun visible(id: String) = map.queryRenderedFeatures(rect, id).isNotEmpty()
+                        visible("road-names") && visible("fixed-dots") == dense &&
+                            visible("mobile-dots") == dense && visible("camera-pins") != dense
+                    }
+                    if (ready) return
+                    SystemClock.sleep(90)
+                }
+                error("Browser layers not rendered, dense=$dense")
+            }
+            main { road.render(overview) }
+            rendered(true)
+            main { road.render(detail) }
+            rendered(false)
+            main { road.appearance(true) }
+            rendered(false)
+            main { road.render(overview) }
+            rendered(true)
+        }
+    }
+
+    private fun withMap(block: () -> Unit) {
         val manager = checkNotNull(app.getSystemService(DisplayManager::class.java))
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
@@ -297,9 +363,7 @@ class CameraPinsTest {
                     road.start()
                     road.resume()
                 }
-                scene(night = false, gallery = gallery)
-                scene(night = true, gallery = gallery)
-                scene(night = true, gallery = gallery, driving = true)
+                block()
             } finally {
                 try {
                     main {

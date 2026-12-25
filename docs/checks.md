@@ -2,6 +2,7 @@
 
 ## Version 2.33.1
 
+* **Blitzerkarte** · Die [Kartentests](../test/camera_map_test.dart) prüfen große Ausschnitte, den Wechsel beim Verschieben, den Ausfall einer Quelle, eng benachbarte Positionen und die Bedienung ohne Standortzugriff. Der [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/CameraPinsTest.kt) prüft mit 300 Testpositionen die Sichtbarkeit und Reihenfolge der Kartenebenen. Die Galerie zeigt dieselbe Stelle bei Tag und bei Nacht. Ein angezeigter Standort ist eine bekannte Koordinate. Mehrere Koordinaten können zur selben Anlage gehören.
 * **Hamburg-Tour** · Die [Bedientests](../test/landmark_tour_test.dart) prüfen Listenauswahl, Play und Pause, schnelles Vor- und Zurückblättern sowie verspätete Rückmeldungen zu früheren Zielen. Der [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/CameraMotionTest.kt) verzögert die Anzeige der Karte und prüft beim Wechsel, dass mehrere Zwischenansichten gerendert werden. Im Android-16-Emulator wurden außerdem Tag, Nacht und der Übergang zwischen Neuwerk und der Elbphilharmonie angesehen.
 
 ## Version 2.33.0

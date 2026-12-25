@@ -108,6 +108,21 @@ class RoadIcons(context: Context) {
         image
     }
 
+    /** A local label inside the triangle keeps the tip and halo unchanged. */
+    fun cameraCount(icon: String, count: Int): Bitmap {
+        val image = get(icon).copy(Bitmap.Config.ARGB_8888, true)
+        val ink = fill(Color.WHITE).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+            textSize = when { count < 10 -> 17f; count < 100 -> 14f; else -> 11f }
+        }
+        Canvas(image).apply {
+            scale(image.width / 48f, image.height / 48f)
+            drawText(count.toString(), 23.8f, 20.25f - (ink.ascent() + ink.descent()) / 2f, ink)
+        }
+        return image
+    }
+
     private fun fill(argb: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb }
 
     private fun gradient(top: Int, bottom: Int) = fill(top).apply {
