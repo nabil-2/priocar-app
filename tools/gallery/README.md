@@ -14,7 +14,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory docs/gallery
 
 ## Prüfen
 
-[check.cjs](check.cjs) vergleicht alle ausgelieferten Dateien bytegenau mit dem Verzeichnis, darunter die Vollbilder, Vorschaubilder und acht Bedienbeispiele. Chromium öffnet die 57 Kartenaufnahmen bei 390 und 1.440 Pixeln Breite. Die Prüfung umfasst Direktlinks, Tag, Nacht, ausgeschaltete Gebäude, Schieberegler, Vergrößern, Tastatur, Wischen und die Stadtteilkarte. Mit Node.js 22 oder 24 und dem lokalen Server in einem zweiten Terminal ausführen.
+[check.cjs](check.cjs) vergleicht alle ausgelieferten Dateien bytegenau mit dem Verzeichnis, darunter die Vollbilder, Vorschaubilder und acht Bedienbeispiele. Chromium öffnet die 69 Kartenaufnahmen bei 390 und 1.440 Pixeln Breite. Die Prüfung umfasst Direktlinks, Tag, Nacht, ausgeschaltete Gebäude, Schieberegler, Vergrößern, Tastatur, Wischen und die Stadtteilkarte. Mit Node.js 22 oder 24 und dem lokalen Server in einem zweiten Terminal ausführen.
 
 ```sh
 work=$(mktemp -d)

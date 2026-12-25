@@ -1,5 +1,11 @@
 # Prüfstand vom 25. Dezember 2026
 
+## Version 2.33.0
+
+* **Auswahl und Abdeckung** · Der [Abgleich](../tools/landmarks/region/audit.py) mit der vorigen Auswahl hat alle 50.000 IDs und 200.000 weitere Gebäude bestätigt. Bei acht Gebäuden wurden weit abgesetzte Anbauten aus den Vermessungsdaten ausgefiltert. Zwei davon gehörten zur vorigen Auswahl. Die 520 Stationen der Tour bleiben in beiden Ausgaben unverändert.
+* **Darstellung** · Der native Leser hat alle 8.159 Blöcke unter AddressSanitizer und UndefinedBehaviorSanitizer dekodiert. Bei 1.000 Kamerapositionen stimmten die sichtbaren Blöcke mit der vollständigen Einzelprüfung überein. Die Bildrate auf einzelnen Handys hängt von der jeweiligen Hardware ab.
+* **Android 16** · Der [Kartentest](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) hat 69 [Vergleichsansichten](hamburg-3d.md) erzeugt, darunter Fehnweg, Pidder-Lüng-Weg, Ginsterstieg und Fernblick. In Testkopien ohne eine Übersichtsseite oder eine Detaildatei verwendet die App nur die Tour. Ohne das Tourpaket bleiben die Gebäude der Grundkarte sichtbar.
+
 ## Version 2.32
 
 * **Lite und Full** · [Beide APKs bauen und prüfen](../README.md#lite-und-full-bauen). Für die Hilfe, die Suche und die Kamerapositionen der 520 Stationen `flutter test test/handbook_test.dart test/landmark_tour_test.dart` mit und ohne `--dart-define=PRIOCAR_LITE=true` ausführen. Die Android-Tests `LandmarkTilesTest` und `FacadeGlowTest` prüfen in Lite die Tour und die Fassaden der Grundkarte, in Full zusätzlich die Überdeckung und die beleuchteten Wände der Stadtmodelle. Die Aufnahmen der zusätzlichen Modelle mit `-e districts true` und `-e gallery all` setzen Full voraus.

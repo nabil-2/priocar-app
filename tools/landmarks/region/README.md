@@ -260,6 +260,17 @@ map does not need a separate label layer for each building.
 
 ## Packaging
 
+The 2.33.0 set contains 250,000 buildings in 8,159 spatial blocks. Three
+overview pages hold 5,021,928 triangles and 1,430,281 light points. The
+24 detail shards encode 51,528,128 triangles and 34,177,073 rectangular
+panels, including 1,986,628 lit panels. All 32 files together occupy
+1,012,276,847 bytes before APK packaging. The largest decoded detail block
+occupies 1,617,262 bytes.
+
+Eight models have distant detached installations excluded by the source
+filter. These include two of the original set. All 50,000 original IDs
+remain, with their original coordinates, styles and sampling hints.
+
 The 2.31.0 set has 5,691 spatial blocks in 11 detail shards, 22,805,687
 survey and facade triangles plus 16,946,532 rectangular details. Of those
 rectangles 1,066,303 are lit. The overview uses 1,450,346 triangles and

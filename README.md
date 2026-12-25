@@ -12,6 +12,8 @@ Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf ein
 
 **[PrioCar Full](docs/hamburg-3d.md)** zeigt 200.000 weitere Hamburger Gebäude. Die bisherigen 50.000 sind weiterhin dabei. Insgesamt siehst du damit **250.000 zusätzliche Modelle** in 103 Stadtteilen. Schalte **3D-Gebäude** ein, neige die Karte und zoome zum Beispiel an den Fehnweg in Langenhorn oder den Ginsterstieg in Rissen.
 
+Das zusätzliche Gebäudepaket in Full belegt rund 1,01 GB. Die App lädt Fassaden in der Nähe und zeigt entfernte Häuser mit weniger Details. Die [Galerie](docs/hamburg-3d.md#häuser-zwischen-den-tourstationen) zeigt 16 Straßenszenen bei Tag und bei Nacht.
+
 **PrioCar Lite** enthält die ursprünglichen 520 Tourstationen mit ihren 3D-Modellen. Die Tour, Routenplanung, Verkehrsdaten und Offlinekarten funktionieren in beiden Ausgaben. [Lite und Full bauen](#lite-und-full-bauen)
 
 ## Änderungen in 2.32.0

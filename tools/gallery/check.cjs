@@ -27,7 +27,7 @@ async function files(dir = "") {
 
 async function verifyFiles() {
   const paths = await files();
-  assert.equal(paths.filter(p => /^media\/[^/]+\.webp$/.test(p)).length, 57);
+  assert.equal(paths.filter(p => /^media\/[^/]+\.webp$/.test(p)).length, 69);
   assert.equal(paths.filter(p => p.startsWith("info/")).length, 8);
   for (const file of paths) {
     const local = await fs.readFile(path.join(root, file));
@@ -83,7 +83,7 @@ async function visit(browser, width) {
   for (const group of ["streets", "overview", "globe"]) {
     await press('[data-group="' + group + '"]');
     const ids = await page.locator("#locations a").evaluateAll(links => links.map(l => l.dataset.id));
-    assert.equal(ids.length, {streets: 12, overview: 5, globe: 4}[group]);
+    assert.equal(ids.length, {streets: 16, overview: 5, globe: 4}[group]);
     for (const id of ids) {
       await press('[data-id="' + id + '"]');
       const modes = await page.locator("#modes button:visible").evaluateAll(items => items.map(e => e.dataset.mode));
@@ -100,8 +100,10 @@ async function visit(browser, width) {
       }
     }
   }
-  assert.equal(count.size, 57);
+  assert.equal(count.size, 69);
   for (const [hash, name, left, right] of [
+    ["#langenhorn/tag/vergleich", "langenhorn", "day", "night"],
+    ["#rissen/ohne-3d/vergleich", "rissen", "flat", "day"],
     ["#globus/tag/vergleich", "globus", "day", "night"],
     ["#innenstadt/ohne-3d/vergleich", "innenstadt", "flat", "day"],
   ]) {
