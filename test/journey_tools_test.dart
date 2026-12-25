@@ -10,6 +10,7 @@ import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/itinerary_page.dart';
 import 'package:priobike/drive/journey_tools.dart';
+import 'package:priobike/drive/journey_planner.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/route_fuel_stop.dart';
@@ -299,6 +300,33 @@ void main() {
       d.dispose();
     },
   );
+
+  testWidgets('preview forecasts keep the visit duration and cautious model', (
+    t,
+  ) async {
+    await start(t);
+    unawaited(
+      showJourneyTools(
+        t.element(find.byType(Scaffold)),
+        d,
+        _origin,
+        [_a, _goal],
+        quick: true,
+        draft: JourneyDraft(
+          [JourneyVisit(_a, minutes: 60), JourneyVisit(_goal)],
+          extras: (parking: 10, walking: 5, reserve: 10),
+          cautious: true,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(calls, hasLength(3));
+    expect(calls.every((v) => v['trafficModel'] == 'PESSIMISTIC'), isTrue);
+    expect(find.textContaining('60 Min. Aufenthalt'), findsNWidgets(3));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    d.dispose();
+  });
 
   testWidgets('without Google the planner reuses one route for all samples', (
     t,

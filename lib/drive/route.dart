@@ -775,6 +775,58 @@ int? _stepEnd(Map step, int start, List<LatLng> points) {
   return cursor > start ? cursor : null;
 }
 
+typedef RoadCrossing = ({double start, double end, String name, String kind});
+
+// OSRM classes describe the outgoing stretch at an intersection. Keep them
+// only on a verified step geometry, with every boundary in travel order.
+void _collectCrossings(
+  List<RoadCrossing> result,
+  Map step,
+  String street,
+  List<LatLng> points,
+  List<double> offsets,
+  int start,
+  int end,
+) {
+  final rows = step['intersections'];
+  if (rows is! List ||
+      !rows.any((row) => row is Map && row['classes'] is List)) {
+    return;
+  }
+  final vertices = <int>[];
+  var cursor = start;
+  for (final row in rows) {
+    if (row is! Map) return;
+    final location = _point(row['location']);
+    if (location == null) return;
+    while (cursor < end && points[cursor] != location) {
+      cursor++;
+    }
+    if (cursor >= end) return;
+    vertices.add(cursor++);
+  }
+  vertices.add(end);
+  for (var i = 0; i < rows.length; i++) {
+    final classes = (rows[i] as Map)['classes'];
+    if (classes is! List) continue;
+    for (final kind in const ['toll', 'tunnel', 'bridge']) {
+      if (!classes.contains(kind)) continue;
+      result.add((
+        start: offsets[vertices[i]],
+        end: offsets[vertices[i + 1]],
+        kind: kind,
+        name: street.isNotEmpty
+            ? street
+            : switch (kind) {
+                'toll' => 'Mautstraße',
+                'bridge' => 'Brücke',
+                _ => 'Tunnel',
+              },
+      ));
+    }
+  }
+}
+
 /// One active journey. Feed fixes in chronological order. A new route gets a
 /// new cursor, so a nearby crossing or jitter cannot undo a completed turn.
 class DriveRoute {
@@ -786,6 +838,7 @@ class DriveRoute {
     this._profile = const [],
     this.offline = false,
     this._lanePoints = const [],
+    this.classCrossings = const [],
   ]);
 
   final List<LatLng> points;
@@ -793,6 +846,7 @@ class DriveRoute {
   final bool offline;
   final List<_Step> _steps;
   final List<_LanePoint> _lanePoints;
+  final List<RoadCrossing> classCrossings;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
   Place? _station;
@@ -934,6 +988,7 @@ class DriveRoute {
 
     final steps = <_Step>[];
     final lanePoints = <_LanePoint>[];
+    final crossings = <RoadCrossing>[];
     void Function(int)? pendingLanes;
     var index = 0;
     int? expected;
@@ -991,6 +1046,17 @@ class DriveRoute {
         }
         final name = _text(step['name']);
         final street = name.isEmpty ? _text(step['ref']) : name;
+        if (expected != null) {
+          _collectCrossings(
+            crossings,
+            step,
+            street,
+            points,
+            offsets,
+            i,
+            expected,
+          );
+        }
         steps.add((
           at: offsets[i],
           street: street,
@@ -1036,6 +1102,7 @@ class DriveRoute {
       times,
       response['offline'] == true,
       lanePoints,
+      List.unmodifiable(crossings),
     );
   }
 

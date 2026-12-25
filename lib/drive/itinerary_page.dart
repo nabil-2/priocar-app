@@ -174,9 +174,14 @@ class _ItineraryPageState extends State<ItineraryPage> {
       final previous = _plan;
       final plan = previous != null && _canPreview(previous)
           ? previous
-          : await d.planTrip([
-              for (final visit in _visits) visit.place,
-            ], from: _origin?.point);
+          : await d.planTrip(
+              [for (final visit in _visits) visit.place],
+              from: _origin?.point,
+              current: () =>
+                  mounted &&
+                  ModalRoute.isCurrentOf(context) == true &&
+                  (_origin != null || d.readyForRoute),
+            );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (!_canPreview(plan)) {
         throw const RouteException(
@@ -497,17 +502,9 @@ class _Preview extends StatelessWidget {
       final valid = drive.canStartPlan(plan);
       final now = drive.now.toLocal();
       final traffic = drive.routing.info(plan.route);
-      final actual = traffic?.google?.legSeconds;
-      final base = plan.route.seconds;
-      final legs = actual != null && actual.length == plan.stops.length
-          ? actual
-          : journeyLegs(
-              plan.route,
-              plan.arrivals,
-              factor: traffic != null && base != null && base > 0
-                  ? traffic.seconds / base
-                  : 1,
-            );
+      final legs =
+          traffic?.legs(plan.arrivals) ??
+          journeyLegs(plan.route, plan.arrivals);
       final times = legs == null
           ? null
           : JourneySlot.fromLegs(draft, now, legs);
@@ -516,6 +513,7 @@ class _Preview extends StatelessWidget {
         routes: [plan.route],
         origin: plan.origin,
         customOrigin: plan.customOrigin,
+        draft: draft,
         stops: plan.stops,
         startLabel: valid ? 'Starten' : 'Zurück zur Planung',
         onStart: () => Navigator.pop(context, valid),

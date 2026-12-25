@@ -278,6 +278,7 @@ class _VehicleAssist {
   }
 
   void arrived() {
+    d.routing.arrived();
     if (!hasJourney) return;
     hasJourney = false;
     unawaited(d.places.unfinished(null));

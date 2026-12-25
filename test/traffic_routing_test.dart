@@ -42,11 +42,13 @@ const matched = GoogleTrip(
 
 class _Api extends RoutesApi {
   bool stored = false;
+  Completer<bool>? loading;
   int queries = 0;
   bool denied = false;
+  List<GoogleTrip> choices = const [matched];
   Completer<List<GoogleTrip>>? wait;
   @override
-  Future<bool> saved() async => stored;
+  Future<bool> saved() async => loading?.future ?? Future.value(stored);
   @override
   Future<String> setup() async {
     stored = true;
@@ -83,7 +85,7 @@ class _Api extends RoutesApi {
     queries++;
     if (denied) throw const RoutesFailure('denied');
     if (wait != null) return wait!.future;
-    return [matched];
+    return choices;
   }
 
   @override
@@ -97,8 +99,19 @@ class _Api extends RoutesApi {
   }
 }
 
+class _Delayed extends RouteService {
+  final entered = Completer<void>();
+  final results = Completer<List<DriveRoute>>();
+  @override
+  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+    entered.complete();
+    return results.future;
+  }
+}
+
 class _Drive extends Drive {
-  _Drive(_Api api) : super(routesApi: api, places: PlaceLibrary.memory()) {
+  _Drive(_Api api, {RouteService? roads})
+    : super(routesApi: api, services: roads, places: PlaceLibrary.memory()) {
     here = start;
   }
   @override
@@ -138,6 +151,120 @@ void main() {
   tearDown(() {
     d.dispose();
   });
+  test(
+    'a startup opt-out and lower spending cap survive preference restoration',
+    () async {
+      final cold = _Drive(api);
+      addTearDown(cold.dispose);
+      cold.routing.setMunicipal(false);
+      cold.routing.configure(daily: 20, tunnels: true);
+      await cold.routing.restore(prefs);
+      expect(cold.routing.useCity, isFalse);
+      expect(cold.routing.limit, 20);
+      expect(cold.routing.avoidTunnels, isTrue);
+      expect(prefs.getBool('routes.city'), isFalse);
+    },
+  );
+
+  test(
+    'a cancelled destination cannot start a paid comparison after a local reply',
+    () async {
+      final roads = _Delayed();
+      final drive = _Drive(api, roads: roads);
+      addTearDown(drive.dispose);
+      api.stored = true;
+      await drive.routing.restore(prefs);
+      final task = drive.navigate(goal);
+      await roads.entered.future;
+      drive.cancelPhoneRequest();
+      roads.results.complete([road()]);
+      expect(await task, isNull);
+      expect(api.queries, 0);
+      expect(drive.route, isNull);
+    },
+  );
+  test('route settings cannot invalidate a pending key lookup', () async {
+    final loading = api.loading = Completer<bool>();
+    final task = d.routing.restore(prefs);
+    d.routing.configure(tunnels: true);
+    loading.complete(true);
+    await task;
+    expect(d.routing.enabled, isTrue);
+  });
+
+  for (final action in ['accept', 'dismiss', 'late', 'arrived']) {
+    test('only an explicit fresh detour is used · $action', () async {
+      const alternative = [
+        start,
+        LatLng(53.554, 9.99),
+        LatLng(53.557, 9.991),
+        end,
+      ];
+      final roads = _Delayed(), original = road(), other = road(alternative);
+      roads.results.complete([other]);
+      final drive = _Drive(api, roads: roads);
+      addTearDown(drive.dispose);
+      api.stored = true;
+      api.choices = [
+        GoogleTrip(
+          points: original.points,
+          meters: 1112,
+          seconds: 510,
+          referenceSeconds: 100,
+        ),
+        GoogleTrip(
+          points: other.points,
+          meters: 1112,
+          seconds: 130,
+          referenceSeconds: 110,
+        ),
+      ];
+      await drive.routing.restore(prefs);
+      drive
+        ..route = original
+        ..destination = goal
+        ..accuracy = 4
+        ..progress = original.progress(start);
+      drive.routing.started(false);
+      if (action == 'arrived') {
+        drive.routing.arrived();
+        drive.routing.tick();
+        await Future<void>.delayed(Duration.zero);
+        expect(api.queries, 0);
+        return;
+      }
+      final shown = Completer<void>();
+      drive.addListener(() {
+        if (!shown.isCompleted && drive.routing.offer != null) shown.complete();
+      });
+      drive.routing.tick();
+      await shown.future.timeout(const Duration(seconds: 3));
+      expect(drive.route, same(original));
+      expect(drive.routing.offer!.saving, 380);
+      if (action == 'dismiss') drive.routing.decline();
+      if (action == 'late') drive.now = when.add(const Duration(seconds: 61));
+      expect(
+        await drive.routing.accept(),
+        action == 'accept' ? isNull : isNotNull,
+      );
+      expect(drive.route, same(action == 'accept' ? other : original));
+      expect(drive.remainingStops, [goal]);
+      expect(drive.routing.offer, isNull);
+    });
+  }
+  test('a jam beyond the next visit does not change the first leg', () {
+    final data = CityTraffic(start, [
+      flow(2, line: [53.556, 9.99, 53.56, 9.99]),
+    ], when).match(road(), when)!;
+    expect(data.legs([556, 1112]).first, closeTo(50, .01));
+    expect(data.legs([556, 1112]).last, greaterThan(100));
+  });
+  test('long trip matcher keeps the original guidance instance', () async {
+    final route = road();
+    final options = List.filled(18, matched);
+    final answer = await matchOptions(route, options, when, 0);
+    expect(identical(answer!.route, route), isTrue);
+  });
 
   test(
     'matches intervals on sparse independent geometry and remaining subpaths',
@@ -170,6 +297,7 @@ void main() {
       final route = road();
       for (final path in const [
         [LatLng(53.55, 9.99024), LatLng(53.56, 9.99024)],
+        [LatLng(53.55, 9.99012), LatLng(53.56, 9.99012)],
         [start, LatLng(53.555, 9.992), end],
         [end, start],
       ]) {

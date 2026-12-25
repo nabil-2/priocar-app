@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:isolate';
 
 import 'package:latlong2/latlong.dart' show LatLng;
 
@@ -86,6 +87,19 @@ class RouteTraffic {
     return null;
   }
 
+  List<double> legs(List<double> arrivals) {
+    final actual = google?.legSeconds;
+    if (actual != null && actual.length == arrivals.length) return actual;
+    var before = seconds;
+    final times = <double>[];
+    for (final offset in arrivals) {
+      final rest = remaining(offset);
+      times.add(math.max(0, before - rest));
+      before = rest;
+    }
+    return times;
+  }
+
   /// The independent provider's time profile preserves slow approaches and
   /// fast road sections. Never feed an adjusted ETA back into the next fix.
   double remaining(double along) {
@@ -139,7 +153,7 @@ double _wrap(double lon) => lon > 180
     final x = _wrap(p.longitude - a.longitude) * width,
         y = (p.latitude - a.latitude) * 111320;
     final norm = dx * dx + dy * dy;
-    if (norm < .001 || end <= start) continue;
+    if (norm < .001 || end <= start || end < lower) continue;
     final t = ((dx * x + dy * y) / norm).clamp(
       math.max(0.0, (lower - start) / (end - start)),
       math.min(1.0, (upper - start) / (end - start)),
@@ -153,6 +167,29 @@ double _wrap(double lon) => lon > 180
     }
   }
   return (offset: at, error: math.sqrt(best));
+}
+
+Future<RouteTraffic?> matchOptions(
+  DriveRoute route,
+  List<GoogleTrip> options,
+  DateTime at,
+  double start,
+) async {
+  RouteTraffic? find() {
+    for (final option in options) {
+      final hit = matchTraffic(route, option, at, start: start);
+      if (hit != null) return hit;
+    }
+    return null;
+  }
+
+  if (options.isEmpty) return null;
+  if ((route.totalMeters - start) * options.length < 18000 &&
+      options.every((o) => o.points.length < 2000)) {
+    return find();
+  }
+  final match = await Isolate.run(find);
+  return match?.forRoute(route);
 }
 
 /// Validate the complete shape, even between sparse provider vertices. Only
@@ -178,6 +215,7 @@ RouteTraffic? matchTraffic(
   var cursor = start, travelled = 0.0, missed = 0.0, gap = 0.0;
   double? goodStart;
   var samples = 0;
+  var shifted = 0.0;
   void close() {
     if (goodStart != null && cursor > goodStart!) {
       aligned.add((from: goodStart!, to: cursor));
@@ -201,6 +239,10 @@ RouteTraffic? matchTraffic(
       final result = projectRoad(route, p, cursor, cursor + 55);
       final advance = result.offset - cursor;
       travelled += dist / n;
+      // Two carriageways can stay inside the short snap tolerance over
+      // their entire length. Reject a persistent lateral discrepancy.
+      shifted = result.error > 5.5 ? shifted + dist / n : 0;
+      if (shifted > math.min(100, length * .25)) return null;
       if (result.error > 10 || advance > dist / n + 22) {
         close();
         gap += math.max(dist / n, advance);

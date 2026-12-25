@@ -111,6 +111,7 @@ internal class ReviewDrive(
         // The review car advances at the simulated pace. A real stationary
         // vehicle's open doors, brake lights or approach zoom do not apply.
         return road.copy(camera = camera, pins = pins, route = remaining, focus = false,
+            routeTraffic = null, routeSource = null,
             speedMps = pace, vehicleDoors = 0, vehicleLights = 0, approachingStop = false,
             slowOrbit = false, alternatives = emptyList()) to guidance()
     }

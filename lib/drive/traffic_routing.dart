@@ -26,7 +26,28 @@ class TrafficRouting {
   final Drive _d;
   final RoutesApi _api;
   int _revision = 0;
+  int _keyEdit = 0;
   SharedPreferences? _storage;
+  final _pendingSettings = <String, Object>{};
+
+  void _save(String name, Object value) {
+    final prefs = _storage;
+    if (prefs == null) {
+      _pendingSettings[name] = value;
+      return;
+    }
+    switch (value) {
+      case int n:
+        prefs.setInt(name, n);
+      case String s:
+        prefs.setString(name, s);
+      case bool b:
+        prefs.setBool(name, b);
+      case double n:
+        prefs.setDouble(name, n);
+    }
+  }
+
   String? tollPass;
   bool _saved = false, _editing = false;
   bool get saved => _saved;
@@ -47,12 +68,41 @@ class TrafficRouting {
 
   void setMunicipal(bool value) {
     municipal = value;
-    _storage?.setBool('routes.city', value);
+    _save('routes.city', value);
     reset();
     _changed();
   }
 
   bool get electric => engine == 'ELECTRIC';
+  final _crossings = Expando<List<RoadCrossing>>();
+  List<RoadCrossing> crossings(DriveRoute route) =>
+      _crossings[route] ??= roadCrossings(route);
+  bool hasTunnel(DriveRoute route) =>
+      info(route)?.tunnels.isNotEmpty == true ||
+      crossings(route).any((c) => c.kind == 'tunnel');
+
+  /// Offset of the destination pin from the final direction of travel.
+  /// A pin close to the centre line is ambiguous.
+  String? arrivalSide(DriveRoute route, LatLng target) {
+    if (route.totalMeters < 20) return null;
+    final end = route.points.last;
+    final width = 111320 * math.cos(end.latitudeInRad);
+    final x = (target.longitude - end.longitude) * width,
+        y = (target.latitude - end.latitude) * 111320;
+    if (x * x + y * y > 2500) return null;
+    final before = route.positionAt(route.totalMeters - 15);
+    final dx = (end.longitude - before.longitude) * width,
+        dy = (end.latitude - before.latitude) * 111320;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 8 || (dx * x + dy * y).abs() / len > 12) return null;
+    final offset = (dx * y - dy * x) / len;
+    return offset.abs() < 4
+        ? null
+        : offset < 0
+        ? 'rechts'
+        : 'links';
+  }
+
   static const engines = {
     'GASOLINE': 'Benzin',
     'DIESEL': 'Diesel',
@@ -76,6 +126,8 @@ class TrafficRouting {
       'quota' || 'limit' => 'Kontingent erschöpft · PrioCar',
       'budget' => 'Zu wenig Einheiten für diese Anfrage · PrioCar',
       'storage' => 'Zähler nicht speicherbar · PrioCar',
+      'invalid' =>
+        'Diese Anfrage wird von Google Maps nicht unterstützt · PrioCar',
       'different' => 'Google Maps wählt einen anderen Weg · PrioCar',
       null => 'Google Maps · Routes API aktiv',
       _ => 'Google Maps nicht verfügbar · PrioCar',
@@ -90,10 +142,14 @@ class TrafficRouting {
 
   Future<void> restore(SharedPreferences prefs) async {
     _storage = prefs;
+    // SharedPreferences synchronously updates its in-memory view on set.
+    // A choice made while the plugin was loading takes precedence.
+    _pendingSettings.forEach(_save);
+    _pendingSettings.clear();
     municipal = prefs.get('routes.city') != false;
     final pass = prefs.get('routes.pass');
     if (pass is String && googleTollPasses.containsKey(pass)) tollPass = pass;
-    final revision = _revision;
+    final revision = _keyEdit;
     final tally = prefs.get('routes.usage');
     if (tally is String) {
       final values = tally.split('/');
@@ -116,7 +172,7 @@ class TrafficRouting {
     avoidTunnels = prefs.get('routes.tunnels') == true;
     try {
       final hasKey = await _api.saved();
-      if (revision != _revision || _d._disposed) return;
+      if (revision != _keyEdit || _d._disposed) return;
       _saved = hasKey;
       _changed();
     } catch (_) {
@@ -148,31 +204,40 @@ class TrafficRouting {
     final prefs = _storage;
     if (daily != null && limits.contains(daily)) {
       limit = daily;
-      prefs?.setInt('routes.limit', daily);
+      _save('routes.limit', daily);
     }
     if (saving != null && saving >= 2 && saving <= 15) {
       minimumSaving = saving;
-      prefs?.setInt('routes.minimum', saving);
+      _save('routes.minimum', saving);
       _offer = null;
     }
     if (tunnels != null || side != null || stop != null || motor != null) {
       reset();
       if (tunnels != null) {
-        prefs?.setBool('routes.tunnels', avoidTunnels = tunnels);
+        avoidTunnels = tunnels;
+        _save('routes.tunnels', avoidTunnels);
       }
-      if (side != null) prefs?.setBool('routes.side', sideOfRoad = side);
-      if (stop != null) prefs?.setBool('routes.pickup', pickup = stop);
+      if (side != null) {
+        sideOfRoad = side;
+        _save('routes.side', side);
+      }
+      if (stop != null) {
+        pickup = stop;
+        _save('routes.pickup', stop);
+      }
       if (motor != null && engines.containsKey(motor)) {
         engine = motor;
-        prefs?.setString('routes.engine', engine);
+        _save('routes.engine', engine);
         _energy(prefs);
       }
     }
     if (rate != null && rate > 0 && rate <= 200) {
-      prefs?.setDouble('routes.rate.$engine', consumption = rate);
+      consumption = rate;
+      _save('routes.rate.$engine', rate);
     }
     if (cost != null && cost >= 0 && cost <= 100) {
-      prefs?.setDouble('routes.cost.$engine', price = cost);
+      price = cost;
+      _save('routes.cost.$engine', cost);
     }
     _changed();
   }
@@ -189,14 +254,16 @@ class TrafficRouting {
   void setPass(String code) {
     if (code.isNotEmpty && !googleTollPasses.containsKey(code)) return;
     tollPass = code.isEmpty ? null : code;
-    _storage?.setString('routes.pass', code);
+    _save('routes.pass', code);
     reset();
     _changed();
   }
 
   Future<String> edit({bool remove = false}) async {
+    if (!remove && !_d.parked) return 'moving';
     if (_editing || _d._disposed) return 'busy';
     _editing = true;
+    ++_keyEdit;
     reset();
     _changed();
     try {
@@ -204,6 +271,7 @@ class TrafficRouting {
           ? (await _api.delete() ? 'deleted' : 'unavailable')
           : await _api.setup();
       if (result == 'saved' || result == 'deleted') _saved = result == 'saved';
+      if (result != 'saved' && result != 'deleted') _saved = await _api.saved();
       return result;
     } catch (_) {
       return 'unavailable';
@@ -214,8 +282,10 @@ class TrafficRouting {
   }
 
   void reset() {
+    _city = null;
     ++_revision;
     _data = Expando<RouteTraffic>();
+    _attempts = Expando<DateTime>();
     _offer = null;
     _lastCheck = null;
     _retry = null;
@@ -223,8 +293,12 @@ class TrafficRouting {
     if (_saved) unawaited(_api.cancel().catchError((_) {}));
   }
 
-  Future<T?> _request<T>(int units, Future<T> Function() call) async {
-    if (!available || units < 1) return null;
+  Future<T?> _request<T>(
+    int units,
+    Future<T> Function() call, {
+    bool Function()? current,
+  }) async {
+    if (!available || units < 1 || current?.call() == false) return null;
     if (units > left) {
       failure = 'budget';
       _changed();
@@ -238,7 +312,7 @@ class TrafficRouting {
     }
     _requests += units;
     _changed();
-    bool valid() => rev == _revision && enabled;
+    bool valid() => rev == _revision && enabled && current?.call() != false;
     try {
       // Reserve before crossing the async boundary, including every matrix
       // element. A timeout does not imply the request was not billed.
@@ -261,7 +335,9 @@ class TrafficRouting {
           'quota',
           'missing',
         ].contains(failure);
-        _retry = _d.now.add(Duration(seconds: restricted ? 900 : 60));
+        if (failure != 'invalid') {
+          _retry = _d.now.add(Duration(seconds: restricted ? 900 : 60));
+        }
       }
       return null;
     } finally {
@@ -284,6 +360,7 @@ class TrafficRouting {
     DateTime? departure,
     String? trafficModel,
     bool via = false,
+    bool Function()? current,
   }) async {
     final orientation =
         heading ??
@@ -313,18 +390,25 @@ class TrafficRouting {
             trafficModel: trafficModel,
             via: via,
           ),
+          current: current,
         ) ??
         const [];
   }
 
-  Future<List<double?>> matrix(LatLng from, List<LatLng> targets) async =>
+  Future<List<double?>> matrix(
+    LatLng from,
+    List<LatLng> targets, {
+    bool Function()? current,
+  }) async =>
       await _request(
         targets.length,
         () => _api.matrix(from, targets, preferences: _d.routePreferences),
+        current: current,
       ) ??
       List.filled(targets.length, null);
 
   Expando<RouteTraffic> _data = Expando<RouteTraffic>();
+  Expando<DateTime> _attempts = Expando<DateTime>();
   RouteTraffic? info(DriveRoute? route) {
     if (route == null || _d.demo || _d.offlineMode || route.offline) {
       return null;
@@ -372,6 +456,42 @@ class TrafficRouting {
     return '${queue.level == 2 ? 'Stau' : 'Zäh'}${distance > 10 ? ' in ${units(distance)}' : ''} · ${units(queue.end - math.max(queue.start, _along))} lang';
   }
 
+  ({LatLng center, DateTime at, List<Object?> lines})? _city;
+  Future<List<Object?>> _observations(LatLng origin) async {
+    if (!useCity) return const [];
+    final old = _city;
+    if (old != null &&
+        _d.now.difference(old.at).abs() < const Duration(seconds: 25) &&
+        CameraIndex.distance(origin, old.center) < 300) {
+      return old.lines;
+    }
+    final rev = _revision;
+    try {
+      final lines =
+          await _device
+              .invokeListMethod<Object?>('roadFlow', {
+                'lat': (origin.latitude * 1000).round() / 1000,
+                'lon': (origin.longitude * 1000).round() / 1000,
+              })
+              .timeout(const Duration(milliseconds: 1700)) ??
+          const <Object?>[];
+      if (!useCity || rev != _revision || _d._disposed) return const [];
+      _city = (center: origin, at: _d.now, lines: lines);
+      return lines;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Do not replace ordinary direct routing with an alternatives search
+  /// where we have neither observations nor a route preference to evaluate.
+  Future<bool> compareOnStart(LatLng origin) async =>
+      available ||
+      avoidTunnels ||
+      sideOfRoad ||
+      pickup ||
+      useCity && (await _observations(origin)).isNotEmpty;
+
   /// Try Google's alternatives together. A local shape with no equivalent
   /// gets a bounded second chance using *local* via points. A different
   /// Google route is never copied into guidance or assigned to a nearby road.
@@ -382,6 +502,7 @@ class TrafficRouting {
     double start = 0,
     bool live = false,
     bool traffic = true,
+    bool Function()? current,
   }) async {
     if (_d._disposed ||
         _d.demo ||
@@ -398,28 +519,41 @@ class TrafficRouting {
         !_d.demo &&
         !_d.offlineMode &&
         id == _revision &&
+        current?.call() != false &&
         (!live ||
             _d.readyForRoute &&
                 _d.route == routes.first &&
                 _d.progress?.offRoute == false);
+    if (!valid()) return;
     if (available && traffic) {
       final direct = stops.length == 1;
+      for (final route in routes) {
+        _attempts[route] = at;
+      }
+      // Central European coverage includes Germany and its neighbours.
+      // Outside this area do not risk losing traffic to an unsupported
+      // reference-route request. The independent trip costs still work.
+      final eco =
+          direct &&
+          !live &&
+          origin.latitude >= 45 &&
+          origin.latitude <= 56 &&
+          origin.longitude >= -4 &&
+          origin.longitude <= 19;
       final results = await compute(
         [origin, ...stops.map((s) => s.point)],
         details: true,
         alternatives: direct,
-        eco: direct && !live,
+        eco: eco,
         tolls: !live,
+        current: valid,
       );
       if (!valid()) return;
       var constrained = 0;
       for (final route in routes) {
         final offset = route == routes.first ? start : 0.0;
-        RouteTraffic? matched;
-        for (final result in results) {
-          matched = matchTraffic(route, result, at, start: offset);
-          if (matched != null) break;
-        }
+        RouteTraffic? matched = await matchOptions(route, results, at, offset);
+        if (!valid()) return;
         final remaining = route.totalMeters - offset;
         if (matched == null &&
             remaining >= 300 &&
@@ -438,12 +572,11 @@ class TrafficRouting {
             via: true,
             details: true,
             tolls: !live,
+            current: valid,
           );
           if (!valid()) return;
-          for (final result in shaped) {
-            matched = matchTraffic(route, result, at, start: offset);
-            if (matched != null) break;
-          }
+          matched = await matchOptions(route, shaped, at, offset);
+          if (!valid()) return;
         }
         if (matched != null) _data[route] = matched;
       }
@@ -454,14 +587,9 @@ class TrafficRouting {
     if (!valid()) return;
     if (useCity && routes.any((r) => info(r)?.google == null)) {
       try {
-        final lines = await _device
-            .invokeListMethod<Object?>('roadFlow', {
-              'lat': (origin.latitude * 1000).round() / 1000,
-              'lon': (origin.longitude * 1000).round() / 1000,
-            })
-            .timeout(const Duration(milliseconds: 1700));
+        final lines = await _observations(origin);
         if (!valid()) return;
-        if (lines != null && lines.isNotEmpty) {
+        if (lines.isNotEmpty) {
           final candidates = routes
               .where((r) => info(r)?.google == null && !r.offline)
               .toList();
@@ -488,12 +616,55 @@ class TrafficRouting {
     _changed();
   }
 
-  void rank(List<DriveRoute> routes) {
-    if (routes.length < 2 || !routes.any((r) => info(r) != null)) return;
+  void rank(List<DriveRoute> routes, {LatLng? goal}) {
+    if (routes.length < 2) return;
+    final heading = _d._routeCourse;
+    double penalty(DriveRoute route) {
+      var seconds = 0.0;
+      if (goal != null &&
+          sideOfRoad &&
+          goal.latitude >= 53.3 &&
+          goal.latitude <= 53.8 &&
+          goal.longitude >= 9.6 &&
+          goal.longitude <= 10.4 &&
+          arrivalSide(route, goal) == 'links') {
+        seconds += 120;
+      }
+      if (goal != null && pickup) {
+        seconds += CameraIndex.distance(goal, route.points.last).clamp(0, 120);
+      }
+      if (heading != null &&
+          _d.readyForRoute &&
+          _d.here != null &&
+          CameraIndex.distance(_d.here!, route.points.first) < 30 &&
+          route.totalMeters > 30) {
+        final at = route.points.first, to = route.positionAt(25);
+        final course =
+            math.atan2(
+              (to.longitude - at.longitude) * math.cos(at.latitudeInRad),
+              to.latitude - at.latitude,
+            ) *
+            180 /
+            math.pi;
+        if (math.cos((course - heading) * math.pi / 180) < -.4) seconds += 90;
+      }
+      return seconds;
+    }
+
     final previous = List.of(routes);
+    if (!avoidTunnels &&
+        !sideOfRoad &&
+        !pickup &&
+        heading == null &&
+        !routes.any(
+          (r) => info(r) != null || _d.reports.etaRange(r, _d.now) != null,
+        )) {
+      return;
+    }
+    final times = {for (final r in routes) r: estimate(r) + penalty(r)};
     routes.sort((a, b) {
       if (avoidTunnels) {
-        int score(DriveRoute r) => info(r)?.tunnels.isNotEmpty == true
+        int score(DriveRoute r) => hasTunnel(r)
             ? 2
             : info(r)?.google == null
             ? 1
@@ -503,7 +674,7 @@ class TrafficRouting {
       }
       final byTime = _d.routePreferences.shortest
           ? a.totalMeters.compareTo(b.totalMeters)
-          : estimate(a).compareTo(estimate(b));
+          : times[a]!.compareTo(times[b]!);
       return byTime != 0
           ? byTime
           : previous.indexOf(a).compareTo(previous.indexOf(b));
@@ -520,6 +691,11 @@ class TrafficRouting {
   int _misses = 0;
   bool _checking = false;
   Detour? _offer;
+  bool _arrived = false;
+  void arrived() {
+    _arrived = true;
+    _offer = null;
+  }
 
   Detour? get offer {
     final o = _offer;
@@ -561,11 +737,14 @@ class TrafficRouting {
   }
 
   void started(bool same) {
+    _arrived = false;
     _observed = _d.route;
     _firstMiss = _missFix = null;
     _misses = 0;
     _offer = null;
-    _lastCheck = info(_observed)?.at;
+    _lastCheck =
+        info(_observed)?.at ??
+        (_observed == null ? null : _attempts[_observed!]);
     _lastOfferCheck = null;
     if (!same) _dismissed = null;
     if (!same && _observed != null && _d.viaPoints.isEmpty) {
@@ -574,6 +753,12 @@ class TrafficRouting {
         _d.reports.googleBaseline(data.seconds);
       }
     }
+  }
+
+  void lostFix() {
+    _misses = 0;
+    _firstMiss = _missFix = null;
+    _offer = null;
   }
 
   /// Triggered from the existing clock, also on an attached car display.
@@ -595,13 +780,18 @@ class TrafficRouting {
       return;
     }
     if (route != _observed) started(true);
+    if (_arrived) return;
     if (progress.offRoute) {
       _offer = null;
-      if (fix == null ||
-          _missFix == fix ||
-          _d._routeCourse == null ||
-          _d.kmh < 7) {
+      if (fix == null || _d._routeCourse == null || _d.kmh < 7) {
+        lostFix();
         return;
+      }
+      if (_missFix == fix) return;
+      if (_missFix != null &&
+          (fix.isBefore(_missFix!) ||
+              fix.difference(_missFix!) > const Duration(seconds: 3))) {
+        lostFix();
       }
       _missFix = fix;
       _firstMiss ??= fix;
@@ -652,6 +842,7 @@ class TrafficRouting {
     final epoch = _revision, visited = _d.visitedStops, at = _d.now;
     bool valid() =>
         epoch == _revision &&
+        !_arrived &&
         !_d.working &&
         _d.readyForRoute &&
         _d.route == current &&
@@ -659,7 +850,14 @@ class TrafficRouting {
         _d.progress?.offRoute == false &&
         _d.now.difference(at) < const Duration(seconds: 40);
     try {
-      await check(origin, stops, [current], start: start, live: true);
+      await check(
+        origin,
+        stops,
+        [current],
+        start: start,
+        live: true,
+        current: valid,
+      );
       if (!valid()) return;
       final row = info(current);
       if (row == null ||
@@ -684,14 +882,14 @@ class TrafficRouting {
       }
       if (forks.isEmpty) return;
       final choices = forks.keys.take(3).toList();
-      await check(origin, stops, choices);
+      await check(origin, stops, choices, current: valid);
       if (!valid()) return;
-      rank(choices);
+      rank(choices, goal: stops.last.point);
       for (final route in choices) {
         final choice = info(route);
         if (choice == null ||
             choice.source != row.source ||
-            avoidTunnels && choice.tunnels.isNotEmpty ||
+            avoidTunnels && hasTunnel(route) ||
             !route.passes(_d.here!)) {
           continue;
         }

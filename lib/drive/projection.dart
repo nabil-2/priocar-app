@@ -267,7 +267,18 @@ class _Projection {
       _cancelOffers();
       final ticket = _offerEpoch;
       try {
-        final routes = await drive.compareRoutes(drive.here!, stops);
+        final routes = await drive.compareRoutes(
+          drive.here!,
+          stops,
+          current: () =>
+              attached &&
+              session == _session &&
+              ticket == _offerEpoch &&
+              routeId == drive._routeId &&
+              visited == drive.visitedStops &&
+              _fresh &&
+              !drive.working,
+        );
         if (!attached ||
             session != _session ||
             ticket != _offerEpoch ||

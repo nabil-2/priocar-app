@@ -388,6 +388,30 @@ void main() {
       });
     }
 
+    testWidgets(
+      'a station chosen from the alternative map survives a plain destination plan',
+      (t) async {
+        await setup(t);
+        final via = await service.viaStation(
+          _start,
+          _fuelStop,
+          _fuelGoal,
+          electric: false,
+        );
+        final plan = PlannedTrip(
+          route: via.route,
+          arrivals: [via.route.totalMeters],
+          stops: [goal],
+          origin: _start,
+          preferences: d.routePreferences,
+        );
+        expect(await d.startPlan(plan), isNull);
+        expect(d.remainingStops, [_fuelStop, goal]);
+        expect(d.toNextStop, closeTo(via.toStop, 1));
+        d.dispose();
+      },
+    );
+
     for (final choice in ['direct', 'fuel', 'cancel']) {
       testWidgets('phone commits only the explicit $choice decision', (
         t,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +198,37 @@ void main() {
         expect(data.stops, 1);
         expect(data.passed, 1);
         expect(data.restart, 2);
+        if (guided) {
+          const device = MethodChannel('priocar/device');
+          messenger.setMockMethodCallHandler(
+            device,
+            (call) async => call.method != 'roadFlow'
+                ? null
+                : [
+                    {
+                      'level': 2,
+                      'source': 'Hamburg',
+                      'directed': false,
+                      'noticedAt': drive.now.millisecondsSinceEpoch,
+                      'expiresAt': drive.now.millisecondsSinceEpoch + 60000,
+                      'points': Float64List.fromList([53.509, 10, 53.511, 10]),
+                    },
+                  ],
+          );
+          addTearDown(() => messenger.setMockMethodCallHandler(device, null));
+          final route = drive.route!;
+          await drive.routing.check(
+            route.points.first,
+            [Place('Ziel', route.points.last)],
+            [route],
+          );
+          drive.history = cycle(drive.now);
+          expect(drive.routing.queueNearSignal, isTrue);
+          expect(drive.approachState.queued, isTrue);
+          expect(drive.phoneEstimate.kmh, isNull);
+          expect(drive.panel['kmh'], isNull);
+          expect(drive.panel['arrival'], isNull);
+        }
       },
     );
   }

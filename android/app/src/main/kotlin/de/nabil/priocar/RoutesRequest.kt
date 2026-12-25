@@ -176,7 +176,8 @@ internal object RoutesRequest {
     fun read(endpoint: RoutesEndpoint, response: Response, key: String): Any {
         when (response.code) {
             200 -> Unit
-            400, 401, 403 -> return "denied"
+            400 -> return "invalid"
+            401, 403 -> return "denied"
             429 -> return "quota"
             else -> return "unavailable"
         }

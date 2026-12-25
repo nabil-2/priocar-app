@@ -427,7 +427,8 @@ void main() {
       }
 
       await tap('Open');
-      expect(find.byType(RadioListTile<CommuteMode>), findsNWidgets(3));
+      expect(find.byType(RadioListTile<CommuteMode>), findsNWidgets(2));
+      expect(find.text('Standardroute'), findsOneWidget);
       await tap('Externe Google-Maps-App');
       expect(find.textContaining('GPS bleibt aktiv'), findsOneWidget);
       await tap('Fahrtanzeige vor Maps starten');

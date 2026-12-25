@@ -28,7 +28,7 @@ Aktiviere im Stand **Fahrt & Daten → Ton bei Grün**. Der [kurze Ton](arrival.
 
 Bei 25 Minuten Fahrt und einer Schätzung von 28 Minuten bist du drei Minuten früher angekommen als vorhergesagt. Ob du ohne Hinweise länger gebraucht hättest, lässt sich an dieser einen Fahrt nicht feststellen.
 
-* Für die Google-Schätzung kannst du vor der Abfahrt die Dauer eintragen, die integrierte Navigation nutzen oder [eine Fahrzeit mit Verkehr](reports.md#google-fahrzeit-mit-verkehr) separat abrufen.
+* Für die Google-Schätzung kannst du vor der Abfahrt eine Dauer eintragen. Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) kann die erste passende Schätzung als [Vergleichszeit](reports.md#google-fahrzeit-mit-verkehr) dienen.
 * Für einen persönlichen Vergleich schaltest du **Fahrtzeiten lokal speichern** ein. Wähle vor jeder Abfahrt die Verkehrslage. Ab drei [vergleichbaren Fahrten ohne Hinweise](reports.md#zeitvergleiche-und-datenschutz) siehst du bei einer Fahrt mit Hinweisen den Unterschied zum üblichen Zeitbedarf und die Streuung.
 
 ## 4. Reicht mein jetziges Tempo?
@@ -41,7 +41,7 @@ Der Punkt zeigt die gemeldete Ampelfarbe. Die Tönung der Grafik und das Symbol 
 
 ## 5. Mit einem Tipp in den Arbeitsweg starten
 
-Unter **Fahrt & Daten → Kurzbefehle** kannst du **Nach Hause** und **Zur Arbeit** für den [Android-Startbildschirm einrichten](commute.md). Wähle je Ziel die Standardroute, die eingerichtete Google-Navigation oder die externe Maps-App. Für die Übergabe an Maps kannst du vorher die Fahrtanzeige starten lassen.
+Unter **Fahrt & Daten → Kurzbefehle** kannst du **Nach Hause** und **Zur Arbeit** für den [Android-Startbildschirm einrichten](commute.md). Wähle je Ziel die Standardroute oder die externe Maps-App. Mit der Uhr neben Zuhause oder Arbeit vergleichst du [Abfahrtszeiten](planner.md#abfahrt-planen). Für die Übergabe an Maps kannst du vorher die Fahrtanzeige starten lassen.
 
 ## 6. Stop-and-go erkennen
 

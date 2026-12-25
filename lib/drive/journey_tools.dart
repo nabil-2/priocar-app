@@ -16,6 +16,7 @@ Future<void> showJourneyTools(
   List<Place> stops, {
   bool quick = false,
   bool customOrigin = false,
+  JourneyDraft? draft,
 }) async {
   if (stops.isEmpty || stops.length > 9) return;
   await Navigator.push<JourneyDraft>(
@@ -24,7 +25,7 @@ Future<void> showJourneyTools(
       builder: (_) => _JourneyPage(
         drive,
         origin,
-        JourneyDraft(stops.map(JourneyVisit.new).toList()),
+        draft ?? JourneyDraft(stops.map(JourneyVisit.new).toList()),
         quick: quick,
         customOrigin: customOrigin,
       ),
@@ -158,7 +159,7 @@ class _JourneyState extends State<_JourneyPage> {
           d.canCompare &&
               d.here != null &&
               _distance(widget.origin, d.here!) <= 35);
-  bool get _editable => !_busy && _valid;
+  bool get _editable => !_busy && _valid && d.parked;
 
   @override
   void initState() {
@@ -169,6 +170,8 @@ class _JourneyState extends State<_JourneyPage> {
       });
     }
   }
+
+  bool _current() => _valid && ModalRoute.isCurrentOf(context) == true;
 
   void _check() {
     if (!_valid || ModalRoute.isCurrentOf(context) != true) {
@@ -216,6 +219,7 @@ class _JourneyState extends State<_JourneyPage> {
       [for (final visit in visits) visit.place],
       from: widget.origin,
       traffic: false,
+      current: _current,
     );
   }
 
@@ -223,7 +227,10 @@ class _JourneyState extends State<_JourneyPage> {
     _check();
     if (google) {
       if (!_google) return null;
-      return (await d.routing.compute(_points(visits))).firstOrNull?.seconds;
+      return (await d.routing.compute(
+        _points(visits),
+        current: _current,
+      )).firstOrNull?.seconds;
     }
     final plan = await _standard(visits);
     return d.routing.info(plan.route)?.seconds ?? plan.route.seconds;
@@ -246,6 +253,7 @@ class _JourneyState extends State<_JourneyPage> {
           _points(_visits),
           departure: departure == now ? null : departure,
           trafficModel: _cautious ? 'PESSIMISTIC' : null,
+          current: _current,
         )).firstOrNull;
         if (trip == null) return null;
         return _visits.length == 1 ? [trip.seconds] : trip.legSeconds;
@@ -253,28 +261,30 @@ class _JourneyState extends State<_JourneyPage> {
     }
     if (_forecast == null) {
       final plan = await _standard(_visits);
-      final raw = plan.route.seconds;
+      final city = d.routing.info(plan.route);
       var learned = 0, sampled = 0;
       _forecast = await sampleDepartures(draft, now, (departure) async {
         _check();
         sampled++;
+        if (departure == now && city != null && city.google == null) {
+          return city.legs(plan.arrivals);
+        }
         final range = !_demo ? d.reports.etaRange(plan.route, departure) : null;
         var factor = 1.0;
         if (range != null && range.low >= .5 && range.high <= 2) {
           learned++;
           factor = _cautious ? range.high : (range.low + range.high) / 2;
-        } else if (departure == now && raw != null && raw > 0) {
-          factor = d.routing.estimate(plan.route) / raw;
         }
         return journeyLegs(plan.route, plan.arrivals, factor: factor);
       });
       _source = [
         if (_google) 'Google-Prognose nicht verfügbar',
         plan.route.offline ? 'Offline' : 'PrioCar',
+        if (city != null) 'Jetzt · ${city.source}',
         if (learned > 0)
           'Eigene Fahrten für $learned von $sampled Zeiten${_cautious ? ' · oberer Bereich' : ''}',
-        if (learned < sampled)
-          learned == 0
+        if (learned + (city == null ? 0 : 1) < sampled)
+          learned == 0 && city == null
               ? 'Streckenzeit ohne Verkehrsprognose'
               : 'Sonst Streckenzeit',
       ].join(' · ');
@@ -348,6 +358,7 @@ class _JourneyState extends State<_JourneyPage> {
         return (await d.routing.compute(
           points,
           optimize: true,
+          current: _current,
         )).firstOrNull?.order;
       });
     }
@@ -479,7 +490,7 @@ class _JourneyState extends State<_JourneyPage> {
           : _visits[_visits.length - 2].place.point;
       final times = await d.routing.matrix(start, [
         for (final p in _lots) p.point,
-      ]);
+      ], current: _current);
       _check();
       candidates = DetourTimes(0, {
         for (final (i, p) in _lots.indexed)
@@ -942,6 +953,7 @@ class _JourneyState extends State<_JourneyPage> {
         builder: (context, _) => Column(
           children: [
             if (_busy) const LinearProgressIndicator(),
+            if (!d.parked) const Text('Zum Bearbeiten bitte anhalten.'),
             if (!_valid || _error != null)
               Semantics(
                 liveRegion: true,

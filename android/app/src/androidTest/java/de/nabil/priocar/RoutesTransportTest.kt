@@ -124,6 +124,7 @@ class RoutesTransportTest {
         assertEquals("unavailable", response(200, "x".repeat(65537)))
         assertEquals("unavailable", response(200, "[\"$sample\"]"))
         assertEquals("denied", response(403, sample))
+        assertEquals("invalid", response(400, sample))
         assertEquals("quota", response(429, sample))
         assertEquals("unavailable", response(503, sample))
     }

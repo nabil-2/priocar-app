@@ -24,6 +24,7 @@ import 'paint_catalog.dart';
 import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
+import 'road_crossings.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -627,19 +628,29 @@ class Drive extends ChangeNotifier {
     List<Place> stops, {
     LatLng? from,
     bool traffic = true,
+    bool Function()? current,
   }) async {
     if ((from == null && !readyForRoute) || working) {
       throw const RouteException('Zuerst Standort aktivieren.');
     }
     final start = from ?? here!, options = routePreferences, simulated = demo;
     final points = List<Place>.unmodifiable(stops);
+    final revision = routing._revision;
+    bool valid() =>
+        !_disposed && revision == routing._revision && current?.call() != false;
     final result = await services.itinerary(start, points);
     if (!_disposed &&
         options.bits == routePreferences.bits &&
         simulated == demo) {
-      await routing.check(start, points, [result.route], traffic: traffic);
+      await routing.check(
+        start,
+        points,
+        [result.route],
+        traffic: traffic,
+        current: valid,
+      );
     }
-    if (_disposed ||
+    if (!valid() ||
         simulated != demo ||
         options.bits != routePreferences.bits) {
       throw const RouteException('Routenoptionen geändert. Bitte neu planen.');
@@ -660,8 +671,19 @@ class Drive extends ChangeNotifier {
   RouteEta? get eta {
     final active = route;
     if (!_canMatch || active == null) return null;
-    if (routing.remaining case final seconds?) {
-      return RouteEta.traffic(progress, seconds);
+    if (routing.active case final data?) {
+      final path = progress!;
+      final here = active.totalMeters - path.meters;
+      final seconds = data.remaining(here);
+      return RouteEta.traffic(
+        path,
+        seconds,
+        untilTurn: data.google != null || path.turnSeconds == null
+            ? null
+            : (seconds - data.remaining(here + path.turnMeters))
+                  .clamp(0, seconds)
+                  .toDouble(),
+      );
     }
     final trip = reports.current;
     final at = now;
@@ -885,14 +907,16 @@ class Drive extends ChangeNotifier {
   }
 
   final motion = ApproachMotion();
-  ApproachState get approachState => motion.read(
-    approach: approach,
-    now: now,
-    history: current,
-    correction: _correction,
-    extraWait: _extraWait(),
-    unstable: _unstable,
-  );
+  ApproachState get approachState => approach != null && routing.queueNearSignal
+      ? const ApproachState(queued: true)
+      : motion.read(
+          approach: approach,
+          now: now,
+          history: current,
+          correction: _correction,
+          extraWait: _extraWait(),
+          unstable: _unstable,
+        );
 
   PhoneEstimate get phoneEstimate {
     final at = now;
@@ -966,6 +990,7 @@ class Drive extends ChangeNotifier {
     _chime.update(
       enabled:
           greenChime &&
+          !routing.queueNearSignal &&
           _active &&
           live &&
           _stationaryFix &&
@@ -1254,6 +1279,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _loseFix(String reason) {
+    routing.lostFix();
     _brakeLights.reset();
     _vehicle.interruption();
     reports.interrupt();
@@ -1948,6 +1974,7 @@ class Drive extends ChangeNotifier {
     DriveRoute? chosen,
     PlannedTrip? plan,
     List<Place>? via,
+    bool followOnRoad = false,
     Future<DriveRoute?> Function(LatLng, DriveRoute)? review,
   }) async {
     if (!readyForRoute) {
@@ -1966,7 +1993,9 @@ class Drive extends ChangeNotifier {
         final options = routePreferences;
         final result = await services.itinerary(origin, via);
         if (token != _routes || _disposed) return null;
-        if (!readyForRoute || CameraIndex.distance(origin, here!) > 50) {
+        if (!readyForRoute ||
+            CameraIndex.distance(origin, here!) > 50 &&
+                (!followOnRoad || !result.route.passes(here!))) {
           return 'Standort geändert. Route erneut berechnen.';
         }
         plan = PlannedTrip(
@@ -1979,15 +2008,32 @@ class Drive extends ChangeNotifier {
         );
       }
       final directRequest = plan == null && chosen == null;
-      if (directRequest &&
-          (routing.available || routing.useCity || routing.avoidTunnels) &&
-          !simulation) {
+      final compare =
+          directRequest && !simulation && await routing.compareOnStart(origin);
+      if (token != _routes || _disposed) return null;
+      if (compare) {
         try {
-          final options = await compareRoutes(origin, [goal]);
+          final options = await compareRoutes(
+            origin,
+            [goal],
+            current: () =>
+                token == _routes &&
+                readyForRoute &&
+                simulation == demo &&
+                settings == routePreferences.bits &&
+                (fromCar ? _projection.attached : _active),
+          );
           if (token != _routes || _disposed) return null;
           if (options.isNotEmpty) chosen = options.first;
         } on RouteException {
           // A router may support directions but no alternatives.
+          if (token != _routes ||
+              !readyForRoute ||
+              _disposed ||
+              demo != simulation ||
+              settings != routePreferences.bits) {
+            return null;
+          }
         }
       }
       var result =
@@ -2029,9 +2075,7 @@ class Drive extends ChangeNotifier {
       route = result;
       _routeCameras?.dispose();
       _routeCameras = RouteCameras(this, [result])..addListener(_emit);
-      if (plan == null &&
-          result.station != null &&
-          result.stationMeters != null) {
+      if (result.station != null && result.stationMeters != null) {
         plan = PlannedTrip(
           route: result,
           arrivals: [result.stationMeters!, result.totalMeters],

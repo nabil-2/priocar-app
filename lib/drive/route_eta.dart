@@ -9,7 +9,11 @@ class RouteEta {
   final double remaining;
   final double? turn, low, high;
 
-  static RouteEta? traffic(RouteProgress? path, double seconds) {
+  static RouteEta? traffic(
+    RouteProgress? path,
+    double seconds, {
+    double? untilTurn,
+  }) {
     if (path == null ||
         path.offRoute ||
         !seconds.isFinite ||
@@ -21,7 +25,7 @@ class RouteEta {
     final adjusted = turn == null || raw == null || raw <= 0
         ? null
         : seconds * (turn / raw).clamp(0, 1);
-    return RouteEta._(seconds, adjusted, null, null);
+    return RouteEta._(seconds, untilTurn ?? adjusted, null, null);
   }
 
   static RouteEta? estimate(

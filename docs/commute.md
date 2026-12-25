@@ -1,5 +1,9 @@
 # Nach Hause und zur Arbeit
 
+## Abfahrt prüfen
+
+Tippe neben **Zuhause** oder **Arbeit** auf die Uhr. Der [Zeitvergleich](planner.md#abfahrt-planen) berechnet die Ankunft bei Abfahrt jetzt sowie 15 und 30 Minuten später. Eine bevorzugte Einfahrt wird berücksichtigt. Für einen Termin wähle **Ankunft festlegen**, ergänze Parken, Fußweg und Puffer und tippe auf **Abfahrten vergleichen**. Die Uhr öffnet die Planung, der Kurzbefehl auf dem Startbildschirm startet die Fahrt.
+
 ## Kurzbefehle einrichten
 
 <img src="screens/commute-setup.png" width="32%" alt="Auswahl der Standardroute oder einer Google-Navigation für den Kurzbefehl Zur Arbeit"> <img src="screens/commute-route.png" width="32%" alt="Gestartete Route zur Arbeit mit Abbiegehinweis und Ankunftszeit">
@@ -7,12 +11,12 @@
 Die Aufnahmen zeigen PrioCar 2.8.0 vom 22. Dezember 2026 im Android-16-Emulator. Rechts siehst du die per Kurzbefehl gestartete Standardroute. Die Position und der Arbeitsort sind Beispiele in Hamburg. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
 1. Öffne **Fahrt & Daten** über das Reglersymbol in der Suchleiste. Tippe auf **Kurzbefehle** und wähle **Nach Hause** oder **Zur Arbeit**. Ist noch keine Adresse hinterlegt, suche sie und speichere sie als **Zuhause** oder **Arbeit**.
-2. Prüfe den Zielpunkt. Wähle **Standardroute**, [Google-Navigation in PrioCar](navigation.md) oder **Externe Google-Maps-App** und tippe auf **Speichern**.
+2. Prüfe den Zielpunkt. Wähle **Standardroute** oder **Externe Google-Maps-App** und tippe auf **Speichern**.
 3. Tippe auf **Zum Startbildschirm hinzufügen** und bestätige im Android-Launcher. Auf unterstützten Geräten kannst du auch das PrioCar-Symbol gedrückt halten und den Kurzbefehl auf den Startbildschirm ziehen.
 
-Ein Tipp auf den Kurzbefehl öffnet PrioCar und startet den gewählten Weg. Ist eine andere Navigation aktiv, beende sie zuerst. Beim ersten Aufruf eines noch nicht eingerichteten Kurzbefehls fragt PrioCar nach Ziel und Anbieter. Fehlendes GPS oder eine nicht verfügbare Google-Integration können den automatischen Start verhindern. Die App wechselt dann nicht eigenständig zu einem anderen Anbieter. Bleibt die Zielvorschau nach dem Antippen offen, prüfe die Position und tippe bei der Standardroute auf **Route starten**.
+Ein Tipp auf den Kurzbefehl öffnet PrioCar und startet den gewählten Weg. Ist eine andere Navigation aktiv, beende sie zuerst. Beim ersten Aufruf eines noch nicht eingerichteten Kurzbefehls fragt PrioCar nach Ziel und Anbieter. Fehlendes GPS kann den automatischen Start verhindern. Für frühere Kurzbefehle der eingebetteten Google-Navigation wählst du den Anbieter erneut. Die App wechselt dann nicht eigenständig zu einem anderen Anbieter. Bleibt die Zielvorschau nach dem Antippen offen, prüfe die Position und tippe bei der Standardroute auf **Route starten**.
 
-Online übermittelt die Standardroute Start und Ziel je nach [Routenoptionen](route-options.md) an OSRM oder Valhalla bei FOSSGIS. [Offline](offline.md) berechnet PrioCar die Strecke auf dem Gerät. Die integrierte Google-Navigation setzt eine gültige Einrichtung voraus und kann Kosten pro Ziel verursachen. Die externe Maps-App erhält die Zielkoordinaten und berechnet ihren eigenen Weg. Für die Standardroute und die Übergabe an Maps ist kein eigener Google-Schlüssel nötig.
+Online übermittelt die Standardroute Start und Ziel je nach [Routenoptionen](route-options.md) an OSRM oder Valhalla bei FOSSGIS. [Offline](offline.md) berechnet PrioCar die Strecke auf dem Gerät. Bei aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) fragt PrioCar zusätzlich Google Maps nach dem Verkehr. Die externe Maps-App erhält die Zielkoordinaten und berechnet ihren eigenen Weg. Für die Standardroute und die Übergabe an Maps ist kein eigener Google-Schlüssel nötig.
 
 ## Fahrtanzeige vor Maps starten
 

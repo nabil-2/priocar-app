@@ -184,7 +184,7 @@ class _FuelState extends State<_FuelPage> {
             widget.origin,
             if (station != null) station.point,
             widget.goal.point,
-          ]);
+          ], current: () => _canRank);
           return trips.firstOrNull?.seconds;
         });
       }

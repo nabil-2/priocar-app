@@ -35,11 +35,12 @@ Mit **Nur offline suchen und routen** bleiben Suchvorschläge, Ortssuche und Ber
 Die Suche fasst nahe beieinanderliegende, gleichnamige Kartenbeschriftungen zusammen. Die Entfernung neben einem Treffer ist die Luftlinie. Die Streckenlänge ergibt sich erst bei der Routenberechnung.
 
 * **Ziel suchen** findet beschriftete Straßen, Orte und Einrichtungen aus den Kacheln. Die Abdeckung variiert. Es gibt kein vollständiges Hausnummernverzeichnis. Bei unklarer Adresse auf die Karte lange drücken oder eine gespeicherte Einfahrt wählen. Ein Google-Maps-Kurzlink braucht eine Internetverbindung zum Auflösen.
-* **Route starten** berechnet eine Autoroute. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Auch [selbst geplante Zwischenstopps](planner.md) sind offline möglich. Die automatische Suche nach einem Tank- oder Ladestopp benötigt Internet.
+* **Route starten** berechnet eine Autoroute. Start und Ziel müssen an erreichbaren Straßen liegen. Der gesamte berechnete Weg muss im gespeicherten Gebiet bleiben. Verläuft er außerhalb, schlägt die App eine Erweiterung des Gebiets vor. Auch [selbst geplante Zwischenstopps](planner.md) sind offline möglich. Parkplätze kannst du selbst auf der Karte markieren. Die automatische Suche nach Parkplätzen, Tankstellen und Ladepunkten benötigt Internet.
 * **PrioCar Navi** in [Android Auto](android-auto.md) verwendet dieselben Downloads wie das Telefon. Verwaltung und Aktualisierung erfolgen auf dem Telefon. Für gesprochene Hinweise im Auto muss dort eine deutsche Offline-Stimme installiert sein.
 * **[Tempolimits](planner.md#tempolimits)** fragt PrioCar im Offline-Modus nicht neu ab. Bereits geladene Straßendaten können bis zu 15 Minuten im Arbeitsspeicher bleiben.
 * **[Kartenansicht](map-layers.md)** wechselt auf die Straßenkarte. Satellitenbilder, Geländedaten und Verkehrsfarben sind im Download nicht enthalten. Die Auswahl unter **Grafik & GPS** bleibt für die nächste Online-Nutzung gespeichert.
-* **Live-Dienste** wie Ampelmeldungen und aktuelle Kamerameldungen benötigen weiterhin Internet. Die Option zur Offline-Suche schaltet diese Dienste nicht aus. Die [Google-Navigation](navigation.md) nutzt eigene Kartendaten. Eine bereits laufende Google-Führung wird bei Netzverlust nicht automatisch ersetzt.
+* **Live-Dienste** wie Ampelmeldungen und aktuelle Kamerameldungen benötigen weiterhin Internet. Die Option zur Offline-Suche schaltet diese Dienste nicht aus.
+* **[Abfahrt planen](planner.md#abfahrt-planen)** rechnet offline mit Streckenzeiten und gegebenenfalls früheren Vergleichsfahrten. Aufenthalte, Puffer und fixierte Stopps bleiben in der Planung nutzbar. Die automatischen Google-Anfragen und die städtische Verkehrsschätzung pausieren im Offline-Modus.
 
 ## Routenoptionen offline
 

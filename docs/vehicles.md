@@ -4,7 +4,7 @@
 
 ## Größe auf der Karte
 
-Die Standardkarte zeichnet das Fahrzeug an seinem Kartenpunkt im selben Bild wie die Gebäude. Beim Verschieben folgt es dem Boden. Steht ein Gebäude im Blickfeld, verdeckt es das Fahrzeug ganz oder teilweise. In der 360°-Nahansicht bleibt das Modell sichtbar. Die Google-Kartenvorschau zeichnet das Modell separat.
+Die Standardkarte zeichnet das Fahrzeug an seinem Kartenpunkt im selben Bild wie die Gebäude. Beim Verschieben folgt es dem Boden. Steht ein Gebäude im Blickfeld, verdeckt es das Fahrzeug ganz oder teilweise. In der 360°-Nahansicht bleibt das Modell sichtbar.
 
 Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Als Mindestbreite der Karosserie dient ungefähr die Breite eines auf der Karte dargestellten Fahrstreifens, soweit der Platz reicht. PrioCar schätzt diesen Wert aus der Kartendarstellung. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
 
@@ -69,7 +69,7 @@ Android-Auto-Kartenfläche der signierten Version 2.29.1 im [Projektionstest](..
 
 Drei Bilder aus der Nachtfahrt mit [simulierten Fahrzeugdaten](../android/app/src/androidTest/java/de/nabil/priocar/AvatarFilmTest.kt) in der Hamburger Kartenansicht, Version 2.18.0. Fahrposition und Ampelphase sind simuliert.
 
-Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei geneigter Karte prüft PrioCar während der Fahrt und beim Rundblick die Umrisse naher Gebäude. Beim Abbiegen folgt der Lichtschein der ausgerichteten Fahrzeugfront. Andere Wände und offene Durchfahrten beeinflussen die beleuchtete Fläche. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen. Bei der Google-Kartenvorschau gibt es keine Fassadenbeleuchtung.
+Zwei Lichtkegel folgen den Scheinwerfern beim Drehen und Zoomen. Je nach Blickwinkel siehst du die hellen Leuchtflächen von vorn oder den roten Schein auf der Fahrbahn hinter dem Auto. Bei geneigter Karte prüft PrioCar während der Fahrt und beim Rundblick die Umrisse naher Gebäude. Beim Abbiegen folgt der Lichtschein der ausgerichteten Fahrzeugfront. Andere Wände und offene Durchfahrten beeinflussen die beleuchtete Fläche. Trifft der Lichtkegel auf eine sichtbare Wand, zeichnet PrioCar dort einen abgestuften Lichtschein. Reichweite, Reflexionen und Helligkeit sind grafische Annäherungen.
 
 Die [Fahrzeugdaten](vehicle-inputs.md) haben Vorrang. Bei einem gemeldeten Abschalten erlischt der Lichtkegel. Nachts ergänzt die Simulation den Lichtkegel um Fernlicht, sofern das Fahrzeug kein ausgeschaltetes Licht meldet. PrioCar steuert keine Fahrzeugleuchten. Blinker folgen dem Signal des Autos. Der gewählte Navigationspfeil bleibt unverändert.
 
@@ -154,7 +154,7 @@ PrioCar 2.21.0 im [Projektionstest](../tools/projection_test/) mit simulierten F
 
 Auf der [Karte von PrioCar Navi](android-auto.md#nahansicht) dreht sich die Kamera auch beim automatischen Ampelstopp. Mit **Zur Karte** beendest du die Nahansicht. Welche Tasten und Gesten verfügbar sind, hängt vom Fahrzeugdisplay ab. Zum Ändern des Blickwinkels muss Android Auto die Wischbewegungen an PrioCar weitergeben. Bei wenig Platz haben die Fahrhinweise Vorrang.
 
-Bei direkter Installation auf einem Android-Radio gilt die Handybedienung. Während einer aktiven Routenführung im Google Navigation SDK verwendet Google seine eigene Fahransicht. Bei ausgeschalteten Systemanimationen bleibt die automatische Kamerafahrt aus.
+Bei direkter Installation auf einem Android-Radio gilt die Handybedienung. Bei ausgeschalteten Systemanimationen bleibt die automatische Kamerafahrt aus.
 
 ### Frühere Ansichten
 

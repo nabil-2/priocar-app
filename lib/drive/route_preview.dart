@@ -8,12 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'design.dart';
+import 'cameras.dart';
 import 'drive.dart';
 import 'map.dart' show MapAttribution, meters;
 import 'route.dart';
 import 'route_cameras.dart';
 import 'route_overview.dart';
 import 'journey_tools.dart';
+import 'journey_planner.dart';
 
 /// Separate from the in-trip map. Neither a pan nor a route comparison should
 /// affect navigation or the camera on a connected car display.
@@ -32,6 +34,7 @@ class RoutePreview extends StatefulWidget {
     this.onSelected,
     this.refresh = false,
     this.customOrigin = false,
+    this.draft,
   });
   final Drive drive;
   final List<DriveRoute> routes;
@@ -45,6 +48,7 @@ class RoutePreview extends StatefulWidget {
   final VoidCallback? onStart;
   final bool refresh;
   final bool customOrigin;
+  final JourneyDraft? draft;
 
   @override
   State<RoutePreview> createState() => _RoutePreviewState();
@@ -125,6 +129,8 @@ class _RoutePreviewState extends State<RoutePreview> {
     final km = route.totalMeters - widget.routes.first.totalMeters;
     final queue = info?.ahead(0);
     final cost = routing.cost(route);
+    final crossings = routing.crossings(route);
+    final target = widget.stops.lastOrNull?.point;
     final details = [
       if (info != null)
         '${info.source} · vor ${now.difference(info.updated).inSeconds.clamp(0, 9999)} s'
@@ -146,8 +152,16 @@ class _RoutePreviewState extends State<RoutePreview> {
         '${queue.level == 2 ? 'Stau' : 'Zäh'} ab ${meters(queue.start)} · ${meters(queue.end - queue.start)} lang',
       if (info != null)
         for (final tunnel in info.tunnels.take(3))
-          'Tunnel ab ${meters(tunnel.start)} · ${meters(tunnel.end - tunnel.start)} lang',
-      if (routing.avoidTunnels && info?.tunnels.isNotEmpty == true)
+          if (!crossings.any(
+            (c) =>
+                c.kind == 'tunnel' &&
+                c.end > tunnel.start &&
+                c.start < tunnel.end,
+          ))
+            'Tunnel ab ${meters(tunnel.start)} · ${meters(tunnel.end - tunnel.start)} lang',
+      for (final c in crossings.where((c) => c.kind != 'toll').take(6))
+        '${c.name.isEmpty ? (c.kind == 'tunnel' ? 'Tunnel' : 'Brücke') : c.name} ab ${meters(c.start)} · ${meters(c.end - c.start)} lang',
+      if (routing.avoidTunnels && routing.hasTunnel(route))
         'Tunnel nicht vermieden',
       if (routing.avoidTunnels && google == null)
         'Tunnelverlauf nur teilweise bekannt',
@@ -156,6 +170,16 @@ class _RoutePreviewState extends State<RoutePreview> {
         '${fuel.toStringAsFixed(2)} l Kraftstoffäquivalent',
       'Energie ca. ${cost.toStringAsFixed(2).replaceAll('.', ',')} € · ${TrafficRouting.engines[routing.engine]}',
       if (google?.toll case final toll?) 'Maut · $toll',
+      if (google?.toll == null && crossings.any((c) => c.kind == 'toll'))
+        'Maut · Preis unbekannt',
+      if (target != null && (routing.pickup || routing.sideOfRoad))
+        [
+          if (routing.sideOfRoad)
+            'Zielseite ${routing.arrivalSide(route, target) ?? 'unklar'}',
+          if (routing.pickup)
+            'Zum Abholpunkt ca. ${meters(CameraIndex.distance(route.points.last, target))}',
+          'Zufahrt vor Ort prüfen',
+        ].join(' · '),
       if (google != null) ...google.warnings,
     ];
     return ExpansionTile(
@@ -176,6 +200,7 @@ class _RoutePreviewState extends State<RoutePreview> {
               widget.stops,
               quick: true,
               customOrigin: widget.customOrigin,
+              draft: widget.draft,
             ),
           ),
       ],

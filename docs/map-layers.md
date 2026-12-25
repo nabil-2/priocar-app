@@ -58,9 +58,9 @@ Die Aufnahmen zeigen simulierte Standorte im Android-Emulator. Die beiden Gelän
 
 ## Verkehrslage
 
-Schalte **Fahrt & Daten → Grafik & GPS → Verkehrslage** ein. In der Routenvorschau und während der integrierten Google-Navigation kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
+Schalte **Fahrt & Daten → Grafik & GPS → Verkehrslage** ein. In der Routenvorschau kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
 
-Die Farben ändern weder die [Auswahl der Standardroute](route-options.md) noch deren Fahrzeit. Die [Ampelprognose](forecast.md) bezieht ihre Daten aus einem eigenen Dienst. Eine farbig markierte Straße sagt nichts darüber aus, ob dort Ampeldaten verfügbar sind.
+Der Schalter steuert die Darstellung auf der Karte. Die [Verkehrsschätzung für die Route](#verkehr-auf-der-route) lässt sich unabhängig davon einstellen. Die [Ampelprognose](forecast.md) bezieht ihre Daten aus einem eigenen Dienst. Eine farbig markierte Straße sagt nichts darüber aus, ob dort Ampeldaten verfügbar sind.
 
 ### Stadtverkehr ohne Schlüssel
 
@@ -76,7 +76,9 @@ Aufnahme im Emulator vom 23. Dezember 2026 mit Daten der Freien und Hansestadt H
 
 ### International mit TomTom
 
-<img src="screens/traffic-source.png" width="260" alt="Anbieterauswahl mit offenen Verkehrsdaten und Einrichtung von TomTom und Google">
+<img src="screens/traffic-source.png" width="260" alt="Ältere Anbieterauswahl mit offenen Verkehrsdaten und Einrichtung von TomTom und Google">
+
+Die Aufnahme vom 23. Dezember 2026 zeigt die frühere Anbieterauswahl. Die Einstellungen der Routes API findest du heute direkt unter **Fahrt & Daten**.
 
 Für deine persönliche Nutzung auf der Standardkarte (MapLibre) und in Android Auto kannst du einen eigenen Schlüssel für die **TomTom Traffic API** hinterlegen. Prüfe vorab die [Abdeckung von Traffic Flow](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/v1/product-information/market-coverage) und die [Preise und Freikontingente](https://docs.tomtom.com/pricing). Je nach Tarif und Zahl der abgerufenen Kartenkacheln können bei TomTom Kosten entstehen.
 
@@ -86,15 +88,19 @@ Für deine persönliche Nutzung auf der Standardkarte (MapLibre) und in Android 
 
 Fehlen die Farben, öffne **Verkehrsdaten** erneut. Dort findest du Hinweise zu einem abgelehnten Schlüssel, einem erreichten Anfragelimit oder Verbindungsproblemen. Bei einem Fehler oder fehlender Abdeckung wechselt PrioCar nicht automatisch zu einer anderen Quelle. Wähle **TomTom-Schlüssel löschen → Löschen**, um wieder die städtischen Meldungen zu verwenden.
 
-## Google-Karte auf dem Handy
+## Verkehr auf der Route
 
-Für die [integrierte Google-Karte und Routenführung](navigation.md#google-in-priocar-einrichten) brauchst du ein berechtigtes Projekt mit aktiver Abrechnung und einem Schlüssel für das Navigation SDK for Android. Google erlaubt dieses SDK [nur für kommerzielle Anwendungen](https://developers.google.com/maps/documentation/navigation/android-sdk/policies). Die Übergabe an die separate Google-Maps-App funktioniert ohne Schlüssel.
+In der Routenvorschau zeigt **Verkehr, Abfahrt & Kosten** die Quelle für die gewählte Strecke und bei verfügbaren Daten den Stand der Schätzung. Die farbigen Abschnitte auf der Route markieren zähen Verkehr und Stau. Der Hinweis nennt den ungefähren Beginn und die Länge. Die Ursache der Verzögerung ist daraus nicht ersichtlich.
 
-Mit aktiver Google-Karte liefert Google Kartenbilder, Gebäude und Verkehrsdaten nach örtlicher Verfügbarkeit. Ein gespeicherter TomTom-Schlüssel gilt weiterhin für die Standardkarte und Android Auto. **Satellit** zeigt Bilder mit Straßennamen. Google hat [Gelände während der Routenführung](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/gms/maps/GoogleMap#setMapType(int)) abgekündigt. Lehnt das SDK die Ansicht ab, verwendet PrioCar die normale Google-Karte. Google kann den Verkehr bei der Routenwahl auch mit ausgeblendeten Farben berücksichtigen.
+1. Bei aktivierter [Google Maps Routes API](navigation.md#verkehr-und-routes-api-einrichten) prüft PrioCar, ob die erhaltene Linie dem gewählten Straßenverlauf folgt. Die Differenz zur Referenzzeit bezieht sich auf diesen Weg.
+2. Fehlt eine passende Google-Prognose, wertet PrioCar bei aktiver Option **Fahrt & Daten → Verkehr & Routes API → Offene Verkehrsdaten** die Meldungen aus Hamburg, Köln, Nantes, Bordeaux und Barcelona aus. Der Schalter ist anfangs eingeschaltet. Die Abfrage ist unabhängig von der sichtbaren Verkehrsebene und von TomTom.
+3. Die Städte melden Verkehrsstufen. PrioCar [ordnet sie auf dem Gerät](../lib/drive/city_traffic.dart) den örtlich passenden Abschnitten auf bis zu 16 km voraus zu. Auf diesen Abschnitten verwendet das [Rechenmodell](../lib/drive/traffic_match.dart) für zähen Verkehr 25 km/h, für Stau 8 km/h. Das sind Annahmen. Ist die Strecke laut Router ohnehin langsamer, entsteht kein zusätzlicher Aufschlag. Auf allen übrigen Abschnitten bleibt die Streckenzeit maßgeblich.
+
+Bei einer längeren Fahrt kann sich die Schätzung deshalb erst ändern, wenn du in die Nähe eines erfassten Abschnitts kommst. Ohne ausreichende Meldungen bleibt die [eigene Ankunftsschätzung](route-options.md#ankunftszeit-am-ziel).
 
 ## Verbindung und Datenquellen
 
-Mit **Nur offline suchen und routen** zeigt PrioCar auf der eigenen Karte und in Android Auto die Straßenkarte ohne Satellitenbilder, Geländedaten und Verkehrsfarben. Diese Zusatzdaten gehören nicht zum Download. Die integrierte Google-Karte verwendet eigene Online-Dienste.
+Mit **Nur offline suchen und routen** zeigt PrioCar auf der eigenen Karte und in Android Auto die Straßenkarte ohne Satellitenbilder, Geländedaten und Verkehrsfarben. Diese Zusatzdaten gehören nicht zum Download. Automatische Google-Routenanfragen und die städtische Verkehrsschätzung pausieren.
 
 Online erhalten die jeweiligen Kartendienste Anfragen für den sichtbaren Kartenausschnitt. Daraus lässt sich ableiten, welche Gegend du betrachtest. Für die [städtische Verkehrslage](../android/app/src/libre/kotlin/de/nabil/priocar/TrafficFlow.kt) erhält Hamburg einen gerundeten Kartenausschnitt. In Köln, Bordeaux, Nantes und Barcelona ruft PrioCar die jeweilige Übersicht ohne Standortkoordinaten ab. Bei aktivierter TomTom-Verkehrslage gehen Anfragen für die Kartenkacheln mit deinem Schlüssel an TomTom.
 

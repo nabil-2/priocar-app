@@ -297,6 +297,19 @@ void main() {
     },
   );
 
+  test(
+    'recovery permits motion along the returned road before the next visit',
+    () async {
+      await begin();
+      roads.wait = Completer<void>();
+      final pending = d.rerouteStops();
+      await fix(const LatLng(53.5006, 10));
+      roads.wait!.complete();
+      expect(await pending, isNull);
+      expect(d.remainingStops, _stops);
+    },
+  );
+
   for (final withStops in [true, false]) {
     test(
       'Android Auto resumes exactly the saved route after restart (via: $withStops)',

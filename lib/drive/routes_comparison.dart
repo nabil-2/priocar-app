@@ -206,6 +206,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
           'saved' =>
             'Automatische Anfragen aktiviert. Unter Fahrt & Daten verwalten.',
           'cancelled' => null,
+          'moving' => 'Bitte im Stand einrichten.',
           'reused' => 'Bitte einen separaten Routes-API-Schlüssel verwenden.',
           _ =>
             'Einrichtung nicht möglich. Die manuelle Eingabe bleibt verfügbar.',

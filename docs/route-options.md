@@ -8,18 +8,30 @@
 
 Grundeinstellung von PrioCar 2.30 im Android-16-Emulator am 25. Dezember 2026. In der [früheren Ansicht aus 2.20.0](screens/route-options.png) bedeutete ein eingeschalteter Schalter, dass du die Straße meiden wolltest.
 
-* **Schnellste Route** bevorzugt eine kurze Fahrzeit. Auf der Standardkarte sind die Zeiten Schätzungen **ohne Live-Verkehr**, auch wenn du die [Verkehrslage](map-layers.md#verkehrslage) eingeblendet hast.
+* **Schnellste Route** bevorzugt eine kurze Fahrzeit. Bei passenden Verkehrsdaten kann PrioCar die Vorschläge nach den aktuellen Schätzungen sortieren. Die [Verkehrsebene auf der Karte](map-layers.md#verkehrslage) kannst du unabhängig davon einblenden.
 * **Kürzeste Strecke** bevorzugt weniger Kilometer. Das kann über kleinere Straßen führen und länger dauern.
-* Unter **Erlauben** sind **Mautstraßen**, **Autobahnen** und **Fähren** anfangs eingeschaltet. Schalte aus, was du meiden möchtest. Gespeicherte Wünsche gelten weiterhin. Prüfe den Weg vor der Abfahrt, wenn du einen Abschnitt unbedingt meiden musst. Online können solche Abschnitte im Vorschlag bleiben.
+* Unter **Erlauben** sind **Mautstraßen**, **Autobahnen**, **Fähren** und **Tunnel** anfangs eingeschaltet. Schalte aus, was du meiden möchtest. Gespeicherte Wünsche gelten weiterhin. Prüfe den Weg vor der Abfahrt, wenn du einen Abschnitt unbedingt meiden musst. Online können solche Abschnitte im Vorschlag bleiben.
 
 | Navigation | Wie die Auswahl wirkt |
 |---|---|
-| Standardkarte online | Bei der Voreinstellung **Schnellste Route** ohne weitere Vorgaben berechnet [OSRM](https://routing.openstreetmap.de/about.html) den Weg. Bei jeder anderen Auswahl übernimmt [Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Beide Dienste betreibt FOSSGIS. Der jeweilige Dienst erhält die Koordinaten von Start, Ziel und gegebenenfalls Zwischenstopps. |
+| Standardkarte online | Bei der Voreinstellung **Schnellste Route** ohne weitere Vorgaben berechnet [OSRM](https://routing.openstreetmap.de/about.html) den Weg. Bei **Kürzeste Strecke** und bei Vorgaben zu Mautstraßen, Autobahnen oder Fähren übernimmt [Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Beide Dienste betreibt FOSSGIS. Der jeweilige Dienst erhält die Koordinaten von Start, Ziel und gegebenenfalls Zwischenstopps. |
 | [Standardkarte offline](offline.md#routenoptionen-offline) | BRouter berechnet auf dem Gerät einen Vorschlag mit den gespeicherten Optionen. Die gesamte Strecke muss im gespeicherten Gebiet liegen. |
-| [Google-Navigation in PrioCar](navigation.md#was-während-einer-google-route-passiert) | [Googles Navigation SDK](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions.RoutingStrategy) nutzt für **Schnellste Route** seine Standardbewertung (`DEFAULT_BEST`) mit Verkehrslage. Für **Kürzeste Strecke** sortiert es die verfügbaren Wege nach Entfernung (`SHORTER`). Google erhält auch deine [Vermeidungswünsche](https://developers.google.com/maps/documentation/navigation/android-sdk/reference/com/google/android/libraries/navigation/RoutingOptions). |
+| [Verkehr & Routes API](navigation.md#verkehr-und-routes-api-einrichten) | Bei aktivierten automatischen Anfragen erhält Google Maps die Koordinaten und die gewünschten Vermeidungen. PrioCar prüft für die Navigation, ob der Vorschlag zum gewählten Weg passt. |
 | **In Google Maps starten** | Der [Link zu Google Maps](https://developers.google.com/maps/documentation/urls/get-started#directions-action) übergibt Ziel, ausstehende Zwischenstopps und Vermeidungswünsche. Google Maps berechnet den Weg selbst. Die Auswahl zwischen schnell und kurz wird dabei nicht übertragen. |
 
 Wählst du zum Beispiel **Kürzeste Strecke** und schaltest unter **Erlauben** die **Autobahnen** aus, fragt PrioCar bei [Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) zuerst Wege mit möglichst wenig Autobahn an. Für eine Fahrt von A nach B vergleicht es bis zu drei Vorschläge und wählt davon den kürzesten. Bei einem Tank- oder Ladestopp gibt es nur einen Vorschlag. Keiner der Dienste garantiert die kürzeste mögliche Strecke oder Fahrzeit.
+
+### Tunnel und Elbquerungen
+
+Schalte **Tunnel** aus, damit PrioCar Alternativen möglichst ohne bekannte Tunnel bevorzugt. Für die Verkehrsanfrage kann auch Google Maps diese Präferenz erhalten. In Hamburg hilft ein lokaler Auszug aus [OpenStreetMap](https://www.openstreetmap.org/copyright) über [Geofabrik](https://download.geofabrik.de/europe/germany/hamburg.html), Tunnel und Brücken dem Straßenverlauf zuzuordnen. Vergleiche bei einer Fahrt über die Elbe die tatsächlichen Linien. Ein unbekannter Verlauf kann weitere Tunnel enthalten. Die Auswahl ist keine Sperre.
+
+Unter **Fahrt & Daten → Verkehr & Routes API** kannst du **Ankunft auf der Zielseite** und **Abholpunkt bevorzugen** einschalten. Bei aktiver Google-Abfrage gehen diese Wünsche mit. Auch ohne Schlüssel kann die Vorschau aus dem Ende der gewählten Strecke die Zielseite und die ungefähre Entfernung zum Abholpunkt ableiten. Wenn die Zufahrt unklar ist, setze die [Einfahrt](commute.md#eine-einfahrt-statt-der-hausadresse-wählen) selbst. Die Beschilderung vor Ort entscheidet, wo du halten darfst.
+
+### Fahrtkosten und Maut
+
+Unter **Fahrkosten** stellst du Antrieb, Verbrauch je 100 km und Preis pro Liter oder Kilowattstunde ein. Die Vorgaben sind Beispiele. Für Benzin startet PrioCar mit 7 l/100 km und 1,80 €/l, für Strom mit 18 kWh/100 km und 0,39 €/kWh. Bei 50 km und den Benzin-Beispielwerten ergeben sich 3,5 Liter und 6,30 €.
+
+Bei direkten Fahrten kann Google Maps eine Eco-Route und ein Kraftstoffäquivalent melden. PrioCar nutzt passende Verbrauchswerte bei Benzin und Diesel. Für Elektro und Hybrid rechnet die App mit deinem eigenen Durchschnitt. Die Vorschau zeigt eine verfügbare Mautangabe separat. **Preis unbekannt** bedeutet, dass Maut erkannt wurde, aber kein Preis vorliegt. Fehlt die Angabe ganz, ist die Strecke nicht zwingend mautfrei. Den **Mautpass bei Google Maps** kannst du in den Fahrkosten auswählen.
 
 ## Eine Route auswählen
 
@@ -51,7 +63,7 @@ Bis zu **400 m vor der nächsten Spurwahl** zeigt das Handy unter dem Abbiegehin
 
 Zeigt das Handy eine Rechtsabbiegung in **200 m** und darunter **Spuren · 80 m**, gilt die Spurwahl für die frühere Kreuzung. Dort kann der Pfeil noch geradeaus zeigen. Du biegst erst an der zweiten Stelle rechts ab. [Android Auto](android-auto.md#vollbild-mit-priocar-navi) erhält in diesem Fall die Spurwahl als eigenen Schritt vor dem Abbiegen. Ob und wie das Auto die Pfeile zeigt, hängt vom Fahrzeug und der Anzeige ab.
 
-Die Hinweise stammen aus den [Spurdaten der Route](https://project-osrm.org/docs/v5.24.0/api/#lane-object). PrioCar erkennt deine aktuelle Spur nicht. Bei fehlenden oder widersprüchlichen Angaben, mehr als acht Spuren, unterbrochener Ortung oder nach Verlassen der Route entfällt die Anzeige. BRouter liefert offline keine Spurpfeile. Bei der integrierten Google-Navigation zeigt Google die eigenen Hinweise. **Markierungen und Schilder vor Ort haben Vorrang.**
+Die Hinweise stammen aus den [Spurdaten der Route](https://project-osrm.org/docs/v5.24.0/api/#lane-object). PrioCar erkennt deine aktuelle Spur nicht. Bei fehlenden oder widersprüchlichen Angaben, mehr als acht Spuren, unterbrochener Ortung oder nach Verlassen der Route entfällt die Anzeige. BRouter liefert offline keine Spurpfeile. **Markierungen und Schilder vor Ort haben Vorrang.**
 
 ## Grüne Welle
 
@@ -61,16 +73,16 @@ Die [Berechnung](../lib/drive/green_wave.dart) beginnt bei der nächsten sicher 
 
 Für die [aktuelle Zufahrt](forecast.md#wann-sieht-priocar-einen-wechsel) prüft PrioCar die Meldungen alle 500 ms. Für bis zu zwei weitere Ampeln empfängt die App ebenfalls Änderungen direkt. Die zusätzliche Abfrage erfolgt hier etwa alle vier Sekunden. Nach Fehlern wartet sie dafür zwölf Sekunden.
 
-Bei stockendem Verkehr, einer neuen Route, fehlenden Meldungen oder fehlender Überschneidung fällt der gemeinsame Bereich weg. In Android Auto bleibt die nächste Ampel maßgeblich. Der Bereich überschreitet weder dein aktuelles Tempo noch die gewählte Obergrenze. Ein niedrigeres [Tempolimit der aktuellen Straße](planner.md#tempolimits) begrenzt den Bereich zusätzlich. **Schilder, Ampeln und Verkehr vor Ort haben Vorrang.**
+Bei stockendem Verkehr, einer gemeldeten Schlange im vorausliegenden Abschnitt, einer neuen Route, fehlenden Meldungen oder fehlender Überschneidung fällt der gemeinsame Bereich weg. In Android Auto bleibt die nächste Ampel maßgeblich. Der Bereich überschreitet weder dein aktuelles Tempo noch die gewählte Obergrenze. Ein niedrigeres [Tempolimit der aktuellen Straße](planner.md#tempolimits) begrenzt den Bereich zusätzlich. **Schilder, Ampeln und Verkehr vor Ort haben Vorrang.**
 
 ## Ankunftszeit am Ziel
 
 Bei dicht beieinanderliegenden Streckenabschnitten hilft ab 10 km/h die gemessene Fahrtrichtung, den richtigen Abschnitt zu erkennen. Voraussetzung sind eine GPS-Genauigkeit von höchstens 15 m und eine Richtungsungenauigkeit von höchstens 20°.
 
-Auf dem Handy steht die geschätzte Ankunft neben der Reststrecke. [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi) gibt die verbleibende Zeit an Android Auto weiter. In der integrierten Google-Navigation zeigt Google die eigene Schätzung an.
+Auf dem Handy steht die geschätzte Ankunft neben der Reststrecke. [PrioCar Navi](android-auto.md#vollbild-mit-priocar-navi) gibt die verbleibende Zeit an Android Auto weiter. Bei aktueller [Verkehrsschätzung](map-layers.md#verkehr-auf-der-route) für die gewählte Strecke verwendet PrioCar deren Restzeit. Die App addiert keine zweite Ampelwartezeit darauf. Fehlt eine geeignete Meldung, gelten die folgenden Rechenschritte.
 
 1. PrioCar berechnet die [Restzeit](../lib/drive/route.dart) mit den Fahrzeiten der einzelnen Abschnitte von OSRM, Valhalla oder BRouter. Wenn Abschnittszeiten fehlen, verteilt es die Gesamtdauer nach Strecke. Bei verlassener Route entfällt die Zeit bis zur Neuberechnung.
 2. Wenn du [Fahrtzeiten lokal speicherst](reports.md#zeitvergleiche-und-datenschutz), können ab fünf passenden Fahrten auf derselben Strecke zur ähnlichen Tageszeit die Abweichungen zur ursprünglich berechneten Dauer einfließen. Die App verwendet die Werte am unteren und oberen Rand der mittleren 80 % und verwirft zu große Korrekturen. Bei mindestens einer Minute Abstand und genügend Platz erscheint eine Spanne, sonst ein einzelner Näherungswert.
 3. Sind zusätzlich aus dem lokalen Lernen die übliche Wartezeit an der nächsten Ampel und die aktuelle Restwartezeit abschätzbar, berücksichtigt die [Zeitberechnung](../lib/drive/route_eta.dart) deren Unterschied. Bei sonst 20 Sekunden und aktuell noch 35 Sekunden ergibt das 15 Sekunden Zuschlag. Mit jedem Standort wird die Differenz neu berechnet. Sie summiert sich nicht über die Aktualisierungen.
 
-Die Schätzung enthält keine Live-Staumeldungen. Die im [Rückblick](reports.md) verwendete ursprüngliche Fahrzeit bleibt auch dann erhalten, wenn sich die laufende Anzeige ändert.
+Die im [Rückblick](reports.md) verwendete ursprüngliche Fahrzeit bleibt auch dann erhalten, wenn sich die laufende Anzeige ändert.

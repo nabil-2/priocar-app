@@ -62,7 +62,7 @@ class RouteOptionsPage extends StatelessWidget {
                   mode(
                     false,
                     'Schnellste Route',
-                    'Nach geschätzter Fahrzeit, ohne Live-Verkehr.',
+                    'Nach Fahrzeit, mit Verkehr wo verfügbar.',
                     Icons.schedule_rounded,
                   ),
                   mode(
@@ -91,12 +91,6 @@ class RouteOptionsPage extends StatelessWidget {
                   ),
                 ],
               ),
-              _SettingsLink(
-                Icons.departure_board_outlined,
-                'Verkehr & Routes API',
-                (_) => RoutingSettings(drive),
-                detail: drive.routing.status,
-              ),
               _SettingsNote(
                 [
                   if (drive.offlineMode)
@@ -106,6 +100,12 @@ class RouteOptionsPage extends StatelessWidget {
                   if (selected.avoid.isNotEmpty && !drive.offlineMode)
                     'Ausweichrouten können unvermeidbare Abschnitte enthalten.',
                 ].join(' · '),
+              ),
+              _SettingsLink(
+                Icons.departure_board_outlined,
+                'Verkehr & Routes API',
+                (_) => RoutingSettings(drive),
+                detail: drive.routing.status,
               ),
             ],
           );

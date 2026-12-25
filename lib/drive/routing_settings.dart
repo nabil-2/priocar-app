@@ -149,9 +149,15 @@ class RoutingSettings extends StatelessWidget {
                     title: Text(
                       r.saved ? 'Schlüssel ersetzen' : 'Routes API einrichten',
                     ),
-                    subtitle: const Text('Verschlüsselt auf diesem Gerät'),
+                    subtitle: Text(
+                      drive.parked
+                          ? 'Verschlüsselt auf diesem Gerät'
+                          : 'Bitte im Stand einrichten',
+                    ),
                     leading: const Icon(Icons.key_rounded),
-                    onTap: r.editing ? null : () => _edit(context),
+                    onTap: r.editing || !drive.parked
+                        ? null
+                        : () => _edit(context),
                   ),
                   if (r.saved)
                     ListTile(

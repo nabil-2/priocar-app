@@ -115,7 +115,7 @@ class _AlternativesState extends State<AlternativesPage> {
       final choices = await d.compareRoutes(_origin, [
         ...widget.via,
         widget.goal,
-      ]);
+      ], current: () => current() && _canRefresh);
       if (!current()) return;
       if (choices.isEmpty) {
         setState(() => _error = 'Keine Route zu diesem Ziel gefunden.');
@@ -190,6 +190,7 @@ class _AlternativesState extends State<AlternativesPage> {
   ) {
     final active = _selected == i;
     final info = d.routing.info(route);
+    final crossings = d.routing.crossings(route);
     final seconds = info?.seconds ?? route.seconds;
 
     final via = route.via;
@@ -251,6 +252,20 @@ class _AlternativesState extends State<AlternativesPage> {
                               '+${(info!.delay! / 60).round()} Min.',
                             if (info?.google?.eco == true) 'Eco',
                           ].join(' · '),
+                        ),
+                      if (crossings.any((c) => c.name.isNotEmpty))
+                        Text(
+                          crossings
+                              .map((c) => c.name)
+                              .where((n) => n.isNotEmpty)
+                              .toSet()
+                              .take(2)
+                              .join(' · '),
+                        ),
+                      if (d.routing.avoidTunnels && d.routing.hasTunnel(route))
+                        Text(
+                          'Enthält Tunnel',
+                          style: TextStyle(color: context.gold),
                         ),
                       if (stats != null && d.live && stats.known > 0) ...[
                         const SizedBox(height: 4),

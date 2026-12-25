@@ -38,7 +38,7 @@ PrioCar liest über den [VW-PQ-Empfänger](#experimenteller-can-empfang-für-vw-
 
 Auf der Karte bewegt sich nur, was am [gewählten Modell](vehicles.md#innenraum-und-türen) vorhanden ist. Die Fahrertür liegt am Modell vorn links. Die Schalter melden offen oder geschlossen. Den Öffnungswinkel stellt PrioCar schematisch dar. Die App betätigt keine Türen oder Schlösser.
 
-Für die Anzeige auf der Karte braucht PrioCar eine aktuelle Ortung mit höchstens 12 m Unsicherheit und ein gemessenes Tempo von höchstens 1,5 km/h. Bei Bewegung, Rückwärtsgang, widersprüchlichem Tempo oder fehlenden Daten verschwindet der Hinweis. Bleibt die Aktualisierung aus, verwirft die Kartenansicht den letzten Türzustand nach 600 ms. Auch dann kehrt das Modell in die geschlossene Stellung zurück. **Prüfe die Türen am Fahrzeug selbst.** Im Hamburg-Beispiel und bei aktiver Google-Routenführung gibt es keine Türanimation.
+Für die Anzeige auf der Karte braucht PrioCar eine aktuelle Ortung mit höchstens 12 m Unsicherheit und ein gemessenes Tempo von höchstens 1,5 km/h. Bei Bewegung, Rückwärtsgang, widersprüchlichem Tempo oder fehlenden Daten verschwindet der Hinweis. Bleibt die Aktualisierung aus, verwirft die Kartenansicht den letzten Türzustand nach 600 ms. Auch dann kehrt das Modell in die geschlossene Stellung zurück. **Prüfe die Türen am Fahrzeug selbst.** Im Hamburg-Beispiel gibt es keine Türanimation.
 
 ## Weiterfahren und Parkplatz
 
@@ -51,6 +51,8 @@ Nach einer Fahrt mit mindestens 8 km/h und einem bestätigten Halt von mindesten
 PrioCar prüft beim Start der Standardroute im Stand eine vom Auto gemeldete Restreichweite, die jünger als 60 Sekunden ist. Die Planungsreserve beträgt 10 % der Strecke, mindestens 20 km. Ist die Reserve knapp, kannst du direkt fahren oder einen Tank- oder Ladestopp prüfen. Ohne bekannte Antriebsart stehen beide Suchen zur Wahl. Die App rechnet einen Tankstand in Prozent nicht in Kilometer um.
 
 Bei einer Route mit bereits geplanten Zwischenstopps entfällt die zusätzliche Stationssuche im Routenvergleich. Erst auf Wunsch erhält Photon einen auf 0,02° gerundeten Streckenpunkt. Die App berücksichtigt Stationen bis 1,5 km seitlich der Route. Am Handy lassen sich bis zu vier Treffer prüfen. Android Auto schlägt nach der Suchentscheidung einen Stopp vor. Zur Prüfung der Fahrstrecke erhält je nach [Routenoptionen](route-options.md#routenoptionen-festlegen) OSRM oder Valhalla bei FOSSGIS den Start, den gewählten Zwischenstopp und das ursprüngliche Ziel. Erst nach Bestätigung beginnt die Fahrt über die Station. Im Offlinebetrieb bleibt der direkte Start möglich. Öffnung, Kraftstoff, Stecker und Verfügbarkeit sind ungeprüft.
+
+Auf dem Handy ordnet **Gesamtzeit vergleichen** die Stationen nach der Zusatzzeit für die gesamte Fahrt. Unter **Tanken und Warten** oder **Laden und Warten** kannst du die erwarteten Minuten je Station eintragen. Das ändert die Sortierung ohne weitere Abfrage. Für den Vergleich können Start, Stationen und Ziel an Google Maps bei [aktivierter Routes API](navigation.md#verkehr-und-routes-api-einrichten) oder an den jeweiligen Online-Router gehen. Die Prüfung vor dem Start verwendet die tatsächlich berechnete Zufahrt zur gewählten Station.
 
 ## Experimenteller CAN-Empfang für VW PQ
 

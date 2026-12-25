@@ -992,6 +992,14 @@ class _DrivingGuide extends StatelessWidget {
           ),
           SizedBox(height: 12),
           Text(
+            'Mit „Abfahrt prüfen“ vergleichst du jetzt und zwei spätere Abfahrten. Wähle für einen Termin „Ankunft festlegen“ und trage Parken, Fußweg und Puffer ein. Unter „Route planen → Abfahrt planen“ kannst du Aufenthalte festlegen, Stopps fixieren und die Reihenfolge prüfen.',
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Öffne in der Vorschau „Verkehr, Abfahrt & Kosten“ für Fahrzeit, Zeitquelle und Kosten. Passe die Beispielwerte für Verbrauch und Preis unter „Fahrt & Daten → Verkehr & Routes API“ an. Dort stellst du auch ein, ab welcher Ersparnis PrioCar einen Umweg anbietet.',
+          ),
+          SizedBox(height: 12),
+          Text(
             'Die beiden Routentasten zeigen die gesamte Route oder die Reststrecke. Der Pfeil bringt dich zur Fahransicht zurück.',
           ),
           SectionLabel('Ampelhinweise verstehen'),
@@ -1042,7 +1050,39 @@ class _DataSources extends StatelessWidget {
           const Text(
             'Ziele aus Google Maps kannst du über „Teilen“ übernehmen. Google löst Maps-Kurzlinks auf und erhält bei der Übergabe an die Maps-App die Zielkoordinaten.',
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'Auf Wunsch erhält Photon einen gerundeten Strecken- oder Zielpunkt für Tankstellen, Ladepunkte oder Parkplätze. Beim Zeitvergleich können die Koordinaten mehrerer Kandidaten an die Routendienste gehen.',
+          ),
+          const SectionLabel('Verkehr auf der Route'),
+          const Text(
+            '„Offene Verkehrsdaten“ ist anfangs aktiv. Auch bei ausgeblendeter Verkehrsebene kann PrioCar die städtischen Meldungen für passende Streckenabschnitte nutzen. Hamburg erhält einen gerundeten Ausschnitt. Bei den übrigen vier Städten fragt die App die Übersicht ohne Ziel und Standort ab.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Mit „Verkehr & Routes API → Routes API einrichten“ kannst du automatische, eventuell kostenpflichtige Google-Anfragen erlauben, auch über Android Auto. Dabei erhält Google den genauen Start oder Standort, Ziele, Zwischenpunkte und je nach Funktion Fahrtrichtung, Abfahrtszeit, Routenoptionen, Antrieb und Mautpassart.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Android speichert den Schlüssel verschlüsselt auf dem Gerät. Unter „Verkehr & Routes API“ siehst du die gezählten Anfragen und kannst den Schlüssel löschen. Der frühere Schlüssel für Einzelabrufe im Rückblick erlaubt keine automatischen Anfragen.',
+          ),
+          const _Link(
+            'Google Maps Routes API · Abrechnung und Kontingente',
+            'https://developers.google.com/maps/documentation/routes/usage-and-billing',
+          ),
           const SectionLabel('Datenquellen'),
+          const _Link(
+            'Google Maps · Nutzungsbedingungen',
+            'https://maps.google.com/help/terms_maps/',
+          ),
+          const _Link(
+            'Google · Datenschutz',
+            'https://policies.google.com/privacy',
+          ),
+          const _Link(
+            'Tunnel und Brücken in Hamburg · © OpenStreetMap-Mitwirkende · ODbL 1.0',
+            'https://www.openstreetmap.org/copyright',
+          ),
           const _Link('OpenFreeMap', 'https://openfreemap.org/'),
           const _Link('© OpenMapTiles', 'https://openmaptiles.org/'),
           const _Link(
