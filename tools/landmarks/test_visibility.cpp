@@ -22,9 +22,12 @@ city::Camera view(double lon, double lat, double zoom, double tilt, double angle
     cam.zoom = zoom;
     cam.pitch = tilt*M_PI/180;
     cam.bearing = angle;
+    cam.fieldOfView = 2*std::atan(1./3.);
+    cam.projectionMatrix.fill(0.);
     const city::Origin centre(lon, lat);
     const double scale = 512*std::exp2(zoom);
     auto& p = cam.nearClippedProjectionMatrix;
+    p.fill(0.);
     const double d = cam.height*1.5, near = .05*d, far = d*6;
     const double sy = sin(cam.pitch), cy = cos(cam.pitch);
     const double sx = sin(angle*M_PI/180), cx = cos(angle*M_PI/180);

@@ -1,5 +1,6 @@
 """Check both survey levels against the geometry used by the original tour."""
 
+import hashlib
 import math
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ from mesh import Mesh
 from shapely import box
 from shapely.geometry import mapping
 
+from region.audit import inspect
 from region.labels import sample
 from region.models import (
     DEGREE,
@@ -209,6 +211,32 @@ class GeometryTest(unittest.TestCase):
             self.assertEqual(pages.bytes, 68)
             second = (folder / "overview-01.pc3").read_bytes()
             self.assertEqual(second, SHARD.pack(b"PRIOHO01", 1, 0) + b"cccc")
+
+    def test_audit_rejects_misnumbered_truncated_and_padded_pages(self):
+        with open_work(":memory:") as db, tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            write_blocks(folder, {(0, 0): [add_unit(db, home())]})
+            page = folder / "overview-00.pc3"
+            original = page.read_bytes()
+
+            def verify(contents):
+                page.write_bytes(contents)
+                # Even a complete set of matching checksums must not hide a
+                # structurally invalid pack produced by the writer.
+                manifest = "".join(
+                    f"{hashlib.sha256(file.read_bytes()).hexdigest()}  {file.name}\n"
+                    for file in sorted(folder.glob("*.pc3"))
+                )
+                (folder / "blocks.sha256").write_text(manifest)
+                return inspect(folder, expected=1)
+
+            self.assertEqual(verify(original)["buildings"], 1)
+            with self.assertRaisesRegex(ValueError, "Page order"):
+                verify(SHARD.pack(b"PRIOHO01", 1, 0) + original[SHARD.size :])
+            with self.assertRaisesRegex(ValueError, "Truncated overview"):
+                verify(original[:-1])
+            with self.assertRaisesRegex(ValueError, "Trailing data"):
+                verify(original + b"\0")
 
     def test_coarse_building_keeps_real_courtyard(self):
         data = home()
