@@ -239,7 +239,7 @@ void main() {
   );
 
   test(
-    'history holds at most 100 unique destinations, saved places have no such limit',
+    'history retains more than 100 unique destinations until cleared',
     () async {
       final library = PlaceLibrary.memory();
       await library.save(_a);
@@ -249,9 +249,9 @@ void main() {
         await library.record(next);
         await library.save(next);
       }
-      expect(library.recent, hasLength(100));
-      expect(library.recent.last.original.name, 'Stelle 1');
-      expect(library.find(_a)?.lastUsed, isNull);
+      expect(library.recent, hasLength(102));
+      expect(library.recent.last.original.name, _a.name);
+      expect(library.find(_a)?.lastUsed, isNotNull);
       expect(library.saved, hasLength(102));
       await library.clearHistory();
       expect(library.recent, isEmpty);

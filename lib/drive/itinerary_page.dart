@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'drive.dart';
-import 'map.dart' show RoadMap, meters;
+import 'handbook.dart';
+import 'map.dart' show MapPointPicker, meters;
 import 'route.dart';
 import 'route_preview.dart';
 import 'sheets.dart';
@@ -35,6 +36,31 @@ class _ItineraryPageState extends State<ItineraryPage> {
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
+  Place? _origin;
+
+  Future<void> _selectOrigin() async {
+    if (_busy) return;
+    final result = await Navigator.push<Place>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchPage(
+          d,
+          onUseLocation: () {
+            if (mounted) _edit(() => _origin = null);
+          },
+          seed: _origin,
+        ),
+      ),
+    );
+    if (mounted && result != null) _edit(() => _origin = result);
+  }
+
+  bool _canPreview(PlannedTrip plan) => _origin == null
+      ? d.canStartPlan(plan)
+      : plan.origin == _origin!.point &&
+            plan.preferences.bits == d.routePreferences.bits &&
+            plan.demo == d.demo &&
+            (!d.offlineMode || plan.route.offline);
 
   void _edit([VoidCallback? action]) {
     if (_busy) return;
@@ -57,7 +83,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
       context,
       MaterialPageRoute(
         builder: (_) => map
-            ? _PickPoint(
+            ? MapPointPicker(
                 d,
                 replace ? _visits[at].place : _visits.lastOrNull?.place,
               )
@@ -118,11 +144,13 @@ class _ItineraryPageState extends State<ItineraryPage> {
     });
     try {
       final previous = _plan;
-      final plan = previous != null && d.canStartPlan(previous)
+      final plan = previous != null && _canPreview(previous)
           ? previous
-          : await d.planTrip([for (final visit in _visits) visit.place]);
+          : await d.planTrip([
+              for (final visit in _visits) visit.place,
+            ], from: _origin?.point);
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-      if (!d.canStartPlan(plan)) {
+      if (!_canPreview(plan)) {
         throw const RouteException(
           'Standort oder Optionen geändert. Bitte neu planen.',
         );
@@ -133,10 +161,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
         MaterialPageRoute(builder: (_) => _Preview(d, plan)),
       );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-      if (!d.canStartPlan(plan)) {
+      if (!_canPreview(plan)) {
         _plan = null;
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
-      } else if (start == true) {
+      } else if (start == true && d.canStartPlan(plan)) {
         Navigator.pop(context, plan);
       }
     } on RouteException catch (error) {
@@ -247,6 +275,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
     appBar: AppBar(
       title: const Text('Route planen'),
       actions: [
+        const ChapterButton(Chapter.planning),
         IconButton(
           tooltip: 'Routenoptionen',
           onPressed: _busy ? null : _options,
@@ -267,12 +296,26 @@ class _ItineraryPageState extends State<ItineraryPage> {
               header: ListenableBuilder(
                 listenable: d,
                 builder: (context, _) => ListTile(
-                  leading: Icon(Icons.my_location, color: context.accent),
+                  leading: Icon(
+                    _origin == null ? Icons.my_location : Icons.trip_origin,
+                    color: context.accent,
+                  ),
                   title: Text(
-                    d.demo ? 'Hamburg-Beispiel' : 'Aktueller Standort',
+                    _origin?.name ??
+                        (d.demo ? 'Hamburg-Beispiel' : 'Aktueller Standort'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    d.readyForRoute ? d.routePreferences.summary : d.location,
+                    d.readyForRoute || _origin != null
+                        ? d.routePreferences.summary
+                        : d.location,
+                  ),
+                  onTap: _busy ? null : _selectOrigin,
+                  trailing: IconButton(
+                    tooltip: 'Startpunkt wählen',
+                    icon: const Icon(Icons.edit_location_alt_outlined),
+                    onPressed: _busy ? null : _selectOrigin,
                   ),
                 ),
               ),
@@ -290,20 +333,6 @@ class _ItineraryPageState extends State<ItineraryPage> {
                     const ListTile(
                       title: Text('Maximal 9 Ziele einschließlich Endziel.'),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-                    child: ListenableBuilder(
-                      listenable: d,
-                      builder: (context, _) => Text(
-                        d.offlineMode
-                            ? 'Die Route wird auf dem Gerät berechnet.'
-                            : 'Für die Vorschau gehen Start und alle Ziele an ${d.routePreferences.router} von FOSSGIS. Beim Starten wird die Route nicht erneut angefragt.',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: context.muted),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -331,7 +360,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                         _busy ||
                             _visits.isEmpty ||
                             _visits.length > 9 ||
-                            !d.readyForRoute ||
+                            (!d.readyForRoute && _origin == null) ||
                             d.working
                         ? null
                         : _preview,
@@ -346,7 +375,8 @@ class _ItineraryPageState extends State<ItineraryPage> {
                     ),
                   ),
                 ),
-                if (widget.onCompare != null &&
+                if (_origin == null &&
+                    widget.onCompare != null &&
                     _visits.isNotEmpty &&
                     _visits.length <= 9)
                   ListenableBuilder(
@@ -375,48 +405,6 @@ class _Number extends StatelessWidget {
   Widget build(BuildContext context) => goal
       ? Icon(Icons.location_on_rounded, color: context.signalRed, size: 28)
       : CircleAvatar(radius: 14, child: FittedBox(child: Text('${index + 1}')));
-}
-
-class _PickPoint extends StatefulWidget {
-  const _PickPoint(this.drive, this.seed);
-  final Drive drive;
-  final Place? seed;
-  @override
-  State<_PickPoint> createState() => _PickPointState();
-}
-
-class _PickPointState extends State<_PickPoint> {
-  Place? point;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Auf Karte wählen')),
-    body: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: RoadMap(
-              widget.drive,
-              (value) => setState(() => point = value),
-              pending: point ?? widget.seed,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: FilledButton(
-              onPressed: point == null
-                  ? null
-                  : () => Navigator.pop(context, point),
-              child: Text(
-                point == null ? 'Punkt gedrückt halten' : 'Punkt übernehmen',
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 String _legLabel(PlannedTrip plan, [int? i]) {
@@ -469,6 +457,8 @@ class _Preview extends StatelessWidget {
                 child: Text(
                   plan.stops.length > 1
                       ? '1. ${plan.stops.first.name} · ${_legLabel(plan, 0)}'
+                      : plan.customOrigin && !valid
+                      ? 'Vorschau ab gewähltem Start'
                       : plan.route.offline
                       ? 'Offline · reine Fahrzeit'
                       : 'Direkt zum Ziel',
@@ -481,6 +471,10 @@ class _Preview extends StatelessWidget {
           ],
         ),
         details: [
+          if (plan.customOrigin && !valid)
+            const Text(
+              'Vorschau ab gewähltem Start. Starte die Navigation vor Ort.',
+            ),
           if (plan.stops.length > 1)
             Text(
               'Ohne Aufenthalt an den Stopps',

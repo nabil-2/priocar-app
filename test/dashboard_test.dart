@@ -109,7 +109,7 @@ void main() {
       d.dispose();
     },
   );
-  testWidgets('search without a request gives sharing instructions', (
+  testWidgets('prefilled search stays focused without extra instructions', (
     tester,
   ) async {
     final d = Drive();
@@ -118,7 +118,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Hamburg Rathaus'), findsOneWidget);
-    expect(find.text('Aus Google Maps übernehmen'), findsOneWidget);
+    expect(find.text('Aus Google Maps übernehmen'), findsNothing);
+    expect(tester.testTextInput.isVisible, isTrue);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     d.dispose();

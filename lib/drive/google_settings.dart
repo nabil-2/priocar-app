@@ -120,7 +120,10 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Google Maps in PrioCar')),
+    appBar: AppBar(
+      title: const Text('Google Maps in PrioCar'),
+      actions: const [ChapterButton(Chapter.google)],
+    ),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: d,
@@ -145,9 +148,6 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Google übernimmt Karte und Navigation. PrioCar sucht online mit Photon und offline in gespeicherten Karten.',
-              ),
               if (d.googleBusy)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
@@ -251,7 +251,7 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: const EdgeInsets.fromLTRB(8, 0, 16, 8),
                       title: const Text(
-                        'Ich bestätige die zulässige kommerzielle Nutzung und stimme der Datenübermittlung und möglichen Kosten zu.',
+                        'Ich bestätige die kommerzielle Nutzung und akzeptiere Datenübermittlung und mögliche Kosten.',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -272,11 +272,6 @@ class _GoogleSettingsState extends State<GoogleSettingsPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                'Ohne eigenen Schlüssel nutzbar sind Standardnavigation, Hamburg-Beispiel und separate Maps-App.',
-                style: TextStyle(color: context.muted),
-              ),
               const SizedBox(height: 12),
               const GroupPanel(
                 children: [

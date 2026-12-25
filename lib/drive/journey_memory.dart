@@ -7,12 +7,7 @@ class _JourneyPoint {
   final List<Place> via;
   final Place goal;
   final DateTime time;
-  bool current(DateTime now, Duration lifetime) {
-    final age = now.difference(time);
-    return !age.isNegative && age < lifetime;
-  }
-
-  static _JourneyPoint? parse(Object? raw) {
+  static _JourneyPoint? parse(Object? raw, DateTime now) {
     if (raw case {
       'name': String label,
       'lat': num lat,
@@ -20,7 +15,7 @@ class _JourneyPoint {
       'at': String stamp,
     }) {
       final time = DateTime.tryParse(stamp);
-      if (time == null || !time.isUtc) return null;
+      if (time == null || !time.isUtc || time.isAfter(now)) return null;
       // Older versions wrote full provider labels. Bound them by code point
       // like the place library, without dropping the route for a long title.
       final place = Place(
@@ -34,7 +29,7 @@ class _JourneyPoint {
         if (rows is! List || rows.length > 8) return null;
         for (final row in rows) {
           if (row is! Map || row.containsKey('via')) return null;
-          final p = parse({...row, 'at': stamp});
+          final p = parse({...row, 'at': stamp}, now);
           if (p == null) return null;
           via.add(p.goal);
         }
@@ -64,26 +59,15 @@ class _JourneyPoint {
 class _Journey {
   const _Journey({this.unfinished, this.parking});
   final _JourneyPoint? unfinished, parking;
-  _Journey live(DateTime now) => _Journey(
-    unfinished: unfinished?.current(now, const Duration(hours: 24)) == true
-        ? unfinished
-        : null,
-    parking: parking?.current(now, const Duration(hours: 48)) == true
-        ? parking
-        : null,
-  );
   _Journey noRoute() => _Journey(parking: parking);
-  _Journey noParking() => _Journey(unfinished: unfinished);
 }
 
 extension JourneyMemory on PlaceLibrary {
   Place? get unfinishedDestination =>
-      historyEnabled ? _journey.live(_clock()).unfinished?.goal : null;
-  Place? get lastParking =>
-      historyEnabled ? _journey.live(_clock()).parking?.goal : null;
-  List<Place> get unfinishedVia => historyEnabled
-      ? _journey.live(_clock()).unfinished?.via ?? const []
-      : const [];
+      historyEnabled ? _journey.unfinished?.goal : null;
+  Place? get lastParking => historyEnabled ? _journey.parking?.goal : null;
+  List<Place> get unfinishedVia =>
+      historyEnabled ? _journey.unfinished?.via ?? const [] : const [];
   Future<bool> unfinished(
     Place? goal, {
     List<Place> via = const [],

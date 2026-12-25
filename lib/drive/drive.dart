@@ -644,11 +644,11 @@ class Drive extends ChangeNotifier {
   Place? destination;
   _StopProgress? _stops;
 
-  Future<PlannedTrip> planTrip(List<Place> stops) async {
-    if (!readyForRoute || _googleGuidance || working) {
+  Future<PlannedTrip> planTrip(List<Place> stops, {LatLng? from}) async {
+    if ((from == null && !readyForRoute) || _googleGuidance || working) {
       throw const RouteException('Zuerst Standort aktivieren.');
     }
-    final start = here!, options = routePreferences, simulated = demo;
+    final start = from ?? here!, options = routePreferences, simulated = demo;
     final points = List<Place>.unmodifiable(stops);
     final result = await services.itinerary(start, points);
     if (_disposed ||
@@ -661,6 +661,7 @@ class Drive extends ChangeNotifier {
       arrivals: List.unmodifiable(result.arrivals),
       stops: points,
       origin: start,
+      customOrigin: from != null,
       preferences: options,
       demo: simulated,
     );

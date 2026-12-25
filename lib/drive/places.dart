@@ -294,7 +294,6 @@ class PlaceLibrary extends ChangeNotifier {
   }
 
   static const _key = 'destinations.v1';
-  static const _limit = 100;
   static const _distance = DistanceHaversine(roundResult: false);
   final DateTime Function() _clock;
   final Future<bool> Function(String) _write;
@@ -396,25 +395,15 @@ class PlaceLibrary extends ChangeNotifier {
           }
           _enabled = enabled;
           if (enabled) {
-            final stored = _Journey(
-              unfinished: _JourneyPoint.parse(root['unfinished']),
-              parking: _JourneyPoint.parse(root['parking']),
+            // Reject invalid timestamps on import. An old destination is
+            // still useful, even if the driver has been away for months.
+            final now = _clock();
+            _journey = _Journey(
+              unfinished: _JourneyPoint.parse(root['unfinished'], now),
+              parking: _JourneyPoint.parse(root['parking'], now),
             );
-            _journey = stored.live(_clock());
-            if (stored.unfinished != _journey.unfinished ||
-                stored.parking != _journey.parking) {
-              await _write(
-                jsonEncode({
-                  'enabled': enabled,
-                  'items': rows,
-                  if (_journey.unfinished case final goal?)
-                    'unfinished': goal.json(),
-                  if (_journey.parking case final park?) 'parking': park.json(),
-                }),
-              );
-            }
           }
-          _entries = _trim(entries);
+          _entries = entries;
         } else {
           throw const FormatException();
         }
@@ -425,17 +414,6 @@ class PlaceLibrary extends ChangeNotifier {
       _failed = true;
     }
     if (!_disposed) notifyListeners();
-  }
-
-  static List<PlaceEntry> _trim(List<PlaceEntry> entries) {
-    var count = 0;
-    return [
-      for (final e in entries)
-        if (e.visits == 0 || ++count <= _limit)
-          e
-        else if (e.saved)
-          e._withoutHistory(),
-    ];
   }
 
   // Enqueue the mutation itself, not just a snapshot. A clear/delete requested
@@ -453,20 +431,19 @@ class PlaceLibrary extends ChangeNotifier {
       try {
         final next = _entries.toList();
         change(next);
-        final trimmed = _trim(next);
         final state = enabled ?? _enabled;
         final nextJourney = state
-            ? (journey?.call(_journey) ?? _journey).live(_clock())
+            ? journey?.call(_journey) ?? _journey
             : const _Journey();
         final json = jsonEncode({
           if (nextJourney.unfinished case final goal?)
             'unfinished': goal.json(),
           if (nextJourney.parking case final park?) 'parking': park.json(),
           'enabled': state,
-          'items': trimmed.map((e) => e._json()).toList(),
+          'items': next.map((e) => e._json()).toList(),
         });
         if (!await _write(json)) throw StateError('Write failed');
-        _entries = trimmed;
+        _entries = next;
         _journey = nextJourney;
         _enabled = state;
         _failed = false;

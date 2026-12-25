@@ -435,7 +435,20 @@ void main() {
           MaterialApp(theme: driveTheme(), home: RouteOptionsPage(drive)),
         );
         expect(find.textContaining('OSRM'), findsOneWidget);
+        expect(find.text('Erlauben'), findsOneWidget);
+        expect(
+          tester
+              .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+              .map((item) => item.value),
+          [true, true, true],
+        );
         await tap(tester, 'Mautstraßen');
+        expect(
+          tester
+              .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+              .map((item) => item.value),
+          [false, true, true],
+        );
         expect(drive.routePreferences.bits, 2);
         await tap(tester, 'Kürzeste Strecke');
         expect(drive.routePreferences.bits, 3);

@@ -1,6 +1,6 @@
 # Route planen und unterwegs ändern
 
-Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Die Route beginnt an deinem aktuellen Standort. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation muss dein Standort zum Start passen. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
 
 <p><img src="screens/trip-stops.png" width="245" alt="Landungsbrücken vor dem Hauptbahnhof als Stopp einfügen"> <img src="screens/trip-options.png" width="245" alt="Blaue Route mit nummeriertem Stopp, Ziel und Kamerapin"></p>
 
@@ -36,7 +36,7 @@ Unter **⋮ → Stopp hinzufügen** oder **Stopps bearbeiten** siehst du die off
 
 **Routen aktualisieren** berechnet den Vergleich vom neuen Standort. Vor dem Start ist das bei mehr als 35 m Abstand zur ursprünglichen Position nötig. Bei laufender Navigation bleibt der Vorschlag wählbar, solange du höchstens 15 m vom neuen Verlauf entfernt bist. PrioCar prüft die ersten 2 km, höchstens bis zum ersten offenen Stopp.
 
-Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps bis zu 24 Stunden auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
+Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps ohne Zeitlimit auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
 
 ## Android Auto
 

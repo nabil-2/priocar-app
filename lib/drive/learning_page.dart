@@ -71,7 +71,10 @@ class LearningPage extends StatelessWidget {
         for (final lane in catalog!.lanes) lane.junction: lane.name,
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Lokales Lernen')),
+      appBar: AppBar(
+        title: const Text('Lokales Lernen'),
+        actions: const [ChapterButton(Chapter.learning)],
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: learning,
@@ -94,11 +97,8 @@ class LearningPage extends StatelessWidget {
                             title: const Text('Lernen auf diesem Gerät'),
                           ),
                           _Block([
-                            const Text(
-                              'PrioCar prüft die Schaltzeiten und lernt, wie weit du bei Rot vor der Haltelinie stehst. So lässt sich die Wartezeit besser schätzen.',
-                            ),
                             const _Note(
-                              'PrioCar speichert Zufahrt, Signalgruppe, Tag, Zeitfenster, Prognosefehler, Haltezeiten und Abstände lokal, bis du sie löschst. Keine Adressen oder GPS-Spuren.',
+                              'Messwerte bleiben lokal, bis du sie löschst.',
                             ),
                             if (!learning.enabled && items.isNotEmpty)
                               Text(
@@ -106,20 +106,6 @@ class LearningPage extends StatelessWidget {
                                 style: TextStyle(color: context.gold),
                               ),
                           ], top: 0),
-                          const _Details('Wie lernt PrioCar?', [
-                            Text(
-                              'Das Hamburger Startmodell nutzt gemeldete Ampelwechsel und simulierte Warteschlangen. Nur deine Fahrten mit Live-Ampeln zählen in der Liste und in der Sicherung.',
-                            ),
-                            _Note(
-                              'Der erste bestätigte Halt liefert einen Richtwert für die nächste Fahrt. Je Richtung und Zeitfenster zählt jeder Tag einmal. Neuere Messungen wiegen stärker. Ändert sich der Schaltplan, muss sich die Korrektur erneut bewähren.',
-                            ),
-                            _Note(
-                              'Sie darf Grün später und Gelb früher ansetzen. Die gemeldete Farbe bleibt unverändert.',
-                            ),
-                            _Note(
-                              'Der Vergleich prüft auch Vorschläge, die noch im Hintergrund laufen. Er zeigt die mittlere Abweichung für dieselben Ampelwechsel.',
-                            ),
-                          ]),
                         ],
                       ),
                       const SectionLabel('Sicherung & Import'),
@@ -127,10 +113,7 @@ class LearningPage extends StatelessWidget {
                         children: [
                           _Block([
                             const Text(
-                              'Die JSON-Datei ist unverschlüsselt. Kreuzungen und Besuchstage können deine Wege verraten. Bewahre die Datei privat auf.',
-                            ),
-                            const _Note(
-                              'Der Import ergänzt nur neue Messwerte. Bei doppelten Einträgen zählt der erste Wert.',
+                              'Die Sicherung ist unverschlüsselt und kann deine Wege verraten.',
                             ),
                             Wrap(
                               spacing: 8,

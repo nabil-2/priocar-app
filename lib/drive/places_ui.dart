@@ -280,22 +280,6 @@ class _PlaceEditorState extends State<_PlaceEditor> {
   }
 }
 
-class _SearchPrivacy extends StatelessWidget {
-  const _SearchPrivacy(this.local);
-  final bool local;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-    child: Text(
-      local
-          ? 'Vorschläge aus den Offlinekarten, ohne Hausnummern. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.'
-          : 'Ab 2 Zeichen gehen nach einer Tipppause Suchtext und ggf. dein ungefährer Standort an Photon. Maps-Kurzlinks gehen erst mit „Suchen“ an Google.',
-      style: TextStyle(color: context.muted, fontSize: 13, height: 1.3),
-    ),
-  );
-}
-
 class _PlaceRow extends StatelessWidget {
   const _PlaceRow(
     this.drive,
@@ -472,51 +456,57 @@ class _PlaceActions extends StatelessWidget {
   final Drive drive;
   final bool assigning;
   final ValueChanged<Place> choose;
-  final VoidCallback manage;
+  final ValueChanged<bool> manage;
 
   @override
-  Widget build(BuildContext context) {
-    final compact = TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-    );
-    return ListenableBuilder(
-      listenable: drive,
-      builder: (context, _) => Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          if (!assigning)
-            Tooltip(
-              message: 'Orte verwalten',
-              child: TextButton.icon(
-                onPressed: manage,
-                style: compact,
-                icon: const Icon(Icons.bookmarks_outlined, size: 18),
-                label: const Text('Alle Orte & Verlauf'),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: drive,
+    builder: (context, _) {
+      final canSave = drive.located && !drive.demo;
+      if (assigning && !canSave) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: GroupPanel(
+          children: [
+            if (!assigning) ...[
+              ListTile(
+                leading: Icon(Icons.bookmarks_outlined, color: context.accent),
+                title: const Text('Gespeicherte Orte'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => manage(false),
               ),
-            ),
-          if (drive.located && !drive.demo)
-            TextButton.icon(
-              onPressed: () {
-                final here = drive.here;
-                if (here == null || !drive.located || drive.demo) return;
-                final current = Place(_coordinates(here), here);
-                if (assigning) {
-                  choose(current);
-                } else {
-                  _editPlace(context, drive, current);
-                }
-              },
-              style: compact,
-              icon: const Icon(Icons.my_location, size: 18),
-              label: Text(
-                assigning ? 'Standort übernehmen' : 'Standort speichern',
+              const Divider(indent: 52),
+              ListTile(
+                leading: Icon(Icons.history, color: context.accent),
+                title: const Text('Verlauf'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => manage(true),
               ),
-            ),
-        ],
-      ),
-    );
-  }
+            ],
+            if (canSave) ...[
+              if (!assigning) const Divider(indent: 52),
+              ListTile(
+                leading: Icon(Icons.my_location, color: context.accent),
+                title: Text(
+                  assigning ? 'Standort übernehmen' : 'Standort speichern',
+                ),
+                onTap: () {
+                  final here = drive.here;
+                  if (here == null || !drive.located || drive.demo) return;
+                  final current = Place(_coordinates(here), here);
+                  if (assigning) {
+                    choose(current);
+                  } else {
+                    _editPlace(context, drive, current);
+                  }
+                },
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
 }
 
 List<Widget> _placeSuggestions(
@@ -525,7 +515,7 @@ List<Widget> _placeSuggestions(
   required String query,
   required List<Place> results,
   required ValueChanged<Place> choose,
-  required VoidCallback manage,
+  required ValueChanged<bool> manage,
   required bool assigning,
 }) {
   final library = drive.places;
@@ -643,7 +633,8 @@ class _EmptyPlaces extends StatelessWidget {
 }
 
 class _PlacesPage extends StatefulWidget {
-  const _PlacesPage(this.drive);
+  const _PlacesPage(this.drive, {required this.history});
+  final bool history;
   final Drive drive;
   @override
   State<_PlacesPage> createState() => _PlacesPageState();
@@ -688,7 +679,7 @@ class _PlacesPageState extends State<_PlacesPage> {
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
-    initialIndex: library.saved.isEmpty && library.recent.isNotEmpty ? 1 : 0,
+    initialIndex: widget.history ? 1 : 0,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Meine Orte'),
@@ -750,7 +741,7 @@ class _PlacesPageState extends State<_PlacesPage> {
                           title: const Text('Zielverlauf'),
                           subtitle: Text(
                             library.historyEnabled
-                                ? 'Ziele, letzte offene Route (24 Std.) und Parkplatz (48 Std.) lokal merken.'
+                                ? 'Ziele, offene Route und Parkplatz ohne Zeitlimit merken.'
                                 : 'Pausiert. Offene Route und Parkplatz gelöscht. Bisherige Ziele bleiben erhalten.',
                           ),
                           value: library.historyEnabled,
@@ -762,6 +753,17 @@ class _PlacesPageState extends State<_PlacesPage> {
                         ),
                       ],
                     ),
+                    if (recent.isNotEmpty ||
+                        library.unfinishedDestination != null ||
+                        library.lastParking != null)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.signalRed,
+                        ),
+                        onPressed: busy ? null : () => remove(),
+                        icon: const Icon(Icons.delete_sweep_outlined),
+                        label: const Text('Verlauf löschen'),
+                      ),
                     if (recent.isEmpty)
                       _EmptyPlaces(
                         Icons.history,
@@ -808,15 +810,6 @@ class _PlacesPageState extends State<_PlacesPage> {
                               forget: busy ? null : () => remove(entry),
                             ),
                         ]),
-                      const SizedBox(height: 12),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: context.signalRed,
-                        ),
-                        onPressed: busy ? null : () => remove(),
-                        icon: const Icon(Icons.delete_sweep_outlined),
-                        label: const Text('Verlauf löschen'),
-                      ),
                     ],
                   ],
                 ),

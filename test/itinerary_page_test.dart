@@ -164,10 +164,7 @@ void main() {
     (t) async {
       await open(t, const [_goal]);
       expect(find.text('Aktueller Standort'), findsOneWidget);
-      expect(
-        find.textContaining('Start und alle Ziele an OSRM'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Start und alle Ziele an OSRM'), findsNothing);
       await tap(t, find.text('Zwischenstopp hinzufügen'));
       await tap(t, find.text(_first.name));
       await tap(t, find.text('Ziel anhängen'));
@@ -241,13 +238,40 @@ void main() {
       expect(find.textContaining('Maut meiden'), findsOneWidget);
       expect(
         find.textContaining('Start und alle Ziele an Valhalla'),
-        findsOneWidget,
+        findsNothing,
       );
       await tap(t, find.text('Route ansehen'));
       await tap(t, find.text('Starten'));
       expect(accepted!.stops.single.name, _extra.name);
       expect(accepted!.preferences.avoidTolls, isTrue);
       expect(d.destination, isNull);
+    },
+  );
+
+  testWidgets(
+    'custom origin previews without a fix and never starts at a remote point',
+    (t) async {
+      await open(t, const [_goal], gps: false);
+      await tap(t, find.byTooltip('Startpunkt wählen'));
+      await tap(t, find.text(_first.name));
+      await tap(t, find.text('Route ansehen'));
+      expect((frames.first['path'] as Float64List).take(2), [
+        _first.point.latitude,
+        _first.point.longitude,
+      ]);
+      expect(find.text('Starten'), findsNothing);
+      await tap(t, find.text('Zurück zur Planung'));
+      expect(accepted, isNull);
+      expect(d.places.recent, isEmpty);
+      d.here = _origin;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      await tap(t, find.byTooltip('Startpunkt wählen'));
+      await tap(t, find.text('Aktueller Standort'));
+      await tap(t, find.text('Route ansehen'));
+      await tap(t, find.text('Starten'));
+      expect(accepted!.origin, _origin);
+      expect(accepted!.customOrigin, isFalse);
     },
   );
 

@@ -6,7 +6,10 @@ class RouteOptionsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Routenoptionen')),
+    appBar: AppBar(
+      title: const Text('Routenoptionen'),
+      actions: const [ChapterButton(Chapter.planning)],
+    ),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: drive,
@@ -40,10 +43,14 @@ class RouteOptionsPage extends StatelessWidget {
             );
           }
 
-          Widget avoid(String title, int bit) => SwitchListTile.adaptive(
+          Widget allow(String title, int bit) => SwitchListTile.adaptive(
             title: Text(title),
-            value: (selected.bits & bit) != 0,
-            onChanged: enabled ? (_) => update(selected.bits ^ bit) : null,
+            value: (selected.bits & bit) == 0,
+            onChanged: enabled
+                ? (allowed) => update(
+                    allowed ? selected.bits & ~bit : selected.bits | bit,
+                  )
+                : null,
           );
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -68,33 +75,25 @@ class RouteOptionsPage extends StatelessWidget {
                   ),
                 ],
               ),
-              const SectionLabel('Vermeiden'),
+              const SectionLabel('Erlauben'),
               GroupPanel(
                 children: [
-                  avoid('Mautstraßen', 2),
-                  avoid('Autobahnen', 4),
-                  avoid('Fähren', 8),
+                  allow('Mautstraßen', 2),
+                  allow('Autobahnen', 4),
+                  allow('Fähren', 8),
                 ],
               ),
               _SettingsNote(
                 [
-                  if (selected.shortest &&
-                      selected.avoid.isNotEmpty &&
-                      !drive.googleMap &&
-                      !drive.offlineMode)
-                    'PrioCar wählt die kürzeste der vorgeschlagenen Ausweichrouten.',
-                  if (selected.avoid.isNotEmpty && !drive.offlineMode)
-                    'Online können unvermeidbare Abschnitte enthalten sein.',
                   if (drive.googleMap)
-                    'Google Navigation sucht je nach Auswahl eine verkehrsgünstige oder kürzere Route.'
+                    'Google Navigation'
                   else if (drive.offlineMode)
-                    'BRouter berechnet die Route auf diesem Gerät.'
+                    'BRouter · offline'
                   else
-                    'Start und Ziel gehen an ${selected.router} bei FOSSGIS.',
-                ].join(' '),
-              ),
-              const _SettingsNote(
-                'Gilt ab der nächsten Berechnung, auch in PrioCar Navi. Die externe Google-Maps-App erhält nur die Vermeidungswünsche.',
+                    selected.router,
+                  if (selected.avoid.isNotEmpty && !drive.offlineMode)
+                    'Ausweichrouten können unvermeidbare Abschnitte enthalten.',
+                ].join(' · '),
               ),
             ],
           );

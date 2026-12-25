@@ -237,10 +237,8 @@ void main() {
         Place('Elbchaussee', centre, offline: true),
       ]);
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Vorschläge aus den Offlinekarten'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Offline · Ort oder Straße'), findsOneWidget);
+      expect(find.textContaining('Offline-Vorschläge'), findsNothing);
       expect(find.textContaining('an Photon'), findsNothing);
       expect(find.text('Elbchaussee'), findsOneWidget);
       expect(find.byIcon(Icons.offline_pin_outlined), findsOneWidget);

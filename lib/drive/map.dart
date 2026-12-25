@@ -294,6 +294,48 @@ class GoogleSurface extends StatelessWidget {
   );
 }
 
+class MapPointPicker extends StatefulWidget {
+  const MapPointPicker(this.drive, this.seed, {super.key});
+  final Drive drive;
+  final Place? seed;
+  @override
+  State<MapPointPicker> createState() => _MapPointPickerState();
+}
+
+class _MapPointPickerState extends State<MapPointPicker> {
+  Place? point;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Auf Karte wählen')),
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: RoadMap(
+              widget.drive,
+              (value) => setState(() => point = value),
+              pending: point ?? widget.seed,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton(
+              onPressed: point == null
+                  ? null
+                  : () => Navigator.pop(context, point),
+              child: Text(
+                point == null ? 'Punkt gedrückt halten' : 'Punkt übernehmen',
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class RoadMap extends StatefulWidget {
   final Place? pending;
   final Drive drive;

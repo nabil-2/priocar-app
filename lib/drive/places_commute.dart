@@ -277,7 +277,7 @@ class _CommuteSettings extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 16),
               child: Text(
-                'Adressen unter „Alle Orte & Verlauf“ ändern. Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
+                'Adressen unter „Gespeicherte Orte“ ändern. Kurzbefehle enthalten weder Adresse noch eigenen Namen.',
                 style: TextStyle(color: context.muted),
               ),
             ),
