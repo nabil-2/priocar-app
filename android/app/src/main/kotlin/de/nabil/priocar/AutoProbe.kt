@@ -23,6 +23,10 @@ internal class AutoProbe(private val car: CarContext) {
         private val keys = listOf("speed", "range", "mileage", "profile", "connector", "model",
             "location", "gyro", "accel", "compass")
         private var current: AutoProbe? = null
+        fun logging() = current?.distanceListener != null
+        fun enableDistance(send: (Map<String, Any>?) -> Unit) = current?.distance(send) == true
+        fun disableDistance() { current?.stopDistance() }
+
         fun identify(done: (Map<String, Any>?) -> Unit) {
             val owner = current
             if (owner == null || owner.car.carAppApiLevel < 3) {
@@ -183,7 +187,51 @@ internal class AutoProbe(private val car: CarContext) {
         listeners.clear()
     }
 
+    private var distanceListener: OnCarDataAvailableListener<Mileage>? = null
+    private var destination: ((Map<String, Any>?) -> Unit)? = null
+
+    private fun stopDistance() {
+        val old = distanceListener ?: return
+        distanceListener = null
+        runCatching { car.getCarService(CarHardwareManager::class.java).carInfo.removeMileageListener(old) }
+        destination?.invoke(null)
+        destination = null
+    }
+
+    private fun distance(send: (Map<String, Any>?) -> Unit): Boolean {
+        if (car.carAppApiLevel < 3 || !granted(MILEAGE)) return false
+        stopDistance()
+        val sub = object : OnCarDataAvailableListener<Mileage> {
+            override fun onCarDataAvailable(data: Mileage) {
+                if (current !== this@AutoProbe || distanceListener !== this) return
+                if (!granted(MILEAGE)) {
+                    stopDistance()
+                    return
+                }
+                val item = data.odometerInKilometers
+                val km = item.value?.toDouble()
+                val age = SystemClock.elapsedRealtime() - item.timestampMillis
+                if (item.status != CarValue.STATUS_SUCCESS || km == null || km !in 0.0..10_000_000.0 ||
+                    item.timestampMillis <= 0 || age !in 0L..3000L) {
+                    send(null)
+                    return
+                }
+                send(mapOf("time" to System.currentTimeMillis() - age, "km" to km))
+            }
+        }
+        distanceListener = sub
+        destination = send
+        return try {
+            car.getCarService(CarHardwareManager::class.java).carInfo.addMileageListener(executor, sub)
+            true
+        } catch (_: RuntimeException) {
+            stopDistance()
+            false
+        }
+    }
+
     fun close() {
+        stopDistance()
         if (current === this) current = null
         window?.let { test -> keys.forEach { test.state("auto.$it", "disconnected") } }
         detach()

@@ -22,6 +22,7 @@ import io.flutter.plugin.common.MethodChannel
  * navigation. Never turn a display refresh into another measurement. */
 internal class VehicleProbe(
     private val app: Context, messenger: BinaryMessenger,
+    private val distance: (Map<String, Any>?) -> Unit,
     private val foreground: () -> Boolean,
     private val inputs: () -> Map<String, Any?>
 ) {
@@ -64,6 +65,13 @@ internal class VehicleProbe(
                     else AutoProbe.identify { result.success(it) }
                     return@setMethodCallHandler
                 }
+                "track" -> {
+                    if (!foreground() || !AutoProbe.enableDistance(distance)) {
+                        result.error("unavailable", "Kein Kilometerstand verfügbar.", null)
+                        return@setMethodCallHandler
+                    }
+                }
+                "untrack" -> AutoProbe.disableDistance()
                 "mileage" -> {
                     result.success(foreground() && running == null && AutoProbe.requestMileage())
                     return@setMethodCallHandler
@@ -77,6 +85,7 @@ internal class VehicleProbe(
             if (running?.let { now >= it.end } == true) stop()
             val status = inputs()
             result.success(mapOf(
+                "tracking" to AutoProbe.logging(),
                 "running" to (running != null),
                 "report" to (running?.snapshot(now) ?: last),
                 "projection" to (status["projected"] == true),
@@ -169,6 +178,7 @@ internal class VehicleProbe(
     }
 
     fun close() {
+        AutoProbe.disableDistance()
         stop()
         last = null
         channel.setMethodCallHandler(null)

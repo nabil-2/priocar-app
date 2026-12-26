@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'drive.dart';
 import 'vehicle_probe.dart';
 
@@ -56,7 +57,8 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
 
   Future<void> load([String action = 'read']) async {
     if (pending || !mounted) return;
-    if ((action == 'start' || action == 'mileage') && (!still || !confirmed)) {
+    if ((action == 'start' || action == 'mileage' || action == 'track') &&
+        (!still || !confirmed)) {
       return;
     }
     pending = true;
@@ -76,6 +78,10 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
         error = null;
       }
       if (!still) confirmed = false;
+    } on PlatformException catch (e) {
+      error = e.code == 'unavailable'
+          ? 'Kilometerstand nicht verfügbar.'
+          : 'Messdienst nicht erreichbar.';
     } on FormatException catch (e) {
       error = e.message;
     } catch (_) {
@@ -120,6 +126,11 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
                 }.entries)
                   Text('${f.value} · ${v.permission(f.key)}'),
                 const Text('Eine Freigabe allein garantiert keine Messung.'),
+                if (v.data['tracking'] == true)
+                  OutlinedButton(
+                    onPressed: () => load('untrack'),
+                    child: const Text('Kilometervergleich beenden'),
+                  ),
                 if (!active) ...[
                   CheckboxListTile(
                     value: confirmed && still,
@@ -138,6 +149,19 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
                           : null,
                       child: const Text('Kilometerstand beim Host anfragen'),
                     ),
+                  if (v.data['projection'] == true &&
+                      v.data['mileage'] == true &&
+                      v.data['tracking'] != true) ...[
+                    const Text(
+                      'Optional bis zum Trennen von Android Auto. Nur Summen bleiben im löschbaren Fahrtrückblick.',
+                    ),
+                    OutlinedButton(
+                      onPressed: still && confirmed
+                          ? () => load('track')
+                          : null,
+                      child: const Text('Kilometervergleich einschalten'),
+                    ),
+                  ],
                   FilledButton(
                     onPressed: still && confirmed ? () => load('start') : null,
                     child: const Text('60 Sekunden messen'),

@@ -43,7 +43,8 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "priocar/device")
 
     internal val vehicle = VehicleInputs(app, channel)
-    private val probe = VehicleProbe(app, messenger, { phone?.hasWindowFocus() == true }, vehicle::status)
+    private val probe = VehicleProbe(app, messenger,
+        { channel.invokeMethod("vehicleMileage", it) }, { phone?.hasWindowFocus() == true }, vehicle::status)
 
     init {
         reader.execute { removeRetiredCredential(app) }
