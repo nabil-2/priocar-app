@@ -340,7 +340,8 @@ class CameraPinsTest {
                         if (!style.isFullyLoaded) return@main false
                         val order = style.layers.map { it.id }
                         for (id in listOf("fixed-dots", "mobile-dots", "camera-pins")) {
-                            for (line in listOf("pavement-route", "pavement-next", "route", "next")) {
+                            for (line in listOf("pavement-route", "pavement-next", "pavement-rise",
+                                "route", "next", "rise")) {
                                 check(order.indexOf(line) in 0 until order.indexOf(id))
                             }
                             check(order.indexOf(id) in 0 until order.indexOf("road-names"))

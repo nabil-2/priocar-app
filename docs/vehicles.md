@@ -1,4 +1,4 @@
-# Fahrzeuge in PrioCar 2.29.1
+# Fahrzeuge in PrioCar
 
 Öffne über das Reglersymbol **Fahrt & Daten → Fahrzeug** und wähle eines der zehn Modelle. PrioCar speichert die Auswahl auf dem Gerät und übernimmt sie auch in Android Auto. Mit **Navigationspfeil** wechselst du zurück zur gewohnten Anzeige. Alle Modelle sind in der App enthalten.
 
@@ -8,7 +8,11 @@ Die Standardkarte zeichnet das Fahrzeug an seinem Kartenpunkt im selben Bild wie
 
 Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Bei den üblichen Maßstäben soll das Auto auch im Abstand gut zu erkennen sein. Bei sehr starkem Zoom nähert sich die Anzeige kontinuierlich den hinterlegten Modellmaßen. Dabei können Teile des Autos über den Bildschirmrand hinausreichen. Die blaue Route folgt bei kurzem Abstand ungefähr der Breite eines gezeichneten Fahrstreifens. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
 
-<img src="screens/route-orbit-day.jpg" width="48%" alt="Der Golf auf der blauen Route in der Nahansicht"> <img src="screens/route-orbit-night.jpg" width="48%" alt="Scheinwerfer und breite Linie bei Nacht">
+In der laufenden Navigation siehst du unter dem 3D-Auto die Straßenoberfläche. Kurz vor dem vorderen Stoßfänger bleibt die Straße noch frei. Dann gewinnt die Routenlinie über mehrere Meter an Farbe. Das gilt auch beim Drehen der Kamera und für die Farben der Verkehrslage. Wie weit der Übergang reicht, richtet sich nach der Größe des dargestellten Autos. Bei der Routenplanung, in der Übersicht und mit dem Navigationspfeil bleibt die ganze Linie sichtbar.
+
+Die beiden Aufnahmen zeigen eine simulierte Fahrt auf der Willy-Brandt-Straße in Hamburg.
+
+<img src="screens/route-orbit-day.jpg" width="48%" alt="Der Golf auf dem Asphalt mit der Routenlinie vor der Motorhaube"> <img src="screens/route-orbit-night.jpg" width="48%" alt="Weicher Beginn der Routenlinie im Scheinwerferlicht">
 
 Simulierte Fahrt auf der Willy-Brandt-Straße in Hamburg. Android-16-Emulator, Entwicklungsstand vom 26. Dezember 2026. Kartendaten von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 

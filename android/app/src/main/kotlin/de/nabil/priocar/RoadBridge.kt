@@ -53,7 +53,8 @@ data class RoadFrame @JvmOverloads constructor(
     val cameraDots: String? = null,
     val streetAccuracy: Double = 0.0, val streetCourse: Double? = null,
     val access: List<List<RoadPoint>> = emptyList(),
-    val focusLeft: Float = 0f, val focusRight: Float = 0f
+    val focusLeft: Float = 0f, val focusRight: Float = 0f,
+    val guidance: Boolean = false
 )
 
 interface RoadEvents {
@@ -384,6 +385,7 @@ internal class RoadFrames {
     private var alternatives = emptyList<List<RoadPoint>>()
     val fullRoute: List<RoadPoint> get() = geometry
     private var remaining = emptyList<RoadPoint>()
+    private var overview = false
 
     fun decode(data: Map<*, *>, retainCamera: Boolean = false): RoadFrame {
         val camera = (data["camera"] as? List<*>)?.let {
@@ -427,6 +429,7 @@ internal class RoadFrames {
             // Preserve the channel index even if one of the paths is invalid.
             alternatives = (data["alternatives"] as? List<*>)?.map(::checkedPath).orEmpty()
         }
+        (data["routeOverview"] as? Boolean)?.let { overview = it }
         (data["tail"] as? List<*>)?.let { tail ->
             val count = tail.firstOrNull() as? Int ?: 0
             val lat = (tail.getOrNull(1) as? Number)?.toDouble()
@@ -441,7 +444,7 @@ internal class RoadFrames {
                     val old = remaining as? RouteTail
                     val rest = if (old != null && old.size == count) old.rest
                         else geometry.subList(geometry.size - count + 1, geometry.size)
-                    RouteTail(RoadPoint(lat, lon), rest)
+                    RouteTail(RoadPoint(lat, lon), rest, geometry)
                 }
             }
         }
@@ -503,7 +506,8 @@ internal class RoadFrames {
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
             tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
             cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse,
-            access = access, focusLeft = focusLeft, focusRight = focusRight)
+            access = access, focusLeft = focusLeft, focusRight = focusRight,
+            guidance = !overview && remaining is RouteTail)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {
@@ -523,7 +527,12 @@ internal class RoadFrames {
 
 // Keep the unchanged suffix identical across fixes on the same road segment.
 // MapLibre can then update just the short approach stroke at GPS frequency.
-private class RouteTail(private val head: RoadPoint, val rest: List<RoadPoint>) : AbstractList<RoadPoint>() {
+internal class RouteTail(
+    private val head: RoadPoint,
+    val rest: List<RoadPoint>,
+    // Immutable original path shared by all fixes until the next reroute.
+    val original: List<RoadPoint>? = null
+) : AbstractList<RoadPoint>() {
     override val size get() = 1 + rest.size
     override fun get(index: Int) = if (index == 0) head else rest[index - 1]
 }

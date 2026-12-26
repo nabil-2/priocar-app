@@ -35,7 +35,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
-private val routeStrokes = listOf("route", "route-border", "next", "next-border")
+private val routeStrokes = listOf("route", "route-border", "next", "next-border", "rise", "rise-border")
 
 /** Swap the two layers in place, keeping tiles, labels and camera untouched. */
 internal fun Style.showBuildings3d(enabled: Boolean) {
@@ -215,6 +215,7 @@ class NativeRoad(
         cameraSymbols?.setProperties(iconTranslate(arrayOf(0f, -lift * liftScale)))
     }
     private val images = mutableSetOf<String>()
+    private var ramp = RouteRamp(night)
     private var start = RouteLine("approach")
     private var rest = RouteLine("rest")
     private var alternatives = emptyList<List<RoadPoint>>()
@@ -406,6 +407,7 @@ class NativeRoad(
             if (destroyed || revision != styleRevision) return@setStyle
             // Sources and images are local to a style. Restore the last route and
             // pins without changing the camera or requesting a new route.
+            ramp = RouteRamp(night)
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
@@ -503,10 +505,10 @@ class NativeRoad(
         for (dp in intArrayOf(0, 6, 14)) {
             val r = dp * host.resources.displayMetrics.density
             val hits = if (dp == 0) {
-                road.queryRenderedFeatures(point, "pavement-route-border", "pavement-next-border", "alternatives")
+                road.queryRenderedFeatures(point, "pavement-route-border", "pavement-next-border", "pavement-rise", "alternatives")
             } else {
                 val area = RectF(point.x - r, point.y - r, point.x + r, point.y + r)
-                road.queryRenderedFeatures(area, "pavement-route-border", "pavement-next-border", "alternatives")
+                road.queryRenderedFeatures(area, "pavement-route-border", "pavement-next-border", "pavement-rise", "alternatives")
             }
             if (hits.isEmpty()) continue
             if (hits.any { !it.hasProperty("choice") }) return false
@@ -527,7 +529,8 @@ class NativeRoad(
         private var previousTraffic: RouteTraffic? = null
         private var previousCount = 0
         fun update(style: Style, path: List<RoadPoint>, traffic: RouteTraffic?, count: Int = path.size) {
-            if (previousTraffic === traffic && previousCount == count && path == previous) return
+            if (previousTraffic === traffic && previousCount == count &&
+                (path === previous || (count <= 2 || path.size <= 2) && path == previous)) return
             previous = path
             previousTraffic = traffic
             previousCount = count
@@ -667,6 +670,20 @@ class NativeRoad(
         placed = true
     }
 
+    private fun routeLines(style: Style, frame: RoadFrame, zoom: Double) {
+        val front = if (frame.guidance) avatar.bumperMetres(zoom) else null
+        val target = avatar.driverPoint
+        // accept() installs the new pin before any synchronous camera callbacks.
+        // Match the exact interpolated ground anchor used by the vehicle layer.
+        val current = if (motion.running && !motion.travelling && !avatar.active &&
+            target != null && camera?.target == target) map?.cameraPosition?.target else null
+        val path = ramp.update(style, frame, target, front, current?.let {
+            RoadPoint(it.latitude, it.longitude)
+        }) ?: return
+        start.update(style, path.take(2), frame.routeTraffic, path.size)
+        rest.update(style, ramp.suffix.afterFirst(frame.route, path), frame.routeTraffic)
+    }
+
     private fun paint(style: Style, frame: RoadFrame) {
         earth?.update(frame)
         if (frame.buildings3d != buildings3d) {
@@ -684,9 +701,7 @@ class NativeRoad(
         }
         map?.let { accessLayer?.update(frame.access, it.cameraPosition.zoom) }
         updateAlternatives(style, frame.alternatives)
-        val path = frame.route
-        start.update(style, path.take(2), frame.routeTraffic, path.size)
-        rest.update(style, path.routeRest(), frame.routeTraffic)
+        routeLines(style, frame, (map?.cameraPosition?.zoom ?: 0.0) + 1.0)
         if (events.watchBounds && cameraDots != frame.cameraDots) {
             cameraDots = frame.cameraDots
             style.getSourceAs<GeoJsonSource>("camera-dots")?.apply {
@@ -762,6 +777,7 @@ class NativeRoad(
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
         accessLayer?.update(latest?.access.orEmpty(), current.zoom)
+        style?.let { active -> latest?.let { routeLines(active, it, current.zoom + 1.0) } }
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {
