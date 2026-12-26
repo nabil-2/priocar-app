@@ -4,10 +4,13 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
 import 'city_visit.dart';
 import 'door_page.dart';
+import 'meter_page.dart';
+import 'street_meter.dart';
 import 'parking_facility.dart';
 import 'map.dart' show MapPointPicker;
 import 'municipal_data.dart';
 import 'parking_choice.dart';
+import 'parking_time.dart';
 import 'route.dart';
 
 class ParkingPage extends StatefulWidget {
@@ -65,10 +68,40 @@ class _ParkingPageState extends State<ParkingPage> {
     });
   }
 
+  Future<void> _meters() async {
+    if (_busy || !_current()) return;
+    try {
+      _stay = _numbers.whole('Parkdauer in Minuten', max: 4320);
+      if (_stay <= 0) {
+        throw const FormatException('Dauer prüfen.');
+      }
+    } on FormatException catch (e) {
+      setState(() => _error = e.message);
+      return;
+    }
+    setState(() => _error = null);
+    final offer = await Navigator.push<ParkingChoice>(
+      context,
+      MaterialPageRoute(builder: (_) => MeterPage(s, _stay)),
+    );
+    if (offer != null && _current()) {
+      setState(() {
+        _offers.removeWhere(
+          (g, _) => g is StreetMeter && g.data.id == offer.garage.data.id,
+        );
+        _offers[offer.garage] = offer;
+      });
+    }
+  }
+
   Future<void> _search() async {
     if (_busy || !_current()) return;
-    _clear();
-    setState(() => _busy = true);
+    setState(() {
+      _error = null;
+      _all = null;
+      _offers.removeWhere((g, _) => g is! StreetMeter);
+      _busy = true;
+    });
     try {
       _stay = _numbers.whole('Parkdauer in Minuten', max: 4320);
       _height = _numbers.optional('Höhe mit Dachbox in m', max: 6);
@@ -113,22 +146,35 @@ class _ParkingPageState extends State<ParkingPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(g.name, style: Theme.of(context).textTheme.titleMedium),
-            Text('${g.data['art']} · ${g.distance.round()} m Luftlinie'),
-            Text(
-              'Einfahrt ${g.entrance.isEmpty ? 'nicht angegeben' : g.entrance} · Höhe ${g.height == null ? 'unbekannt' : '${g.height!.toStringAsFixed(2)} m'}',
-            ),
-            Text(
-              n == null
-                  ? 'Freie Plätze unbekannt'
-                  : '$n von ${g.capacity} frei gemeldet',
-            ),
-            if (g.observed != null) Text(reportStamp(g.observed)),
-            Text(_reports.summary(g, now)),
+            if (g is StreetMeter) ...[
+              Text(g.flags),
+              const Text(
+                'Freie Plätze unbekannt · Freie und Hansestadt Hamburg · Parkscheinautomaten · dl-de/by-2-0',
+              ),
+            ] else ...[
+              Text('${g.data['art']} · ${g.distance.round()} m Luftlinie'),
+              Text(
+                'Einfahrt ${g.entrance.isEmpty ? 'nicht angegeben' : g.entrance} · Höhe ${g.height == null ? 'unbekannt' : '${g.height!.toStringAsFixed(2)} m'}',
+              ),
+              Text(
+                n == null
+                    ? 'Freie Plätze unbekannt'
+                    : '$n von ${g.capacity} frei gemeldet',
+              ),
+              if (g.observed != null) Text(reportStamp(g.observed)),
+              Text(_reports.summary(g, now)),
+            ],
             Text(g.hours.isEmpty ? 'Öffnungszeiten unbekannt' : g.hours),
             Text(g.price.isEmpty ? 'Tarif unbekannt' : g.price),
             if (offer != null) ...[
               VisitSummary(offer.roads),
-              Text(parkingTimes(g, offer.arrival, _stay)),
+              if (g is StreetMeter) ...[
+                Text(
+                  'Parken ${civilTime(offer.arrival)} bis ${civilTime(offer.leave)}',
+                ),
+                ParkingTimer(offer.roads.back.minutes),
+              ] else
+                Text(parkingTimes(g, offer.arrival, _stay)),
               Text(
                 '${euros(offer.price)} · ${offer.userPrice != null ? 'eigene Angabe' : 'einfache Tarifschätzung'}',
               ),
@@ -159,10 +205,19 @@ class _ParkingPageState extends State<ParkingPage> {
                             minutes: s.draft.visits.last.minutes,
                           ));
                         },
-                  child: const Text('Einfahrt als Autoziel übernehmen'),
+                  child: Text(
+                    g is StreetMeter
+                        ? 'Straßenplatz als Autoziel übernehmen'
+                        : 'Einfahrt als Autoziel übernehmen',
+                  ),
                 ),
             ],
-            if (g.closed)
+            if (g is StreetMeter)
+              TextButton(
+                onPressed: () => setState(() => _offers.remove(g)),
+                child: const Text('Aus Auswahl entfernen'),
+              )
+            else if (g.closed)
               const Text('Anlage geschlossen')
             else if (n == 0)
               const Text('Voll gemeldet')
@@ -244,6 +299,12 @@ class _ParkingPageState extends State<ParkingPage> {
                 onPressed: _busy ? null : _search,
                 child: const Text('Parkhäuser suchen'),
               ),
+              OutlinedButton(
+                onPressed: _busy ? null : _meters,
+                child: const Text('Parkscheinautomaten'),
+              ),
+              for (final meter in _offers.keys.whereType<StreetMeter>())
+                _card(meter, now),
               if (_busy) const LinearProgressIndicator(),
               if (_error != null) Text(_error!),
               if (shown != null) ...[

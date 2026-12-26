@@ -15,6 +15,9 @@ void main() {
   testWidgets('height and verified amenities do not assume available spaces', (
     t,
   ) async {
+    t.view.physicalSize = const Size(800, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final d = Drive(services: RouteService(), places: PlaceLibrary.memory());
     addTearDown(d.dispose);
     const target = Place('Museum', LatLng(53.55, 10));
@@ -84,6 +87,7 @@ void main() {
     await tap('Parkhäuser suchen');
     expect(find.text('Ort 1.8'), findsNothing);
     expect(find.text('Ort 2.1'), findsOneWidget);
+    expect(find.text('Ort '), findsOneWidget);
     await tap('Nur bekannte Höhe');
     expect(find.text('Ort '), findsNothing);
     await tap('Ladepunkt bestätigt');

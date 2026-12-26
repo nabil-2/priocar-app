@@ -364,3 +364,5 @@ Beim ersten Android-Build lädt [Gradle](android/brouter.gradle) die festgelegte
 Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 tools/hamburg_catalog.py`, `python3 tools/cameras.py` mit curl und 7z sowie [tools/camera_streets.py](tools/camera_streets.py) mit einem passenden Hamburg-Auszug. Anschließend die Datenänderungen und Referenztests prüfen. Der [Prüfbericht](docs/checks.md) beschreibt die Grenzen der Tests. Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Die gesonderten Datenlizenzen bleiben bestehen.
 
 [Ankunft an der Tür](docs/planner.md#ankunft-an-der-tür) ergänzt die Autofahrt um Suche, Ausstieg und Fußweg. Frühere Besuche kannst du freiwillig bestätigen und auf dem Gerät löschen.
+
+[Hamburger Parkscheinautomaten](docs/planner.md#parkscheinautomaten) zeigen Tarifzeiten und Höchstdauer. Die optionale Erinnerung öffnet die Android-Uhr und zieht den Fußweg zum Auto ab.

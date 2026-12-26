@@ -142,6 +142,10 @@ enum Chapter {
       'Öffne bei einem ausgewählten Parkhaus „Ankunft an der Tür“. Schätze Suche, Ausstieg und zusätzliche Minuten für volle Tage. Der Weg zum ursprünglichen Ziel bleibt erhalten. Du kannst frühere Besuche freiwillig auf dem Gerät bestätigen und über „Türzeiten löschen“ entfernen.',
     ),
     _Entry(
+      'Parkscheinautomaten',
+      'Gib unter „Parken am Ziel“ die Dauer ein. „Automaten suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Prüfe Straßenseite, Schilder und Höchstdauer. Markiere den Stellplatz für beide Fußwege. „Erinnerung zum Rückweg“ zieht Gehzeit und Puffer von der tatsächlichen Restzeit ab. Timer in der Android-Uhr prüfen. Keine Zahlung.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
