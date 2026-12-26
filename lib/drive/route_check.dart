@@ -53,6 +53,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
     this.maxAge = const Duration(minutes: 5),
     this.icon = Icons.info_outline,
     this.controls,
+    this.localOnly = false,
     this.onReceived,
     this.selection,
   });
@@ -61,6 +62,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
   final String title, disclosure;
   final IconData icon;
   final Widget? controls;
+  final bool localOnly;
   final void Function(T)? onReceived;
   final Object? selection;
   final Duration maxAge;
@@ -80,8 +82,8 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
   bool get allowed =>
       widget.drive.visible &&
       widget.drive.parked &&
-      widget.drive.routing.useCity &&
-      !widget.route.offline;
+      (widget.localOnly ||
+          widget.drive.routing.useCity && !widget.route.offline);
 
   void _clear() {
     _client?.close();
@@ -175,7 +177,13 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
         TextButton.icon(
           icon: Icon(widget.icon),
           onPressed: _client == null ? run : null,
-          label: Text(_result == null ? 'Jetzt abrufen' : 'Aktualisieren'),
+          label: Text(
+            _result == null
+                ? widget.localOnly
+                      ? 'Jetzt prüfen'
+                      : 'Jetzt abrufen'
+                : 'Aktualisieren',
+          ),
         ),
     ],
   );
