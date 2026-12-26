@@ -159,7 +159,7 @@ enum Chapter {
     ),
     _Entry(
       'P+R mit Anschluss',
-      'Öffne „P+R mit Anschluss“ bei einer ausgewählten Anlage. Markiere die Haltestelle am Ziel. Prüfe in der HVV-Auskunft alle Verbindungen und übertrage passende Hin- und Rückfahrten. Die App prüft die nächste erreichbare Fahrt, den Rückweg und eine mögliche Verspätung. Keine automatische Echtzeitabfrage.',
+      'Öffne „P+R mit Anschluss“ bei einer geprüften Anlage. Lade den Regionalfahrplan und wähle Einstieg, Zielhalt und bei Bedarf einen geprüften Umstieg. Zeiten mit „Plan“ haben keine passende aktuelle Meldung. Gleise, Aufzüge, Ersatzverkehr und letzte Rückfahrt in der HVV-Auskunft prüfen. Weitere Verbindungen kannst du von Hand eintragen.',
     ),
     _Entry(
       'Fahrzeugdaten prüfen',
