@@ -109,7 +109,12 @@ double? rateAt(ByteData data, int? cell) {
 }
 
 typedef RadarSeries = ({List<RainGrid> grids, Raster current});
-RadarSeries readRain(Uint8List tar, Set<int> routeCells, DateTime now) {
+RadarSeries readRain(
+  Uint8List tar,
+  Set<int> routeCells,
+  DateTime now, {
+  bool currentOnly = false,
+}) {
   final grids = <RainGrid>[];
   Raster? current;
   final ends = <DateTime>{};
@@ -157,6 +162,9 @@ RadarSeries readRain(Uint8List tar, Set<int> routeCells, DateTime now) {
     }
     final data = image.grid(4);
     if (run == end) current = (at: run, data: data);
+    // The automatic reader requests only the first member. Never treat a
+    // forecast as a current observation if the order changes.
+    if (currentOnly) break;
     grids.add((
       run: run,
       end: end,
@@ -231,21 +239,16 @@ typedef WeatherBoard = ({DwdField field, List<RainGrid> grids});
 Future<RadarSeries> _rain(Uint8List bytes, Set<int> cells, DateTime now) =>
     Isolate.run(() => readRain(bytes, cells, now));
 Future<Raster> _kind(Uint8List bytes) => Isolate.run(() => readKind(bytes));
-Future<WeatherBoard> loadDwd(http.Client client, Set<int> cells) async {
+Future<WeatherBoard> loadDwd(
+  http.Client client,
+  Set<int> cells, {
+  DwdField? cached,
+}) async {
   Future<Uint8List> get(String url, int limit) =>
       publicBytes(client, Uri.parse(url), limit: limit);
-  Raster? kind;
+  final observed = await currentReports(client, cached, kindLimit: 2 << 20);
+  final kind = observed.kind, station = observed.station;
   RadarSeries? series;
-  Station? station;
-  try {
-    kind = await _kind(await get(dwdKind, 2 << 20));
-  } catch (_) {}
-  try {
-    station = weatherStation(
-      latin1.decode(await get(dwdStation, 128 << 10)),
-      DateTime.now().toUtc(),
-    );
-  } catch (_) {}
   try {
     series = await _rain(
       await get(dwdRain, 16 << 20),
@@ -257,7 +260,145 @@ Future<WeatherBoard> loadDwd(http.Client client, Set<int> cells) async {
     throw const FormatException('DWD');
   }
   return (
-    field: DwdField(DateTime.now().toUtc(), kind, series?.current, station),
+    field: DwdField(
+      DateTime.now().toUtc(),
+      kind,
+      series?.current ??
+          (_recent(cached?.intensity?.at, DateTime.now().toUtc(), 15)
+              ? cached?.intensity
+              : null),
+      station,
+    ),
     grids: series?.grids ?? const <RainGrid>[],
   );
+}
+
+bool _recent(DateTime? at, DateTime now, int minutes) =>
+    at != null &&
+    !at.isAfter(now) &&
+    now.difference(at) < Duration(minutes: minutes);
+
+/// These are the same national products for everyone. Neither location nor
+/// an itinerary forms part of the request. Reuse an existing preview first.
+Future<({Raster? kind, Station? station})> currentReports(
+  http.Client client,
+  DwdField? cached, {
+  int kindLimit = 1 << 20,
+}) async {
+  final now = DateTime.now().toUtc();
+  Raster? kind = cached?.kind;
+  Station? station = cached?.station;
+  if (!_recent(kind?.at, now, 5)) {
+    try {
+      final next = await _kind(
+        await publicBytes(client, Uri.parse(dwdKind), limit: kindLimit),
+      );
+      if (_recent(next.at, DateTime.now().toUtc(), 15) &&
+          (kind == null || next.at.isAfter(kind.at) || kind.at.isAfter(now))) {
+        kind = next;
+      }
+    } catch (_) {}
+  }
+  if (!_recent(station?.at, now, 30)) {
+    try {
+      final bytes = await publicBytes(
+        client,
+        Uri.parse(dwdStation),
+        limit: 128 << 10,
+      );
+      final next = weatherStation(latin1.decode(bytes), DateTime.now().toUtc());
+      if (next != null &&
+          (station == null ||
+              next.at.isAfter(station.at) ||
+              station.at.isAfter(now))) {
+        station = next;
+      }
+    } catch (_) {}
+  }
+  return (
+    kind: _recent(kind?.at, now, 15) ? kind : null,
+    station: _recent(station?.at, now, 90) ? station : null,
+  );
+}
+
+Future<Uint8List> currentRainBytes(http.Client client) async {
+  const max = 1 << 20;
+  final request = http.Request('GET', Uri.parse(dwdRain))
+    ..followRedirects = false
+    ..headers['Range'] = 'bytes=0-1048575';
+  final response = await client
+      .send(request)
+      .timeout(const Duration(seconds: 15));
+  final range = RegExp(
+    r'^bytes 0-(\d{1,7})/(\d{1,12})$',
+  ).firstMatch(response.headers['content-range'] ?? '');
+  final length = range == null ? 0 : int.parse(range[1]!) + 1;
+  if (response.statusCode != 206 ||
+      range == null ||
+      length < 513 ||
+      length > max ||
+      int.parse(range[2]!) < length ||
+      (response.contentLength ?? length) != length) {
+    await response.stream.listen(null).cancel();
+    throw const FormatException('DWD range');
+  }
+  final bytes = BytesBuilder(copy: false);
+  int? wanted;
+  await for (final part in response.stream.timeout(
+    const Duration(seconds: 10),
+  )) {
+    if (bytes.length + part.length > length) {
+      throw const FormatException('DWD range size');
+    }
+    bytes.add(part);
+    if (wanted == null && bytes.length >= 512) {
+      final header = bytes.toBytes();
+      wanted =
+          512 +
+          int.parse(
+            ascii
+                .decode(header.sublist(124, 136))
+                .replaceAll('\u0000', '')
+                .trim(),
+            radix: 8,
+          );
+      if (wanted <= 512 || wanted > length) {
+        throw const FormatException('DWD first member');
+      }
+    }
+    if (wanted != null && bytes.length >= wanted) {
+      return Uint8List.sublistView(bytes.takeBytes(), 0, wanted);
+    }
+  }
+  throw const FormatException('DWD short range');
+}
+
+Future<Raster> _currentRain(Uint8List bytes) => Isolate.run(
+  () => readRain(
+    bytes,
+    const {},
+    DateTime.now().toUtc(),
+    currentOnly: true,
+  ).current,
+);
+
+Future<DwdField> loadCurrentDwd(http.Client client, DwdField? cached) async {
+  final observed = await currentReports(client, cached);
+  Raster? intensity = cached?.intensity;
+  if (!_recent(intensity?.at, DateTime.now().toUtc(), 5)) {
+    try {
+      final next = await _currentRain(await currentRainBytes(client));
+      if (intensity == null ||
+          next.at.isAfter(intensity.at) ||
+          intensity.at.isAfter(DateTime.now().toUtc())) {
+        intensity = next;
+      }
+    } catch (_) {}
+  }
+  final at = DateTime.now().toUtc();
+  if (!_recent(intensity?.at, at, 15)) intensity = null;
+  if (observed.kind == null && intensity == null && observed.station == null) {
+    throw const FormatException('DWD');
+  }
+  return DwdField(at, observed.kind, intensity, observed.station);
 }
