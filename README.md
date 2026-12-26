@@ -386,3 +386,5 @@ Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im S
 [Beifahrer · Stopp vorschlagen](docs/planner.md#beifahrer) vergleicht bei verbundener Projektion zwei Wege am Telefon. Die Zielführung im Auto läuft bis zur bestätigten Übernahme weiter.
 
 [Parkdeck und Rückweg](docs/planner.md#parkdeck-und-rückweg) merkt auf Wunsch einen Punkt mit Notiz. Die örtliche Rückrichtung funktioniert ohne Fahrplan- und Routenabruf. Bei passenden Sensoren lässt sich die relative Ebene abschätzen.
+
+[Luft am Zielweg](docs/planner.md#luft-am-zielweg) ordnet einem selbst markierten Fußweg bundesweit nahe Stationen des Umweltbundesamts zu.

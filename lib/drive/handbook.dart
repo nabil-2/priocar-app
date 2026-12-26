@@ -186,6 +186,10 @@ enum Chapter {
       'In der leeren Suche kannst du einen Punkt vormerken und mit Beschilderung und Notiz im Verlauf speichern. Die Richtung zum gespeicherten Punkt wird lokal berechnet. Starte die optionale Messung im Stand vor der Einfahrt mit fest montiertem Telefon. Ohne passende Bewegung, Neigung und Druckänderung bleibt die Ebene offen. Nach dem Parken die Beschilderung prüfen.',
     ),
     _Entry(
+      'Luft am Zielweg',
+      'In der Routenvorschau prüfst du mit „Luft am Zielweg“ einen selbst markierten Fußweg in Deutschland. Nur FOSSGIS erhält die beiden Punkte. Messzeit, Alter und Stationstyp helfen bei der Einordnung. Unvollständige Messreihen und fehlende Werte bleiben sichtbar.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

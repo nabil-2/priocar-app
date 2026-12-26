@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'city_visit.dart';
 import 'charge_page.dart';
+import 'federal_air_page.dart';
 import 'parking_page.dart';
 
 class VisitTools extends StatelessWidget {
@@ -39,6 +40,13 @@ class VisitTools extends StatelessWidget {
               : null,
           icon: const Icon(Icons.local_parking),
           label: const Text('Parken am Ziel'),
+        ),
+        OutlinedButton.icon(
+          onPressed: session.available && !session.plan.route.offline
+              ? () => open(FederalAirPage(session))
+              : null,
+          icon: const Icon(Icons.air),
+          label: const Text('Luft am Zielweg'),
         ),
       ],
     );
