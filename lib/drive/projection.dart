@@ -590,6 +590,7 @@ class _Projection {
           'remainingSeconds': ?eta?.remaining,
           'trafficSource': ?drive.routing.active?.source,
           'queueLabel': ?drive.routing.queueLabel,
+          'roadworkLabel': ?drive.routing.roadworkAhead?.label,
           if (drive.routing.offer case final detour?)
             'detour': {
               'id': detour.at.microsecondsSinceEpoch,

@@ -10,8 +10,11 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/camera_feed.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
+import 'package:priobike/drive/roadwork_feed.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'roadwork_fixture.dart';
 
 const _start = LatLng(53.5, 10);
 const _goal = LatLng(53.501, 10.001);
@@ -275,12 +278,15 @@ class _RangeRoutes extends _Routes {
 }
 
 class _Drive extends Drive {
-  _Drive(_Routes routes, {String endpoint = cameraEndpoint})
-    : super(
-        services: routes,
-        places: PlaceLibrary.memory(),
-        feed: CameraFeed(endpoint: endpoint),
-      );
+  _Drive(
+    _Routes routes, {
+    String endpoint = cameraEndpoint,
+    super.roadworkLoader,
+  }) : super(
+         services: routes,
+         places: PlaceLibrary.memory(),
+         feed: CameraFeed(endpoint: endpoint),
+       );
   @override
   DateTime now = DateTime.utc(2026, 12, 20, 12);
 }
@@ -351,9 +357,10 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     String endpoint = cameraEndpoint,
+    RoadworkLoader? roadworkLoader,
   }) async {
     // Keep the in-memory place library's write queue in the widget test's zone.
-    d = _Drive(routes, endpoint: endpoint);
+    d = _Drive(routes, endpoint: endpoint, roadworkLoader: roadworkLoader);
     ready = Completer<bool>();
     ready.complete(true);
     await d.start();
@@ -1003,6 +1010,36 @@ void main() {
       d.dispose();
     },
   );
+
+  testWidgets('a roadwork is separate from traffic, ETA and the turn cue', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      roadworkLoader: (_, now) async => snapshot(
+        member(
+          pos: '10 53.5005',
+          title: 'Alte Straße / Testort',
+          begin: '19.12.2026',
+          updated: '2026-12-19T10:00:00',
+        ),
+        stamp: now(),
+      ),
+    );
+    await send('route', {'name': 'Ziel', 'lat': 53.501, 'lon': 10.001});
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    final nav = frames.last['nav'] as Map;
+    expect(nav['roadworkLabel'], contains('Baustelle'));
+    expect(nav['queueLabel'], isNull);
+    expect(nav['trafficSource'], isNull);
+    expect(nav['remainingSeconds'], 60);
+    expect(nav['cue'], 'Rechts abbiegen · Markt');
+    d.routing.setMunicipal(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(frames.last['nav']['roadworkLabel'], isNull);
+    d.dispose();
+  });
 
   testWidgets(
     'stationary map survives a slow fix but turn and signal data expire',

@@ -36,7 +36,7 @@ internal data class CarTurn(
     val destination: String, val cue: String, val kind: Int, val next: Int, val left: Int,
     val seconds: Long?, val nextSeconds: Long?, val offRoute: Boolean,
     val lanes: TurnLanes? = null, val trafficSource: String? = null,
-    val queue: String? = null, val detour: CarDetour? = null
+    val queue: String? = null, val detour: CarDetour? = null, val roadwork: String? = null
 ) {
     companion object {
         private val roundabout = Regex("""Im Kreisverkehr die ([1-9][0-9]*)[.] Ausfahrt nehmen""")
@@ -93,7 +93,10 @@ internal data class CarTurn(
                 distance("remaining"), seconds,
                 number("turnSeconds")?.roundToLong(), offRoute, lanes, source,
                 text("queueLabel").takeIf { source != null && it.length in 1..80 && it.none(Char::isISOControl) },
-                if (source != null) CarDetour.read(nav["detour"], number("remaining")) else null)
+                if (source != null) CarDetour.read(nav["detour"], number("remaining")) else null,
+                text("roadworkLabel").takeIf {
+                    !offRoute && seconds != null && it.length in 1..80 && it.none(Char::isISOControl)
+                })
         }
 
         private fun distance(m: Int): Distance = when {
@@ -110,10 +113,13 @@ internal data class CarTurn(
     }
 
     private fun trafficText(): CarText? {
-        val source = trafficSource ?: return null
+        // WFS advisories are independent of the provider of the travel time.
+        val source = trafficSource ?: return roadwork?.let { CarText.Builder(it).build() }
         val fork = detour?.let { "Abzweig in ${it.distance}" }
-        val detail = listOfNotNull(source, fork, queue).joinToString(" · ")
+        val traffic = listOfNotNull(source, fork, queue).joinToString(" · ")
+        val detail = listOfNotNull(traffic, roadwork).joinToString(" · ")
         return CarText.Builder(detail).apply {
+            if (roadwork != null && traffic != source) addVariant(traffic)
             if (fork != null && queue != null) addVariant("$source · $fork")
             if (detail != source) addVariant(source)
         }.build()

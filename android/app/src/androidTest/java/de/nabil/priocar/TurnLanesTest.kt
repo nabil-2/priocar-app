@@ -81,6 +81,26 @@ class TurnLanesTest {
         assertNull(simulated["detour"])
     }
 
+    @Test fun worksHaveTheirOwnSourceAndNeverLeakIntoReviewOrVoice() {
+        val label = "Baustelle in 200 m möglich · Hamburg"
+        val frame = nav + ("roadworkLabel" to label)
+        val turn = CarTurn.read(frame)
+        assertNull(turn.trafficSource)
+        assertNull(turn.queue)
+        assertEquals(label, turn.trip(5).destinationTravelEstimates.single().tripText.toString())
+        assertTrue(label in turn.trip(4).steps.single().cue.toString())
+        assertEquals(nav["cue"], turn.cue)
+        assertFalse(turn.newPromptAfter(CarTurn.read(nav)))
+        val both = CarTurn.read(frame + mapOf("trafficSource" to "Test", "queueLabel" to "Stau"))
+        assertEquals("Test · Stau · $label", both.trip(5).destinationTravelEstimates.single().tripText.toString())
+        assertNull(CarTurn.read(frame + ("offRoute" to true)).roadwork)
+        assertNull(CarTurn.read(frame - "remainingSeconds").roadwork)
+        assertNull(CarTurn.read(frame + ("roadworkLabel" to "a\nb")).roadwork)
+        assertNull(CarTurn.read(frame + ("roadworkLabel" to "a".repeat(81))).roadwork)
+        val road = RoadFrame(null, emptyList(), listOf(RoadPoint(53.5, 10.0), RoadPoint(53.503, 10.0)))
+        assertNull(ReviewDrive().simulate(road, frame)!!.second["roadworkLabel"])
+    }
+
     @Test fun intermediateJunctionKeepsTheOriginalTurnAndAnnouncement() {
         val turn = CarTurn.read(nav + mapOf("laneMeters" to 80, "laneSeconds" to 16))
         val info = routing(turn)
