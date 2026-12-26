@@ -50,6 +50,43 @@ Future<Uint8List> regionalBytes({
   limit: 16 << 20,
 );
 
+/// UBA receives time parameters only. Identify nearby stations locally.
+Future<Map> federalAirTable(
+  DateTime? at, {
+  required bool Function() current,
+  http.Client? client,
+}) async {
+  final to = at?.toUtc().add(const Duration(hours: 1));
+  final from = to?.subtract(const Duration(hours: 3));
+  String day(DateTime d) => d.toIso8601String().substring(0, 10);
+  final url = Uri.https(
+    'luftdaten.umweltbundesamt.de',
+    '/api/air-data/v4/${to == null ? 'stations' : 'airquality'}/json',
+    {
+      'lang': 'de',
+      if (to == null)
+        'use': 'airquality'
+      else ...{
+        'date_from': day(from!),
+        'time_from': '${from.hour}',
+        'date_to': day(
+          to.hour == 0 ? to.subtract(const Duration(days: 1)) : to,
+        ),
+        'time_to': '${to.hour == 0 ? 24 : to.hour}',
+      },
+    },
+  );
+  final bytes = await _publicBytes(
+    url,
+    current: current,
+    client: client,
+    limit: 800000,
+  );
+  final result = jsonDecode(utf8.decode(bytes));
+  if (result is! Map || result['data'] is! Map) throw noCityData;
+  return result;
+}
+
 Future<Uint8List> _publicBytes(
   Uri uri, {
   required bool Function() current,
