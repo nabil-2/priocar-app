@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../maps_share/resolve.dart' show isMapInput;
+import 'branch_estimate.dart';
 import 'place_rank.dart';
 
 part 'turn_lanes.dart';
@@ -863,6 +864,7 @@ typedef RoadCrossing = ({double start, double end, String name, String kind});
 // only on a verified step geometry, with every boundary in travel order.
 void _collectCrossings(
   List<RoadCrossing> result,
+  List<RoadFork> forks,
   Map step,
   String street,
   List<LatLng> points,
@@ -871,10 +873,7 @@ void _collectCrossings(
   int end,
 ) {
   final rows = step['intersections'];
-  if (rows is! List ||
-      !rows.any((row) => row is Map && row['classes'] is List)) {
-    return;
-  }
+  if (rows is! List) return;
   final vertices = <int>[];
   var cursor = start;
   for (final row in rows) {
@@ -889,7 +888,10 @@ void _collectCrossings(
   }
   vertices.add(end);
   for (var i = 0; i < rows.length; i++) {
-    final classes = (rows[i] as Map)['classes'];
+    final row = rows[i] as Map;
+    final fork = readFork(row, offsets[vertices[i]]);
+    if (fork != null) forks.add(fork);
+    final classes = row['classes'];
     if (classes is! List) continue;
     for (final kind in const ['toll', 'tunnel', 'bridge']) {
       if (!classes.contains(kind)) continue;
@@ -921,6 +923,7 @@ class DriveRoute {
     this.offline = false,
     this._lanePoints = const [],
     this.classCrossings = const [],
+    this.forks = const [],
   ]);
 
   final List<LatLng> points;
@@ -929,6 +932,7 @@ class DriveRoute {
   final List<_Step> _steps;
   final List<_LanePoint> _lanePoints;
   final List<RoadCrossing> classCrossings;
+  final List<RoadFork> forks;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
   LatLng? _matchedStart, _matchedEnd;
@@ -938,6 +942,13 @@ class DriveRoute {
   double? get stationMeters => _stationMeters;
 
   bool get hasSegmentTimes => _profile.isNotEmpty;
+
+  double decisionAfter(double along) {
+    for (final s in _steps) {
+      if (s.at > along + 4) return s.at - along;
+    }
+    return totalMeters - along;
+  }
 
   /// Elapsed time at a road offset, independent of the mutable GPS cursor.
   /// A step's duration belongs to the stretch *after* its maneuver.
@@ -1021,7 +1032,10 @@ class DriveRoute {
   Set<double> _restricted = {};
   int laneRevision = 0;
   void restrictLaneGuidance(bool Function(double) blocked) {
-    final next = {for (final p in _lanePoints) if (blocked(p.at)) p.at};
+    final next = {
+      for (final p in _lanePoints)
+        if (blocked(p.at)) p.at,
+    };
     if (next.length == _restricted.length && next.containsAll(_restricted)) {
       return;
     }
@@ -1086,6 +1100,7 @@ class DriveRoute {
     final steps = <_Step>[];
     final lanePoints = <_LanePoint>[];
     final crossings = <RoadCrossing>[];
+    final forks = <RoadFork>[];
     void Function(int)? pendingLanes;
     var index = 0;
     int? expected;
@@ -1146,6 +1161,7 @@ class DriveRoute {
         if (expected != null) {
           _collectCrossings(
             crossings,
+            forks,
             step,
             street,
             points,
@@ -1200,6 +1216,7 @@ class DriveRoute {
         response['offline'] == true,
         lanePoints,
         List.unmodifiable(crossings),
+        List.unmodifiable(forks),
       )
       .._matchedStart = _roadPoint(response, last: false)
       .._matchedEnd = _roadPoint(response, last: true);

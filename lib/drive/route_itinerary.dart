@@ -149,6 +149,7 @@ _Itinerary _joinItinerary(List<DriveRoute> legs, List<Place> stops) {
   final steps = <_Step>[];
   final lanes = <_LanePoint>[];
   final crossings = <RoadCrossing>[];
+  final forks = <RoadFork>[];
   final arrivals = <double>[];
   final profile = <({double at, double seconds})>[(at: 0, seconds: 0)];
   var meters = 0.0, elapsed = 0.0;
@@ -176,6 +177,13 @@ _Itinerary _joinItinerary(List<DriveRoute> legs, List<Place> stops) {
     }
     for (final point in leg._lanePoints) {
       lanes.add((at: meters + point.at, lanes: point.lanes));
+    }
+    for (final f in leg.forks) {
+      forks.add((
+        at: meters + f.at,
+        planned: f.planned,
+        alternatives: f.alternatives,
+      ));
     }
     for (final crossing in leg.classCrossings) {
       crossings.add((
@@ -208,6 +216,7 @@ _Itinerary _joinItinerary(List<DriveRoute> legs, List<Place> stops) {
     legs.every((leg) => leg.offline),
     lanes,
     List.unmodifiable(crossings),
+    List.unmodifiable(forks),
   );
   return (route: route, arrivals: List<double>.unmodifiable(arrivals));
 }

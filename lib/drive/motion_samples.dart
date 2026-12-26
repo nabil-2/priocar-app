@@ -276,16 +276,21 @@ class MotionFeed {
   final _filter = MotionProcessor();
   ComfortTotals? _target;
   DateTime? _last;
+  Axis3? _mount;
+  double? _gyro;
+  bool get moved => _target?.loose == true;
   double? get turnRate {
     final at = _last;
     if (at == null) return null;
     final age = now().difference(at);
-    return age.isNegative || age.inMilliseconds > 150 ? null : _filter.yawRate;
+    return age.isNegative || age.inMilliseconds > 150 ? null : _gyro;
   }
 
   void sync(ComfortTotals? target) {
     if (identical(target, _target)) return;
     _target = target;
+    _mount = null;
+    _gyro = null;
     _last = null;
     _filter.interrupt();
     if (target == null) {
@@ -298,6 +303,14 @@ class MotionFeed {
       (sample) {
         final totals = _target;
         if (totals == null) return;
+        // The independent gyro can veto an estimate during a GPS gap.
+        // Never feed dead-reckoned speed into the comfort measurement.
+        final up = _mount ??= sample.up;
+        _gyro = -sample.rotation.dot(up);
+        if (up.dot(sample.up) < .97 ||
+            (sample.rotation + up * _gyro!).norm > 1.3) {
+          totals.loose = true;
+        }
         _filter.add(sample, speed(), totals, elapsed: elapsed());
         _last = now();
       },
