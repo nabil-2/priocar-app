@@ -52,11 +52,15 @@ class RouteCheck<T extends Object> extends StatefulWidget {
     required this.describe,
     this.maxAge = const Duration(minutes: 5),
     this.icon = Icons.info_outline,
+    this.controls,
+    this.selection,
   });
   final Drive drive;
   final DriveRoute route;
   final String title, disclosure;
   final IconData icon;
+  final Widget? controls;
+  final Object? selection;
   final Duration maxAge;
   final RouteQuery<T> query;
   final Widget Function(T, DateTime) describe;
@@ -108,7 +112,9 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
       oldWidget.drive.removeListener(_sync);
       widget.drive.addListener(_sync);
     }
-    if (widget.drive != oldWidget.drive || widget.route != oldWidget.route) {
+    if (widget.drive != oldWidget.drive ||
+        widget.route != oldWidget.route ||
+        widget.selection != oldWidget.selection) {
       _clear();
     }
   }
@@ -148,6 +154,7 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(widget.disclosure),
+      if (allowed && widget.controls != null) widget.controls!,
       if (!allowed)
         Text(
           !widget.drive.parked
