@@ -114,6 +114,29 @@ data class PanelFrame(
     val detail get() = metres?.let {
         listOfNotNull("$it m", street, compass?.let { c -> "Richtung $c" }).joinToString(" · ")
     } ?: arrival?.label.orEmpty()
+
+    // Keep the warning distance visible without an unbounded street name
+    // in the collapsed notification. The complete artwork retains it.
+    internal val compact: Pair<String, String> get() {
+        val camera = metres?.let { "Blitzer · $it m" }
+        val lamp = when {
+            queueMetres != null ->
+                listOfNotNull(phase, "Rückstau $queueMetres m").joinToString(" · ")
+            uncertain && seconds != null && target != null && speed != null ->
+                "$target in ≈${seconds}s · $bound. ≈${speed}km/h"
+            seconds != null && target != null ->
+                "$target in $timer" + if (speed == null) "" else " · $bound. $velocity"
+            phase != null -> "Ampel $phase"
+            else -> null
+        }
+        return when {
+            lamp != null -> lamp to (camera ?: arrival?.label.orEmpty())
+            camera != null -> camera to ""
+            else -> "Fahrtanzeige aktiv" to "Derzeit keine Hinweise"
+        }
+    }
+
+    internal val hasHint get() = phase != null || metres != null || queueMetres != null
 }
 
 /** Device-pixel rendering at the requested aspect ratio, without scaled bitmap icons. */
