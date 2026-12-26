@@ -1,0 +1,445 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+
+import 'charge_plan.dart';
+import 'charge_ports.dart';
+import 'city_controls.dart';
+import 'city_visit.dart';
+import 'municipal_data.dart';
+import 'route.dart';
+
+class ChargePage extends StatefulWidget {
+  const ChargePage(this.session, {super.key, this.load = chargePorts});
+  final CityVisit session;
+  final Future<List<ChargePort>> Function(
+    LatLng point, {
+    required bool Function() current,
+  })
+  load;
+  @override
+  State<ChargePage> createState() => _ChargePageState();
+}
+
+typedef _Offer = ({
+  ChargeResult result,
+  VisitRoads roads,
+  int pause,
+  DateTime checked,
+});
+
+class _ChargePageState extends State<ChargePage> {
+  CityVisit get s => widget.session;
+  int _index = 0;
+  bool _busy = false, _free = false;
+  String? _error, _plug;
+  List<ChargePort>? _ports;
+  double _maxWalk = 0, _minPower = 0;
+  int? _budget;
+  final _offers = <int, _Offer>{};
+  late final _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+    if (mounted) setState(() {});
+  });
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+    final i = s.draft.visits.indexWhere((v) => v.minutes > 0);
+    if (i >= 0) _index = i;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  bool _current() =>
+      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+  void _clear() {
+    _offers.clear();
+    _minPower = _maxWalk = 0;
+    _budget = null;
+    _error = null;
+    _ports = null;
+    _plug = null;
+  }
+
+  Future<void> _search() async {
+    if (!_current() || _busy) return;
+    setState(() {
+      _clear();
+      _busy = true;
+    });
+    try {
+      final rows = await widget.load(s.door(_index), current: _current);
+      if (_current()) _ports = rows;
+    } catch (_) {
+      if (_current()) _error = 'Ladepunkte derzeit nicht verfügbar.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _check(ChargePort port) async {
+    if (_busy || port.blocked || !_current()) return;
+    final plan = await showDialog<ChargePlan>(
+      context: context,
+      builder: (_) => _Conditions(port, s.draft.visits[_index].minutes),
+    );
+    if (!_current() || plan == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _offers.remove(port.id);
+    });
+    try {
+      final entry = Place(
+        'Laden · ${s.plan.stops[_index].name}',
+        port.place.point,
+      );
+      final roads = await s.roads(_index, entry, entry.point, _current);
+      if (!_current()) return;
+      final result = plan.estimate(
+        detourSeconds: math.max(0, roads.extraSeconds),
+        walkSeconds: (roads.there.seconds + roads.back.seconds).ceil(),
+      );
+      _offers[port.id] = (
+        result: result,
+        roads: roads,
+        pause: plan.pause,
+        checked: DateTime.now(),
+      );
+    } on RouteException catch (e) {
+      if (_current()) _error = e.message;
+    } catch (_) {
+      if (_current()) _error = 'Ladepause konnte nicht berechnet werden.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool _show(ChargePort port, DateTime now) {
+    if ((_plug != null && port.connector != _plug) ||
+        (_free && !port.free(now))) {
+      return false;
+    }
+    final offer = _offers[port.id];
+    if (offer == null || !freshReport(offer.checked, now, 15)) {
+      return _minPower == 0 && _budget == null && _maxWalk == 0;
+    }
+    final r = offer.result;
+    if (r.peakKw < _minPower ||
+        _maxWalk > 0 &&
+            (offer.roads.there.meters > _maxWalk ||
+                offer.roads.back.meters > _maxWalk)) {
+      return false;
+    }
+    return _budget == null ||
+        r.energyCents != null &&
+            r.blockCents != null &&
+            r.energyCents! + r.blockCents! <= _budget!;
+  }
+
+  Widget _port(ChargePort p, DateTime now) {
+    final offer = _offers[p.id];
+    final result = offer?.result;
+    final valid = offer != null && freshReport(offer.checked, now, 15);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(p.place.name, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              '${p.connector} · Anschluss ${p.id} · Luftlinie ${p.meters.round()} m',
+            ),
+            Text('${p.availability(now)} · ${reportStamp(p.observed)}'),
+            if (!freshReport(p.observed, now, 5))
+              const Text('Keine aktuelle Meldung. Nur Rechenbeispiel.'),
+            if (result != null && valid) ...[
+              VisitSummary(offer.roads),
+              Text(
+                'Bis ${compactNumber(result.peakKw)} kW · nach ${offer.pause} Min. Pause ca. ${compactNumber(result.afterPause)} %',
+              ),
+              Text(
+                'Bis zum Ladeziel ${compactNumber(result.minutes)} Min. Ladezeit · ${compactNumber(result.gridKwh)} kWh aus dem Netz',
+              ),
+              Text(
+                'Mehrzeit inkl. Umweg und Fußwegen ${(result.extraSeconds / 60).ceil()} Min.',
+              ),
+              Text(
+                'Strom ${euros(result.energyCents)} · Blockierung ${euros(result.blockCents)}',
+              ),
+              Text('Eigene Angaben · ${reportStamp(offer.checked)}'),
+              if (p.free(now))
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          if (!_current() ||
+                              !p.free(DateTime.now()) ||
+                              !freshReport(offer.checked, DateTime.now(), 15)) {
+                            return;
+                          }
+                          final minutes =
+                              offer.pause +
+                              ((result.extraSeconds -
+                                          math.max(
+                                            0,
+                                            offer.roads.extraSeconds,
+                                          )) /
+                                      60)
+                                  .ceil();
+                          Navigator.pop<VisitChange>(context, (
+                            plan: offer.roads.plan,
+                            index: _index,
+                            minutes: minutes,
+                          ));
+                        },
+                  child: const Text('Zum Laden dort parken'),
+                ),
+            ] else if (offer != null)
+              const Text('Angaben abgelaufen. Erneut prüfen.'),
+            if (!p.blocked)
+              OutlinedButton(
+                onPressed: _busy ? null : () => _check(p),
+                child: const Text('Tarif, Leistung und Wege prüfen'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Ladepause prüfen')),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: s.drive,
+        builder: (context, _) {
+          if (!s.available) {
+            return const Text('Fahrt geändert oder offline. Bitte neu öffnen.');
+          }
+          final now = DateTime.now();
+          final shown = _ports?.where((p) => _show(p, now)).toList();
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (s.weather?.ambient(now) case final air?)
+                Text(
+                  'Außentemperatur ${compactNumber(air)} °C. Leistung für den Akku separat prüfen.',
+                ),
+              const Text('Geplanter Besuch'),
+              DropdownButton<int>(
+                isExpanded: true,
+                value: _index,
+                items: [
+                  for (final (i, p) in s.plan.stops.indexed)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(p.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                        _index = v!;
+                        _clear();
+                      }),
+              ),
+              const Text(
+                'Hamburg erhält das gerundete Suchgebiet. Für jeden ausgewählten Anschluss gehen Fahrtpunkte und Ladeort an den Routendienst, Fußwege an FOSSGIS.',
+              ),
+              FilledButton(
+                onPressed: _busy ? null : _search,
+                child: const Text('Ladepunkte suchen'),
+              ),
+              if (_busy) const LinearProgressIndicator(),
+              if (_error != null) Text(_error!),
+              if (_ports != null) ...[
+                const Text(
+                  'Freie und Hansestadt Hamburg · SensorThings · dl-de/by-2-0 · bis zu 100 Anschlüsse im Umkreis von 1 km. Frei bedeutet eine Meldung der letzten fünf Minuten. Keine Reservierung.',
+                ),
+                const Text(
+                  'Leistung und Preise beim Anbieter nachsehen. Die Filter unten beziehen sich auf selbst geprüfte Angebote.',
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    FilterChip(
+                      label: const Text('Frei gemeldet'),
+                      selected: _free,
+                      onSelected: (v) => setState(() => _free = v),
+                    ),
+                    for (final plug in _ports!.map((p) => p.connector).toSet())
+                      FilterChip(
+                        label: Text(plug),
+                        selected: _plug == plug,
+                        onSelected: (v) =>
+                            setState(() => _plug = v ? plug : null),
+                      ),
+                  ],
+                ),
+                if (_offers.isNotEmpty) ...[
+                  DropdownButton<double>(
+                    isExpanded: true,
+                    value: _minPower,
+                    items: [
+                      for (final n in [0.0, 11.0, 22.0, 50.0, 100.0])
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text(
+                            n == 0
+                                ? 'Alle Leistungen'
+                                : 'Mindestens ${n.round()} kW',
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _minPower = v!),
+                  ),
+                  DropdownButton<int>(
+                    isExpanded: true,
+                    value: _budget ?? 0,
+                    items: [
+                      for (final n in [0, 500, 1000, 2000, 5000])
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text(
+                            n == 0
+                                ? 'Alle Tarife'
+                                : 'Strom und Blockierung bis ${euros(n)}',
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _budget = v == 0 ? null : v),
+                  ),
+                  DropdownButton<double>(
+                    isExpanded: true,
+                    value: _maxWalk,
+                    items: [
+                      for (final n in [0.0, 250.0, 500.0, 1000.0, 1500.0])
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text(
+                            n == 0
+                                ? 'Alle Fußwege'
+                                : 'Geprüfter Fußweg bis ${n.round()} m',
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _maxWalk = v!),
+                  ),
+                ],
+                if (shown!.isEmpty) const Text('Keine passenden Ladepunkte.'),
+                for (final port in shown) _port(port, now),
+              ],
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _Conditions extends StatefulWidget {
+  const _Conditions(this.port, this.pause);
+  final ChargePort port;
+  final int pause;
+  @override
+  State<_Conditions> createState() => _ConditionsState();
+}
+
+class _ConditionsState extends State<_Conditions> {
+  final numbers = CityNumbers();
+  String? error;
+  @override
+  void dispose() {
+    numbers.dispose();
+    super.dispose();
+  }
+
+  static const capacity = 'Nutzbare Kapazität in kWh',
+      soc = 'Ladestand bei Ankunft in %',
+      target = 'Ladeziel in %',
+      car = 'Fahrzeug bei Akkutemperatur in kW',
+      port = 'Anschluss in kW',
+      share = 'Verfügbare Leistung geteilt in kW',
+      pause = 'Pause in Minuten',
+      wait = 'Wartezeit in Minuten',
+      setup = 'Rüstzeit in Minuten',
+      price = '€/kWh',
+      after = 'Blockiergebühr ab Minute',
+      fee = '€/angefangene Blockierminute';
+  void accept() {
+    try {
+      final charge = ChargePlan(
+        capacity: numbers.value(capacity),
+        initialPercent: numbers.value(soc),
+        targetPercent: numbers.value(target),
+        vehicleKw: numbers.value(car),
+        portKw: numbers.value(port),
+        sharedKw: numbers.value(share),
+        pause: numbers.whole(pause),
+        wait: numbers.whole(wait),
+        setup: numbers.whole(setup),
+        priceCents: numbers.cents(price),
+        blockAfter: numbers.optional(after) == null
+            ? null
+            : numbers.whole(after),
+        blockCents: numbers.cents(fee),
+      );
+      charge.estimate(detourSeconds: 0, walkSeconds: 0);
+      Navigator.pop(context, charge);
+    } on FormatException catch (e) {
+      setState(() => error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(widget.port.connector),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Bestätigte Werte für diesen Anschluss eingeben. Bei kaltem Akku niedrigere Fahrzeugleistung und bei gemeinsamer Nutzung den eigenen Leistungsanteil ansetzen. Wirkungsgrad 90 %, ab 80 % sinkt die Fahrzeugleistung modellhaft.',
+        ),
+        for (final id in [
+          capacity,
+          soc,
+          target,
+          car,
+          port,
+          share,
+          pause,
+          wait,
+          setup,
+        ])
+          numbers.field(
+            id,
+            () {},
+            initial: id == pause ? widget.pause.toString() : null,
+          ),
+        const Text(
+          'Optionale Preise. Blockierzeit ab Anstecken. Ohne Gebühr beide Blockierfelder auf 0 setzen.',
+        ),
+        for (final id in [price, after, fee]) numbers.field(id, () {}),
+        if (error != null) Text(error!),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(onPressed: accept, child: const Text('Wege berechnen')),
+    ],
+  );
+}
