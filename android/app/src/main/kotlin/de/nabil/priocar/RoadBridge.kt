@@ -53,7 +53,8 @@ data class RoadFrame @JvmOverloads constructor(
     val cameraDots: String? = null,
     val streetAccuracy: Double = 0.0, val streetCourse: Double? = null,
     val access: List<List<RoadPoint>> = emptyList(),
-    val focusLeft: Float = 0f, val focusRight: Float = 0f
+    val focusLeft: Float = 0f, val focusRight: Float = 0f,
+    val weather: RoadWeather? = null
 )
 
 interface RoadEvents {
@@ -368,6 +369,7 @@ internal class RoadFrames {
     private var vehiclePaint = 0
     private var vehicleDoors = 0
     private var performanceMode = true
+    private var weather: RoadWeather? = null
     private var buildings3d = true
     private var satellite = false
     private var terrain = false
@@ -447,6 +449,7 @@ internal class RoadFrames {
         }
         if (camera != null) lastCamera = camera
         (data["performanceMode"] as? Boolean)?.let { performanceMode = it }
+        if ("weather" in data) weather = RoadWeather.read(data["weather"])
         (data["buildings3d"] as? Boolean)?.let { buildings3d = it }
         (data["satellite"] as? Boolean)?.let { satellite = it }
         (data["terrain"] as? Boolean)?.let { terrain = it }
@@ -503,7 +506,7 @@ internal class RoadFrames {
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
             tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
             cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse,
-            access = access, focusLeft = focusLeft, focusRight = focusRight)
+            access = access, focusLeft = focusLeft, focusRight = focusRight, weather = weather)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {

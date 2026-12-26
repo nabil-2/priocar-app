@@ -10,6 +10,8 @@ class OfflineAccess implements ConfigurableDirections {
   static const _channel = MethodChannel('priocar/offline');
   int _revision = 0;
   bool _closed = false;
+  bool _weatherOnline = false;
+  bool get weatherOnline => !_closed && _weatherOnline;
   void Function(bool)? _listener;
 
   void watch(void Function(bool) onMode) {
@@ -24,6 +26,9 @@ class OfflineAccess implements ConfigurableDirections {
   }
 
   LocalPolicy _update(Map? state) {
+    // Stay silent until Android reports both connectivity and local policy.
+    _weatherOnline =
+        state?['online'] == true && state?['preferOffline'] == false;
     final policy = state?['available'] != true
         ? LocalPolicy.none
         : state?['online'] != true || state?['preferOffline'] == true

@@ -33,6 +33,8 @@ import 'road_crossings.dart';
 import 'roadwork_feed.dart';
 import 'roadwork_match.dart';
 import 'route_weather.dart';
+import 'live_weather.dart';
+import 'odim_radar.dart' show radarCell;
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -82,6 +84,33 @@ class Drive extends ChangeNotifier with DriveWeather {
     reports.addListener(_syncMotionSamples);
     this.services.networkAttempt = networkDiary.beginRoute;
   }
+
+  bool get weatherOnline {
+    final local = services.offline;
+    return !offlineMode && (local is! OfflineAccess || local.weatherOnline);
+  }
+
+  late final atmosphere = LiveWeather(
+    clock: () => now,
+    allowed: () {
+      return !_disposed &&
+          (visible || projecting) &&
+          routing.useCity &&
+          weatherOnline &&
+          located &&
+          here != null &&
+          radarCell(here!) != null;
+    },
+    changed: _emit,
+    publish: (field) {
+      if (_disposed) return;
+      if (field == null) {
+        clearWeather();
+      } else {
+        useWeather(field.at, field.received.add(const Duration(minutes: 90)));
+      }
+    },
+  );
 
   late final _motionFeed = MotionFeed(
     () => now,
@@ -1215,7 +1244,11 @@ class Drive extends ChangeNotifier with DriveWeather {
 
   void _emit() {
     if (_disposed) return;
-    if (offlineMode || demo || !routing.municipal) clearWeather();
+    if (offlineMode || demo || !routing.municipal) {
+      atmosphere.clear();
+      clearWeather();
+    }
+    atmosphere.tick();
     if (demo || !_active || !located) networkDiary.pause();
     _syncMotionSamples();
     _vehicle.checkPrompt();
@@ -1315,6 +1348,8 @@ class Drive extends ChangeNotifier with DriveWeather {
           _trafficStatus = null;
           routing.reset();
           _emit();
+        } else if (!_disposed && !weatherOnline && atmosphere.loading) {
+          atmosphere.tick();
         }
       });
     }
@@ -1324,6 +1359,7 @@ class Drive extends ChangeNotifier with DriveWeather {
       _prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
       networkDiary.restore(_prefs!, now);
+      atmosphere.restore(_prefs!);
       if (_mapChosen) {
         _prefs!.setString('baseMap', _baseMap.name);
       } else {
@@ -1728,6 +1764,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   void _syncActivity({bool retry = false}) {
     if (_disposed) return;
     thermal.activate(visible || projecting);
+    atmosphere.tick();
     final active = _visible || tripActive || _projection.attached;
     if (_active == active) {
       if (retry && active && !demo && _gps == null && _status != null) {
@@ -2457,6 +2494,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   @override
   void dispose() {
     _disposed = true;
+    atmosphere.dispose();
     services.networkAttempt = null;
     thermal.dispose();
     networkDiary.dispose();
