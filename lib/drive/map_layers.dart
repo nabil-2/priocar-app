@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'design.dart';
@@ -6,10 +7,18 @@ import 'drive.dart';
 /// The popup lives in the overlay, so even a short landscape map has room
 /// for finger-sized controls. A layer change keeps the same map and journey.
 class MapLayers extends StatelessWidget {
-  const MapLayers(this.drive, {required this.credits, super.key});
+  const MapLayers(
+    this.drive, {
+    required this.credits,
+    required this.cameras,
+    this.cameraStatus,
+    super.key,
+  });
 
   final Drive drive;
   final VoidCallback credits;
+  final ValueChanged<bool> cameras;
+  final ValueListenable<String?>? cameraStatus;
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
@@ -44,36 +53,70 @@ class MapLayers extends StatelessWidget {
               icon: Icon(icon),
             ),
           );
-          return Wrap(
-            children: [
-              for (final (mode, label, icon) in const [
-                (BaseMap.standard, 'Standard', Icons.map_outlined),
-                (BaseMap.satellite, 'Satellit', Icons.satellite_alt_outlined),
-                (BaseMap.terrain, 'Gelände', Icons.terrain_rounded),
-              ])
-                toggle(
-                  label,
-                  icon,
-                  mode == (network ? drive.baseMap : BaseMap.standard),
-                  network || mode == BaseMap.standard
-                      ? () => drive.setBaseMap(mode)
-                      : null,
+          return SizedBox(
+            width: 266,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  children: [
+                    for (final (mode, label, icon) in const [
+                      (BaseMap.standard, 'Standard', Icons.map_outlined),
+                      (
+                        BaseMap.satellite,
+                        'Satellit',
+                        Icons.satellite_alt_outlined,
+                      ),
+                      (BaseMap.terrain, 'Gelände', Icons.terrain_rounded),
+                    ])
+                      toggle(
+                        label,
+                        icon,
+                        mode == (network ? drive.baseMap : BaseMap.standard),
+                        network || mode == BaseMap.standard
+                            ? () => drive.setBaseMap(mode)
+                            : null,
+                      ),
+                    toggle(
+                      '3D-Gebäude',
+                      Icons.location_city_rounded,
+                      drive.buildings3d,
+                      () => drive.setBuildings3d(!drive.buildings3d),
+                    ),
+                    IconButton(
+                      tooltip: 'Kartendaten und Lizenzen',
+                      onPressed: () {
+                        MenuController.maybeOf(context)?.close();
+                        credits();
+                      },
+                      icon: const Icon(Icons.info_outline_rounded),
+                    ),
+                  ],
                 ),
-              toggle(
-                '3D-Gebäude',
-                Icons.location_city_rounded,
-                drive.buildings3d,
-                () => drive.setBuildings3d(!drive.buildings3d),
-              ),
-              IconButton(
-                tooltip: 'Kartendaten und Lizenzen',
-                onPressed: () {
-                  MenuController.maybeOf(context)?.close();
-                  credits();
-                },
-                icon: const Icon(Icons.info_outline_rounded),
-              ),
-            ],
+                const Divider(height: 1),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  title: const Text('Blitzer'),
+                  value: drive.warnings,
+                  subtitle: drive.warnings && cameraStatus != null
+                      ? ValueListenableBuilder<String?>(
+                          valueListenable: cameraStatus!,
+                          builder: (context, text, _) => Text(
+                            text ?? 'Lokale Standorte',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.muted,
+                            ),
+                          ),
+                        )
+                      : null,
+                  onChanged: (enabled) {
+                    MenuController.maybeOf(context)?.close();
+                    cameras(enabled);
+                  },
+                ),
+              ],
+            ),
           );
         },
       ),

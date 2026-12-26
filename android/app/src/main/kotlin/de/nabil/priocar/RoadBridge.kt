@@ -58,6 +58,7 @@ interface RoadEvents {
     fun tourArrived(flight: Int) {}
     fun bearing(degrees: Double) {}
     val watchBounds: Boolean get() = false
+    fun hideBounds() {}
     fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) {}
     fun zoom(delta: Double) {}
     fun tilt(degrees: Double) {}
@@ -278,6 +279,7 @@ private class RoadBridge(
         lastBearing = degrees
         send("bearing", degrees)
     }
+    override fun hideBounds() = send("bounds", null)
     override fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) =
         send("bounds", listOf(south, west, north, east, zoom))
     override fun gesture() = send("gesture")
@@ -316,6 +318,29 @@ private class RoadBridge(
 
 /** Consume the delta format from RoadScene for either independent display. */
 internal class RoadFrames {
+    // The local viewport arrives on its own schedule. Keep the vehicle,
+    // instructions, stops and highlighted warning in the live driving stream.
+    private fun mergeCameraPins(driving: List<RoadPin>, sites: List<RoadPin>, overview: Boolean): List<RoadPin> {
+        if (sites.isEmpty() && !overview) return driving
+        val markers = ArrayList<RoadPin>(driving.size + sites.size)
+        val byPosition = LinkedHashMap<RoadPoint, RoadPin>()
+        for (site in sites) {
+            if (site.icon == "camera" || site.icon == "mobile") byPosition[site.point] = site
+        }
+        for (pin in driving) {
+            if (!pin.isCamera) {
+                markers.add(pin)
+            } else if (pin.icon == "active" || pin.icon == "activeMobile") {
+                byPosition[pin.point] = pin
+            } else if (!overview) {
+                val site = byPosition[pin.point]
+                if (site == null) byPosition[pin.point] = pin
+                else if (pin.icon == "mobile" && site.icon == "camera") byPosition[pin.point] = site.copy(icon = pin.icon)
+            }
+        }
+        markers.addAll(byPosition.values)
+        return markers
+    }
     private var lastCamera: RoadCamera? = null
     private var avatar = "arrow"
     private var focus = false
@@ -334,6 +359,8 @@ internal class RoadFrames {
     private var traffic = false
     private var tomTom = false
     private var pins = emptyList<RoadPin>()
+    private var cameraPins = emptyList<RoadPin>()
+    private var merged = emptyList<RoadPin>()
     private var cameraDots: String? = null
     private var geometry = emptyList<RoadPoint>()
     private var routeTraffic: RouteTraffic? = null
@@ -348,11 +375,14 @@ internal class RoadFrames {
                 it[5] as Boolean, it[6] as Boolean, (data["tourFlight"] as? Int)?.takeIf { id -> id > 0 })
         }
         if ("cameraDots" in data) cameraDots = data["cameraDots"] as? String
-        (data["pins"] as? List<*>)?.let { list ->
-            pins = list.map {
+        if ("pins" in data || "cameraPins" in data || "cameraDots" in data) {
+            fun decodePins(list: List<*>) = list.map {
                 val pin = it as List<*>
                 RoadPin(pin[0] as String, pin.point(1), pin[3] as String, pin[4] as Int, pin[5] as Double)
             }
+            (data["pins"] as? List<*>)?.let { pins = decodePins(it) }
+            (data["cameraPins"] as? List<*>)?.let { cameraPins = decodePins(it) }
+            merged = mergeCameraPins(pins, cameraPins, cameraDots != null)
         }
         if ("path" in data) {
             geometry = checkedPath(data["path"])
@@ -436,7 +466,7 @@ internal class RoadFrames {
         (data["approachingStop"] as? Boolean)?.let { approachingStop = it }
         // Phone and projection have separate delta streams. A tap remains
         // local to one display, while trip and signal events reach both.
-        return RoadFrame(if (retainCamera) lastCamera else camera, pins, remaining,
+        return RoadFrame(if (retainCamera) lastCamera else camera, merged, remaining,
             avatar, focus, focusTop, focusBottom, speedMps, approachingStop,
             vehicleLights = vehicleLights, vehiclePaint = vehiclePaint, vehicleDoors = vehicleDoors,
             slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,

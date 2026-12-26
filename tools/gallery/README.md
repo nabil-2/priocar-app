@@ -2,6 +2,8 @@
 
 Die [Galerie](../../docs/gallery/index.html) läuft als eigenständige Vorschau. Sie enthält ausschließlich statische Dateien, keine APK und keinen Download-Dienst. Das Verzeichnis [docs/gallery](../../docs/gallery/) lässt sich später als Ganzes in die PrioCar-Website übernehmen. Die App bindet es nicht ein.
 
+Unter [Funktionen](../../docs/gallery/index.html#funktionen) zeigen je zwei Aufnahmen, wie die App beim Planen und auf der Straße aussieht. Ein direkter Verweis wie `#funktion-auto` öffnet das passende Thema. Die Pfeiltasten wechseln im Abschnitt zwischen den Themen, ein Klick vergrößert ein Bild. Die Bildunterschriften nennen das Datum des jeweiligen Beispiels. Der Browsertest prüft Direktaufrufe und Bildgrößen bei sechs Fenstergrößen.
+
 ## Lokal starten
 
 Wechsle ins Stammverzeichnis des App-Repositorys und starte den Server.

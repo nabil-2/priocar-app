@@ -205,6 +205,36 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  testWidgets(
+    'movement blocks a new source even if the dialog was already open',
+    (tester) async {
+      final d = _Drive()..setWarnings(false);
+      addTearDown(d.dispose);
+      await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
+      final toggle = find.text('Blitzer auf der Karte');
+      await tester.scrollUntilVisible(toggle, 150);
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Blitzer einblenden?'), findsNothing);
+      expect(find.textContaining('nur im Stand einrichten'), findsOneWidget);
+      d.kmh = 0;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(FilledButton, 'Blitzer.de direkt');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      d.kmh = 45;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(d.warnings, isFalse);
+      expect(calls, isEmpty);
+    },
+  );
+
   for (final endpoint in ['', 'native']) {
     final direct = endpoint == 'native';
     testWidgets(
@@ -216,7 +246,9 @@ void main() {
         addTearDown(
           () => messenger.setMockMessageHandler('flutter/assets', null),
         );
-        final d = _Drive(endpoint: endpoint)..setWarnings(false);
+        final d = _Drive(endpoint: endpoint)
+          ..kmh = 0
+          ..setWarnings(false);
         addTearDown(d.dispose);
         await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
         final toggle = find.text('Blitzer auf der Karte');
@@ -266,7 +298,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.65;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final d = _Drive()..setWarnings(false);
+      final d = _Drive()
+        ..kmh = 0
+        ..setWarnings(false);
       addTearDown(d.dispose);
       await tester.pumpWidget(
         MaterialApp(theme: driveTheme(), home: SettingsPage(d)),
@@ -293,7 +327,9 @@ void main() {
   testWidgets(
     'only choosing the direct button starts the updater and switching off stops it',
     (tester) async {
-      final d = _Drive()..setWarnings(false);
+      final d = _Drive()
+        ..kmh = 0
+        ..setWarnings(false);
       await tester.pumpWidget(MaterialApp(home: SettingsPage(d)));
       final toggle = find.text('Blitzer auf der Karte');
       Future<void> tap(Finder target) async {
@@ -321,6 +357,8 @@ void main() {
       await tap(find.text('Abbrechen'));
       expect(d.cameraMode, CameraMode.direct);
       expect(calls, ['nearby']);
+      // Switching off must remain possible while moving.
+      d.kmh = 45;
       await tester.scrollUntilVisible(toggle, -150);
       await tap(toggle);
       expect(d.warnings, isFalse);

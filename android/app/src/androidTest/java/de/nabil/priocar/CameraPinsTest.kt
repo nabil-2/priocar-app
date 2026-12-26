@@ -46,9 +46,9 @@ class CameraPinsTest {
     private lateinit var map: MapLibreMap
     private lateinit var reader: ImageReader
     private val density get() = road.view.resources.displayMetrics.density
-    private var browser = false
+    private var viewport = false
     private val events = object : RoadEvents {
-        override val watchBounds get() = browser
+        override val watchBounds get() = viewport
         override fun gesture() = Unit
         override fun choose(lat: Double, lon: Double) = Unit
         override fun loaded() = Unit
@@ -282,10 +282,35 @@ class CameraPinsTest {
         }
     }
 
-    @Test fun browserShowsDenseAndDetailedCameraLayersBelowTextInBothStyles() {
+    @Test fun viewportDeltasCannotReplaceCarGoalOrActiveWarnings() {
+        val frames = RoadFrames()
+        val driver = listOf(
+            listOf("car", 53.55, 10.1, "car", 5, 97.0),
+            listOf("active", 53.552, 10.12, "activeMobile", 2, 0.0),
+            listOf("nearby", 53.558, 10.117, "camera", 1, 0.0),
+            listOf("goal", 53.551, 10.14, "goal", 4, 0.0))
+        val sites = listOf(
+            listOf("a", 53.552, 10.12, "camera", 1, 0.0),
+            listOf("b", 53.558, 10.117, "mobile", 3, 0.0),
+            listOf("c", 53.53, 10.117, "camera", 1, 0.0))
+        val initial = frames.decode(mapOf("pins" to driver))
+        val merged = frames.decode(mapOf("cameraPins" to sites))
+        check(merged.pins.size == 5)
+        check(merged.pins.first { it.id == "car" }.rotation == 97.0)
+        check(merged.pins.single { it.point.lat == 53.552 }.icon == "activeMobile")
+        check(merged.pins.single { it.point.lat == 53.558 }.level == 3)
+        check(frames.decode(mapOf("pins" to driver)).pins == merged.pins)
+        val off = frames.decode(mapOf("cameraPins" to emptyList<Any>()))
+        check(off.pins == initial.pins)
+        val overview = frames.decode(mapOf("cameraDots" to "{}"))
+        check(overview.pins.map { it.id }.toSet() == setOf("goal", "car", "active"))
+        check(frames.decode(mapOf("pins" to emptyList<Any>())).pins.isEmpty())
+    }
+
+    @Test fun roadShowsDenseAndDetailedCameraLayersBelowTextInBothStyles() {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue(args.getString("cameraGallery") == "true" || args.getString("cameraPins") == "true")
-        browser = true
+        viewport = true
         val coordinates = (0 until 300).joinToString(",") {
             "[${9.993 + (it % 20) * .00015},${53.5525 + it / 20 * .00009}]"
         }
@@ -299,7 +324,7 @@ class CameraPinsTest {
         val overview = frames.decode(mapOf("buildings3d" to false, "cameraDots" to dots))
             .copy(camera = camera)
         check(frames.decode(emptyMap<String, Any>()).cameraDots == dots)
-        val detail = frames.decode(mapOf("cameraDots" to null, "pins" to listOf(
+        val detail = frames.decode(mapOf("cameraDots" to null, "cameraPins" to listOf(
             listOf("fixed", 53.55312, 9.99455, "camera", 1, 0.0),
             listOf("mobile", 53.5524, 9.9953, "mobile", 1, 0.0))))
         check(detail.cameraDots == null)
@@ -325,7 +350,7 @@ class CameraPinsTest {
                     if (ready) return
                     SystemClock.sleep(90)
                 }
-                error("Browser layers not rendered, dense=$dense")
+                error("Road layers not rendered, dense=$dense")
             }
             main { road.render(overview) }
             rendered(true)

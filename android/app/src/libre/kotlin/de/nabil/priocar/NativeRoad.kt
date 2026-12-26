@@ -169,6 +169,7 @@ class NativeRoad(
     private var cameraLocations = emptyList<LatLng>()
     private var cameraSymbols: SymbolLayer? = null
     private var cameraDots: String? = null
+    private var nextBounds = 0L
     private var nextVisibilityCheck = 0L
     private var liftScale = 1f
     // A paint translation moves every warning together without rebuilding
@@ -233,6 +234,7 @@ class NativeRoad(
                 // camera request. Keep the current flight and update its insets.
                 if (!avatar.active) camera?.let { position(it.copy(animate = true)) }
                 avatar.ready()
+                map?.let { publishBounds(it) }
                 refreshCameraMotion()
                 placeOverlays()
             }
@@ -293,11 +295,14 @@ class NativeRoad(
             road.addOnCameraMoveListener {
                 host.gestures?.moving()
                 if (phone) events.bearing(road.cameraPosition.bearing)
+                placeOverlays()
                 // Following GPS can keep the map moving without an idle event.
+                if (events.watchBounds && !destroyed && !paused && SystemClock.uptimeMillis() >= nextBounds) {
+                    publishBounds(road)
+                }
                 if (cameraLocations.isNotEmpty() && SystemClock.uptimeMillis() >= nextVisibilityCheck) {
                     refreshCameraMotion()
                 }
-                placeOverlays()
             }
             road.addOnCameraIdleListener {
                 host.gestures?.idle()
@@ -373,12 +378,7 @@ class NativeRoad(
                     iconIgnorePlacement(true), symbolSortKey(get("priority")),
                     iconPitchAlignment("viewport"), iconRotationAlignment("viewport"))
             if (events.watchBounds) {
-                // In the flat browser, keep street and place labels above
-                // every marker, including the complete city overview.
-                loaded.getLayer("road-names")?.apply {
-                    minZoom = 11f
-                    setProperties(textOpacity(1f))
-                }
+                // Keep street and place names above both levels of detail.
                 loaded.addSource(GeoJsonSource("camera-dots", emptyFeatures()))
                 for (mobile in listOf(false, true)) {
                     val id = if (mobile) "mobile-dots" else "fixed-dots"
@@ -399,8 +399,8 @@ class NativeRoad(
                 setIconTranslateTransition(TransitionOptions(0, 0))
                 if (events.watchBounds) {
                     setProperties(iconSize(interpolate(linear(), zoom(), stop(10, .72f), stop(16, 1f))))
-                    loaded.addLayerBelow(this, "road-names")
-                } else loaded.addLayer(this)
+                }
+                loaded.addLayerBelow(this, "road-names")
             }
             loaded.addLayer(symbols("pins", false))
             vehicle.install(loaded, road)
@@ -409,7 +409,7 @@ class NativeRoad(
                 relief.install(loaded)
             }
             // The globe obscures planar map layers at world zooms.
-            if (phone && !events.watchBounds) {
+            if (phone) {
                 earth = EarthLayer(surface, road, night, ::placeOverlays).also { it.install(loaded) }
             }
             style = loaded
@@ -423,6 +423,8 @@ class NativeRoad(
 
     private fun publishBounds(road: MapLibreMap) {
         if (!events.watchBounds || surface.width == 0 || surface.height == 0) return
+        if (worldView) return
+        nextBounds = SystemClock.uptimeMillis() + 550L
         val bounds = road.projection.visibleRegion.latLngBounds
         events.bounds(bounds.latitudeSouth, bounds.longitudeWest, bounds.latitudeNorth,
             bounds.longitudeEast, road.cameraPosition.zoom + 1)
@@ -663,7 +665,7 @@ class NativeRoad(
             pins = markers
             cameraLocations = pins.mapNotNull { if (it.isCamera) LatLng(it.point.lat, it.point.lon) else null }
             val data = pins.map { pin ->
-                val count = if (events.watchBounds && pin.isCamera) pin.level else 0
+                val count = if (events.watchBounds && (pin.icon == "camera" || pin.icon == "mobile")) pin.level else 0
                 val name = if (count > 1) "${pin.icon}-$count" else pin.icon
                 if (images.add(name)) {
                     style.addImage(name, if (count > 1) icons.cameraCount(pin.icon, count) else icons.get(pin.icon))
@@ -672,7 +674,8 @@ class NativeRoad(
                     addStringProperty("symbol", name)
                     addStringProperty("anchor", pin.anchor.alignment)
                     addBooleanProperty("warning", pin.isCamera)
-                    addNumberProperty("priority", pin.level)
+                    val active = pin.icon == "active" || pin.icon == "activeMobile"
+                    addNumberProperty("priority", if (active) 1000 else pin.level)
                 }
             }
             style.getSourceAs<GeoJsonSource>("pins")?.setGeoJson(FeatureCollection.fromFeatures(data))
@@ -728,6 +731,9 @@ class NativeRoad(
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {
                 worldView = true
+                // The globe is an opaque spherical layer. A planar bounding
+                // box here would load hidden sites and give a false total.
+                if (events.watchBounds) events.hideBounds()
                 refreshCameraMotion()
             }
             car.visibility = View.INVISIBLE
@@ -738,6 +744,7 @@ class NativeRoad(
         }
         if (worldView) {
             worldView = false
+            publishBounds(road)
             refreshCameraMotion()
             car.visibility = if (driver == null || avatar.hasPixels) View.INVISIBLE else View.VISIBLE
         }

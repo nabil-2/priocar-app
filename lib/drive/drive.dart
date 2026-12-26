@@ -419,18 +419,20 @@ class Drive extends ChangeNotifier {
   double _locationKmh = 0, accuracy = 0;
   bool _locationSpeedKnown = false;
   bool _reverse = false;
-  // The offline catalogue is usable without granting location access. Once
-  // movement is known, losing the measurement must not count as a stop.
-  bool _cameraMapNeedsStop = false;
-  bool get canBrowseCameraMap => parked && !_cameraMapNeedsStop;
+  // Activating a source is a parked operation. Losing the measurement
+  // after movement does not count as a stop. Turning off is always available.
+  bool _cameraSetupNeedsStop = false;
+  bool get canConfigureCameras => parked && !_cameraSetupNeedsStop;
 
-  // Browsing either fixed catalogue is independent of location permission
-  // and of the source chosen for driving alerts. Never refresh from the map.
+  // Local lookups follow the map, never the other way round. No GPS fix
+  // or request to a remote service is required to show fixed sites.
+  bool get showCameraSites =>
+      warnings && visible && !reversing && estimatedPosition == null;
   bool get browseMobile =>
       cameraMode == CameraMode.direct && !demo && !reversing;
 
   Future<CameraMapData?> cameraMapLookup(List<double> bounds) async {
-    if (!supportsDirect || _disposed || !visible || !canBrowseCameraMap) {
+    if (!supportsDirect || _disposed || !showCameraSites) {
       return null;
     }
     final mobile = browseMobile;
@@ -439,10 +441,7 @@ class Drive extends ChangeNotifier {
       includeMobile: mobile,
       clock: () => now,
     );
-    if (_disposed ||
-        !visible ||
-        !canBrowseCameraMap ||
-        mobile != browseMobile) {
+    if (_disposed || !showCameraSites || mobile != browseMobile) {
       return null;
     }
     return result;
@@ -594,14 +593,14 @@ class Drive extends ChangeNotifier {
     if (demo || !_active) return;
     final previous = _vehicleReading;
     final at = now;
-    final blocked = _cameraMapNeedsStop;
+    final blocked = _cameraSetupNeedsStop;
     _clearVehicleSpeed();
     if (raw is num && raw.isFinite && raw >= 0 && raw * 3.6 <= 350) {
       final speed = raw.toDouble() * 3.6;
       if (speed >= 4) {
-        _cameraMapNeedsStop = true;
+        _cameraSetupNeedsStop = true;
       } else if (speed <= 1.5 && !reversing && !_locationSpeedKnown) {
-        _cameraMapNeedsStop = false;
+        _cameraSetupNeedsStop = false;
       }
       _vehicleReading = (kmh: speed, at: at);
       if (!_locationSpeedKnown) _sampleBrakeLights();
@@ -609,7 +608,7 @@ class Drive extends ChangeNotifier {
         _vehicleLifetime,
         () => _receiveVehicleSpeed(null),
       );
-      if (blocked == _cameraMapNeedsStop &&
+      if (blocked == _cameraSetupNeedsStop &&
           previous != null &&
           previous.kmh == speed &&
           !at.isBefore(previous.at) &&
@@ -622,7 +621,7 @@ class Drive extends ChangeNotifier {
       _brakeLights.reset();
     }
     if (_fix == null || !_freshFix(at)) {
-      if (blocked != _cameraMapNeedsStop) notifyListeners();
+      if (blocked != _cameraSetupNeedsStop) notifyListeners();
       return;
     }
     // A backup stream cannot advance, interrupt or resample good moving GPS.
@@ -1089,7 +1088,7 @@ class Drive extends ChangeNotifier {
           if (reverse is! bool) return;
           if (reverse == _reverse) return;
           _reverse = reverse;
-          if (reverse) _cameraMapNeedsStop = true;
+          if (reverse) _cameraSetupNeedsStop = true;
           _brakeLights.reset();
           if (demo || !_active) return;
           _vehicle.interruption();
@@ -1703,9 +1702,9 @@ class Drive extends ChangeNotifier {
               kmh = _locationSpeedKnown ? speed : 0;
               final measured = _speedKnown;
               if (reversing || kmh >= 4 || (_vehicleKmh ?? 0) >= 4) {
-                _cameraMapNeedsStop = true;
+                _cameraSetupNeedsStop = true;
               } else if (measured && kmh <= 1.5 && (_vehicleKmh ?? 0) <= 1.5) {
-                _cameraMapNeedsStop = false;
+                _cameraSetupNeedsStop = false;
               }
               heading =
                   p.hasHeading &&
