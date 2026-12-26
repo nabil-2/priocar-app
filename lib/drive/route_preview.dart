@@ -35,6 +35,11 @@ class RoutePreview extends StatefulWidget {
     this.refresh = false,
     this.customOrigin = false,
     this.draft,
+    this.from,
+    this.onEdit,
+    this.onAdd,
+    this.onCompare,
+    this.startIcon = Icons.navigation_rounded,
   });
   final Drive drive;
   final List<DriveRoute> routes;
@@ -49,6 +54,9 @@ class RoutePreview extends StatefulWidget {
   final bool refresh;
   final bool customOrigin;
   final JourneyDraft? draft;
+  final String? from;
+  final IconData startIcon;
+  final VoidCallback? onEdit, onAdd, onCompare;
 
   @override
   State<RoutePreview> createState() => _RoutePreviewState();
@@ -74,6 +82,7 @@ class _RoutePreviewState extends State<RoutePreview> {
   int _revision = 0;
   Size? _size;
   double _panelWidth = 0, _collapsed = 0;
+  double get _headerBottom => widget.from == null ? 66 : 86;
 
   @override
   void initState() {
@@ -331,7 +340,7 @@ class _RoutePreviewState extends State<RoutePreview> {
         ]),
         width: size.width,
         height: size.height,
-        top: 66,
+        top: _headerBottom,
         left: _panelWidth,
         bottom: _panelWidth > 0 ? 36 : _collapsed + 36,
       );
@@ -405,17 +414,48 @@ class _RoutePreviewState extends State<RoutePreview> {
   Widget _header() => Material(
     color: context.surface,
     elevation: 3,
-    borderRadius: BorderRadius.circular(28),
+    borderRadius: BorderRadius.circular(widget.from == null ? 28 : 20),
+    clipBehavior: Clip.antiAlias,
     child: Row(
       children: [
         const BackButton(),
         Expanded(
-          child: Text(
-            widget.stops.last.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: widget.from == null
+              ? Text(
+                  widget.stops.last.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                )
+              : Tooltip(
+                  message: 'Route bearbeiten',
+                  child: InkWell(
+                    onTap: widget.onEdit,
+                    child: SizedBox(
+                      height: 66,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _endpoint(widget.from!, true),
+                                const SizedBox(height: 2),
+                                _endpoint(widget.stops.last.name, false),
+                              ],
+                            ),
+                          ),
+                          if (MediaQuery.sizeOf(context).width > 370)
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: context.muted,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
         ),
         if (!widget.drive.offlineMode)
           IconButton(
@@ -438,6 +478,34 @@ class _RoutePreviewState extends State<RoutePreview> {
         ),
       ],
     ),
+  );
+
+  Widget _endpoint(String name, bool start) => Row(
+    children: [
+      Icon(
+        start ? Icons.trip_origin : Icons.location_on,
+        size: 16,
+        color: start ? context.accent : context.signalRed,
+      ),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          semanticsLabel: '${start ? 'Start' : 'Ziel'} $name',
+          style: TextStyle(
+            color: start ? context.muted : context.primaryText,
+            fontSize: 15,
+            height: 1.15,
+            fontWeight: start ? FontWeight.normal : FontWeight.w600,
+          ),
+          textScaler: MediaQuery.textScalerOf(
+            context,
+          ).clamp(maxScaleFactor: 1.65),
+        ),
+      ),
+    ],
   );
 
   Widget _status() => ListenableBuilder(
@@ -580,15 +648,33 @@ class _RoutePreviewState extends State<RoutePreview> {
               height: footer,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                child: FilledButton.icon(
-                  onPressed: widget.onStart,
-                  icon: Icon(
-                    widget.refresh ? Icons.refresh : Icons.navigation_rounded,
-                  ),
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(widget.startLabel, maxLines: 1),
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: widget.onStart,
+                        icon: Icon(
+                          widget.refresh ? Icons.refresh : widget.startIcon,
+                        ),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(widget.startLabel, maxLines: 1),
+                        ),
+                      ),
+                    ),
+                    if (widget.onAdd != null)
+                      IconButton(
+                        tooltip: 'Zwischenstopp hinzufügen',
+                        onPressed: widget.onAdd,
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                      ),
+                    if (widget.onCompare != null)
+                      IconButton(
+                        tooltip: 'Routen vergleichen',
+                        onPressed: widget.onCompare,
+                        icon: const Icon(Icons.alt_route_rounded),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -624,7 +710,7 @@ class _RoutePreviewState extends State<RoutePreview> {
               _surface(),
               Positioned(top: 10, left: 12, right: 12, child: _header()),
               Positioned(
-                top: 64,
+                top: _headerBottom - 2,
                 left: 12,
                 right: 12,
                 child: IgnorePointer(child: _status()),

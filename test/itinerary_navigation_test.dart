@@ -262,6 +262,26 @@ void main() {
   );
 
   test(
+    'the exit stays visible on a small phone until the driver chooses a zoom',
+    () async {
+      const gate = LatLng(53.5, 10.004);
+      final plan = await d.planTrip([_goal], from: gate);
+      roads.sharedGate = gate;
+      expect(await d.startPlan(plan), isNull);
+      final scene = RoadScene()..viewport(360, 390, 8, 42, 76);
+      final initial = scene.frame(d, null, phone: true)!['camera'] as List;
+      expect(initial.take(2), [53.5, 10.0]);
+      expect(initial[2], inInclusiveRange(14.5, 15.25));
+      expect(initial[5], isFalse);
+      expect(scene.zoom(2.5), isTrue);
+      final changed = scene.frame(d, null, phone: true)!['camera'] as List;
+      expect(changed[2], (initial[2] as double) + 2.5);
+      expect(d.here, _start);
+      expect(d.route, same(plan.route));
+    },
+  );
+
+  test(
     'an approaching camera is measured from the real position until road entry',
     () async {
       const gate = LatLng(53.5, 10.001);

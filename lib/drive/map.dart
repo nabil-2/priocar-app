@@ -31,6 +31,7 @@ Color phaseColor(BuildContext context, Phase? p) => switch (p) {
 
 IconData turnIcon(RouteProgress? path) {
   if (path == null || path.offRoute) return Icons.route_rounded;
+  if (path.type == 'approach') return Icons.adjust_rounded;
   if (path.atDestination) return Icons.flag_rounded;
   if (path.type == 'notification') return Icons.pin_drop_outlined;
   final action = path.instruction.split(' · ').first.toLowerCase();

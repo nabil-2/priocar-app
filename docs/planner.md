@@ -1,8 +1,14 @@
 # Route planen und unterwegs ändern
 
-Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Bei selbst gesetzten Kartenpunkten siehst du die Koordinaten unter dem Namen.
+Tippe neben dem Suchfeld auf **Route planen**. Auf kleinen Displays siehst du **Route** oder das blaue Wegweisersymbol. Wenn du bereits ein Ziel ausgewählt hast, übernimmt der Planer dieses Ziel. Du kannst auch direkt in der Zielvorschau **Stopp hinzufügen** wählen. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Bei selbst gesetzten Kartenpunkten siehst du die Koordinaten unter dem Namen.
 
-Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation brauchst du eine aktuelle GPS-Position. Liegt der bewusst gewählte Start weiter entfernt, bietet die Vorschau **Mit Anfahrt starten** an. Die angezeigte Dauer gilt für die geplante Strecke. Die Anfahrt wird beim Start berechnet. Die frühere 35-Meter-Grenze für die Wahl des Starts entfällt. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+**Sofort losfahren**
+
+Mit Ziel und aktueller GPS-Position kannst du unten direkt auf **Starten** tippen. Die Schaltfläche bleibt beim Scrollen sichtbar. **Route ansehen** öffnet die Karte zur Kontrolle. Tippe dort oben auf Start und Ziel, um den Plan zu bearbeiten. Unten kannst du einen Stopp einfügen, ab deinem aktuellen Standort verfügbare Routen vergleichen oder losfahren. Für die Abbiegehinweise ziehst du das Zeitfeld nach oben.
+
+**Start und Ziel tauschen** wechselt nur die beiden Endpunkte. Die Zwischenstopps behalten ihre Reihenfolge. War dein Standort der Start, wird die Position beim Tauschen als festes Ziel übernommen.
+
+Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Aktiviere bei Bedarf **Standort verwenden** direkt in der Planung. Deine Eingaben bleiben erhalten. Für die Navigation brauchst du eine aktuelle GPS-Position. Liegt der bewusst gewählte Start weiter entfernt, bietet die Vorschau **Mit Anfahrt starten** an. Die angezeigte Dauer gilt für die geplante Strecke. Die Anfahrt wird beim Start berechnet. Die frühere 35-Meter-Grenze für die Wahl des Starts entfällt. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
 
 <p><img src="screens/manual-points.png" width="245" alt="Zwei frei gewählte Kartenpunkte mit getrennten Zeilen für Start und Ziel"> <img src="screens/manual-preview.png" width="245" alt="Zwei Kilometer durch die Hamburger Neustadt mit Start, Kamerapin und Ziel"></p>
 
@@ -15,8 +21,15 @@ Am Ampelsymbol blendest du den Verkehrsfluss ein und aus. Wenn die Quellenangabe
 1. Tippe auf **Ziel wählen → Ort auf der Karte auswählen**. Ziehe die Karte so, dass die Spitze der Markierung auf deinem Ziel liegt. Tippe auf **Punkt übernehmen**. Über das Kartensymbol kommst du direkt zu dieser Auswahl.
 2. **Zwischenstopp hinzufügen** fügt einen Ort vor dem Endziel ein. **Ziel anhängen** macht den neuen Ort zum Endziel. Möglich sind acht Zwischenstopps plus Endziel.
 3. Ziehe die Orte am Griff in die gewünschte Reihenfolge. Über **⋮** kannst du Orte verschieben, auf der Karte ersetzen oder entfernen. Ein Tipp auf den Namen öffnet die Suche.
-4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die reine Fahrzeit steht getrennt von den Ankunftszeiten mit eingetragenen Aufenthalten.
+4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). Die Vorschau zeigt die reine Fahrzeit und die voraussichtliche Ankunft einschließlich Stopps, Parken und Fußweg.
 5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf. **Mit Anfahrt starten** fügt bei einem weiter entfernten Start eine Fahrt zu diesem Punkt hinzu. Liegen die Anschlüsse auf verschiedenen Fahrbahnen, berechnet der Router eine durchgehende Strecke über den Start und alle Stopps. Ohne Verbindung bleibt die bisherige Fahrt bestehen.
+
+<p>
+<img src="screens/planner-start.png" width="36%" alt="Planer mit dem ausgewählten Ziel Planetarium Hamburg und den Tasten Route ansehen und Starten">
+<img src="screens/planner-review.png" width="36%" alt="Vorschau der Autoroute am Hamburger Stadtpark mit Zeit, Strecke und direktem Start">
+</p>
+
+Simulierter Ausgangspunkt im Hamburger Stadtpark am 26. Dezember 2026. Routing über OSRM und FOSSGIS. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 ### Von der Haustür zur Straße
 

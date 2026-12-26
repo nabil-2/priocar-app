@@ -288,6 +288,28 @@ void main() {
     await close(tester);
   });
 
+  testWidgets(
+    'the planner in the search bar retains a selected destination without GPS',
+    (t) async {
+      await start(t);
+      await share('geo:0,0?q=53.55,10.01(Hauptbahnhof)');
+      await t.pumpAndSettle();
+      expect(drive.located, isFalse);
+      await t.tap(find.byTooltip('Route planen'));
+      await t.pumpAndSettle();
+      expect(find.text('Hauptbahnhof'), findsOneWidget);
+      expect(find.byTooltip('Startpunkt wählen'), findsOneWidget);
+      expect(find.text('Standort verwenden'), findsOneWidget);
+      expect(find.text('Route ansehen'), findsOneWidget);
+      expect(routes.requests, 0);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('Hauptbahnhof'), findsWidgets);
+      expect(routes.requests, 0);
+      await close(t);
+    },
+  );
+
   testWidgets('compact screen supports map controls, retry and trip preview', (
     tester,
   ) async {

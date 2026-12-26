@@ -138,13 +138,14 @@ extension TripPlanning on Drive {
       CameraIndex.distance(plan.origin, here!) > 120 &&
       CameraIndex.distance(plan.route.points.first, here!) > 120;
 
-  Future<String?> startPlan(PlannedTrip plan) async {
+  Future<String?> startPlan(PlannedTrip plan, {bool countStart = true}) async {
     if (!canStartPlan(plan)) {
       return 'Standort oder Optionen geändert. Bitte neu planen.';
     }
     return _navigate(
       plan.stops.last,
       fromCar: false,
+      countStart: countStart,
       chosen: plan.route,
       plan: plan,
     );

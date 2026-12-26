@@ -82,6 +82,14 @@ enum Chapter {
   ]),
   planning(Icons.alt_route_rounded, 'Routen & Stopps', [
     _Entry(
+      'Route starten',
+      'Öffne „Route planen“ neben der Suche. Wenn du ein Ziel und eine aktuelle Position hast, kannst du unten sofort „Starten“ wählen. „Route ansehen“ zeigt zuerst die Strecke. Tippe dort oben auf Start und Ziel zum Bearbeiten. Ziehe das Zeitfeld hoch für die einzelnen Abschnitte.',
+    ),
+    _Entry(
+      'Start und Ziel tauschen',
+      'Die beiden Pfeile tauschen die Endpunkte. Bei einem Start ab GPS wird der Standort beim Tausch als festes Ziel übernommen. Deine Zwischenstopps bleiben in ihrer Reihenfolge.',
+    ),
+    _Entry(
       'Startpunkt',
       'Tippe im Planer auf die erste Zeile für den aktuellen Standort, einen anderen Ort oder einen Kartenpunkt. Für die Vorschau reicht ein gewählter Start. Bei einem weiter entfernten Start kannst du mit „Mit Anfahrt starten“ zuerst dorthin fahren. Punktbögen zeigen den Abstand zwischen gewähltem Ort und Straße. Sie stellen keinen geprüften Fußweg dar.',
     ),

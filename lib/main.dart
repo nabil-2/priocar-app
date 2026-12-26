@@ -415,7 +415,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final result = await Navigator.push<PlannedTrip>(
       context,
       MaterialPageRoute(
-        builder: (_) => ItineraryPage(d, stops, onCompare: _chooseRoute),
+        builder: (_) =>
+            ItineraryPage(d, stops, onCompare: _chooseRoute, onGps: gps),
       ),
     );
     if (!mounted || ticket != _selection || result == null) return;
@@ -423,7 +424,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       message('Die aktive Route hat sich geändert. Bitte neu planen.');
       return;
     }
-    final problem = await d.startPlan(result);
+    final selected = _selected;
+    final problem = await d.startPlan(
+      result,
+      countStart:
+          selected == null ||
+          !selected.used ||
+          !PlaceLibrary.same(selected.goal, result.stops.last),
+    );
     if (!mounted || ticket != _selection) return;
     if (problem != null) {
       message(problem);
@@ -645,9 +653,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 MediaQuery.textScalerOf(context).scale(14) < 20;
             final bar = MapSearch(
               hasSelection: pending != null,
-              // A chosen origin can be previewed even before the first
-              // location fix. Starting guidance still requires a nearby fix.
-              onPlan: pending == null ? () => plan(d.remainingStops) : null,
+              // Retain a selected destination when the user enters the
+              // planner, including before granting location access.
+              onPlan: () {
+                final selected = pending;
+                plan(selected == null ? d.remainingStops : [selected]);
+              },
               floating: floating,
               onSearch: search,
               onSettings: settings,
