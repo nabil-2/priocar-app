@@ -12,6 +12,7 @@ import 'cameras.dart';
 import 'drive.dart';
 import 'map.dart' show MapAttribution, meters;
 import 'route.dart';
+import 'solar_glare.dart';
 import 'weather_preview.dart';
 import 'street_preview.dart';
 import 'passage_preview.dart';
@@ -636,6 +637,10 @@ class _RoutePreviewState extends State<RoutePreview> {
                     return Column(
                       children: [
                         _traffic(),
+                        GlarePreview(
+                          widget.drive,
+                          widget.routes[widget.selected],
+                        ),
                         WeatherPreview(
                           widget.drive,
                           widget.routes[widget.selected],

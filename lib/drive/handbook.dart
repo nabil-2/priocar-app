@@ -158,6 +158,10 @@ enum Chapter {
       'Das aktuelle Radar schätzt Niederschlagsart und Menge getrennt. Es verfällt nach 15 Minuten. Die Station Hamburg-Fuhlsbüttel ergänzt im Umkreis von 25 km bis zu 90 Minuten lang Wolken und Wind. Lokale Verhältnisse können abweichen. Die Daten bleiben im Arbeitsspeicher. Unter „Wetter auf der Strecke“ kannst du sie löschen. Ohne frische Daten ist das Wetter unbekannt.',
     ),
     _Entry(
+      'Tief stehende Sonne',
+      'In den Routendetails prüft „Tief stehende Sonne“ im Stand die ersten 75 km bei Abfahrt jetzt. Auf längeren Abschnitten mit tief stehender Sonne voraus kann es zu Blendung kommen. Die App berücksichtigt die erwartete Durchfahrtszeit, die Richtung und, soweit verfügbar, Gelände und Bewölkung. In Startnähe kann sie für die erste Minute auch kurze Lichtmessungen des Handys berücksichtigen. In Tunneln entfallen die Hinweise. An Brücken bleibt die Straßenhöhe offen. Die vorhandenen Dachpunkte zeigen nur mögliche Abschattung, besonders in Lite fehlen viele Gebäude. Kein Hinweis schließt Blendung aus.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),
