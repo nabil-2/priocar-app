@@ -330,3 +330,7 @@ Die Messung verwendet Luftdruck, Längsneigung, Drehrate und das verfügbare Tem
 Die Zeitangaben im JSON-Dienst der Version 4 beziehen sich auch im Sommer auf MEZ. Angezeigt wird die deutsche Ortszeit am Messende. Indexstufen reichen von sehr gut bis sehr schlecht. Messungen über zwei Stunden sind als veraltet markiert. Unvollständige Reihen und fehlende Messungen bleiben sichtbar. Die Station beschreibt das Umfeld. Aus dem Index lässt sich keine persönliche Dosis oder Empfehlung für einzelne Seitenstraßen ableiten.
 
 Quelle ist das Umweltbundesamt mit den Messnetzen der Länder und des Bundes, [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0). Geändert wurden die örtliche Auswahl und die Zeitdarstellung.
+
+### Einfahrtszeit aus Parkdeck
+
+Öffne **Ankunft an der Tür** und **Früheren Besuch bestätigen**. **Zeit aus Parkdeck prüfen** ist verfügbar, wenn eine als Einfahrt vorgemerkte Position höchstens 75 m von diesem Eingang entfernt ist, eine gemeldete Genauigkeit bis 35 m hat und höchstens sieben Tage zurückliegt. Prüfe, ob es dieselbe Anlage war, und bestätige Datum und tatsächliche Einfahrtszeit. Erst **Abgeschlossenen Besuch speichern** übernimmt die eigenen Zeitangaben in die getrennte Türstatistik. Position, Ebenenbezeichnung und Notiz verbleiben im Parkplatzspeicher.

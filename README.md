@@ -388,3 +388,5 @@ Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im S
 [Parkdeck und Rückweg](docs/planner.md#parkdeck-und-rückweg) merkt auf Wunsch einen Punkt mit Notiz. Die örtliche Rückrichtung funktioniert ohne Fahrplan- und Routenabruf. Bei passenden Sensoren lässt sich die relative Ebene abschätzen.
 
 [Luft am Zielweg](docs/planner.md#luft-am-zielweg) ordnet einem selbst markierten Fußweg bundesweit nahe Stationen des Umweltbundesamts zu.
+
+[Eine frühere Einfahrtszeit prüfen](docs/planner.md#einfahrtszeit-aus-parkdeck) erleichtert die freiwillige Bestätigung eines abgeschlossenen Besuchs.

@@ -190,6 +190,10 @@ enum Chapter {
       'In der Routenvorschau prüfst du mit „Luft am Zielweg“ einen selbst markierten Fußweg in Deutschland. Nur FOSSGIS erhält die beiden Punkte. Messzeit, Alter und Stationstyp helfen bei der Einordnung. Unvollständige Messreihen und fehlende Werte bleiben sichtbar.',
     ),
     _Entry(
+      'Einfahrtszeit aus Parkdeck',
+      'Bei „Ankunft an der Tür“ kannst du für einen abgeschlossenen Besuch eine nahe Einfahrt der letzten sieben Tage aus „Parkdeck und Rückweg“ prüfen. Bestätige Anlage, Datum und Uhrzeit. Der Messbeginn ist nur eine Hilfe für die Eingabe.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

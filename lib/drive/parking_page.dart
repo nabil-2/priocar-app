@@ -253,7 +253,11 @@ class _ParkingPageState extends State<ParkingPage> {
                   onPressed: () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => DoorPage(offer, s.plan.stops.last.name),
+                      builder: (_) => DoorPage(
+                        offer,
+                        s.plan.stops.last.name,
+                        places: s.drive.places,
+                      ),
                     ),
                   ),
                   child: const Text('Ankunft an der Tür'),
