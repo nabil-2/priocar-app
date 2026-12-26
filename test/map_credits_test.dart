@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/aerial_sources.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/map.dart';
 import 'package:priobike/drive/places.dart';
@@ -96,6 +97,63 @@ void main() {
     );
     await t.pump();
   }
+
+  test('all land services carry a source, active year and licence', () {
+    final rows = aerialSources(2027);
+    final services = rows.where((row) => row.$3.endsWith('GetCapabilities'));
+    expect(services, hasLength(15));
+    expect(
+      services.map((row) => Uri.parse(row.$3).host).toSet(),
+      hasLength(15),
+    );
+    expect(services.every((row) => row.$3.startsWith('https://')), isTrue);
+    final credits = rows.map((row) => row.$2).join(' ');
+    for (final name in [
+      'Geoportal Berlin',
+      'LGLN (2027)',
+      'GeoBasis-DE/M-V 2027',
+      'LVermGeo SH/CC BY 4.0',
+      '© BKG (2026)',
+      'dl-de/zero-2-0',
+      'dl-de/by-2-0',
+    ]) {
+      expect(credits, contains(name));
+    }
+  });
+
+  testWidgets(
+    'aerial credits follow the visible surface only in satellite mode',
+    (t) async {
+      drive.fix(15);
+      await start(t, size: const Size(370, 600));
+      await signal(t, 'loaded');
+      await signal(t, 'aerialCredit', 'Late state');
+      expect(find.textContaining('Late state'), findsNothing);
+      drive.setBaseMap(BaseMap.satellite);
+      await t.pumpAndSettle();
+      await signal(t, 'aerialCredit', 'GeoSN');
+      await t.pump(const Duration(seconds: 7));
+      expect(find.textContaining('GeoSN'), findsOneWidget);
+      await signal(t, 'aerialCredit', 'LGLN');
+      expect(find.textContaining('GeoSN'), findsNothing);
+      expect(find.textContaining('LGLN'), findsOneWidget);
+      await t.tap(find.textContaining('LGLN'));
+      await t.pumpAndSettle();
+      expect(find.text('Luftbilder · Berlin und Brandenburg'), findsOneWidget);
+      await t.tap(find.byTooltip('Schließen'));
+      await t.pumpAndSettle();
+      expect(find.text('Kartendaten und Lizenzen'), findsNothing);
+      drive.setBaseMap(BaseMap.standard);
+      await t.pumpAndSettle();
+      await signal(t, 'aerialCredit', 'GeoSN');
+      expect(find.textContaining('GeoSN'), findsNothing);
+      expect(find.textContaining('LGLN'), findsNothing);
+      expect(road, hasLength(1));
+      expect(launched, isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'traffic status follows the active source and never enables a paid API',

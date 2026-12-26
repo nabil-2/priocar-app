@@ -18,7 +18,7 @@ enum Chapter {
     ),
     _Entry(
       'Ebenen',
-      'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. EOX und der Hamburger LGV liefern Satelliten- und Luftbilder. Mapzen liefert Höhendaten über AWS.',
+      'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. Auf „Satellit“ zeigt EOX die Übersicht. Zoome in Deutschland bis zur Straßenebene, um Luftbilder der Länder zu sehen. Bei fehlenden Kacheln bleibt die gröbere Übersicht. Tippe auf die Quellenzeile für die Bildnachweise. Das Aufnahmejahr kann je nach Ort wechseln. Mapzen liefert Höhendaten über AWS.',
     ),
     _Entry(
       'Hamburg in 3D',

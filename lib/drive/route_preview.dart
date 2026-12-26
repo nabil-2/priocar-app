@@ -65,8 +65,9 @@ class RoutePreview extends StatefulWidget {
 class _RoutePreviewState extends State<RoutePreview> {
   late RouteCameras _cameras;
   TrafficStatus? _trafficState;
+  String _aerial = '';
   String? get _credit =>
-      widget.drive.creditsFor(_source, status: _trafficState);
+      widget.drive.creditsFor(_source, status: _trafficState, aerial: _aerial);
   late List<List<Object>> _steps;
   final _sheet = DraggableScrollableController();
   MethodChannel? _map;
@@ -232,6 +233,12 @@ class _RoutePreviewState extends State<RoutePreview> {
         if (!_ready) setState(() => _ready = true);
       }
       if (call.method == 'failed') _fail(map);
+      if (call.method == 'aerialCredit' && widget.drive.showSatellite) {
+        final credit = call.arguments;
+        if (credit is String && credit != _aerial) {
+          setState(() => _aerial = credit);
+        }
+      }
       if (call.method == 'trafficState' &&
           widget.drive.showTraffic &&
           !widget.drive.tomTom) {
@@ -259,6 +266,7 @@ class _RoutePreviewState extends State<RoutePreview> {
   void _detach() {
     _ready = false;
     _trafficState = null;
+    _aerial = '';
     _timeout?.cancel();
     _map?.setMethodCallHandler(null);
     _map = null;
@@ -325,6 +333,7 @@ class _RoutePreviewState extends State<RoutePreview> {
     if (initial || layers) {
       frame['performanceMode'] = widget.drive.performanceMode;
       frame['buildings3d'] = widget.drive.buildings3d;
+      if (!widget.drive.showSatellite) _aerial = '';
       frame['satellite'] = widget.drive.showSatellite;
       frame['terrain'] = widget.drive.showTerrain;
       if (!widget.drive.showTraffic || widget.drive.tomTom) {
@@ -735,6 +744,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                           label: _credit,
                           persistent:
                               _source != null ||
+                              widget.drive.showSatellite ||
                               widget.drive.showTraffic && widget.drive.tomTom,
                           keepInfoButton: true,
                         ),

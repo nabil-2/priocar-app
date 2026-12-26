@@ -261,13 +261,17 @@ class Drive extends ChangeNotifier {
   }
 
   String? get layerCredit => creditsFor(null, status: trafficStatus);
-  String? creditsFor(String? source, {required TrafficStatus? status}) {
+  String? creditsFor(
+    String? source, {
+    required TrafficStatus? status,
+    String aerial = '',
+  }) {
     if (!showSatellite && !showTraffic && !showTerrain && source == null) {
       return null;
     }
     return [
       ?source,
-      if (showSatellite) 'EOX · Copernicus · LGV HH',
+      if (showSatellite) 'EOX · Copernicus · ${aerial.isEmpty ? "DOP DE" : aerial}',
       if (showTerrain) 'Mapzen',
       if (showTraffic) tomTom ? '© TomTom' : status?.key ?? 'Verkehr',
       '© OSM',

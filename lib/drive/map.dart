@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import 'aerial_sources.dart';
 import 'camera_layer.dart';
 import 'drive.dart';
 import 'map_layers.dart';
@@ -369,8 +370,12 @@ class _RoadMapState extends State<RoadMap> {
   // Pickers can share Drive with the map behind them, but each surface
   // has an independent camera and therefore a different measurement area.
   final _traffic = ValueNotifier<TrafficStatus?>(null);
-  String? get _credit =>
-      d.creditsFor(d.routing.active?.source, status: _traffic.value);
+  String _aerial = '';
+  String? get _credit => d.creditsFor(
+    d.routing.active?.source,
+    status: _traffic.value,
+    aerial: _aerial,
+  );
   Timer? _timeout, _slowLoad;
   bool _waitingForTiles = false;
   bool _ready = false;
@@ -497,6 +502,7 @@ class _RoadMapState extends State<RoadMap> {
     _cameras?.dispose();
     _cameras = null;
     _traffic.value = null;
+    _aerial = '';
     _timeout?.cancel();
     _slowLoad?.cancel();
     _waitingForTiles = false;
@@ -532,6 +538,11 @@ class _RoadMapState extends State<RoadMap> {
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
+        case 'aerialCredit':
+          final credit = call.arguments;
+          if (d.showSatellite && credit is String && credit != _aerial) {
+            setState(() => _aerial = credit);
+          }
         case 'trafficState':
           if (!d.showTraffic || d.tomTom) return;
           final status = TrafficStatus.decode(call.arguments);
@@ -608,6 +619,7 @@ class _RoadMapState extends State<RoadMap> {
   Future<void> _send() async {
     final map = _map;
     if (map == null || !mounted) return;
+    if (!d.showSatellite) _aerial = '';
     if (!d.showTraffic || d.tomTom) _traffic.value = null;
     final change = d.visible
         ? scene.frame(
@@ -1162,7 +1174,9 @@ class _RoadMapState extends State<RoadMap> {
                     key: ValueKey(_credit),
                     label: _credit,
                     persistent:
-                        d.showTraffic && d.tomTom || d.routing.active != null,
+                        d.showSatellite ||
+                        d.showTraffic && d.tomTom ||
+                        d.routing.active != null,
                   ),
                 ),
               ),
@@ -1220,9 +1234,9 @@ void showMapCredits(BuildContext context) {
               ],
             ),
             const SizedBox(height: 8),
-            for (final (label, description, url) in const [
+            for (final (label, description, url) in [
               ('© OpenMapTiles', 'Kartenschema', _openMapTiles),
-              ('CC BY 4.0', 'Lizenz des Kartenschemas', _mapLicense),
+              ('CC BY 4.0', 'Kartenschema und ausgewählte Luftbilder', _mapLicense),
               (credits, 'Kartendaten und Nutzungsbedingungen', copyrightUrl),
               ('OpenFreeMap', 'Kartenkacheln', _openFreeMap),
               (
@@ -1290,14 +1304,10 @@ void showMapCredits(BuildContext context) {
                 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025) · CC BY-NC-SA 4.0',
                 'https://cloudless.eox.at/license-non-commercial',
               ),
-              (
-                'Luftbilder Hamburg · DOP 2026',
-                'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV) · bearbeitet',
-                'https://suche.transparenz.hamburg.de/dataset/luftbilder-hamburg-dop-zeitreihe-unbelaubt7',
-              ),
+              ...aerialSources(DateTime.now().year),
               (
                 'Datenlizenz Deutschland',
-                'Namensnennung 2.0 · Luftbilder und Verkehrslage Hamburg',
+                'Namensnennung 2.0 · Luftbilder, Grenzen und Verkehrslage Hamburg',
                 'https://www.govdata.de/dl-de/by-2-0',
               ),
             ])
