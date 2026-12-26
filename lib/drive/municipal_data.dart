@@ -24,12 +24,45 @@ Future<String> cityText(
       !const {'iot.hamburg.de', 'geodienste.hamburg.de'}.contains(uri.host)) {
     throw noCityData;
   }
+  final bytes = await _publicBytes(
+    uri,
+    current: current,
+    client: client,
+    limit: limit,
+  );
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    throw noCityData;
+  }
+}
+
+Future<Uint8List> regionalBytes({
+  required bool realtime,
+  required bool Function() current,
+  http.Client? client,
+}) => _publicBytes(
+  realtime
+      ? Uri.https('realtime.gtfs.de', '/realtime-free.pb')
+      : Uri.https('download.gtfs.de', '/germany/rv_free/latest.zip'),
+  current: current,
+  client: client,
+  limit: 16 << 20,
+);
+
+Future<Uint8List> _publicBytes(
+  Uri uri, {
+  required bool Function() current,
+  required int limit,
+  http.Client? client,
+}) async {
+  if (!current()) throw noCityData;
   final transport = client ?? http.Client();
   final abort = Completer<void>();
   final timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
     if (!abort.isCompleted && !current()) abort.complete();
   });
-  Future<String> fetch() async {
+  Future<Uint8List> fetch() async {
     final request =
         http.AbortableRequest('GET', uri, abortTrigger: abort.future)
           ..headers['User-Agent'] =
@@ -52,7 +85,7 @@ Future<String> cityText(
       bytes.add(part);
     }
     if (!current()) throw noCityData;
-    return utf8.decode(bytes.takeBytes());
+    return bytes.takeBytes();
   }
 
   try {

@@ -86,9 +86,12 @@ class RegionalSchedule {
   RegionalSchedule(Uint8List bytes)
     : _zip = ZipDirectory.read(InputStream(bytes));
   final ZipDirectory _zip;
-  bool _has(String name) =>
+  bool hasTable(String name) =>
       _zip.fileHeaders.any((h) => h.filename == '$name.txt');
-  Future<void> _rows(
+
+  /// Bounded, CRC-checked iteration. Callers must still check exact field
+  /// matches when using the optional substring prefilter.
+  Future<void> readRows(
     String name,
     void Function(String Function(String)) read, {
     Set<String>? filter,
@@ -153,18 +156,23 @@ class RegionalSchedule {
     }
   }
 
-  /// Koppeldamm pilot, adjacent scheduled stops only. No inference about
-  /// other passenger services, freight or a specific track assignment.
-  Future<List<RegionalTrain>> corridor(DateTime at) async {
-    if (_has('frequencies')) throw const FormatException('GTFS frequencies');
-    await _rows('agency', (r) {
+  /// Schedules covering a visit of at most 24 hours, including a previous
+  /// operating day's late trains and the extra date across a DST change.
+  Future<(Map<String, DateTime>, Map<String, Set<String>>)> activeDays(
+    DateTime at, {
+    bool longVisit = false,
+  }) async {
+    if (hasTable('frequencies')) {
+      throw const FormatException('GTFS frequencies');
+    }
+    await readRows('agency', (r) {
       if (r('agency_timezone') != 'Europe/Berlin') {
         throw const FormatException('GTFS zone');
       }
     });
     final local = hamburgClock(at);
     final days = <String, DateTime>{};
-    for (final shift in [-1, 0, 1]) {
+    for (final shift in [-1, 0, 1, if (longVisit) 2]) {
       final date = DateTime.utc(local.year, local.month, local.day + shift);
       days[date.toIso8601String().substring(0, 10).replaceAll('-', '')] = date;
     }
@@ -178,8 +186,8 @@ class RegionalSchedule {
       'saturday',
       'sunday',
     ];
-    if (_has('calendar')) {
-      await _rows('calendar', (r) {
+    if (hasTable('calendar')) {
+      await readRows('calendar', (r) {
         for (final entry in days.entries) {
           final day = entry.key;
           if (day.compareTo(r('start_date')) >= 0 &&
@@ -190,8 +198,8 @@ class RegionalSchedule {
         }
       });
     }
-    if (_has('calendar_dates')) {
-      await _rows('calendar_dates', (r) {
+    if (hasTable('calendar_dates')) {
+      await readRows('calendar_dates', (r) {
         final day = active[r('date')];
         if (day == null) return;
         if (r('exception_type') == '1') {
@@ -201,8 +209,15 @@ class RegionalSchedule {
         }
       });
     }
+    return (days, active);
+  }
+
+  /// Koppeldamm pilot, adjacent scheduled stops only. No inference about
+  /// other passenger services, freight or a specific track assignment.
+  Future<List<RegionalTrain>> corridor(DateTime at) async {
+    final (days, active) = await activeDays(at);
     final stops = <String, String>{};
-    await _rows('stops', (r) {
+    await readRows('stops', (r) {
       final name = r('stop_name').split(',').first;
       if (name == 'Tornesch' || name == 'Elmshorn') stops[r('stop_id')] = name;
     });
@@ -211,7 +226,7 @@ class RegionalSchedule {
     }
     final pairs =
         <String, List<({String stop, int seq, String dep, String arr})>>{};
-    await _rows('stop_times', (r) {
+    await readRows('stop_times', (r) {
       final stop = r('stop_id');
       if (!stops.containsKey(stop)) return;
       (pairs[r('trip_id')] ??= []).add((
@@ -222,7 +237,7 @@ class RegionalSchedule {
       ));
     }, filter: stops.keys.toSet());
     final result = <RegionalTrain>[];
-    await _rows('trips', (r) {
+    await readRows('trips', (r) {
       final id = r('trip_id');
       final rows = pairs[id];
       if (rows == null || rows.length != 2) return;
