@@ -163,6 +163,18 @@ Das Rechenbeispiel begrenzt die Leistung auf das Minimum aus Anschluss, Fahrzeug
 
 Daten aus [Elektro Ladestandorte Hamburg](https://suche.transparenz.hamburg.de/dataset/elektro-ladestandorte-hamburg40) der Freien und Hansestadt Hamburg unter [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0), ausgewählt und formatiert von PrioCar. Wege über [FOSSGIS und OSRM](https://routing.openstreetmap.de/about.html) mit [OpenStreetMap-Daten](https://www.openstreetmap.org/copyright).
 
+### Parken am Ziel
+
+Wähle in **Route ansehen** den Eintrag **Parken am Ziel**. Gib die Dauer ab Einfahrt inklusive beider Fußwege ein. Mit der Höhe einschließlich Dachbox schließt du zu niedrige Anlagen aus. **Nur bekannte Höhe** entfernt auch unbekannte Durchfahrtshöhen. Die Beschilderung vor Ort entscheidet.
+
+**Parkhäuser suchen** lädt das Hamburger Anlagenverzeichnis ohne deinen Zielpunkt. In der Liste stehen die Standorte im Umkreis von vier Kilometern. Einfahrtshinweis, Öffnungszeiten und Preistext stammen aus dem Verzeichnis. Nur widerspruchsfreie Meldungen bis 15 Minuten Alter zählen als aktuelle Belegung. Nach mehreren manuellen Abrufen nennt die App bei mindestens vier verschiedenen Messungen den Anteil mit freien Plätzen aus den letzten zwei Stunden dieses Besuchs der Seite. Das ist keine Vorhersage. Ein freier Platz sagt nichts über Ladesäulen oder Sonderplätze aus.
+
+Unter **Zugänge und Kosten prüfen** markierst du auf der Karte die tatsächliche Einfahrt und gegebenenfalls einen abweichenden Fußgängerausgang. Prüfe Höhe, Zugang und Öffnung selbst. Die Filter für Barrierefreiheit und Ladepunkte berücksichtigen nur deine Bestätigungen. Mit **Straßen und Wege prüfen** gehen die geänderten Fahrziele zum Routendienst und beide Fußwege zwischen Ausgang und Ziel zu FOSSGIS. Die App prüft die Öffnung für die geschätzte Einfahrt und die geplante Ausfahrt getrennt.
+
+Die einfache Schätzung gilt für erkannte Halbstunden- oder Stundenpreise je begonnenem Block, gegebenenfalls bis zum Tagesmaximum. Bei Feiertagen, Tageswechsel, unklaren Texten oder Sonderregeln prüfe den Vertrag und gib bei Bedarf den bestätigten Gesamtpreis für diesen Besuch ein. **In die Auswahl aufnehmen** bringt dich mit dem Ergebnis zurück zur Liste. Erst **Einfahrt als Autoziel übernehmen** ändert das Ziel der Autofahrt. Die ursprüngliche Adresse bleibt erhalten.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Parkhäuser Hamburg](https://suche.transparenz.hamburg.de/dataset/parkhaeuser-hamburg17), [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
+
 ## Routen vergleichen
 
 Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.

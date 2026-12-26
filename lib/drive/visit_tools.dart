@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'city_visit.dart';
 import 'charge_page.dart';
+import 'parking_page.dart';
 
 class VisitTools extends StatelessWidget {
   const VisitTools(this.session, this.onChange, {super.key});
@@ -31,6 +32,13 @@ class VisitTools extends StatelessWidget {
               : null,
           icon: const Icon(Icons.ev_station_outlined),
           label: const Text('Ladepause prüfen'),
+        ),
+        OutlinedButton.icon(
+          onPressed: session.available && !session.plan.route.offline
+              ? () => open(ParkingPage(session))
+              : null,
+          icon: const Icon(Icons.local_parking),
+          label: const Text('Parken am Ziel'),
         ),
       ],
     );

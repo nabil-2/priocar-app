@@ -157,6 +157,8 @@ In **Route ansehen** kannst du [Hin- und Rückweg prüfen](docs/planner.md#hin--
 
 Mit [Ladepause prüfen](docs/planner.md#ladepause-prüfen) vergleichst du in Hamburg den Ladestand während eines Besuchs mit der gewünschten Weiterfahrt. Hamburg erhält das gerundete Suchgebiet. Für jeden gewählten Anschluss prüfen die Routendienste Fahr- und Fußwege. Leistung und Tarif gibst du selbst ein.
 
+Über [Parken am Ziel](docs/planner.md#parken-am-ziel) prüfst du Hamburger Parkhäuser nach Höhe, Preis und Öffnung. Die Stadt erhält bei der Verzeichnisabfrage keinen Zielpunkt. Der Routendienst erhält die Fahrtpunkte bei der Wegprüfung. Einfahrt und Fußgängerausgang lassen sich getrennt markieren.
+
 Über **Rastplatz suchen** im Planer oder im Menü der Navigation findest du [Pausen an deutschen Autobahnen](docs/planner.md#rast-an-der-autobahn). Wähle die gewünschte Fahrzeit, Ausstattung und den zulässigen Umweg. Prüfe vor dem Einfügen die berechnete Zufahrt. Die Zahl der Pkw-Stellplätze beschreibt die Größe der Anlage. Die Belegung ist unbekannt.
 
 Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.

@@ -134,6 +134,10 @@ enum Chapter {
       'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Nur Freimeldungen bis fünf Minuten erlauben die Übernahme. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
     ),
     _Entry(
+      'Parken am Ziel',
+      'Wähle in „Route ansehen“ die Parkdauer und optional die Fahrzeughöhe mit Dachbox. Bei „Zugänge und Kosten prüfen“ markierst du die tatsächliche Einfahrt und den Fußgängerausgang. Freie Plätze gelten nur zum Messzeitpunkt. Prüfe Tarif, Schilder und Öffnung auch für die Rückkehr. Erst „Einfahrt als Autoziel übernehmen“ ändert die Fahrt.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
