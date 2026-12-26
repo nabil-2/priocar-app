@@ -18,11 +18,13 @@ class ParkingChoice {
     required this.charger,
     required this.userPrice,
     this.calculated,
+    this.station,
     this.missingFree = false,
     this.holidayNormal = false,
   });
   final ParkFacility garage;
   final LatLng entry, exit;
+  final LatLng? station;
   final DateTime checked, arrival;
   final int stay;
   final VisitRoads roads;

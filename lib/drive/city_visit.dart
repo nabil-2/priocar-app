@@ -43,8 +43,9 @@ class CityVisit {
     int index,
     Place entry,
     LatLng exit,
-    bool Function() active,
-  ) async {
+    bool Function() active, {
+    LatLng? pedestrianTarget,
+  }) async {
     bool valid() => active() && available;
     const failure = RouteException(
       'Keine durchgehende Route mit Fahrzeit. Bitte Fahrt prüfen.',
@@ -74,12 +75,12 @@ class CityVisit {
     }
     final there = await drive.services.streetPath(
       exit,
-      door(index),
+      pedestrianTarget ?? door(index),
       current: valid,
     );
     if (!valid()) throw failure;
     final back = await drive.services.streetPath(
-      door(index),
+      pedestrianTarget ?? door(index),
       exit,
       current: valid,
     );

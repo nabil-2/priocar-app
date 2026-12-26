@@ -13,7 +13,16 @@ class ParkFacility {
   LatLng get center => data.location!;
   String get name => data['name'].isNotEmpty ? data['name'] : data['adresse'];
   String get entrance => data['einfahrt'];
-  String get price => parkRide ? data['ticket_1_tag'] : data['preise'];
+  String get price => parkRide
+      ? (dayPrice == null
+            ? 'Tagespreis prüfen'
+            : 'Tageskarte ${(dayPrice! / 100).toStringAsFixed(2)} € · HVV-Fahrt erforderlich')
+      : data['preise'];
+  int? get dayPrice {
+    final v = data.number('ticket_1_tag');
+    return v != null && v >= 0 && v <= 100 ? (v * 100).round() : null;
+  }
+
   String get hours => data[parkRide ? 'oeffnungszeiten' : 'oeffnungszeit'];
   double get distance => nearbyDistance(center, goal);
   double? get height {
@@ -67,8 +76,9 @@ class ParkFacility {
 
   int? free(DateTime at) => freshReport(observed, at, 15) ? reported : null;
   bool? open(DateTime when) => closed ? false : garageOpen(hours, when);
-  int? priceFor(DateTime when, int minutes) =>
-      parkRide ? null : garageCost(price, when, minutes);
+  int? priceFor(DateTime when, int minutes) => parkRide
+      ? (minutes > 0 && minutes <= 1440 ? dayPrice : null)
+      : garageCost(price, when, minutes);
 }
 
 Future<List<ParkFacility>> garages(
