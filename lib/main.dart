@@ -681,15 +681,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       path:
                           d.located &&
                               !d.reversing &&
-                              d.estimatedPosition == null
+                              d.estimateStatus == null
                           ? d.progress
                           : null,
                       destination: d.places.displayName(goal),
                       location: d.reversing
                           ? 'Rückwärtsgang'
-                          : d.estimatedPosition != null
-                          ? 'Position geschätzt'
-                          : d.location,
+                          : d.estimateStatus ?? d.location,
                     )
                   : floating
                   ? const SizedBox.shrink()

@@ -14,6 +14,7 @@ import 'auto_panel.dart';
 import 'cameras.dart';
 import 'city_traffic.dart';
 import 'bus_lanes.dart';
+import 'branch_estimate.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
 import 'motion_samples.dart';
@@ -534,6 +535,19 @@ class Drive extends ChangeNotifier with DriveWeather {
       : _vehicle.visibleDoors;
   String? get maneuverToRepeat => _vehicle.prompt;
   RouteEstimate? get estimatedPosition => _vehicle.estimate;
+  String? get estimateStatus {
+    if (demo || reversing || route == null) return null;
+    final estimate = estimatedPosition;
+    if (estimate != null) {
+      return 'Position geschätzt · etwa ${estimate.error.ceil()} m unsicher';
+    }
+    if (_vehicle.portal.waiting) return 'GPS am Ausgang prüfen';
+    if (!_freshFix(now) && _vehicle.portalActive) {
+      return 'Ausgang unklar · GPS abwarten';
+    }
+    return null;
+  }
+
   Place? get resumeGoal => !demo && destination == null && !working
       ? places.unfinishedDestination
       : null;
@@ -665,6 +679,11 @@ class Drive extends ChangeNotifier with DriveWeather {
     if (demo || !_active) return;
     final previous = _vehicleReading;
     final at = now;
+    if (previous != null &&
+        (at.isBefore(previous.at) ||
+            at.difference(previous.at) >= const Duration(milliseconds: 500))) {
+      _vehicle.stopEstimate();
+    }
     final blocked = _cameraSetupNeedsStop;
     _clearVehicleSpeed();
     if (raw is num && raw.isFinite && raw >= 0 && raw * 3.6 <= 350) {
@@ -687,10 +706,10 @@ class Drive extends ChangeNotifier with DriveWeather {
           at.difference(previous.at) < _vehicleLifetime) {
         return;
       }
-    } else if (previous == null) {
-      return;
-    } else if (!_locationSpeedKnown) {
-      _brakeLights.reset();
+    } else {
+      _vehicle.stopEstimate();
+      if (previous == null) return;
+      if (!_locationSpeedKnown) _brakeLights.reset();
     }
     if (_fix == null || !_freshFix(at)) {
       if (blocked != _cameraSetupNeedsStop) notifyListeners();
@@ -1806,6 +1825,11 @@ class Drive extends ChangeNotifier with DriveWeather {
                   p.accuracy <= 0) {
                 _loseFix('Genauer Standort erforderlich');
                 needsSettings = true;
+                return;
+              }
+              if (!_vehicle.acceptPortal(p)) {
+                reports.interrupt();
+                _emit();
                 return;
               }
               needsSettings = false;

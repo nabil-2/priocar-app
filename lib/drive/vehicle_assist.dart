@@ -4,6 +4,44 @@ class _VehicleAssist {
   _VehicleAssist(this.d);
   final Drive d;
   final _coast = RouteCoast();
+  final portal = PortalGuard();
+  DriveRoute? _tunnelRoute;
+  bool get portalActive =>
+      _tunnelRoute != null && identical(_tunnelRoute, d.route);
+
+  void stopEstimate() {
+    final drawn = _lastDraw != null;
+    _coast.clear();
+    _lastDraw = null;
+    if (drawn) d._emit();
+  }
+
+  bool acceptPortal(Position fix) {
+    if (!portalActive || d.reversing || d.demo) return true;
+    if (!d._freshFix(d.now) &&
+        d.now.difference(fix.timestamp) > const Duration(seconds: 1)) {
+      stopEstimate();
+      return false;
+    }
+    final accept = portal.accept(
+      at: fix.timestamp,
+      point: LatLng(fix.latitude, fix.longitude),
+      accuracy: fix.accuracy,
+      course:
+          fix.hasHeading &&
+              fix.hasSpeed &&
+              fix.speed >= 3 &&
+              fix.heading >= 0 &&
+              fix.heading < 360 &&
+              fix.headingAccuracy >= 0 &&
+              fix.headingAccuracy <= 15
+          ? fix.heading
+          : null,
+    );
+    if (!accept) stopEstimate();
+    return accept;
+  }
+
   final _expiry = <String, Timer>{};
   double? _range;
   bool? electric;
@@ -166,7 +204,13 @@ class _VehicleAssist {
             _coast.clear();
             return;
           }
-          _coast.add(at, speed: speed.kmh / 3.6, yaw: value.toDouble());
+          final phone = d._motionFeed.turnRate;
+          if (d._motionFeed.moved ||
+              phone != null && (value - phone * 180 / math.pi).abs() > 12) {
+            stopEstimate();
+          } else {
+            _coast.add(at, speed: speed.kmh / 3.6, yaw: value.toDouble());
+          }
         }
         if (_lastDraw == null && estimate == null) return;
         if (estimate != null && _recent(_lastDraw, 190)) return;
@@ -179,6 +223,8 @@ class _VehicleAssist {
 
   void interruption() {
     _coast.clear();
+    _tunnelRoute = null;
+    portal.arm(null);
     _still = _lastStopSample = null;
     _rest = null;
     _lastDraw = null;
@@ -193,7 +239,15 @@ class _VehicleAssist {
     _coast.clear();
     _lastDraw = null;
     final path = d.progress, speed = d._vehicleReading, direction = d.heading;
+    final route = d.route;
+    final area =
+        route != null && path != null && !path.offRoute && !d.approachingRoad
+        ? tunnelApproach(route, path, d.routing.crossings(route))
+        : null;
+    _tunnelRoute = area != null ? route : null;
+    portal.arm(area != null ? p.timestamp : null);
     if (path != null &&
+        area?.blocked != true &&
         !d.approachingRoad &&
         speed != null &&
         direction != null &&
@@ -213,6 +267,8 @@ class _VehicleAssist {
         speed: speed.kmh / 3.6,
         measuredSpeed: p.speed,
         progress: path,
+        ahead: area?.fork,
+        headingError: p.headingAccuracy,
       );
     }
     if (!d.demo &&

@@ -57,6 +57,8 @@ class _Gps extends GeolocatorPlatform {
 }
 
 class _Routes extends RouteService {
+  _Routes({this.withTunnel = false});
+  final bool withTunnel;
   @override
   Future<DriveRoute> directions(
     LatLng here,
@@ -72,13 +74,42 @@ class _Routes extends RouteService {
             [10, 53.502],
           ],
         },
+        if (withTunnel)
+          'legs': [
+            {
+              'steps': [
+                {
+                  'maneuver': {
+                    'type': 'depart',
+                    'location': [10, 53.50],
+                  },
+                  'geometry': {
+                    'coordinates': [
+                      [10, 53.50],
+                      [10, 53.502],
+                    ],
+                  },
+                  'intersections': [
+                    {
+                      'location': [10, 53.50],
+                      'classes': ['tunnel'],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
       },
     ],
   });
 }
 
 class _Drive extends Drive {
-  _Drive() : super(services: _Routes(), places: PlaceLibrary.memory());
+  _Drive({bool tunnel = false})
+    : super(
+        services: _Routes(withTunnel: tunnel),
+        places: PlaceLibrary.memory(),
+      );
   @override
   DateTime now = _epoch;
 }
@@ -324,6 +355,30 @@ void main() {
       d.dispose();
     },
   );
+  testWidgets(
+    'a tunnel return cannot teleport the route cursor on the first GPS sample',
+    (t) async {
+      d.dispose();
+      d = _Drive(tunnel: true);
+      await start(t);
+      await fix(t, 0, speed: 10);
+      await d.navigate(_goal);
+      await fix(t, 1, speed: 10, heading: true);
+      final original = d.here, progress = d.progress;
+      await fix(t, 5, lat: 53.502, speed: 10, heading: true);
+      expect(d.here, same(original));
+      expect(d.progress, same(progress));
+      expect(d.estimateStatus, contains('Ausgang'));
+      await fix(t, 6, lat: 53.50043, speed: 10, heading: true);
+      expect(d.here, same(original));
+      await fix(t, 7, lat: 53.50052, speed: 10, heading: true);
+      expect(d.here!.latitude, 53.50052);
+      expect(d.estimateStatus, isNull);
+      expect(d.destination, isNotNull);
+      d.dispose();
+    },
+  );
+
   testWidgets(
     'dead reckoning changes only the rendered map, never GPS or live traffic',
     (t) async {

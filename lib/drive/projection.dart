@@ -508,7 +508,7 @@ class _Projection {
 
   String get _status {
     if (drive.reversing) return 'Rückwärtsgang';
-    if (drive.estimatedPosition != null) return 'Position geschätzt';
+    if (drive.estimateStatus case final text?) return text;
     if (drive.demo) return 'Hamburg-Beispiel auf dem Handy beenden';
     if (!_fresh) {
       if (drive.located && drive.parked) return 'Standort wird aktualisiert';

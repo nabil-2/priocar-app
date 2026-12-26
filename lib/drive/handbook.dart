@@ -296,6 +296,10 @@ enum Chapter {
   ]),
   reports(Icons.query_stats_rounded, 'Fahrtrückblick', [
     _Entry(
+      'Wenn GPS im Tunnel ausfällt',
+      'Fahrzeugtempo und Drehrate können die Position kurz auf der Karte fortschreiben. „Position geschätzt“ nennt die zunehmende Unsicherheit in Metern. An einer bekannten Gabelung bleibt die Schätzung aus, solange mehrere erlaubte Ausgänge möglich sind. Fehlende Messwerte, Widersprüche oder eine erkannte Bewegung des Handys beenden sie. Maximal sieben Sekunden und 85 Meter. Erst zusammenpassende GPS-Messungen am Ausgang setzen die Navigation fort. Geschätzte Punkte zählen weder als GPS-Messung noch im Fahrtrückblick.',
+    ),
+    _Entry(
       'Wie ruhig war die Fahrt?',
       'Unter „Fahrtrückblick → Auf diesem Gerät → Speicherung & Löschen“ kannst du die Messung für diese Sitzung aktivieren. Befestige das Handy vor der Fahrt. Während die App sichtbar ist, erkennt sie die Vorwärtsachse anhand mehrerer gerader Geschwindigkeitsänderungen. Das kann einige Zeit dauern. Bewegungssensoren liefern Beschleunigung und Drehung. Der Ruck beschreibt, wie rasch sich die Beschleunigung ändert. Gezählt werden stärkere Bremsphasen und vertikale Stöße. Aussetzer, lose Halterung oder zu wenig Daten verhindern eine verlässliche Auswertung. Der Rückblick enthält keine Benotung und speichert keine einzelnen Sensorwerte.',
     ),
