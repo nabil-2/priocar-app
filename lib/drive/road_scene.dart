@@ -217,6 +217,7 @@ class RoadScene {
     Drive d,
     Place? pending, {
     bool phone = false,
+    bool picking = false,
     double focusTop = 0,
     double focusBottom = 0,
   }) {
@@ -556,7 +557,7 @@ class RoadScene {
         }
       }
     }
-    if (goal != null) pin('goal', goal.point, 'goal', 4);
+    if (goal != null && !picking) pin('goal', goal.point, 'goal', 4);
     if (pose != null) {
       pin(
         'car',

@@ -4,7 +4,7 @@ import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
 import 'drive.dart';
 import 'journey_planner.dart';
 import 'map.dart' show MapPointPicker, meters;
-import 'places.dart' show validEntrance;
+import 'places.dart' show validEntrance, sameMapPoint;
 import 'route.dart';
 import 'sheets.dart';
 
@@ -440,8 +440,9 @@ class _JourneyState extends State<_JourneyPage> {
     );
     if (!_editable || lot == null) return;
     if (!validEntrance(_goal, lot.point) ||
-        _goal.point == lot.point ||
-        _lots.any((other) => other.point == lot.point)) {
+        sameMapPoint(_goal.point, lot.point) ||
+        sameMapPoint(_goal.addressPoint ?? _goal.point, lot.point) ||
+        _lots.any((other) => sameMapPoint(other.point, lot.point))) {
       setState(() => _error = 'Bitte einen anderen Parkplatz wählen.');
       return;
     }

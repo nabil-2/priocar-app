@@ -16,6 +16,11 @@ enum CommuteMode { standard, maps, mapsWithTrip }
 
 typedef Entrance = ({LatLng point, bool preferred});
 
+/// Ignore projection noise when comparing a new selection with the address
+/// or another pin. Keep exact identities for persisted records and history.
+bool sameMapPoint(LatLng a, LatLng b) =>
+    const DistanceHaversine(roundResult: false)(a, b) < 0.1;
+
 bool validEntrance(Place original, LatLng point) =>
     point.latitude.abs() <= 90 &&
     point.longitude.abs() <= 180 &&
@@ -352,6 +357,29 @@ class PlaceLibrary extends ChangeNotifier {
       return b.lastUsed!.compareTo(a.lastUsed!);
     });
     return list;
+  }
+
+  /// Phone shortcuts already show home and work. A recent visit has
+  /// more weight, with the original list order breaking exact ties.
+  ({List<PlaceEntry> saved, List<PlaceEntry> recent}) get searchHighlights {
+    final now = _clock().toUtc();
+    final ranked =
+        [
+          for (final (i, entry) in _entries.indexed)
+            if (entry.saved && entry.tag == PlaceTag.normal)
+              (entry: entry, weight: entry._weight(now), order: i),
+        ]..sort((a, b) {
+          final score = b.weight.compareTo(a.weight);
+          return score != 0 ? score : a.order.compareTo(b.order);
+        });
+    final top = [for (final item in ranked.take(3)) item.entry];
+    return (
+      saved: top,
+      recent: recent
+          .where((e) => e.tag == PlaceTag.normal && !top.contains(e))
+          .take(3)
+          .toList(),
+    );
   }
 
   List<PlaceEntry> suggestions(String query) {

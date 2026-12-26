@@ -8,6 +8,8 @@ class PreviewPlatform {
   final channels = <MethodChannel>[];
   final frames = <Map>[];
   final night = <bool>[];
+  List<double>? centre;
+  int picks = 0;
 
   Future<void> send(String event, [Object? value]) async {
     final channel = channels.last;
@@ -31,6 +33,10 @@ class PreviewPlatform {
       final channel = MethodChannel("priocar/road/${args['id']}");
       channels.add(channel);
       messenger.setMockMethodCallHandler(channel, (event) async {
+        if (event.method == 'pickCentre') {
+          picks++;
+          return centre;
+        }
         if (event.method == 'render') frames.add(event.arguments as Map);
         if (event.method == 'appearance') night.add(event.arguments as bool);
         return null;
@@ -44,6 +50,8 @@ class PreviewPlatform {
       messenger.setMockMethodCallHandler(channel, null);
     }
     channels.clear();
+    centre = null;
+    picks = 0;
     frames.clear();
     night.clear();
   }

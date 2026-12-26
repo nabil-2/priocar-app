@@ -349,6 +349,80 @@ void main() {
     expect(cameras, isEmpty);
   });
 
+  testWidgets(
+    'a landscape cutout and navigation bar move only the picker controls',
+    (t) async {
+      const size = Size(720, 340);
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.binding.setSurfaceSize(size);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: driveTheme(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: size,
+              padding: EdgeInsets.fromLTRB(36, 16, 48, 0),
+            ),
+            child: MapPointPicker(drive, null),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await signal(t, 'loaded');
+      final pin = find.byKey(const ValueKey('map-selection-pin'));
+      expect(t.getSize(find.byType(AndroidView)), size);
+      expect(t.getCenter(pin), size.center(Offset.zero));
+      for (final finder in [
+        find.byType(BackButton),
+        find.byTooltip('Nach Norden ausrichten'),
+        find.text('3D'),
+        find.text('Punkt übernehmen'),
+      ]) {
+        expect(t.getRect(finder).left, greaterThanOrEqualTo(36));
+        expect(t.getRect(finder).right, lessThanOrEqualTo(size.width - 48));
+        expect(finder.hitTestable(), findsOneWidget);
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'picker holds its tip at the display centre, ignores long presses and late GPS',
+    (t) async {
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      drive.here = null;
+      await t.pumpWidget(
+        MaterialApp(theme: driveTheme(), home: MapPointPicker(drive, null)),
+      );
+      await t.pumpAndSettle();
+      await signal(t, 'loaded');
+      final pin = find.byKey(const ValueKey('map-selection-pin'));
+      for (final size in [const Size(320, 570), const Size(680, 320)]) {
+        await t.binding.setSurfaceSize(size);
+        await t.pumpAndSettle();
+        expect(t.getCenter(pin), size.center(Offset.zero));
+        expect(t.getCenter(find.byType(AndroidView)), t.getCenter(pin));
+        await signal(t, 'gesture');
+        await signal(t, 'tilt', 50);
+        await signal(t, 'choose', [53.2, 10.5]);
+        drive.here = const LatLng(53.58, 9.91);
+        drive.notifyListeners();
+        await t.pump();
+        expect(t.getCenter(pin), size.center(Offset.zero));
+        expect(find.text('Punkt übernehmen').hitTestable(), findsOneWidget);
+        expect(cameras, hasLength(1));
+        expect(t.takeException(), isNull);
+      }
+      messenger.setMockMethodCallHandler(channel, (_) async => [91.0, 10.0]);
+      await t.tap(find.text('Punkt übernehmen'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Karte kurz anhalten'), findsOneWidget);
+      expect(pin, findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('a picker without a seed or GPS can tilt on the first tap', (
     t,
   ) async {

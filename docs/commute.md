@@ -29,7 +29,7 @@ Die Fahrtanzeige aktiviert GPS im Hintergrund. Live-Werte und eingeschaltete Kam
 ## Eine Einfahrt statt der Hausadresse wählen
 
 1. Öffne das Lesezeichen neben dem Ort, etwa unter **Ziel suchen → Gespeicherte Orte**.
-2. Öffne **Einfahrt merken**. Wähle **Auf Karte markieren**, halte die Einfahrt auf der Karte gedrückt und tippe auf **Punkt übernehmen**. Bist du bereits dort, kannst du mit aktueller GPS-Position **Aktuellen Standort übernehmen** wählen.
+2. Öffne **Einfahrt merken**. Wähle **Auf Karte markieren**. Verschiebe die Karte, bis die Spitze der Markierung genau auf der Einfahrt liegt. Tippe auf **Punkt übernehmen**. Bist du bereits dort, kannst du mit aktueller GPS-Position **Aktuellen Standort übernehmen** wählen.
 3. Mit **Als Standard verwenden** fahren die Kurzbefehle und gespeicherte Ziele in PrioCar Navi direkt zur Einfahrt. Tippe auf **Speichern**. Bei einer manuellen Auswahl auf dem Handy kannst du in der Vorschau zwischen **Adresse** und **Einfahrt** wechseln. Auf der Karte siehst du die jeweils ausgewählte Position.
 4. Zum Löschen öffne wieder das Lesezeichen und wähle **Einfahrt → Einfahrt entfernen → Speichern**. Bei der nächsten Auswahl gilt die Adresse. Eine bereits gestartete Route bleibt bestehen.
 

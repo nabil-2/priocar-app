@@ -60,6 +60,7 @@ interface RoadEvents {
     fun bearing(degrees: Double) {}
     fun trafficState(status: String, area: String?, observations: Int, at: Long) {}
     val watchBounds: Boolean get() = false
+    val picking: Boolean get() = false
     fun hideBounds() {}
     fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) {}
     fun zoom(delta: Double) {}
@@ -231,13 +232,15 @@ class RoadFactory(private val owner: LifecycleOwner, private val messenger: Bina
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
         RoadBridge(context, owner, MethodChannel(messenger, "priocar/road/$viewId"),
             (args as? Map<*, *>)?.get("night") == true,
-            (args as? Map<*, *>)?.get("watchBounds") == true)
+            (args as? Map<*, *>)?.get("watchBounds") == true,
+            (args as? Map<*, *>)?.get("picking") == true)
 }
 
 /** Match the activity lifecycle even if Flutter removes a map while resumed. */
 private class RoadBridge(
     context: Context, private val owner: LifecycleOwner, private val channel: MethodChannel, night: Boolean,
-    override val watchBounds: Boolean
+    override val watchBounds: Boolean,
+    override val picking: Boolean
 ) : PlatformView, DefaultLifecycleObserver, RoadEvents {
     private var started = false
     private var resumed = false
@@ -253,6 +256,8 @@ private class RoadBridge(
             if (call.method == "appearance" && !disposed) {
                 map.appearance(call.arguments == true)
                 result.success(null)
+            } else if (call.method == "pickCentre" && !disposed) {
+                result.success(map.pickCentre()?.let { listOf(it.lat, it.lon) })
             } else if (call.method == "orient" && !disposed) {
                 val tilt = call.argument<Number>("tilt")?.toDouble()?.takeIf { it in 0.0..60.0 }
                 result.success(map.orient(call.argument<Boolean>("north") == true, tilt))

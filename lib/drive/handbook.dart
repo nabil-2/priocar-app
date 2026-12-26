@@ -60,11 +60,11 @@ enum Chapter {
   places(Icons.search_rounded, 'Suche & Verlauf', [
     _Entry(
       'Beim Tippen',
-      'Zuerst erscheinen eigene Orte. Ab zwei Zeichen und nach 280 ms Pause erhält Photon den Suchtext und, falls verfügbar, die auf eine Nachkommastelle gerundete Position. Offline stammen Treffer aus den gespeicherten Karten.',
+      'In der leeren Suche siehst du bis zu drei Favoriten und bis zu drei weitere kürzlich gewählte Ziele. Zuhause und Arbeit haben eigene Tasten. Beim Tippen erscheinen zuerst eigene Orte. Ab zwei Zeichen und nach 280 ms Pause erhält Photon den Suchtext und, falls verfügbar, die auf eine Nachkommastelle gerundete Position. Offline stammen Treffer aus den gespeicherten Karten.',
     ),
     _Entry(
       'Kartenpunkt oder Link',
-      'Halte eine Stelle auf der Karte gedrückt. In Google Maps kannst du auch „Teilen“ und „PrioCar“ wählen. Eingegebene Koordinaten und Links verarbeitet die App erst mit „Suchen“. Kurzlinks löst Google auf.',
+      'Tippe in „Ziel suchen“ auf „Ort auf der Karte auswählen“. Verschiebe die Karte unter der Markierung und tippe auf „Punkt übernehmen“. Auf der Hauptkarte funktioniert auch langes Drücken. In Google Maps kannst du auch „Teilen“ und „PrioCar“ wählen. Eingegebene Koordinaten und Links verarbeitet die App erst mit „Suchen“. Kurzlinks löst Google auf.',
     ),
     _Entry(
       'Häufige Ziele',

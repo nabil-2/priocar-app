@@ -91,18 +91,32 @@ class NativeRoad(
     private val host = RoadTouch(context, ::choose)
 
     private fun choose(x: Float, y: Float) {
-        val road = map ?: return
+        pointAt(x, y)?.let { events.choose(it.lat, it.lon) }
+    }
+
+    /** Use the point actually under the crosshair. The camera target can
+     * differ from this point after insets, terrain or a globe transition. */
+    internal fun pickCentre(): RoadPoint? {
+        if (!phone || paused || destroyed || !placed || host.touching || motion.running ||
+            host.width < 1 || host.height < 1 || style?.isFullyLoaded != true) return null
+        map?.cancelTransitions()
+        return pointAt(host.width * .5f, host.height * .5f)
+    }
+
+    private fun pointAt(x: Float, y: Float): RoadPoint? {
+        val road = map ?: return null
         val point = road.projection.fromScreenLocation(undrape(PointF(x, y)))
         val current = road.cameraPosition
         val centre = current.target
-        if (centre != null && earth?.ready == true) {
+        val ground = RoadPoint(point.latitude, point.longitude)
+        val picked = if (centre != null && earth?.ready == true) {
             val level = GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density)
-            val picked = GlobeProjection.pick(RoadPoint(centre.latitude, centre.longitude), current.bearing,
-                level, host.width, host.height, x, y, RoadPoint(point.latitude, point.longitude)) ?: return
-            events.choose(picked.lat, picked.lon)
-        } else {
-            events.choose(point.latitude, point.longitude)
-        }
+            GlobeProjection.pick(RoadPoint(centre.latitude, centre.longitude), current.bearing,
+                level, host.width, host.height, x, y, ground) ?: return null
+        } else ground
+        if (picked.lat !in -90.0..90.0 || !picked.lon.isFinite()) return null
+        return if (picked.lon in -180.0..180.0) picked else
+            picked.copy(lon = ((picked.lon + 180.0) % 360.0 + 360.0) % 360.0 - 180.0)
     }
 
     override val view: View get() = host

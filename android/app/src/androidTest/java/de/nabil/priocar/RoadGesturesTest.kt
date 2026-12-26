@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 class RoadGesturesTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    private class Input : RoadEvents {
+    private class Input(override val picking: Boolean = false) : RoadEvents {
         val zooms = mutableListOf<Double>()
         var pans = 0
         var releases = 0
@@ -67,6 +67,21 @@ class RoadGesturesTest {
         fun lift() {
             send(MotionEvent.ACTION_POINTER_UP, 100f, 420f)
             send(MotionEvent.ACTION_UP, 100f)
+        }
+    }
+
+    @Test fun offCentrePickerZoomReleasesTheSeedEvenWithoutPanning() {
+        instrumentation.runOnMainSync {
+            with(Input(picking = true)) {
+                pinch()
+                pose = pose.copy(zoom = 16.8)
+                lift()
+                gestures.idle()
+                gestures.idle()
+                assertEquals(1, releases)
+                assertEquals(1, pans)
+                assertTrue(zooms.isEmpty())
+            }
         }
     }
 

@@ -12,7 +12,7 @@ Am Ampelsymbol blendest du den Verkehrsfluss ein und aus. Wenn die Quellenangabe
 
 ## Stopps festlegen
 
-1. Öffne **Ziel wählen** oder tippe auf das Kartensymbol. Halte einen Ort auf der Karte gedrückt und tippe auf **Punkt übernehmen**.
+1. Tippe auf **Ziel wählen → Ort auf der Karte auswählen**. Ziehe die Karte so, dass die Spitze der Markierung auf deinem Ziel liegt. Tippe auf **Punkt übernehmen**. Über das Kartensymbol kommst du direkt zu dieser Auswahl.
 2. **Zwischenstopp hinzufügen** fügt einen Ort vor dem Endziel ein. **Ziel anhängen** macht den neuen Ort zum Endziel. Möglich sind acht Zwischenstopps plus Endziel.
 3. Ziehe die Orte am Griff in die gewünschte Reihenfolge. Über **⋮** kannst du Orte verschieben, auf der Karte ersetzen oder entfernen. Ein Tipp auf den Namen öffnet die Suche.
 4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die reine Fahrzeit steht getrennt von den Ankunftszeiten mit eingetragenen Aufenthalten.
