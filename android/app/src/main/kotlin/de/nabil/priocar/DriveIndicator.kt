@@ -13,12 +13,10 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -32,11 +30,13 @@ internal data class CapsuleLayout(
             fun dp(n: Int) = (n*density).roundToInt()
             val sensor = camera?.takeUnless { it.isEmpty }
             val mid = sensor?.centerX() ?: width/2
-            val gap = maxOf(dp(28), (sensor?.width() ?: dp(24)) + dp(8))
-            val room = 2 * (min(mid, width-mid) - dp(80))
+            val gap = if (sensor == null) dp(8) else maxOf(dp(28), sensor.width() + dp(8))
+            // System UI does not expose per-icon bounds. On a 360 dp display
+            // the standard mobile, Wi-Fi and battery group already uses 111 dp.
+            val room = 2 * (min(mid, width-mid) - dp(115))
             val full = min(room, dp(157) + gap)
             val centered = mid in width*4/10..width*6/10
-            if (centered && gap <= dp(72) && full >= gap + dp(118)) {
+            if (centered && gap <= dp(72) && full >= gap + dp(96)) {
                 return CapsuleLayout(full, status.coerceIn(dp(28),dp(44)),gap,mid-width/2,0)
             }
             val compact = min(width-dp(12),dp(172))
@@ -44,6 +44,35 @@ internal data class CapsuleLayout(
             return CapsuleLayout(compact,dp(30),dp(8),0,
                 maxOf(status,sensor?.bottom ?: 0)+dp(3))
         }
+    }
+}
+
+/** Fit the entire value including the unit. Single-line Android text fields
+ * can scroll instead of shrinking, leaving the last glyph outside the slot. */
+internal class CapsuleValue(context: Context) : android.view.View(context) {
+    private val pen = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    var text = ""
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val density = resources.displayMetrics.density
+        val usable = width - 7f * density
+        if (usable <= 0f || text.isEmpty()) return
+        pen.textSize = min(17f * density, height * .63f)
+        val factor = min(1f, usable / pen.measureText(text).coerceAtLeast(1f))
+        canvas.save()
+        canvas.translate(width*.5f, height*.5f)
+        canvas.scale(factor, factor)
+        canvas.drawText(text, 0f, -(pen.ascent()+pen.descent())*.5f, pen)
+        canvas.restore()
     }
 }
 
@@ -205,14 +234,7 @@ internal class DriveIndicator(private val host: Activity) {
                     cornerRadius = height*.5f
                 }
                 for (i in 0..1) {
-                    addView(TextView(host).apply {
-                        gravity = Gravity.CENTER
-                        setTextColor(Color.WHITE)
-                        isSingleLine = true
-                        includeFontPadding = false
-                        setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
-                        setAutoSizeTextTypeUniformWithConfiguration(11,17,1,TypedValue.COMPLEX_UNIT_DIP)
-                    }, LinearLayout.LayoutParams(0,height,1f).apply {
+                    addView(CapsuleValue(host), LinearLayout.LayoutParams(0,height,1f).apply {
                         if (i == 0) marginEnd = gap
                     })
                 }
@@ -240,8 +262,8 @@ internal class DriveIndicator(private val host: Activity) {
             layout = next
         }
         val strip = capsule ?: return
-        (strip.getChildAt(0) as TextView).text = frame.signal
-        (strip.getChildAt(1) as TextView).text = frame.camera
+        (strip.getChildAt(0) as CapsuleValue).text = frame.signal
+        (strip.getChildAt(1) as CapsuleValue).text = frame.camera
         strip.contentDescription = listOf(frame.panel.title, frame.panel.detail).joinToString(" ")
         blocked = false
     }

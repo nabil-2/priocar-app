@@ -72,7 +72,14 @@ class DriveWindowsTest {
         assertEquals(0,centre.top)
         assertEquals(0,centre.offset)
         assertTrue(centre.gap >= 78+24)
-        assertTrue(centre.width <= 1080-2*240)
+        assertTrue(centre.width <= 1080-2*345)
+        assertTrue(centre.width - centre.gap >= 2*144)
+        val noCutout = checkNotNull(CapsuleLayout.fit(720,2f,48,null))
+        assertEquals(0,noCutout.top)
+        assertTrue((720 + noCutout.width) / 2 < 498)
+        assertTrue((noCutout.width - noCutout.gap) / 2 >= 120)
+        val narrow = checkNotNull(CapsuleLayout.fit(640,2f,48,null))
+        assertTrue(narrow.top > 48)
         for (sensor in listOf(
             android.graphics.Rect(0,0,136,136),
             android.graphics.Rect(584,0,720,136),
@@ -84,6 +91,34 @@ class DriveWindowsTest {
             assertTrue(below.width < 720)
         }
         assertNull(CapsuleLayout.fit(100,2f,58,null))
+    }
+
+    @Test fun narrowCapsuleNeverClipsEmojiOrUnit() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val v = CapsuleValue(instrumentation.targetContext)
+            val density = v.resources.displayMetrics.density
+            for (slot in listOf(48,61,78)) {
+                val w = (slot*density).toInt()
+                val h = (28*density).toInt()
+                v.layout(0,0,w,h)
+                val image = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(image)
+                for (value in listOf("📷130m","📷1,8km","🟢≈160s","🔴🟡","🚦–")) {
+                    image.eraseColor(Color.TRANSPARENT)
+                    v.text = value
+                    v.draw(canvas)
+                    var pixels = 0
+                    for (y in 0 until h) for (x in 0 until w) {
+                        if (Color.alpha(image.getPixel(x,y)) < 32) continue
+                        assertTrue("clipped $value on $slot dp",x in 1 until w-1 && y in 1 until h-1)
+                        pixels++
+                    }
+                    assertTrue("empty $value",pixels > 15*density*density)
+                }
+                image.recycle()
+            }
+        }
     }
 
     @Test fun overlayAndPictureChoicesRemainIndependent() {
