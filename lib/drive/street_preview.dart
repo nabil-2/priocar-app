@@ -5,6 +5,7 @@ import 'drive.dart';
 import 'map.dart' show meters;
 import 'route.dart';
 import 'route_check.dart';
+import 'route_signs.dart';
 import 'street_data.dart';
 
 /// Local matches are scoped to one alternative. No route is sent with the
@@ -20,6 +21,7 @@ class StreetPreview extends StatelessWidget {
     return Column(
       children: [
         ListenableBuilder(listenable: drive, builder: (_, _) => _buses()),
+        SignPreview(drive, route, key: ObjectKey(route)),
       ],
     );
   }
