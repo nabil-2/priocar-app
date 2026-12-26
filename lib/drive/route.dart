@@ -789,7 +789,10 @@ class RouteProgress {
   final double? laneOffset;
   // A municipal inventory can arrive after this GPS fix.
   LaneGuidance? get guidance =>
-      laneSource?._restricted.contains(laneOffset) == true ? null : _guidance;
+      laneSource?._uncertain == true ||
+          laneSource?._restricted.contains(laneOffset) == true
+      ? null
+      : _guidance;
 
   /// On short last legs the arrival radius can include a turn or a stop.
   bool get atDestination =>
@@ -1034,6 +1037,13 @@ class DriveRoute {
       [step.at, step.instruction, step.street, step.type, step.modifier],
   ];
 
+  bool _uncertain = false;
+  void setLaneUncertainty(bool value) {
+    if (_uncertain == value) return;
+    _uncertain = value;
+    laneRevision++;
+  }
+
   Set<double> _restricted = {};
   int laneRevision = 0;
   void restrictLaneGuidance(bool Function(double) blocked) {
@@ -1050,7 +1060,7 @@ class DriveRoute {
 
   List<List<Object>> get projectionLanes => [
     for (final point in _lanePoints)
-      if (!_restricted.contains(point.at))
+      if (!_uncertain && !_restricted.contains(point.at))
         [
           point.at,
           [for (final lane in point.lanes) lane.wire],

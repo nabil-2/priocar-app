@@ -111,7 +111,15 @@ void main() {
     final before = route.progress(const LatLng(53.545, 10));
     expect(before.guidance, isNotNull);
     expect(route.projectionLanes, hasLength(1));
+    route.setLaneUncertainty(true);
+    expect(before.guidance, isNull);
+    expect(route.projectionLanes, isEmpty);
+    route.setLaneUncertainty(false);
+    expect(before.guidance, isNotNull);
+    expect(route.projectionLanes, hasLength(1));
+    route.setLaneUncertainty(true);
     route.restrictLaneGuidance((at) => at < 400);
+    route.setLaneUncertainty(false);
     expect(route.projectionLanes, isEmpty);
     expect(before.guidance, isNull);
     expect(
