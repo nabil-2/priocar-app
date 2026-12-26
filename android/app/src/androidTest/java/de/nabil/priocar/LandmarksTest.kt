@@ -120,13 +120,15 @@ class LandmarksTest {
                 }
                 val road = checkNotNull(renderer)
                 fun view(label: String, lat: Double, lon: Double, zoom: Double, bearing: Double,
-                         night: Boolean = false, enabled: Boolean = true, tilt: Double = 60.0) {
+                         night: Boolean = false, enabled: Boolean = true, tilt: Double = 60.0,
+                         weather: RoadWeather? = null) {
                     val camera = RoadCamera(RoadPoint(lat, lon), zoom, bearing, tilt, false, false)
                     val tileDeadline = SystemClock.elapsedRealtime() + 4500
                     instrumentation.runOnMainSync {
                         idle.set(false)
                         road.appearance(night)
-                        road.render(RoadFrame(camera, emptyList(), emptyList(), buildings3d = enabled))
+                        road.render(RoadFrame(camera, emptyList(), emptyList(),
+                            buildings3d = enabled, weather = weather))
                     }
                     waitFor(reader, label) {
                         val style = map?.style ?: return@waitFor false
@@ -149,12 +151,53 @@ class LandmarksTest {
                     capture(reader, road, label)
                     instrumentation.runOnMainSync {
                         val m = checkNotNull(map)
+                        if (label.startsWith("light-")) {
+                            val light = checkNotNull(m.style?.light)
+                            val sample = BuildingLight.sample(weather.takeIf { enabled },
+                                System.currentTimeMillis(), night)
+                            check(light.anchor == if (sample == null) "viewport" else "map")
+                            check(abs(light.intensity - (sample?.intensity ?: .52f)) < .001f)
+                        }
                         if (enabled && label == "harbour") {
                             val viewport = android.graphics.RectF(0f, 0f, 1440f, 900f)
                             val visible = m.queryRenderedFeatures(viewport, "buildings")
                             check(visible.none { CityLandmarks.replaces(it.id()) })
                         }
                     }
+                }
+                if (InstrumentationRegistry.getArguments().getString("cityDaylight") == "true") {
+                    // Simulated conditions at one fixed camera. Keep the existing map
+                    // assets, labels and display mode controls for visual comparisons.
+                    fun captureLight(id: String, data: RoadWeather?, dark: Boolean = false,
+                                     enabled: Boolean = true, bearing: Double = 303.0) {
+                        val time = System.currentTimeMillis()
+                        val scene = data?.copy(utcMillis = when (id) {
+                            "stale" -> time - 91000
+                            "expiry" -> time - 89400
+                            else -> time
+                        })
+                        view("light-$id", 53.5485, 10.00145, 18.22, bearing, dark, enabled, 54.0, scene)
+                    }
+                    val t = System.currentTimeMillis()
+                    val day = RoadWeather(t, 145.0, 45.0, true, RoadWeather.DRY, 0.0, 0.0,
+                        null, null, null, t+600000, t+600000, t+3600000, false, true)
+                    val dusk = day.copy(azimuthDeg = 250.0, elevationDeg = 4.0, rising = false)
+                    val cloudy = day.copy(cloudFraction = 1.0)
+                    captureLight("base", null)
+                    captureLight("dawn", day.copy(azimuthDeg = 100.0, elevationDeg = 4.0))
+                    captureLight("day", day)
+                    captureLight("turn", day, bearing = 33.0)
+                    captureLight("cloudy", cloudy)
+                    captureLight("rain", cloudy.copy(kind = RoadWeather.RAIN, mmPerHour = 8.0))
+                    captureLight("snow", cloudy.copy(kind = RoadWeather.SNOW, mmPerHour = 8.0))
+                    captureLight("dusk", dusk)
+                    captureLight("stale", dusk)
+                    captureLight("expiry", dusk)
+                    captureLight("flat", day, enabled = false)
+                    captureLight("night", dusk.copy(elevationDeg = -24.0), dark = true)
+                    captureLight("override", day, dark = true)
+                    captureLight("reset", null, dark = true)
+                    return
                 }
                 if (sheet) {
                     val poses = org.json.JSONArray(File(app.cacheDir, "tour-poses.json").readText())

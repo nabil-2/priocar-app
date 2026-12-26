@@ -90,6 +90,7 @@ class NativeRoad(
 ) : RoadSurface {
     private val host = RoadTouch(context, ::choose)
     private val atmosphere = WeatherAtmosphere()
+    private val buildingLight = MapBuildingLight()
 
     private fun choose(x: Float, y: Float) {
         pointAt(x, y)?.let { events.choose(it.lat, it.lon) }
@@ -391,6 +392,7 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        buildingLight.clear()
         atmosphere.clear()
         flagFrames?.close()
         flagFrames = null
@@ -785,6 +787,9 @@ class NativeRoad(
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
         lastZoom = current.zoom
+        val sky = if (!paused && !destroyed && current.zoom >= 13 && latest?.buildings3d == true)
+            latest?.weather else null
+        buildingLight.update(road, style, flagFrames, sky, night)
         accessLayer?.update(latest?.access.orEmpty(), current.zoom)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
@@ -866,6 +871,7 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        buildingLight.clear()
         atmosphere.clear()
         StreetEvidenceChannel.visible(this, false)
         evidence.clear()
@@ -885,6 +891,7 @@ class NativeRoad(
     override fun stop() = surface.onStop()
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
+        buildingLight.clear()
         atmosphere.clear()
         host.removeCallbacks(retryStreet)
         freeDrive = null

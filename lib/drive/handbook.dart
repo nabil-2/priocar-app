@@ -18,7 +18,7 @@ enum Chapter {
     ),
     _Entry(
       'Tageslicht & Wetter',
-      'Unter Grafik & GPS berechnet PrioCar den Sonnenstand für den GPS-Ort. Verschieben der Karte ändert den Ort des Wetters nicht. Das Design bleibt wie eingestellt. DWD-Daten kannst du einmal in den Routendetails oder nach Bestätigung automatisch auch bei freier Fahrt laden. Automatisch bis 2,125 MiB je fünf Minuten, auch mobil. Fehlende oder alte Werte bedeuten kein verlässliches Trockenzeichen. Bewegung reduzieren hält die Darstellung ruhig. Zum Löschen den Abruf dort ausschalten.',
+      'Unter Grafik & GPS berechnet PrioCar den Sonnenstand für den GPS-Ort. Verschieben der Karte ändert den Ort des Wetters nicht. Das Design bleibt wie eingestellt. Bei 3D-Gebäuden siehst du morgens und abends wärmeres Licht. Wolken mildern die Kontraste. Regen und Schnee verändern die Farben leicht. Daraus lässt sich keine Schneedecke ablesen. DWD-Daten kannst du einmal in den Routendetails oder nach Bestätigung automatisch auch bei freier Fahrt laden. Automatisch bis 2,125 MiB je fünf Minuten, auch mobil. Fehlende oder alte Werte bedeuten kein verlässliches Trockenzeichen. Bewegung reduzieren hält die Darstellung ruhig. Zum Löschen den Abruf dort ausschalten.',
     ),
     _Entry(
       'Ebenen',

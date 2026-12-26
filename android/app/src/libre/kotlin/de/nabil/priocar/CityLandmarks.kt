@@ -89,6 +89,10 @@ internal object CityLandmarks {
  * a weak reference to this callback, scoped to one map and style. */
 internal class FlagFrames(private val surface: View, private val road: MapLibreMap) :
     Runnable, Choreographer.FrameCallback {
+    // Publish immutable snapshots. The renderer reads the same array once
+    // for the tour and district passes, through its existing weak reference.
+    @Keep @JvmField @Volatile var daylight: FloatArray? = null
+
     // Capture the UI thread's clock here, never in the GL callback.
     private val clock = Choreographer.getInstance()
     private var active = false
@@ -166,6 +170,7 @@ internal class FlagFrames(private val surface: View, private val road: MapLibreM
     @Synchronized
     fun close() {
         closed = true
+        daylight = null
         active = false
         cancel()
     }

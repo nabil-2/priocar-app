@@ -11,6 +11,7 @@
 #include "district.hpp"
 #include <mln/style/layers/custom_layer_host.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <chrono>
@@ -44,6 +45,7 @@ precision highp float;
 in vec3 local;
 flat in vec4 surface;
 uniform vec3 lighting;
+uniform vec4 daylight[3];
 uniform vec2 spark;
 uniform vec3 eye;
 out vec4 result;
@@ -54,16 +56,17 @@ void main(){
         return;
     }
     vec3 n = normalize(cross(dFdx(local),dFdy(local)));
-    float sun = max(0.,dot(n,normalize(vec3(-.65,-.50,.82))));
+    vec3 sunRay = daylight[0].xyz;
+    float sun = max(0.,dot(n,sunRay));
     float sky = smoothstep(0.,10.,local.z);
-    vec3 c = surface.rgb * (vec3(.69,.74,.80) + vec3(.39,.34,.30)*sun + .06*n.z);
+    vec3 c = surface.rgb * (daylight[1].rgb + daylight[2].rgb*sun + .06*n.z);
     c *= .86 + .14 * sky;
     float glass = smoothstep(.055,.18,surface.b-surface.r)*(1.-abs(n.z));
     vec3 reflected = reflect(-eye,n);
     float edge = pow(1.-clamp(dot(eye,n),0.,1.),3.);
-    vec3 sunRay = normalize(vec3(-.65,-.50,.82));
-    float specular = pow(max(dot(reflected,sunRay),0.),26.);
-    c += vec3(.12,.17,.19) * (edge + specular) * glass;
+    float specular = pow(max(dot(reflected,sunRay),0.),26.) * daylight[0].w;
+    float sheen = 1. - .20 * daylight[1].w + .07 * daylight[2].w;
+    c += vec3(.12,.17,.19) * (edge * sheen + specular) * glass;
     if (lighting.x > .5) {
         c *= vec3(.39,.48,.65);
         // Warm light from below on masonry, cooler light from the sky on glass.
@@ -178,6 +181,7 @@ class City final : public mln::style::CustomLayerHost {
     JavaVM* vm;
     jweak frames;
     jmethodID request, requestTiles;
+    jfieldID daylight;
     district::Layer districts;
 
     void nextFrame(bool pending) const {
@@ -194,16 +198,44 @@ class City final : public mln::style::CustomLayerHost {
         }
     }
 
+    // Snapshot one immutable Kotlin array only on a visible draw. The
+    // renderer never exports a raw host pointer back to the UI for updates.
+    void bindDaylight() const {
+        // Both the legacy key light and BuildingLight supply unit vectors.
+        // Do not renormalize the same direction in every fragment.
+        const float k = 1.f / std::sqrt(.65f*.65f + .50f*.50f + .82f*.82f);
+        std::array<jfloat, 12> values = {
+            -.65f*k, -.50f*k, .82f*k, 1.f,
+            .69f, .74f, .80f, 0.f,
+            .39f, .34f, .30f, 0.f
+        };
+        Env thread(vm);
+        auto env = thread.env;
+        if (env && !env->ExceptionCheck()) {
+            if (jobject owner = env->NewLocalRef(frames)) {
+                auto sample = static_cast<jfloatArray>(env->GetObjectField(owner, daylight));
+                if (sample) {
+                    if (env->GetArrayLength(sample) == static_cast<jsize>(values.size()))
+                        env->GetFloatArrayRegion(sample, 0, values.size(), values.data());
+                    env->DeleteLocalRef(sample);
+                }
+                env->DeleteLocalRef(owner);
+            }
+            if (env->ExceptionCheck()) env->ExceptionClear();
+        }
+        glUniform4fv(daylightLocation, 3, values.data());
+    }
+
     const uint8_t* data = nullptr;
     std::vector<Batch> batches;
     GLuint program = 0;
-    GLint matrix = -1, light = -1, eye = -1, spark = -1, panel = -1;
+    GLint matrix = -1, light = -1, eye = -1, spark = -1, panel = -1, daylightLocation = -1;
     uint32_t frame = 0;
     bool attempted = false, inRange = false;
     double west = 180, east = -180, south = 90, north = -90;
 public:
-    City(bool dark, JavaVM* java, jweak callback, jmethodID run, jmethodID tiles)
-        : night(dark), vm(java), frames(callback), request(run), requestTiles(tiles) {}
+    City(bool dark, JavaVM* java, jweak callback, jmethodID run, jmethodID tiles, jfieldID field)
+        : night(dark), vm(java), frames(callback), request(run), requestTiles(tiles), daylight(field) {}
     ~City() override {
         Env thread(vm);
         if (thread.env) thread.env->DeleteWeakGlobalRef(frames);
@@ -244,6 +276,7 @@ public:
         if (!program) return;
         matrix = glGetUniformLocation(program, "clip");
         light = glGetUniformLocation(program, "lighting");
+        daylightLocation = glGetUniformLocation(program, "daylight[0]");
         eye = glGetUniformLocation(program, "eye");
         spark = glGetUniformLocation(program, "spark");
         panel = glGetUniformLocation(program, "panel");
@@ -298,6 +331,7 @@ public:
             // here). The custom-layer ABI does not expose that count.
             glDepthRangef(0, .9985f);
             glUseProgram(program);
+            bindDaylight();
             glUniform2f(spark,0,0);
             if (night) {
                 GLint viewport[4];
@@ -399,9 +433,11 @@ Java_de_nabil_priocar_CityLandmarks_create(JNIEnv* env, jobject, jobject assets,
     if (!run) return 0;
     auto tiles = env->GetMethodID(cls,"requestTiles","()V");
     if (!tiles) return 0;
+    auto daylight = env->GetFieldID(cls,"daylight","[F");
+    if (!daylight) return 0;
     auto frames = env->NewWeakGlobalRef(callback);
     if (!frames) return 0;
-    auto city = std::make_unique<City>(night,vm,frames,run,tiles);
+    auto city = std::make_unique<City>(night,vm,frames,run,tiles,daylight);
     if (!city->read(AAssetManager_fromJava(env, assets),extended)) return 0;
     // The SDK takes ownership in CustomLayer's constructor.
     return reinterpret_cast<jlong>(city.release());
