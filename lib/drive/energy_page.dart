@@ -9,6 +9,7 @@ import 'energy_terrain.dart';
 import 'energy_tour.dart';
 import 'journey_planner.dart';
 import 'route.dart';
+import 'visit_weather.dart';
 
 class EnergyPage extends StatefulWidget {
   const EnergyPage(
@@ -17,15 +18,14 @@ class EnergyPage extends StatefulWidget {
     this.draft, {
     super.key,
     required this.revision,
-    this.windSpeedMps,
-    this.windFromDeg,
+    this.weather,
   });
 
   final Drive drive;
   final PlannedTrip plan;
   final JourneyDraft draft;
   final int revision;
-  final double? windSpeedMps, windFromDeg;
+  final VisitWeather? weather;
 
   @override
   State<EnergyPage> createState() => _EnergyPageState();
@@ -56,6 +56,9 @@ class _EnergyPageState extends State<EnergyPage> {
   final _numbers = <String, double>{};
   var _mode = _Mode.range;
   bool _terrain = false, _powered = false, _busy = false;
+  bool _useWeather = false;
+  bool get _hasWind => widget.weather?.usable(DateTime.now()) == true &&
+      widget.weather!.paired;
   bool get _range => _mode == _Mode.range;
   bool get _ev => _mode == _Mode.electric;
   String get _unit => _range
@@ -191,8 +194,12 @@ class _EnergyPageState extends State<EnergyPage> {
             poweredStops: _powered,
           ),
           home?.steps(heights?.sublist(out.points.length)) ?? [],
-          windSpeedMps: _numbers['wind'],
-          windFromDeg: _numbers['from'],
+          windSpeedMps: _useWeather
+              ? (_hasWind ? widget.weather!.windSpeedMps : null)
+              : _numbers['wind'],
+          windFromDeg: _useWeather
+              ? (_hasWind ? widget.weather!.windFromDeg : null)
+              : _numbers['from'],
         );
         final center = cases[1];
         final low = cases.map((s) => s.minimum).reduce(math.min);
@@ -339,20 +346,21 @@ class _EnergyPageState extends State<EnergyPage> {
                         min: -50,
                         optional: true,
                       ),
-                    _field(
-                      'wind',
-                      'Wind in m/s (optional)',
-                      60,
-                      optional: true,
-                      initial: widget.windSpeedMps?.toString(),
-                    ),
-                    _field(
-                      'from',
-                      'Wind aus Richtung in ° (0 = Nord)',
-                      360,
-                      optional: true,
-                      initial: widget.windFromDeg?.toString(),
-                    ),
+                    if (_hasWind || _useWeather)
+                      CheckboxListTile(
+                        title: Text(_hasWind
+                            ? 'Aktuellen Wind verwenden (max. 15 Min.)'
+                            : 'Wind nicht mehr verfügbar'),
+                        value: _useWeather,
+                        onChanged: _busy ? null : (v) => setState(() {
+                          _useWeather = v! && _hasWind;
+                          _reset();
+                        }),
+                      ),
+                    if (!_useWeather) ...[
+                      _field('wind', 'Wind in m/s (optional)', 60, optional: true),
+                      _field('from', 'Wind aus Richtung in ° (0 = Nord)', 360, optional: true),
+                    ],
                     if (widget.draft.visits
                         .take(plan.stops.length - 1)
                         .any((v) => v.minutes > 0))
