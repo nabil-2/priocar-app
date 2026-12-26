@@ -24,6 +24,7 @@ Future<FuelChoice?> chooseFuel(
   LatLng? from,
   bool navigating = false,
   bool preview = false,
+  bool Function()? rangeReviewActive,
 }) async {
   if (drive.demo ||
       stops.length >= 9 ||
@@ -39,17 +40,26 @@ Future<FuelChoice?> chooseFuel(
   );
   final selected = await Navigator.push<FuelChoice>(
     context,
-    MaterialPageRoute(builder: (_) => _FuelSearch(journey)),
+    MaterialPageRoute(builder: (_) => _FuelSearch(journey, rangeReviewActive)),
   );
   if (!context.mounted ||
       selected == null ||
       ModalRoute.isCurrentOf(context) != true) {
     return null;
   }
+  if (rangeReviewActive?.call() == false) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Reichweite oder Fahrt geändert. Bitte erneut prüfen.'),
+      ),
+    );
+    return null;
+  }
   if (journey.current &&
       (!journey.needsRoute ||
-          journey.canCheck &&
-              selected.trip?.reachable(drive.vehicleRangeMeters) == true)) {
+          selected.trip != null &&
+              journey.accepts(selected.trip!) &&
+              selected.trip!.reachable(drive.vehicleRangeMeters))) {
     return selected;
   }
   ScaffoldMessenger.of(context).showSnackBar(
@@ -81,8 +91,9 @@ Future<void> addFuelStop(BuildContext context, Drive drive) async {
 }
 
 class _FuelSearch extends StatefulWidget {
-  const _FuelSearch(this.journey);
+  const _FuelSearch(this.journey, this.rangeReviewActive);
   final FuelJourney journey;
+  final bool Function()? rangeReviewActive;
   @override
   State<_FuelSearch> createState() => _FuelSearchState();
 }
@@ -116,6 +127,7 @@ class _FuelSearchState extends State<_FuelSearch> {
   bool get _active =>
       mounted &&
       journey.current &&
+      widget.rangeReviewActive?.call() != false &&
       d.visible &&
       !d.offlineMode &&
       ModalRoute.isCurrentOf(context) == true;
@@ -201,7 +213,12 @@ class _FuelSearchState extends State<_FuelSearch> {
       });
       if (prices) {
         _expiry = Timer(FuelResults.lifetime, () {
-          if (mounted) setState(() => _advantage = false);
+          if (mounted && identical(_results, results)) {
+            setState(() {
+              results.expire();
+              _advantage = false;
+            });
+          }
         });
       }
       _top();
@@ -244,7 +261,11 @@ class _FuelSearchState extends State<_FuelSearch> {
     });
     bool active() => _active && id == _selected;
     try {
-      final trip = await journey.check(_station(id).place, _index, active);
+      final trip = await journey.check(
+        _station(id).place.asFuelStop(),
+        _index,
+        active,
+      );
       if (active()) setState(() => _trips[id] = trip);
     } catch (e) {
       if (active()) {
@@ -274,7 +295,7 @@ class _FuelSearchState extends State<_FuelSearch> {
 
   double? _cost(int id) {
     final trip = _trips[id];
-    if (trip == null || _old || !journey.canCheck) return null;
+    if (trip == null || _old || !journey.accepts(trip)) return null;
     return _budget?.cost(
       _station(id).prices[_grade],
       trip.extraMeters,
@@ -292,19 +313,24 @@ class _FuelSearchState extends State<_FuelSearch> {
     if (!_active || _blocked || !_show(id)) return;
     final trip = _trips[id];
     if (journey.needsRoute &&
-        (!journey.canCheck ||
-            trip == null ||
+        (trip == null ||
+            !journey.accepts(trip) ||
             !trip.reachable(d.vehicleRangeMeters))) {
       return;
     }
     Navigator.pop<FuelChoice>(context, (
-      place: _station(id).place,
+      place: _stop ? _station(id).place.asFuelStop() : _station(id).place,
       index: _index,
       trip: trip,
     ));
   }
 
   String _price(int id) => _old ? '–' : _station(id).label(_grade);
+  String _time(DateTime at) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(at.toLocal()),
+        alwaysUse24HourFormat: true,
+      );
   String _info(int id) {
     final results = _results!;
     final station = _station(id);
@@ -423,9 +449,7 @@ class _FuelSearchState extends State<_FuelSearch> {
             ),
           ],
         ),
-        Text(
-          'Abruf ${TimeOfDay.fromDateTime(at.toLocal()).format(context)} · Preisstand unbekannt',
-        ),
+        Text('Abruf ${_time(at)} · Preisstand unbekannt'),
         if (_old)
           Text(
             'Abruf veraltet. Preise und Öffnung erneut prüfen.',
@@ -441,7 +465,8 @@ class _FuelSearchState extends State<_FuelSearch> {
 
   List<Widget> _detail(int id) {
     final station = _station(id);
-    final trip = journey.canCheck ? _trips[id] : null;
+    final cached = _trips[id];
+    final trip = cached != null && journey.accepts(cached) ? cached : null;
     final range = journey.custom ? null : d.vehicleRangeMeters;
     final price = _price(id);
     final canStart = trip != null && trip.reachable(range);
@@ -470,7 +495,7 @@ class _FuelSearchState extends State<_FuelSearch> {
               Text(_info(id)),
               if (_priced)
                 Text(
-                  'Tankerkönig · Abruf ${TimeOfDay.fromDateTime(_results!.received!.toLocal()).format(context)}${_old ? ' · veraltet' : ''}',
+                  'Tankerkönig · MTS-K · Abruf ${_time(_results!.received!)}${_old ? ' · veraltet' : ''}',
                   style: TextStyle(color: context.muted),
                 ),
               if (_stop) ...[
@@ -651,6 +676,13 @@ class _FuelSearchState extends State<_FuelSearch> {
       child: ListenableBuilder(
         listenable: d,
         builder: (context, _) {
+          if (widget.rangeReviewActive?.call() == false) {
+            return const Center(
+              child: Text(
+                'Reichweite oder Fahrt geändert. Bitte erneut prüfen.',
+              ),
+            );
+          }
           if (!journey.current) {
             return const Center(
               child: Text('Fahrt geändert. Suche erneut öffnen.'),

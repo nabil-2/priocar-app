@@ -118,23 +118,29 @@ void main() {
       expect(plan.route.seconds, 75);
     });
 
-    test('uses reached road ends even when the pins form a closed trip', () async {
-      final original = _trip();
-      final plan = PlannedTrip(
-        route: original.route,
-        origin: _start,
-        stops: const [Place('Start', _start)],
-        arrivals: [original.route.totalMeters],
-        preferences: original.preferences,
-      );
-      roads.reply.complete(_home());
-      expect(await roadHome(plan, roads, () => true), isNotNull);
-      expect(roads.from, _end);
-    });
+    test(
+      'uses reached road ends even when the pins form a closed trip',
+      () async {
+        final original = _trip();
+        final plan = PlannedTrip(
+          route: original.route,
+          origin: _start,
+          stops: const [Place('Start', _start)],
+          arrivals: [original.route.totalMeters],
+          preferences: original.preferences,
+        );
+        roads.reply.complete(_home());
+        expect(await roadHome(plan, roads, () => true), isNotNull);
+        expect(roads.from, _end);
+      },
+    );
 
     test('a different carriageway cannot silently close the tour', () async {
-      roads.reply.complete(_route(const [LatLng(53.003,10.009),_start], 130));
-      await expectLater(roadHome(_trip(), roads, () => true), throwsA(isA<RouteException>()));
+      roads.reply.complete(_route(const [LatLng(53.003, 10.009), _start], 130));
+      await expectLater(
+        roadHome(_trip(), roads, () => true),
+        throwsA(isA<RouteException>()),
+      );
     });
 
     test('a tour ending at its start needs no extra leg', () async {
@@ -143,6 +149,28 @@ void main() {
       expect(await roadHome(plan, roads, () => true), isNull);
       expect(roads.calls, 0);
     });
+
+    for (final gap in [0.000003, 0.00003]) {
+      for (final atStart in [false, true]) {
+        test(
+          'only a rounding gap may join the return road ($gap, $atStart)',
+          () async {
+            roads.reply.complete(
+              _route([
+                LatLng(_end.latitude + (atStart ? gap : 0), _end.longitude),
+                LatLng(_start.latitude + (atStart ? 0 : gap), _start.longitude),
+              ], 130),
+            );
+            final home = roadHome(_trip(), roads, () => true);
+            if (gap < .00001) {
+              expect(await home, isNotNull);
+            } else {
+              await expectLater(home, throwsA(isA<RouteException>()));
+            }
+          },
+        );
+      }
+    }
 
     test('an obsolete plan never sends a routing request', () async {
       roads.reply.complete(_home());
@@ -166,6 +194,83 @@ void main() {
   });
 
   group('EnergyPath', () {
+    test('a long route can be estimated away from the render thread', () async {
+      final road = _route([
+        for (int i = 0; i < 200; i++) LatLng(53 + i * .0005, 10),
+      ], 960);
+      final path = EnergyPath(road, [road.totalMeters], [0]);
+      path.validateTiming();
+      const car = EnergyVehicle(
+        electric: true,
+        massKg: 1600,
+        available: 27,
+        capacity: 56,
+        auxiliaryKw: 1,
+        batteryC: 18,
+      );
+      final separate = await estimateTour(
+        car,
+        path,
+        null,
+        null,
+        windSpeedMps: 7,
+        windFromDeg: 10,
+      );
+      final direct = tourScenarios(
+        car,
+        path.steps(null),
+        [],
+        windSpeedMps: 7,
+        windFromDeg: 10,
+      );
+      expect(separate, direct);
+    });
+    test(
+      'a hairpin retains both long opposing winds and rejects a two-point grade',
+      () {
+        final road = _route(const [
+          _start,
+          LatLng(53, 10.00216),
+          LatLng(52.99991, 10.00216),
+          LatLng(52.99991, 10),
+        ], 45);
+        final path = EnergyPath(road, [road.totalMeters], [0]);
+        final steps = path.steps([10, 50]);
+        expect(steps.single.riseMeters, isNull);
+        final courses = steps.single.courses;
+        expect(courses.first.bearingDeg, closeTo(90, .1));
+        expect(courses.last.bearingDeg, closeTo(270, .1));
+        expect(
+          courses.fold<double>(0, (value, p) => value + p.meters),
+          closeTo(road.totalMeters, 1e-5),
+        );
+        const car = EnergyVehicle(
+          electric: true,
+          massKg: 1600,
+          available: 30,
+          capacity: 60,
+          auxiliaryKw: 0,
+        );
+        final east = tourScenarios(
+          car,
+          steps,
+          [],
+          windSpeedMps: 10,
+          windFromDeg: 90,
+        )[1];
+        final west = tourScenarios(
+          car,
+          steps,
+          [],
+          windSpeedMps: 10,
+          windFromDeg: 270,
+        )[1];
+        final calm = tourScenarios(car, steps, [])[1];
+        expect((east.used + west.used) * .5, greaterThan(calm.used));
+        // Here the headwind on the first half coincides with acceleration.
+        expect(east.used, greaterThan(west.used));
+      },
+    );
     test('uses the time profile and samples at each arrival', () {
       final plan = _trip();
       final path = EnergyPath(plan.route, plan.arrivals, [7, 0]);
@@ -188,16 +293,17 @@ void main() {
       expect(powered.map((s) => s.seconds), steps.map((s) => s.seconds));
     });
 
-    test(
-      'height gaps affect only adjacent steps and steep jumps are unknown',
-      () {
-        final road = _route(const [_start, LatLng(53.0135, 10)], 100);
-        final path = EnergyPath(road, [road.totalMeters], [0]);
-        final steps = path.steps([100, 108, null, 102, 98, 220]);
-        expect(steps.map((s) => s.riseMeters), [8, null, null, -4, null]);
-        expect(() => path.steps([100, 108]), throwsA(isA<RouteException>()));
-      },
-    );
+    test('a gap or steep jump cannot provide support to an isolated pair', () {
+      final road = _route(const [_start, LatLng(53.0135, 10)], 100);
+      final path = EnergyPath(road, [road.totalMeters], [0]);
+      final steps = path.steps([100, 108, null, 102, 98, 220]);
+      expect(steps.map((s) => s.riseMeters), everyElement(isNull));
+      expect(
+        path.steps([100, 108, 115, null, 98, 220]).map((s) => s.riseMeters),
+        [8, 7, null, null, null],
+      );
+      expect(() => path.steps([100, 108]), throwsA(isA<RouteException>()));
+    });
 
     test('short visits remain stops without inferring noisy gradients', () {
       final road = _route(const [_start, LatLng(53.0003, 10), _visit], 45);
@@ -205,7 +311,7 @@ void main() {
       final path = EnergyPath(road, arrivals, [0, 3]);
       final steps = path.steps([10, 11, 16], poweredStops: true);
       expect(steps.first.meters, lessThan(50));
-      expect(steps.map((s) => s.riseMeters), [null, 5]);
+      expect(steps.map((s) => s.riseMeters), [null, null]);
       expect(steps.map((s) => s.stop), [true, true]);
       expect(steps.map((s) => s.stopSeconds), [0, 180]);
     });

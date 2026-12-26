@@ -32,19 +32,97 @@ const _south = EnergyStep(
 );
 
 void main() {
+  test(
+    'opposite winds are applied in travel order before netting recovery',
+    () {
+      const cruise = EnergyStep(
+        meters: 100,
+        seconds: 10,
+        bearingDeg: 90,
+        riseMeters: 0,
+      );
+      EnergyEstimate travel(double first) => energyTour(
+        _car(),
+        [
+          cruise,
+          EnergyStep(
+            meters: 2000,
+            seconds: 200,
+            bearingDeg: 90,
+            riseMeters: 0,
+            courses: [
+              (meters: 1000.0, bearingDeg: first),
+              (meters: 1000.0, bearingDeg: 180.0 - first),
+            ],
+          ),
+          cruise,
+        ],
+        [],
+        windSpeedMps: 35,
+        windFromDeg: 0,
+      );
+      final north = travel(0), south = travel(180);
+      expect(north.remaining, closeTo(south.remaining, 1e-6));
+      expect(north.recovered, greaterThan(.65 * 72 * 1000 / 3600000));
+      expect(north.minimum, lessThan(south.minimum - .005));
+    },
+  );
+  test('subdividing a timed flat leg does not add launches or braking', () {
+    for (final total in [449.0, 451.0, 1200.0, 24000.0]) {
+      for (final n in [2, 4, 9, 80]) {
+        EnergyStep road(int count) => EnergyStep(
+          meters: total / count,
+          seconds: total / (count * 20),
+          bearingDeg: 0,
+          riseMeters: 0,
+        );
+        final vehicle = _car(auxiliaryKw: 1.9);
+        final single = energyTour(vehicle, [road(1)], []);
+        final many = energyTour(vehicle, List.filled(n, road(n)), []);
+        expect(many.traction, closeTo(single.traction, 1e-8));
+        expect(many.auxiliary, closeTo(single.auxiliary, 1e-8));
+        expect(many.recovered, closeTo(single.recovered, 3e-6));
+        expect(many.remaining, closeTo(single.remaining, 3e-6));
+      }
+    }
+  });
+  test('router rounding alone does not trigger a new brake and launch', () {
+    EnergyEstimate journey(List<double> times) =>
+        energyTour(_car(auxiliaryKw: 1.9), [
+          for (final t in times)
+            EnergyStep(meters: 300, seconds: t, bearingDeg: 0, riseMeters: 0),
+        ], []);
+    final even = journey([15, 15, 15, 15]);
+    for (final rounded in [
+      [15.0, 15.1, 14.9, 15.0],
+      [14.9, 15.1, 14.9, 15.1],
+    ]) {
+      final restated = journey(rounded);
+      expect(restated.traction, closeTo(even.traction, 1e-8));
+      expect(restated.recovered, closeTo(even.recovered, 3e-6));
+      expect(restated.minimum, closeTo(even.minimum, 3e-6));
+    }
+    // Adjacent timing windows overlap, the two outer ones do not.
+    final slowing = journey([14.85, 14.95, 15.05, 15.15]);
+    expect((slowing.traction - even.traction).abs(), greaterThan(1e-4));
+  });
+
   test('level road, kinetic energy, auxiliaries and final braking balance', () {
     final trip = energyTour(_car(auxiliaryKw: 1.2), [_north], []);
-    const kinetic = .5 * 1600 * 20 * 20;
-    const road = (1600 * 9.81 * .011 + .5 * 1.225 * .65 * 20 * 20) * 1000;
-    expect(trip.traction, closeTo((kinetic + road) / 3600000 / .88, 1e-8));
-    expect(trip.recovered, closeTo(.65 * kinetic / 3600000, 1e-8));
+    // Independent midpoint integral with 100,000 samples per ramp.
+    // The exact distance constraint yields 27.63932 m/s at cruise.
+    expect(trip.traction, closeTo(967839.2106 / 3600000 / .88, 1e-8));
+    expect(trip.recovered, closeTo(.65 * 480529.6304 / 3600000, 2e-6));
     expect(trip.auxiliary, closeTo(1.2 * 50 / 3600, 1e-8));
     expect(trip.idle, 0);
     expect(
       trip.used,
       closeTo(trip.traction + trip.auxiliary - trip.recovered, 1e-8),
     );
-    expect(trip.minimum, closeTo(trip.remaining - trip.recovered, 1e-8));
+    expect(
+      trip.minimum,
+      closeTo(trip.remaining - trip.recovered + 1.2 * 13.8196601 / 3600, 1e-7),
+    );
   });
 
   test('the same northerly wind becomes a tailwind on the return', () {
@@ -82,7 +160,8 @@ void main() {
     final returnTrip = energyTour(car, [_north], [_south]);
     expect(stopped.used, greaterThan(rolling.used));
     expect(stopped.used, closeTo(returnTrip.used, 1e-8));
-    expect(stopped.recovered, closeTo(2 * rolling.recovered, 1e-8));
+    expect(stopped.recovered, greaterThan(2 * rolling.recovered));
+    expect(stopped.recovered, closeTo(returnTrip.recovered, 1e-8));
   });
 
   test('a downhill return cannot hide an earlier shortfall', () {
@@ -121,7 +200,9 @@ void main() {
     );
     const fast = EnergyStep(meters: 2000, seconds: 40, bearingDeg: 0);
     final braking = energyTour(_car(), [fast], []);
-    expect(braking.recovered, closeTo(.65 * 50 * 25 / 3600, 1e-8));
+    // The final low-speed zone no longer supplies the whole 50 kW.
+    expect(braking.recovered, closeTo(.65 * 641474.0983 / 3600000, 2e-6));
+    expect(braking.recovered, lessThan(.65 * 50 * (40 / 3) / 3600));
     const pass = EnergyStep(
       meters: 10000,
       seconds: 600,
@@ -130,6 +211,24 @@ void main() {
     );
     final descent = energyTour(_car(available: 1, capacity: 2), [pass], []);
     expect(descent.remaining, inInclusiveRange(1.9, 2));
+  });
+
+  test('a steep descent and braking share one recovery budget', () {
+    const drop = EnergyStep(
+      meters: 300,
+      seconds: 10,
+      bearingDeg: 0,
+      riseMeters: -54,
+    );
+    final estimate = energyTour(_car(), [drop], []);
+    expect(estimate.recovered, greaterThan(0));
+    expect(estimate.recovered, lessThanOrEqualTo(.65 * 50 * 10 / 3600));
+    final cold = energyTour(_car(batteryC: -5), [drop], []);
+    expect(cold.recovered, lessThanOrEqualTo(.65 * 10 * 10 / 3600));
+    expect(
+      estimate.used,
+      closeTo(estimate.traction - estimate.recovered, 1e-9),
+    );
   });
 
   test(

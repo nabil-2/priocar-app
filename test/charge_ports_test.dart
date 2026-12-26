@@ -67,7 +67,12 @@ void main() {
       );
       expect(ports, hasLength(4));
       expect(ports.where((p) => p.free(now)).single.id, 1);
-      expect(ports.where((p) => p.blocked).single.id, 2);
+      final busy = ports.where((p) => p.blocked).single;
+      expect(busy.id, 2);
+      expect(busy.occupied(now), isTrue);
+      final expired = now.add(const Duration(minutes: 5));
+      expect(busy.occupied(expired), isFalse);
+      expect(busy.free(expired), isFalse);
       expect(
         ports.any((p) => p.free(now.add(const Duration(minutes: 10)))),
         isFalse,

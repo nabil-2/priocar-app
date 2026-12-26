@@ -27,6 +27,7 @@ typedef _Offer = ({
   ChargeResult result,
   VisitRoads roads,
   int pause,
+  int beforeWalk,
   DateTime checked,
 });
 
@@ -46,8 +47,16 @@ class _ChargePageState extends State<ChargePage> {
   void initState() {
     super.initState();
     _timer;
-    final i = s.draft.visits.indexWhere((v) => v.minutes > 0);
-    if (i >= 0) _index = i;
+    final eligible = [
+      for (var i = 0; i < s.draft.visits.length; i++)
+        if (s.canReplace(i)) i,
+    ];
+    if (eligible.isNotEmpty) {
+      _index = eligible.firstWhere(
+        (i) => s.draft.visits[i].minutes > 0,
+        orElse: () => eligible.first,
+      );
+    }
   }
 
   @override
@@ -68,12 +77,16 @@ class _ChargePageState extends State<ChargePage> {
   }
 
   Future<void> _search() async {
-    if (!_current() || _busy) return;
+    if (!_current() || _busy || !s.canReplace(_index)) return;
     setState(() {
       _clear();
       _busy = true;
     });
     try {
+      if (!await s.online(_current)) {
+        if (_current()) _error = 'Offline. Die Stadt wurde nicht abgefragt.';
+        return;
+      }
       final rows = await widget.load(s.door(_index), current: _current);
       if (_current()) _ports = rows;
     } catch (_) {
@@ -84,10 +97,29 @@ class _ChargePageState extends State<ChargePage> {
   }
 
   Future<void> _check(ChargePort port) async {
-    if (_busy || port.blocked || !_current()) return;
+    if (_busy || port.occupied(DateTime.now()) || !_current()) return;
+    final original = s.draft.visits[_index];
     final plan = await showDialog<ChargePlan>(
       context: context,
-      builder: (_) => _Conditions(port, s.draft.visits[_index].minutes),
+      builder: (context) => ListenableBuilder(
+        listenable: s.drive,
+        builder: (_, _) => s.available
+            ? _Conditions(port, original.basePause ?? original.minutes, s)
+            : AlertDialog(
+                title: const Text('Ladepause'),
+                content: Text(
+                  s.drive.parked
+                      ? 'Fahrt geändert. Bitte Planung neu öffnen.'
+                      : 'Zum Bearbeiten bitte anhalten.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Schließen'),
+                  ),
+                ],
+              ),
+      ),
     );
     if (!_current() || plan == null) return;
     setState(() {
@@ -97,8 +129,9 @@ class _ChargePageState extends State<ChargePage> {
     });
     try {
       final entry = Place(
-        'Laden · ${s.plan.stops[_index].name}',
+        port.place.name,
         port.place.point,
+        chargingStop: true,
       );
       final roads = await s.roads(_index, entry, entry.point, _current);
       if (!_current()) return;
@@ -110,6 +143,7 @@ class _ChargePageState extends State<ChargePage> {
         result: result,
         roads: roads,
         pause: plan.pause,
+        beforeWalk: plan.wait + plan.setup,
         checked: DateTime.now(),
       );
     } on RouteException catch (e) {
@@ -158,8 +192,8 @@ class _ChargePageState extends State<ChargePage> {
               '${p.connector} · Anschluss ${p.id} · Luftlinie ${p.meters.round()} m',
             ),
             Text('${p.availability(now)} · ${reportStamp(p.observed)}'),
-            if (!freshReport(p.observed, now, 5))
-              const Text('Keine aktuelle Meldung. Nur Rechenbeispiel.'),
+            if (!p.free(now) && !p.occupied(now))
+              const Text('Keine aktuelle Freimeldung. Nur Rechenbeispiel.'),
             if (result != null && valid) ...[
               VisitSummary(offer.roads),
               Text(
@@ -167,6 +201,9 @@ class _ChargePageState extends State<ChargePage> {
               ),
               Text(
                 'Bis zum Ladeziel ${compactNumber(result.minutes)} Min. Ladezeit · ${compactNumber(result.gridKwh)} kWh aus dem Netz',
+              ),
+              Text(
+                'Anschlussdauer ${compactNumber(result.pluggedMinutes)} Min. · Aufenthalt ${(result.visitSeconds / 60).ceil()} Min.',
               ),
               Text(
                 'Mehrzeit inkl. Umweg und Fußwegen ${(result.extraSeconds / 60).ceil()} Min.',
@@ -185,26 +222,20 @@ class _ChargePageState extends State<ChargePage> {
                               !freshReport(offer.checked, DateTime.now(), 15)) {
                             return;
                           }
-                          final minutes =
-                              offer.pause +
-                              ((result.extraSeconds -
-                                          math.max(
-                                            0,
-                                            offer.roads.extraSeconds,
-                                          )) /
-                                      60)
-                                  .ceil();
                           Navigator.pop<VisitChange>(context, (
                             plan: offer.roads.plan,
                             index: _index,
-                            minutes: minutes,
+                            minutes: (result.visitSeconds / 60).ceil(),
+                            basePause: offer.pause,
+                            parking: offer.beforeWalk,
+                            walking: offer.roads.there.minutes,
                           ));
                         },
                   child: const Text('Zum Laden dort parken'),
                 ),
             ] else if (offer != null)
               const Text('Angaben abgelaufen. Erneut prüfen.'),
-            if (!p.blocked)
+            if (!p.occupied(now))
               OutlinedButton(
                 onPressed: _busy ? null : () => _check(p),
                 child: const Text('Tarif, Leistung und Wege prüfen'),
@@ -222,8 +253,16 @@ class _ChargePageState extends State<ChargePage> {
       child: ListenableBuilder(
         listenable: s.drive,
         builder: (context, _) {
+          if (!s.drive.parked) {
+            return const Text('Zum Bearbeiten bitte anhalten.');
+          }
           if (!s.available) {
             return const Text('Fahrt geändert oder offline. Bitte neu öffnen.');
+          }
+          if (!s.canReplace(_index)) {
+            return const Text(
+              'Bitte zuerst einen Besuch ohne Tank- oder Raststopp hinzufügen.',
+            );
           }
           final now = DateTime.now();
           final shown = _ports?.where((p) => _show(p, now)).toList();
@@ -242,6 +281,7 @@ class _ChargePageState extends State<ChargePage> {
                   for (final (i, p) in s.plan.stops.indexed)
                     DropdownMenuItem(
                       value: i,
+                      enabled: s.canReplace(i),
                       child: Text(p.name, overflow: TextOverflow.ellipsis),
                     ),
                 ],
@@ -348,7 +388,8 @@ class _ChargePageState extends State<ChargePage> {
 }
 
 class _Conditions extends StatefulWidget {
-  const _Conditions(this.port, this.pause);
+  const _Conditions(this.port, this.pause, this.session);
+  final CityVisit session;
   final ChargePort port;
   final int pause;
   @override
@@ -377,6 +418,7 @@ class _ConditionsState extends State<_Conditions> {
       after = 'Blockiergebühr ab Minute',
       fee = '€/angefangene Blockierminute';
   void accept() {
+    if (!widget.session.available) return;
     try {
       final charge = ChargePlan(
         capacity: numbers.value(capacity),
@@ -428,7 +470,7 @@ class _ConditionsState extends State<_Conditions> {
             initial: id == pause ? widget.pause.toString() : null,
           ),
         const Text(
-          'Optionale Preise. Blockierzeit ab Anstecken. Ohne Gebühr beide Blockierfelder auf 0 setzen.',
+          'Die Pause enthält Warte- und Rüstzeit. Während der Fußwege bleibt das Auto angeschlossen. Optionale Preise gelten ab Anstecken. Ohne Blockiergebühr beide Blockierfelder auf 0 setzen.',
         ),
         for (final id in [price, after, fee]) numbers.field(id, () {}),
         if (error != null) Text(error!),

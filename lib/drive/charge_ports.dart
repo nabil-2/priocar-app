@@ -20,6 +20,7 @@ class ChargePort {
   bool free(DateTime now) =>
       status == 'AVAILABLE' && freshReport(observed, now, 5);
   bool get blocked => !const {'AVAILABLE', 'UNKNOWN'}.contains(status);
+  bool occupied(DateTime now) => blocked && freshReport(observed, now, 5);
   String availability(DateTime now) {
     if (free(now)) return 'Frei gemeldet';
     if (blocked) return 'Zuletzt belegt oder außer Betrieb';

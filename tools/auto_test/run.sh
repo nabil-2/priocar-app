@@ -9,8 +9,8 @@ password_file=${PRIOCAR_TEST_PASSWORD_FILE:?Set PRIOCAR_TEST_PASSWORD_FILE to th
 tools="$sdk/build-tools/36.0.0"
 jar="$sdk/platforms/android-36/android.jar"
 case "$#:$*" in
-    0:|1:--build-only|1:--trip|"2:--trip --shade") ;;
-    *) echo "Usage: $0 [--build-only | --trip [--shade]]" >&2; exit 2 ;;
+    0:|1:--build-only|1:--trip|"2:--trip --shade"|1:--windows) ;;
+    *) echo "Usage: $0 [--build-only | --trip [--shade] | --windows]" >&2; exit 2 ;;
 esac
 mkdir -p "$here/../../build/auto_test"
 out=$(mktemp -d "$(cd "$here/../../build/auto_test" && pwd)/run.XXXXXXXX")
@@ -41,23 +41,61 @@ if [[ ${1:-} == --trip && $(prop ro.build.version.sdk) -lt 33 ]]; then
     echo "TripCheck requires API 33+" >&2
     exit 1
 fi
+if [[ ${1:-} == --windows && $(prop ro.build.version.sdk) -lt 36 ]]; then
+    echo "The window and live status test requires API 36+" >&2
+    exit 1
+fi
 device shell pm path de.nabil.priocar | grep '^package:'
 device install -r -t "$out/runner.apk"
-if [[ ${1:-} == --trip ]]; then
+if [[ ${1:-} == --trip || ${1:-} == --windows ]]; then
+    windows=false
     shade=false
+    # Prevent a live emulator fix starting a second publisher. Restore the
+    # provider even if the assertions fail or a screenshot is interrupted.
+    location_before=$(device shell cmd location is-location-enabled | tr -d '\r')
+    [[ $location_before == true || $location_before == false ]] || exit 1
+    function restore_trip_device() {
+        local stopped=0
+        device shell cmd statusbar collapse </dev/null >/dev/null || true
+        device shell am force-stop de.nabil.priocar </dev/null || stopped=$?
+        device shell cmd location set-location-enabled "$location_before" </dev/null
+        [[ $(device shell cmd location is-location-enabled </dev/null | tr -d '\r') == "$location_before" ]] || return 1
+        return "$stopped"
+    }
+    trap restore_trip_device EXIT
+    device shell cmd location set-location-enabled false
+    [[ $(device shell cmd location is-location-enabled | tr -d '\r') == false ]] || exit 1
+    if [[ $1 == --windows ]]; then
+        windows=true
+        device shell wm dismiss-keyguard
+    fi
     if [[ ${2:-} == --shade ]]; then
         shade=true
-        trap 'device shell cmd statusbar collapse </dev/null >/dev/null || true' EXIT
         device shell cmd statusbar collapse
     fi
     for permission in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do
         device shell pm grant de.nabil.priocar "android.permission.$permission"
     done
-    device shell am instrument -w -e shade "$shade" local.priocar.autotest/.TripCheck |
+    device shell am instrument -w -e shade "$shade" -e windows "$windows" local.priocar.autotest/.TripCheck |
         tee "$out/status.log" |
         while IFS= read -r line; do
             line=${line%$'\r'}
             printf '%s\n' "$line"
+            if [[ $windows == true && $line =~ ^@DRIVE\ (leave|home|turn|capsule|expired|resume|status)$ ]]; then
+                stage=${BASH_REMATCH[1]}
+                case "$stage" in
+                    leave)
+                        device shell input keyevent KEYCODE_HOME </dev/null
+                        continue ;;
+                    home|status) sleep 1.5 ;;
+                    resume)
+                        device shell am start -n de.nabil.priocar/.MainActivity -a android.intent.action.MAIN \
+                            -c android.intent.category.LAUNCHER -f 0x30000000 </dev/null
+                        sleep 1.7 ;;
+                    *) sleep .65 ;;
+                esac
+                device exec-out screencap -p </dev/null > "$out/drive-$stage.png"
+            fi
             if [[ $shade == true && $line =~ ^@SHADE\ (basic|estimate|media|paused|expired)$ ]]; then
                 stage=${BASH_REMATCH[1]}
                 device shell cmd statusbar expand-notifications </dev/null
@@ -82,6 +120,11 @@ if [[ ${1:-} == --trip ]]; then
             fi
         done
     grep -q '^PRIOCAR_TRIP_PASSED' "$out/status.log" || exit 1
+    if [[ $windows == true ]]; then
+        for stage in home turn capsule expired resume status; do
+            [[ -s "$out/drive-$stage.png" ]] || { echo "Missing capture $stage" >&2; exit 1; }
+        done
+    fi
     if [[ $shade == true ]]; then
         for stage in basic estimate media paused expired; do
             [[ ! -e "$out/missing-$stage" ]] || exit 1
