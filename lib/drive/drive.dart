@@ -19,6 +19,7 @@ import 'camera_feed.dart';
 import 'lanes.dart';
 import 'motion_samples.dart';
 import 'network_gaps.dart';
+import 'thermal_budget.dart';
 import 'offline_access.dart';
 import 'forecast.dart';
 import 'green_chime.dart';
@@ -170,6 +171,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   final PlaceLibrary places;
   late final Garage garage = Garage._(this);
   late final TripReports reports;
+  final thermal = ThermalBudget();
   final networkDiary = NetworkDiary();
 
   void _reportFix() {
@@ -1201,6 +1203,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   Future<void> start() async {
     if (_disposed || _timer != null) return;
     _projection.start();
+    thermal.activate(visible || projecting);
     _device.setMethodCallHandler((call) async {
       if (_disposed) return;
       switch (call.method) {
@@ -1683,6 +1686,7 @@ class Drive extends ChangeNotifier with DriveWeather {
 
   void _syncActivity({bool retry = false}) {
     if (_disposed) return;
+    thermal.activate(visible || projecting);
     final active = _visible || tripActive || _projection.attached;
     if (_active == active) {
       if (retry && active && !demo && _gps == null && _status != null) {
@@ -2410,6 +2414,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   void dispose() {
     _disposed = true;
     services.networkAttempt = null;
+    thermal.dispose();
     networkDiary.dispose();
     reports.removeListener(_syncMotionSamples);
     _motionFeed.sync(null);

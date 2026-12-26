@@ -191,6 +191,18 @@ class NativeRoad(
     }
     private var driver: RoadPin? = null
     private val phone = initialCamera == null
+    private var frameStart = 0L
+    private var lastZoom = 0.0
+    private val frameBegin = MapView.OnWillStartRenderingFrameListener {
+        frameStart = if (!paused && !destroyed) SystemClock.elapsedRealtimeNanos() else 0L
+    }
+    private val frameEnd = MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+        val start = frameStart
+        frameStart = 0L
+        if (!paused && !destroyed && start != 0L) {
+            ThermalProbe.frame(phone, SystemClock.elapsedRealtimeNanos() - start, lastZoom, night, satellite)
+        }
+    }
     private var worldView = false
     internal val vehicle = VehicleLayer(host)
     internal val avatar = RoadAvatar(host, events, ::snapshot, ::move, ::placeOverlays) { visible ->
@@ -240,6 +252,8 @@ class NativeRoad(
         relief = TerrainSurface(surface) {
             if (!destroyed && !paused && terrain) placeOverlays()
         }
+        surface.addOnWillStartRenderingFrameListener(frameBegin)
+        surface.addOnDidFinishRenderingFrameListener(frameEnd)
         host.addView(surface)
         host.addView(light.view, FrameLayout.LayoutParams(-2,-2))
         car.visibility = View.INVISIBLE
@@ -719,7 +733,8 @@ class NativeRoad(
     }
 
     private fun refreshFlags() {
-        flagFrames?.update(!paused && !destroyed && buildings3d, latest?.performanceMode != false)
+        flagFrames?.update(!paused && !destroyed && buildings3d, latest?.performanceMode != false &&
+            ThermalProbe.full(phone, ThermalProbe.FLAGS))
     }
 
     private var detailedMotion = true
@@ -755,12 +770,13 @@ class NativeRoad(
     // away from the vehicle. Keep both markers on their geographic points.
     private fun placeOverlays() {
         val road = map ?: return
-        roofs?.update(road, latest)
+        roofs?.update(road, latest, ThermalProbe.full(phone, ThermalProbe.ROOFS))
         contours?.update(latest?.performanceMode != false)
         if (terrain) relief.update(road, latest?.performanceMode != false)
         // Screen-space overlays use a planar SDK projection. Don't float
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
+        lastZoom = current.zoom
         accessLayer?.update(latest?.access.orEmpty(), current.zoom)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
@@ -818,7 +834,7 @@ class NativeRoad(
                 pixel.x !in 0f..host.width.toFloat() || pixel.y !in 0f..host.height.toFloat()) glow.clear()
             else glow.update(latest, pin.copy(rotation = yaw, point = point?.let {
                 RoadPoint(it.latitude, it.longitude)
-            } ?: pin.point))
+            } ?: pin.point), ThermalProbe.full(phone, ThermalProbe.GLOW))
         }
         car.x = pixel.x - car.drawable.intrinsicWidth / 2f
         car.y = pixel.y - car.drawable.intrinsicHeight / 2f
@@ -839,6 +855,7 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        frameStart = 0L
         refreshFlags()
         cameraBob.update(false)
         host.removeCallbacks(trafficUpdate)
@@ -857,6 +874,8 @@ class NativeRoad(
         host.removeCallbacks(retryStreet)
         freeDrive = null
         destroyed = true
+        surface.removeOnWillStartRenderingFrameListener(frameBegin)
+        surface.removeOnDidFinishRenderingFrameListener(frameEnd)
         tourFrames?.let { surface.removeOnDidFinishRenderingFrameListener(it) }
         tourFrames = null
         flagFrames?.close()

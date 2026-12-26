@@ -304,6 +304,10 @@ enum Chapter {
       'Öffne in der Routenvorschau „Netzlücken & Offlinekarten“. Optional zählt PrioCar echte Verbindungsfehler der Karten- und Routenanfragen auf Fahrten in groben Gebieten. Nur der letzte Messtag und Summen bleiben auf diesem Gerät. Das Abschalten löscht die Statistik. Flugmodus und absichtlicher Offlinebetrieb zählen nicht als Netzfehler. Für die ersten 300 km und das Ziel schlägt die App Streckenpakete vor. Verfügbare Bereiche zählen nicht erneut. Die Pakete nutzen ein ungetaktetes Netz. Unter „Offlinekarten“ siehst du, ob sie fertig sind. Einzelne gespeicherte Abschnitte reichen nicht für eine durchgehende Neuberechnung. Die laufende Route bleibt auf dem Gerät. Meldungen und Ampeldaten behalten ihre normalen Gültigkeitsgrenzen.',
     ),
     _Entry(
+      'Bildzeiten & Wärme',
+      'Unter „Grafik & GPS“ siehst du die Bildzeiten für Handy und Projektion getrennt. Lastspitzen erscheinen neben P95. Die Wärmeanzeige hängt von den unterstützten Android-Sensoren ab. Bei anhaltend teuren Bildern, Speicherdruck oder Wärme erneuert PrioCar Reflexe, Fahnen und Dachfarben seltener. Zusätzliche Streckenpakete können warten. Nach stabiler Erholung kehren die Details schrittweise zurück. Navigation, Prognosen und Fahrzeugmodelle bleiben erhalten. Der Leistungsmodus bleibt deine eigene Wahl.',
+    ),
+    _Entry(
       'Wie ruhig war die Fahrt?',
       'Unter „Fahrtrückblick → Auf diesem Gerät → Speicherung & Löschen“ kannst du die Messung für diese Sitzung aktivieren. Befestige das Handy vor der Fahrt. Während die App sichtbar ist, erkennt sie die Vorwärtsachse anhand mehrerer gerader Geschwindigkeitsänderungen. Das kann einige Zeit dauern. Bewegungssensoren liefern Beschleunigung und Drehung. Der Ruck beschreibt, wie rasch sich die Beschleunigung ändert. Gezählt werden stärkere Bremsphasen und vertikale Stöße. Aussetzer, lose Halterung oder zu wenig Daten verhindern eine verlässliche Auswertung. Der Rückblick enthält keine Benotung und speichert keine einzelnen Sensorwerte.',
     ),

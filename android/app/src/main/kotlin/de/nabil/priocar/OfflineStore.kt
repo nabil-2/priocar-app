@@ -333,6 +333,9 @@ internal class OfflineStore private constructor(private val app: Context) {
     fun download(id: String, key: String, attempt: Int, stopped: () -> Boolean): Boolean = synchronized(transfers) {
         fun current(): Download? = records[id]?.takeIf { it.active && it.staging == key && !stopped() }
         val record = synchronized(this) { current() } ?: return@synchronized false
+        // A scheduled unmetered package may wait. Never throttle the
+        // navigation reader, a user's standard map or active guidance.
+        if (record.corridorLimit > 0 && ThermalProbe.level >= 2) return@synchronized true
         var persisted = 0L
         fun report(done: Long, total: Long) {
             if (record.corridorLimit > 0) {

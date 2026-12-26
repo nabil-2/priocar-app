@@ -41,6 +41,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     private val offline = OfflineBridge(app, messenger)
+    private val thermal = ThermalProbe(app, messenger)
     private val learning = LearningBridge(app, messenger)
     private val trips = TripBridge(app, messenger)
     // The projected map may ask for credential status before a phone activity exists.
@@ -191,6 +192,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
                 current = null
                 device.close()
                 offline.close()
+                thermal.close()
                 learning.close()
                 trips.close()
                 trafficKeys.setMethodCallHandler(null)

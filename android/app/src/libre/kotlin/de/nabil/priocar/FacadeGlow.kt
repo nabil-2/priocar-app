@@ -64,7 +64,7 @@ internal class FacadeGlow(private val style: Style, private val assets: AssetMan
         draw()
     }
 
-    fun update(frame: RoadFrame?, pin: RoadPin) {
+    fun update(frame: RoadFrame?, pin: RoadPin, full: Boolean = true) {
         if (disposed) return
         val size = frame?.avatar?.let { VehicleCamera.sizes[it] }
         if (frame == null || size == null || !frame.buildings3d ||
@@ -72,7 +72,13 @@ internal class FacadeGlow(private val style: Style, private val assets: AssetMan
             clear()
             return
         }
-        interval = if (frame.performanceMode) 55L else 100L
+        interval = when {
+            !full -> 155L
+            ThermalProbe.level >= 2 -> 120L
+            !frame.performanceMode -> 100L
+            ThermalProbe.level > 0 -> 85L
+            else -> 55L
+        }
         val beam = Beam(pin.point, pin.rotation, size)
         if (requested == beam) return
         requested = beam

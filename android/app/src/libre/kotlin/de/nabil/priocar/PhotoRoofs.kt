@@ -55,7 +55,9 @@ internal class PhotoRoofs(private val style: Style, private val night: Boolean) 
         }
     }
 
-    fun update(road: MapLibreMap, frame: RoadFrame?) {
+    private var frequent = true
+    fun update(road: MapLibreMap, frame: RoadFrame?, full: Boolean = true) {
+        frequent = full
         if (closed) return
         val camera = road.cameraPosition
         val p = camera.target
@@ -94,7 +96,7 @@ internal class PhotoRoofs(private val style: Style, private val night: Boolean) 
             style.getSourceAs<VectorSource>("streets")?.querySourceFeatures(arrayOf("building"), null)
         }.getOrNull().orEmpty()
         running = true
-        next = SystemClock.uptimeMillis() + if (view.full) 620L else 1000L
+        next = SystemClock.uptimeMillis() + if (!frequent) 1550L else if (view.full) 620L else 1000L
         worker.execute {
             val features = runCatching { sample(view, tiles, buildings, night) }.getOrDefault(emptyList())
             main.post {
