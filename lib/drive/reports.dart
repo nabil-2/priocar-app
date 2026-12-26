@@ -18,6 +18,7 @@ import 'queue_delay.dart';
 import 'stop_causes.dart';
 import 'motion_samples.dart';
 import 'route.dart';
+import 'route_reliability.dart';
 import 'signals.dart';
 import 'timing_learning.dart';
 import 'traffic_match.dart';
@@ -534,6 +535,21 @@ class TripReports extends ChangeNotifier {
     return (_journeys[_routeId(route)] ?? const <_Journey>[]).where(
       (j) => j.slot == slot && j.day <= day,
     );
+  }
+
+  RouteReliability reliability(DriveRoute route, DateTime now) {
+    final rows = _enabled ? _journeys[_routeId(route)] : null;
+    return RouteReliability([
+      for (final j in rows ?? const <_Journey>[])
+        if (j.baseline case final baseline?)
+          (
+            id: j.id,
+            day: j.day,
+            slot: j.slot,
+            elapsed: j.elapsed,
+            baseline: baseline,
+          ),
+    ], _day(now));
   }
 
   ({double low, double high})? etaRange(DriveRoute route, DateTime when) {
