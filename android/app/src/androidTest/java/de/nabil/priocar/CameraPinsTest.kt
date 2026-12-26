@@ -114,7 +114,7 @@ class CameraPinsTest {
                     abs(target.latitude - camera.target.lat) < .00002 &&
                     abs(target.longitude - camera.target.lon) < .00002 &&
                     // This scene intentionally disables buildings. The
-                    // pavement stays solid and the roof dashes must be off.
+                    // pavement stays solid and the translucent roof stroke must be off.
                     map.queryRenderedFeatures(area, "pavement-route").isNotEmpty() &&
                     map.queryRenderedFeatures(area, "route").isEmpty() &&
                     map.queryRenderedFeatures(area, "street").isNotEmpty() &&

@@ -42,6 +42,7 @@ class DriveView {
     required double accuracy,
     required DateTime now,
     required List<LatLng>? remaining,
+    bool alignVehicle = false,
     double? turnMeters,
   }) {
     if (!_valid(point) ||
@@ -121,8 +122,17 @@ class DriveView {
         ? (1 - turnMeters / 150).clamp(0.0, 1.0)
         : 0.0;
     final zoom = 17.85 - 1.85 * (kmh / 110).clamp(0.0, 1.0) + .4 * nearTurn;
+    // The projected beginning of a valid route tail is the point on the
+    // displayed line. Use the same point for the camera and the model. The
+    // GPS sample stays untouched for directions, arrival and diagnostics.
+    final align =
+        alignVehicle &&
+        route != null &&
+        remaining != null &&
+        _distance(point, remaining.first) <= accuracy.clamp(2.0, 7.0) &&
+        (course == null || ((course - route + 540) % 360 - 180).abs() <= 50);
     return DrivePose(
-      point: point,
+      point: align ? remaining.first : point,
       bearing: _bearing ?? 0,
       // Perspective does not require a measured course. Until one is
       // available, look north and leave the vehicle centred.

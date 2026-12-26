@@ -251,6 +251,26 @@ void main() {
 
   for (final phone in [true, false]) {
     test(
+      'street evidence survives deltas and clears on reset (phone=$phone)',
+      () {
+        d.garage.select(Vehicle.gt3rs);
+        d.fix(_start);
+        final moving = scene.frame(d, null, phone: phone)!;
+        expect(moving['streetAccuracy'], 3);
+        expect(moving['streetCourse'], 90);
+        d.fix(_start, bearing: null);
+        expect(scene.frame(d, null, phone: phone)!['streetCourse'], -1);
+        d.fix(_start);
+        expect(scene.frame(d, null, phone: phone)!['streetCourse'], 90);
+        scene.reset();
+        d.accuracy = 32;
+        final lost = scene.frame(d, null, phone: phone)!;
+        expect(lost['streetAccuracy'], 0);
+        expect(lost['streetCourse'], -1);
+      },
+    );
+
+    test(
       'stationary 3D view works before a course is known (phone=$phone)',
       () {
         d.fix(_start, bearing: null, speed: 0);
@@ -365,6 +385,35 @@ void main() {
     },
   );
 
+  test('high zoom keeps the 3D model on the route without changing GPS', () {
+    d.garage.select(Vehicle.gt3rs);
+    const raw = LatLng(53.550018, 9.9902);
+    d.fix(raw);
+    d.navigateToGoal();
+    final onRoad = d.progress!.remaining.first;
+    expect(onRoad.latitude, closeTo(53.55, .000001));
+    for (final delta in [0.0, 2.0, 3.0, 4.0]) {
+      if (delta != 0) {
+        expect(scene.zoom(delta), isTrue);
+        d.fix(raw);
+        d.garage.select(Vehicle.gt3rs);
+      }
+      final frame = scene.frame(d, null)!;
+      expect(_camera(frame).take(2), _coords(onRoad));
+      if (frame.containsKey('pins')) {
+        expect(_pin(frame, 'car').skip(1).take(2), _coords(onRoad));
+      }
+      expect(d.here, raw);
+    }
+    d.fix(raw, bearing: 270);
+    final reverse = scene.frame(d, null)!;
+    expect(_camera(reverse).take(2), _coords(raw));
+    const courtyard = LatLng(53.55012, 9.9902);
+    d.fix(courtyard);
+    final far = scene.frame(d, null)!;
+    expect(_camera(far).take(2), _coords(courtyard));
+  });
+
   test(
     'a pinch changes follow zoom immediately and retains it across fixes',
     () {
@@ -388,7 +437,9 @@ void main() {
       expect(scene.zoom(0), isTrue);
       expect(_camera(scene.frame(d, null)!), moving);
       expect(scene.zoom(100), isTrue);
-      expect(_camera(scene.frame(d, null)!)[2], 21);
+      expect(_camera(scene.frame(d, null)!)[2], 24.5);
+      d.fix(const LatLng(53.55, 10.001));
+      expect(_camera(scene.frame(d, null)!)[2], 24.5);
       expect(scene.zoom(-100), isTrue);
       expect(_camera(scene.frame(d, null)!)[2], 5);
       scene.recenter(resetZoom: true);
@@ -720,6 +771,8 @@ void main() {
           'avatar',
           'focus',
           'speedMps',
+          'streetAccuracy',
+          'streetCourse',
           'vehicleLights',
           'vehicleDoors',
           'vehiclePaint',
@@ -730,6 +783,8 @@ void main() {
       expect(reload['avatar'], 'arrow');
       expect(reload['focus'], isFalse);
       expect(reload['speedMps'], 0.0);
+      expect(reload['streetAccuracy'], 0.0);
+      expect(reload['streetCourse'], -1.0);
       expect(reload['vehicleLights'], 0);
       expect(reload['vehicleDoors'], 0);
       expect(reload['vehiclePaint'], 0);

@@ -301,6 +301,58 @@ public final class ProjectionCheck extends Instrumentation {
         return ids;
     }
 
+    // Measure the actual image, independently of the camera request. Both
+    // fixtures have an eastbound route below the panel. The warning triangle
+    // is 83% along the full longitude interval, 57% along the remaining one.
+    // Require the western portion of the blue line too. An old heading-up
+    // frame, a partial tile repaint or a still rotating camera is not enough.
+    private static boolean overviewVisible(Bitmap shot, boolean full, boolean night) {
+        int width = shot.getWidth(), height = shot.getHeight();
+        int[] row = new int[width];
+        int goal = 0, triangle = 0, western = 0, unlit = 0;
+        long goalX = 0, triangleX = 0;
+        double low = full ? .53 : .38, high = full ? .61 : .47;
+        for (int y = height / 5; y < height * .78; y += 2) {
+            shot.getPixels(row, 0, width, 0, y, width, 1);
+            for (int x = width / 8; x < width * .73; x += 2) {
+                int color = row[x];
+                if ((color >>> 24) < 200) continue;
+                if (x > width * .62 && y > height * .43 && y < height * .68
+                    && near(color, 0xea4335)) {
+                    goal++;
+                    goalX += x;
+                }
+                if (x > width * low && x < width * high && y > height * .40
+                    && y < height * .64 && near(color, 0xe52234)) {
+                    triangle++;
+                    triangleX += x;
+                }
+                if (x < width * .165) {
+                    // The lamp at the beginning of the remaining route
+                    // adds white light to blue. Its green channel follows
+                    // the blend of (67,154,255) and (255,255,255).
+                    int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+                    boolean lit = night && !full && b >= 245 && r >= 67 && r <= 194
+                        && Math.abs(g - (154 + (r-67) * 101.0 / 188)) <= 12;
+                    if (lit || near(color, night ? 0x439aff : 0x267bff)) western++;
+                }
+                if (x > width * .28 && x < width * .35
+                    && near(color, night ? 0x439aff : 0x267bff)) unlit++;
+            }
+        }
+        // The fixed test displays reserve 200 dp at the right and 68 dp
+        // on either side of the fitted route. Reject a partial rotation
+        // even if the two symbols have already entered their sample boxes.
+        double dp = night ? 1.5 : 1.0;
+        double east = width - 268 * dp, west = 68 * dp;
+        double fraction = full ? (9.99016-9.97990)/(9.99225-9.97990)
+            : (9.99016-9.987369)/(9.99225-9.987369);
+        double warning = west + fraction * (east-west);
+        return goal > 12 && triangle > 8 && western > 10 && unlit > 10
+            && Math.abs(goalX / (double) goal - east) <= 8 * dp
+            && Math.abs(triangleX / (double) triangle - warning) <= 8 * dp;
+    }
+
     // Exercise both overview choices through the same map action as the host.
     private void overviews(String size, ImageReader reader, Object frame, Object panel, boolean night) throws Exception {
         Method set = renderer.getMethod("update", type("RoadFrame"), type("PanelFrame"),
@@ -317,16 +369,32 @@ public final class ProjectionCheck extends Instrumentation {
             });
             Bitmap shot = null;
             long started = SystemClock.elapsedRealtime();
-            while (SystemClock.elapsedRealtime() - started < 1800) {
+            long refresh = started + 900;
+            boolean ready = false;
+            // A software-rendered virtual display can drain frames long
+            // after the UI animator finishes. Keep the synthetic fix fresh
+            // without repeating the overview action or the camera command.
+            while (SystemClock.elapsedRealtime() - started < 25000) {
+                long now = SystemClock.elapsedRealtime();
+                if (now >= refresh) {
+                    main(() -> set.invoke(projection, frame, panel, night, false, all));
+                    refresh = now + 900;
+                }
                 try (Image image = reader.acquireLatestImage()) {
                     if (image != null) {
                         if (shot != null) shot.recycle();
                         shot = copy(image);
+                        ready = overviewVisible(shot, "full".equals(mode), night);
                     }
                 }
+                if (ready && now - started >= 1800) break;
                 SystemClock.sleep(65);
             }
             check(shot != null, "Missing " + mode + " projection");
+            if (!ready) publish(size + "-" + mode, shot);
+            check(ready, "Wrong route, goal or warning position on " + mode + " overview at " + size);
+            trace.append(mode).append(" overview verified after ")
+                .append(SystemClock.elapsedRealtime() - started).append(" ms\n");
             if (previous != null) {
                 check(!previous.sameAs(shot), "Route overview did not change");
                 previous.recycle();

@@ -58,7 +58,7 @@ internal class ProjectionCamera {
 
     fun zoom(current: RoadCamera, delta: Double) {
         if (!delta.isFinite() || delta == 0.0) return
-        val z = (current.zoom + delta).coerceIn(if (overview) 3.0 else 5.0, 21.0)
+        val z = (current.zoom + delta).coerceIn(if (overview) 3.0 else 5.0, 24.5)
         when {
             browsing != null -> browsing = current.copy(zoom = z)
             overview -> overviewZoom = z

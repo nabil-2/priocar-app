@@ -94,9 +94,7 @@ internal object TerrainStyle {
                 "water" -> paint?.put("fill-color", if (night) "#0d4164" else "#82cbee")
                 "river" -> paint?.put("line-color", if (night) "#498ca7" else "#64c4e6")
                     ?.put("line-width", JSONArray("""["interpolate",["linear"],["zoom"],8,0.4,14,1.65,18,5]"""))
-                "street-border" -> paint?.put("line-color", if (night) "#263045" else "#697b9b")
-                "street" -> if (night) paint?.put("line-color", "#96b5e0") else paint?.put("line-color", JSONArray(
-                    """["interpolate",["linear"],["zoom"],15,"#c0d4ff",17,"#ffffff",18,"#ffffff",19.75,"#b0bdc9"]"""))
+                // Inherit the active road palette, including motorway and tunnel treatment.
                 "cover" -> paint?.put("fill-color", JSONArray().put("match")
                     .put(JSONArray().put("get").put("class"))
                     .put(JSONArray().put("wood").put("forest")).put(if (night) "#1d3d40" else "#8aceac")

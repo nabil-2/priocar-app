@@ -83,7 +83,7 @@ class RoadScene {
       return false;
     }
     if (delta.abs() > .001) {
-      _manualZoom = ((_manualZoom ?? _view!.zoom) + delta).clamp(5.0, 21.0);
+      _manualZoom = ((_manualZoom ?? _view!.zoom) + delta).clamp(5.0, 24.5);
     }
     _force = true;
     return true;
@@ -114,7 +114,7 @@ class RoadScene {
   VehiclePaint? _paint;
   bool? _focus;
   bool _slowOrbit = false;
-  double? _speedMps;
+  double? _speedMps, _streetAccuracy, _streetCourse;
   DateTime? _speedFix;
   int? _vehicleLights, _vehicleDoors;
   bool? _approachingStop;
@@ -142,6 +142,8 @@ class RoadScene {
     _focus = null;
     _slowOrbit = false;
     _speedMps = null;
+    _streetAccuracy = null;
+    _streetCourse = null;
     _speedFix = null;
     _vehicleLights = null;
     _vehicleDoors = null;
@@ -318,6 +320,30 @@ class RoadScene {
     }
     final estimate = pending == null ? d.estimatedPosition : null;
     final fix = estimate?.at ?? d.garage.speedFix;
+    final radius =
+        d.garage.car &&
+            d.located &&
+            pending == null &&
+            d.route == null &&
+            estimate == null &&
+            d.accuracy.isFinite &&
+            d.accuracy > 0 &&
+            d.accuracy <= 30
+        ? d.accuracy
+        : 0.0;
+    // The camera can retain its orientation when the GPS bearing drops out.
+    // Explicitly clear both values after a reset, including on projection.
+    final bearing = d.heading;
+    final course =
+        radius > 0 && d.kmh >= 6 && bearing != null && bearing.isFinite
+        ? bearing
+        : -1.0;
+    if (radius != _streetAccuracy || course != _streetCourse) {
+      row['streetAccuracy'] = radius;
+      row['streetCourse'] = course;
+      _streetAccuracy = radius;
+      _streetCourse = course;
+    }
     final speed = estimate != null && d.garage.car
         ? estimate.kmh / 3.6
         : fix == null
@@ -364,6 +390,7 @@ class RoadScene {
             accuracy: estimate?.error ?? d.accuracy,
             now: d.now,
             remaining: estimate == null ? remaining : null,
+            alignVehicle: d.garage.car && progress?.type != 'approach',
             turnMeters: progress?.turnMeters,
           )
         : null;

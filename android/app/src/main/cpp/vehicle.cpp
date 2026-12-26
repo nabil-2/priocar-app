@@ -1,4 +1,5 @@
 #include "jni_thread.hpp"
+#include "ground_anchor.hpp"
 #include "gl_program.hpp"
 #include <GLES2/gl2ext.h>
 #include <mln/style/layers/custom_layer_host.hpp>
@@ -59,16 +60,10 @@ class Vehicle final : public mln::style::CustomLayerHost {
         // Project after the camera for this precise map frame is known.
         // During GPS interpolation the same target drives road and vehicle.
         const bool tracking = pose[6] != 0.;
-        const double latitude = tracking ? c.latitude : pose[0];
-        const double longitude = tracking ? c.longitude : c.longitude + std::remainder(pose[1]-c.longitude,360.);
-        const double world = 512.*std::exp2(c.zoom);
-        const double x = world*(longitude+180.)/360.;
-        const double y = world*.5*(1.-std::asinh(std::tan(latitude*M_PI/180.))/M_PI);
-        const auto& p = c.nearClippedProjectionMatrix;
-        double clip[4];
-        for (int i=0; i<4; ++i) clip[i] = p[i]*x + p[i+4]*y + p[i+12];
-        if (clip[3] <= 0.) return;
-        const double u = clip[0]/clip[3], v = clip[1]/clip[3]+pose[4];
+        ground::Anchor point;
+        if (!ground::project(c, tracking ? c.latitude : pose[0],
+                             tracking ? c.longitude : pose[1], point)) return;
+        const double u = point.x, v = point.y + pose[4];
         if (std::abs(u) > 1.+pose[2] || std::abs(v) > 1.+pose[3]) return;
 
         GLint oldProgram = 0, oldVao = 0, oldBuffer = 0;
@@ -91,7 +86,7 @@ class Vehicle final : public mln::style::CustomLayerHost {
             glDepthFunc(GL_LEQUAL);
             glDepthRangef(0,.9985f); // Same as the landmark pass.
         }
-        glUniform3f(anchor,u,v,clip[2]/clip[3]-.000015);
+        glUniform3f(anchor,u,v,point.depth-.000015);
         glUniform2f(size,pose[2],pose[3]);
         glUniform4f(crop,pose[7],pose[8],pose[9],pose[10]);
         glBindTexture(GL_TEXTURE_EXTERNAL_OES,texture);

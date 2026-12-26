@@ -56,20 +56,24 @@ internal object VehicleCamera {
                            amount: Double): Double {
         val normal = 56.0 * density
         val physical = pixelsPerMetre * size.length / NORMALIZED_RADIUS
-        val actual = diameter(normal, limit, physical, amount)
-        // The orbit uses real model metres. Keep the whole car in proportion
-        // in navigation and blend back to true scale only for the close-up.
-        if (amount >= 1.0) return actual
-        val width = lanePixels(zoom, density)
-        val diameterPerPixel = 1.08 * size.length / (size.bodyWidth * NORMALIZED_RADIUS)
-        // The orbit's safe rectangle can be short on a split display. It
-        // mustn't shrink the marker below a lane through the full manual
-        // zoom range. Bound overzoom and extreme Mercator magnification.
-        val ceiling = max(limit, lanePixels(21.0, density) * diameterPerPixel)
-        val minDiameter = min(width * diameterPerPixel, ceiling)
+        // Automatic inspection frames the whole model. A manual pinch should
+        // keep magnifying the surface after a bumper leaves the viewport.
+        val inspection = diameter(normal, limit, physical, amount)
+        if (amount >= 1.0) return inspection
+        val lane = lanePixels(min(zoom, 21.0), density)
+        val marker = max(normal, lane * 1.08 * size.length / (size.bodyWidth * NORMALIZED_RADIUS))
+        // Preserve the familiar navigation marker up to z20. Above it, blend
+        // into physical metres, with no screen-size clamp or flat zoom range.
+        // Interpolate in log-space since each extra level doubles the scale.
+        val start = 21.0
+        val end = 24.5
+        val from = max(marker, physical * 2.0.pow(start - zoom))
+        val to = max(from * 1.08, physical * 2.0.pow(end - zoom))
+        val navigation = if (zoom <= start) max(marker, physical)
+            else from * (to / from).pow(((zoom - start) / (end - start)).coerceAtMost(1.0))
         val u = ((amount - .52) / .48).coerceIn(0.0, 1.0)
         val mix = u * u * (3 - 2 * u)
-        return actual + max(0.0, minDiameter - actual) * (1 - mix)
+        return navigation + (inspection - navigation) * mix
     }
 
     fun diameter(normal: Double, limit: Double, actual: Double, amount: Double): Double {

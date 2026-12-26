@@ -9,6 +9,28 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RoadStyleTest {
+    @Test fun reliefKeepsStandardRoadPaintAtEveryZoomInBothPalettes() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val day = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        fun paint(json: String): Map<String, String> {
+            val layers = JSONObject(json).getJSONArray("layers")
+            return (0 until layers.length()).map(layers::getJSONObject)
+                .filter { it.getString("id") in setOf("street", "street-border", "local", "local-border") }
+                .associate { it.getString("id") to it.getJSONObject("paint").toString() }
+        }
+        for (night in listOf(false, true)) {
+            val standard = if (night) nightStyle(day) else day
+            val expected = paint(standard)
+            assertEquals(4, expected.size)
+            assertEquals(expected, paint(TerrainStyle.apply(standard, night)))
+            for (id in listOf("local", "street")) {
+                assertFalse(expected.getValue(id).contains("#ffffff"))
+                assertTrue(expected.getValue(id).contains(if (night) "#4d6176" else "#e7edf1"))
+            }
+            assertTrue(expected.getValue("street").contains(if (night) "#9b7851" else "#ffde91"))
+        }
+    }
+
     private val layers by lazy {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val style = assets.open("road-style.json").bufferedReader().use { JSONObject(it.readText()) }
@@ -93,24 +115,31 @@ class RoadStyleTest {
             assertTrue(order.indexOf(layer) > order.indexOf("buildings"))
             assertEquals(ground.getString("source"), layers.getValue(layer).getString("source"))
             val solid = ground.getJSONObject("paint")
-            val dashed = layers.getValue(layer).getJSONObject("paint")
-            val flat = layers.getValue("flat-$layer")
-            assertEquals("none", flat.getJSONObject("layout").getString("visibility"))
-            assertEquals(ground.getString("source"), flat.getString("source"))
-            assertTrue(order.indexOf("flat-$layer") > order.indexOf("buildings"))
-            val overview = flat.getJSONObject("paint")
-            assertFalse(overview.has("line-dasharray"))
-            assertEquals(solid.get("line-color").toString(), overview.get("line-color").toString())
-            assertEquals(solid.getDouble("line-width"), overview.getDouble("line-width"), 0.0)
-            assertFalse(solid.has("line-dasharray"))
-            assertEquals(solid.get("line-color").toString(), dashed.get("line-color").toString())
-            if (layer.endsWith("-border")) {
+            val veil = layers.getValue(layer).getJSONObject("paint")
+            assertFalse(ground.getJSONObject("layout").has("visibility"))
+            assertFalse(layers.containsKey("flat-$layer"))
+            for (paint in listOf(solid, veil)) assertFalse(paint.has("line-dasharray"))
+            assertEquals(solid.get("line-color").toString(), veil.get("line-color").toString())
+            assertTrue(veil.getDouble("line-opacity") in 0.20..0.45)
+            val width = solid.getJSONArray("line-width")
+            assertEquals("interpolate", width.getString(0))
+            assertEquals(2.0, width.getJSONArray(1).getDouble(1), .001)
+            assertEquals("zoom", width.getJSONArray(2).getString(0))
+            val border = layer.endsWith("-border")
+            val fill = veil.getJSONArray(if (border) "line-gap-width" else "line-width")
+            assertEquals(width.length(), fill.length())
+            for (i in 3 until width.length() step 2) {
+                val z = width.getDouble(i)
+                assertEquals(z, fill.getDouble(i), .001)
+                // Lane scaling is shared with the orbit camera. At lower
+                // zooms preserve a minimum thickness for readability.
+                val lane = VehicleCamera.lanePixels(z + 1, 1f).coerceAtLeast(11.0)
+                assertEquals(lane - 3.5, fill.getDouble(i + 1), .01)
+                assertEquals(if (border) lane else lane - 3.5, width.getDouble(i + 1), .01)
+            }
+            if (border) {
                 assertEquals("#113f95", solid.getString("line-color"))
-                // Leave the interior transparent so antialiasing at each
-                // dash cannot draw dark seams across a visible blue road.
-                assertEquals(7.5, dashed.getDouble("line-gap-width"), .001)
-                assertEquals(solid.getDouble("line-width"), dashed.getDouble("line-gap-width") +
-                    2 * dashed.getDouble("line-width"), .001)
+                assertEquals(1.75, veil.getDouble("line-width"), .001)
             } else {
                 val color = solid.getJSONArray("line-color")
                 assertEquals("match", color.getString(0))
@@ -121,9 +150,6 @@ class RoadStyleTest {
                 }
                 assertEquals("#267bff", color.getString(8))
             }
-            val pattern = dashed.getJSONArray("line-dasharray")
-            assertEquals(16.5, pattern.getDouble(0) * dashed.getDouble("line-width"), .001)
-            assertEquals(13.75, pattern.getDouble(1) * dashed.getDouble("line-width"), .001)
         }
     }
 

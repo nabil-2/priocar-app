@@ -8,7 +8,11 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.34.0
+## Neu in 2.35.0
+
+Beim [Zoomen und Drehen](docs/navigation.md#zoom-und-routenübersicht) wächst das Fahrzeug mit der Karte. Die Ampel bleibt an der Haltelinie. Der Weg leuchtet auf der Straße blau und scheint durch Gebäude hindurch. In der 360°-Ansicht bleibt seine Breite an die Straße angepasst. Standardkarte und Gelände nutzen dieselben Straßenfarben.
+
+## Änderungen in 2.34.0
 
 Öffne **Fahrt & Daten → [Fahrtrückblick](docs/reports.md)** und tippe auf eine Fahrt. Schon die erste Fahrt hat eine eigene Auswertung mit Fahrzeit, Halten, Geschwindigkeiten und verfügbaren Ampelprognosen. Der Verlauf bleibt auf dem Gerät, bis du ihn löschst. Die Speicherung ist anfangs an. Eine frühere Entscheidung gegen die Speicherung bleibt beim Update erhalten.
 
@@ -46,7 +50,7 @@ Android 16, simulierte Kameraposition, 25. Dezember 2026. [Weitere Ansichten und
 ## Änderungen für 2.30.0
 
 * **[Karte](docs/map-layers.md)** · Die Kompassnadel richtet den Ausschnitt nach Norden aus. Mit dem Ebenensymbol kannst du auch während der Fahrt die Ansicht wechseln. Beim Herauszoomen in der freien Karte siehst du die Erde bei Tag oder Nacht.
-* **[Navigation](docs/navigation.md#zoom-und-routenübersicht)** · Die Navigation beginnt in 3D. Zwei Tasten zeigen den gesamten oder den verbleibenden Weg. Hinter Gebäuden verschwindet das Fahrzeug auf der Standardkarte, die Route bleibt gestrichelt sichtbar.
+* **[Navigation](docs/navigation.md#zoom-und-routenübersicht)** · Die Navigation beginnt in 3D. Zwei Tasten zeigen den gesamten oder den verbleibenden Weg. Hinter Gebäuden verschwindet das Fahrzeug auf der Standardkarte, die Route bleibt als durchscheinende Linie sichtbar.
 * **[Start und Ziel](docs/planner.md)** · Wähle im Planer deinen Standort, einen anderen Ort oder einen Punkt auf der Karte. Unter **Ziel suchen** erreichst du Orte und Verlauf getrennt. Es gibt keine automatische Löschung nach 24 oder 48 Stunden mehr.
 * **[Fahrt & Daten](docs/route-options.md)** · Öffne die **Dokumentation**, um nach Funktionen, Datenquellen und Berechnungen zu suchen. Bei den Routenoptionen bedeutet ein eingeschalteter Schalter, dass die Straße oder Fähre erlaubt ist. Deine gespeicherte Auswahl bleibt erhalten.
 * **[Kameras](#kameras)** · Im Stand kannst du die Karte mit Kamerastandorten auch ohne Route ansehen.
