@@ -372,3 +372,5 @@ Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 too
 [Weiter mit StadtRAD](docs/planner.md#weiter-mit-stadtrad) zeigt ab dem Parkplatz die Radfahrt und den Ersatzweg, falls das letzte Rad vergriffen ist.
 
 [Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.
+
+[P+R mit Anschluss](docs/planner.md#pr-mit-anschluss) prüft eigene Fahrplandaten aus der HVV-Auskunft, verspätete Ankunft am Bahnsteig und Rückkehr zum Auto.

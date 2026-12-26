@@ -158,6 +158,10 @@ enum Chapter {
       'Unter „Parken am Ziel“ wählst du bei einem aufgenommenen Ort „Luft am Fußweg prüfen“. Die Angaben beschreiben die Umgebung der Messstation. Prüfe Typ, Zeit und Abstand. Der Index erlaubt keinen Vergleich einzelner Seitenstraßen.',
     ),
     _Entry(
+      'P+R mit Anschluss',
+      'Öffne „P+R mit Anschluss“ bei einer ausgewählten Anlage. Markiere die Haltestelle am Ziel. Prüfe in der HVV-Auskunft alle Verbindungen und übertrage passende Hin- und Rückfahrten. Die App prüft die nächste erreichbare Fahrt, den Rückweg und eine mögliche Verspätung. Keine automatische Echtzeitabfrage.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

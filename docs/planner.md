@@ -260,3 +260,11 @@ Tippe bei einem geprüften Ort auf **Luft am Fußweg prüfen**. Bei P+R gilt die
 Der [Luftqualitätsindex](https://hamburg.luftmessnetz.de/lqi) beschreibt stündliche Stufen von 1 bis 5. Er lässt sich weder in eine persönliche Dosis umrechnen noch über Wegminuten aufsummieren. Bei dieser Stationsdichte ist keine Empfehlung für einzelne Seitenstraßen möglich.
 
 Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Hamburger Luftmessnetz](https://suche.transparenz.hamburg.de/dataset/hamburger-luftmessnetz-halm29), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### P+R mit Anschluss
+
+Wähle bei einer geprüften P+R-Anlage **P+R mit Anschluss**. Wähle für beide Richtungen dieselben Haltestellen. Markiere die Haltestelle am Ziel, damit FOSSGIS beide Fußwege berechnen kann. Die [HVV-Auskunft](https://www.hvv.de/de/fahrplaene/fahrplanauskunft) öffnet extern ohne Übertragung der eingegebenen Punkte. Prüfe dort die tatsächlichen Verbindungen, Bahnsteige, Aufzüge, Ersatzverkehr, Ausfälle, Umstiege und Rückfahrt. Trage nur passende Verbindungen ein. In dieser Fassung gibt es keinen automatischen Fahrplan- oder Echtzeitabruf.
+
+Gib pro Zeile Abfahrt, Ankunft, Anzahl der Umstiege und Linie an. Die Beispielzeile `23:47 24:10 0 S1` bedeutet Ankunft am nächsten Tag um 00:10 Uhr. Die Hamburger Uhrzeit bezieht sich auf das angezeigte Datum. Gib Suchzeit, Puffer, Aufenthaltsdauer, mögliche Verzögerung, deren Wahrscheinlichkeit und die Kosten ein. Bei vorhandener Fahrkarte kannst du null Euro angeben.
+
+**Anschlüsse prüfen** zeigt für deine Szenarien die Chance auf den ersten Zug und die nächste passende Verbindung bei Verzögerung. Es zählen nur Wege mit Rückkehr innerhalb der Parkdauer. In der Auswahl bleiben Verbindungen, die bei Ankunft, Preis, Wegen und Umstiegen keine andere vollständig übertrifft. Die tatsächliche Auslastung und die letzte Rückfahrt vor Reisebeginn erneut prüfen.

@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
 import 'city_visit.dart';
 import 'door_page.dart';
+import 'rail_page.dart';
 import 'air_card.dart';
 import 'bike_page.dart';
 import 'meter_page.dart';
@@ -182,6 +183,14 @@ class _ParkingPageState extends State<ParkingPage> {
                   'Fußwege ab Ausgang bis zur markierten Haltestelle und zurück. HVV-Anschluss selbst prüfen.',
                 ),
               VisitSummary(offer.roads),
+              if (g.parkRide)
+                OutlinedButton(
+                  onPressed: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(builder: (_) => RailPage(s, offer)),
+                  ),
+                  child: const Text("P+R mit Anschluss"),
+                ),
               AirCard(s, offer.roads.there, key: ObjectKey(offer)),
               if (!g.parkRide)
                 OutlinedButton(
