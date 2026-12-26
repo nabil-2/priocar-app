@@ -178,6 +178,10 @@ enum Chapter {
       'Unter „Fahrzeugdaten prüfen“ vergleichst du im Stand die horizontalen Messungen von Telefon und Android Auto. Falls bekannt, gib den maximalen Abstand der Antennen an. Zeitversatz, Alter, Doppelmeldungen und Widersprüche bleiben sichtbar. Die Zielführung bleibt unverändert.',
     ),
     _Entry(
+      'Beifahrer · Stopp vorschlagen',
+      'Bei verbundenem Android Auto können Mitfahrende am Telefon im Routenmenü einen Ort suchen oder auf der Karte wählen. Wähle die Stelle in der Reihenfolge und die Dauer des Aufenthalts. Vergleiche beide Wege und die Ankunftszeiten. Erst „Vorschlag übernehmen“ ändert die Fahrt. Bei einer Änderung erneut prüfen. Am Steuer das Handy liegen lassen.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

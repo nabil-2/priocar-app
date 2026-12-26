@@ -382,3 +382,5 @@ Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im S
 [Kilometer vergleichen](docs/planner.md#kilometer-vergleichen) verbindet die Fahrtdetails mit einem freiwilligen Vergleich von Kilometerstand, Tempo und Kartenstrecke.
 
 [Positionsvergleich](docs/planner.md#positionsvergleich) prüft in der freiwilligen Diagnose Alter, Genauigkeit und Übereinstimmung der horizontalen Telefon- und Fahrzeugposition.
+
+[Beifahrer · Stopp vorschlagen](docs/planner.md#beifahrer) vergleicht bei verbundener Projektion zwei Wege am Telefon. Die Zielführung im Auto läuft bis zur bestätigten Übernahme weiter.
