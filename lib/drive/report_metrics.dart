@@ -4,6 +4,7 @@ part of 'reports.dart';
 /// signal switches. The speed profile also accounts for time without a fix.
 class TripMotion {
   TripMotion();
+  final causes = StopLedger();
 
   int fixes = 0, gaps = 0, stops = 0;
   double meters = 0, peak = 0, accuracySum = 0;
@@ -22,12 +23,18 @@ class TripMotion {
 
   void breakSeries() {
     _time = null;
+    causes.reset();
     _stopped = 0;
   }
 
   /// Trapezoidal integration of GPS speed avoids counting position drift
   /// while stationary. Never extrapolate across a gap or count a fix twice.
-  void _observe(DateTime time, double speed, double accuracy) {
+  void _observe(
+    DateTime time,
+    double speed,
+    double accuracy,
+    StopEvidence evidence,
+  ) {
     final prior = _time;
     if (prior != null && !time.isAfter(prior)) return;
     if (prior != null) {
@@ -45,6 +52,7 @@ class TripMotion {
           _ => 4,
         };
         milliseconds[bin] += ms;
+        causes.record(ms, mean, evidence);
         if (bin == 0) {
           if (_stopped < 3000 && _stopped + ms >= 3000) stops++;
           _stopped += ms;
@@ -55,6 +63,7 @@ class TripMotion {
         }
       }
     }
+    if (_time == null) causes.record(0, speed, evidence);
     _time = time;
     _speed = speed;
     peak = math.max(peak, speed);
@@ -71,6 +80,7 @@ class TripMotion {
     'accuracy': accuracySum,
     'longest': longestStopMs,
     'speeds': [...milliseconds],
+    'causes': causes.encode(),
   };
 
   TripMotion._read(Map<String, dynamic> data) {
@@ -82,6 +92,7 @@ class TripMotion {
     accuracySum = (data['accuracy'] as num).toDouble();
     longestStopMs = data['longest'] as int;
     milliseconds.setAll(0, (data['speeds'] as List).cast<int>());
+    causes.restore(data['causes'], stoppedMs, movingMs);
   }
 }
 

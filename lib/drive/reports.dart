@@ -15,6 +15,7 @@ import 'forecast.dart';
 import 'initial_learning.dart';
 import 'lanes.dart';
 import 'queue_delay.dart';
+import 'stop_causes.dart';
 import 'route.dart';
 import 'signals.dart';
 import 'timing_learning.dart';
@@ -170,6 +171,7 @@ class TripReport {
     RouteProgress? progress,
     LatLng? here,
     Approach? approach,
+    StopEvidence evidence,
   ) {
     if (_lastFix != null) {
       final gap = now.difference(_lastFix!);
@@ -194,9 +196,9 @@ class TripReport {
       if (kmh < 4) return false;
       departure = now;
       _live = liveNow;
-      motion._observe(now, kmh, accuracy);
+      motion._observe(now, kmh, accuracy, evidence);
     } else if (!duplicate) {
-      motion._observe(now, kmh, accuracy);
+      motion._observe(now, kmh, accuracy, evidence);
     }
     if (live != liveNow) changedMode = true;
     if (progress?.offRoute == true) detour = true;
@@ -671,6 +673,9 @@ class TripReports extends ChangeNotifier {
     bool phone = true,
     bool auto = false,
     bool stopGo = false,
+    bool congested = false,
+    bool downstream = false,
+    double? referenceKmh,
     int cap = 30,
     DateTime? arrival,
     DateTime? phoneChange,
@@ -698,6 +703,22 @@ class TripReports extends ChangeNotifier {
     // Signal refreshes can reuse a GPS fix for up to 2.2 seconds. They
     // still confirm transitions below, but cannot extend a stationary fix.
     final measured = fix ?? now;
+    // A phase observed after this fix cannot be attributed to it.
+    final onRoad = progress?.offRoute != true;
+    final matched =
+        live &&
+        onRoad &&
+        approach != null &&
+        !approach.usesIndicator &&
+        accuracy <= 12 &&
+        approach.meters <= 90;
+    final phase =
+        matched &&
+            history != null &&
+            history.fresh(now) &&
+            !history.last.when.isAfter(measured)
+        ? history.last.phase
+        : null;
     final arrived = trip._fix(
       measured.isBefore(trip.started) ? trip.started : measured,
       kmh,
@@ -706,6 +727,15 @@ class TripReports extends ChangeNotifier {
       progress,
       here,
       approach,
+      (
+        stream: matched ? approach.lane.stream : null,
+        meters: matched ? approach.meters : null,
+        phase: phase,
+        stopGo: onRoad && stopGo,
+        congested: onRoad && congested,
+        downstream: matched && downstream,
+        referenceKmh: onRoad ? referenceKmh : null,
+      ),
     );
     if (!moving && (trip.departure != null || load != trip.automaticTraffic)) {
       _notify();
@@ -757,6 +787,7 @@ class TripReports extends ChangeNotifier {
   }
 
   void interrupt() {
+    current?.motion.breakSeries();
     _notes?.interrupt();
     current?._near = null;
     current?._atStop = null;
