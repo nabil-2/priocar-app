@@ -57,6 +57,7 @@ interface RoadEvents {
     fun gesture()
     fun tourArrived(flight: Int) {}
     fun bearing(degrees: Double) {}
+    fun trafficState(status: String, area: String?, observations: Int, at: Long) {}
     val watchBounds: Boolean get() = false
     fun hideBounds() {}
     fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) {}
@@ -280,6 +281,8 @@ private class RoadBridge(
         send("bearing", degrees)
     }
     override fun hideBounds() = send("bounds", null)
+    override fun trafficState(status: String, area: String?, observations: Int, at: Long) =
+        send("trafficState", listOf(status, area, observations, at))
     override fun bounds(south: Double, west: Double, north: Double, east: Double, zoom: Double) =
         send("bounds", listOf(south, west, north, east, zoom))
     override fun gesture() = send("gesture")

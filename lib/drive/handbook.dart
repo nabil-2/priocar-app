@@ -46,7 +46,7 @@ enum Chapter {
     ),
     _Entry(
       'Verkehr',
-      'Hamburg liefert die Verkehrslage im Kartenausschnitt. Köln, Barcelona, Bordeaux und Nantes liefern eine Stadtübersicht. Mit eigenem Schlüssel kann TomTom die Verkehrskacheln liefern.',
+      'Öffne „Kartenebenen → Verkehrslage“. Hamburg, Köln, Barcelona, Bordeaux und Nantes liefern offene Daten. Die Zahl der Abschnitte gilt für das abgerufene Gebiet. Die Uhrzeit nennt die jüngste Messung, in Köln den Abruf. Grün bedeutet fließenden Verkehr, Orange dichten, Rot zähen und Dunkelrot gestauten Verkehr. Ohne Messung bleibt die Straße farblos. Fehlen die Farben, prüfe den Hinweis im Ebenenmenü. Bei einer Störung wechselt PrioCar in Hamburg nach Möglichkeit zum zweiten städtischen Dienst. Ein eigener TomTom-Schlüssel ermöglicht weitere Regionen. Google Routes liefert Verkehr entlang berechneter Strecken.',
     ),
     _Entry(
       'Verkehr auf der Route',

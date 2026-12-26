@@ -41,6 +41,7 @@ export 'paint_catalog.dart';
 part 'garage.dart';
 part 'itinerary.dart';
 part 'traffic_routing.dart';
+part 'traffic_status.dart';
 part 'brake_lights.dart';
 part 'vehicle_paints.dart';
 part 'projection.dart';
@@ -202,6 +203,7 @@ class Drive extends ChangeNotifier {
       if (_disposed || request != _trafficRequest || stored == null) return;
       if (_tomTom != stored) {
         _tomTom = stored;
+        _trafficStatus = null;
         _emit();
       }
     } on Exception {
@@ -217,6 +219,29 @@ class Drive extends ChangeNotifier {
     }
   }
 
+  TrafficStatus? _trafficStatus;
+  TrafficStatus? get trafficStatus =>
+      !showTraffic || tomTom ? null : _trafficStatus;
+
+  String get trafficDetail => trafficDetailFor(trafficStatus);
+
+  String trafficDetailFor(TrafficStatus? status) {
+    if (offlineMode) return 'Nur online verfügbar';
+    if (tomTom) return 'TomTom · je nach Abdeckung';
+    if (!traffic) return 'Offene Daten · je nach Gebiet und Straße';
+    return status?.detail ?? 'Verkehrsdaten werden geladen …';
+  }
+
+  void updateTrafficStatus(TrafficStatus next) {
+    if (_disposed || !showTraffic || tomTom) return;
+    if (next.detail == _trafficStatus?.detail &&
+        next.state == _trafficStatus?.state) {
+      return;
+    }
+    _trafficStatus = next;
+    notifyListeners();
+  }
+
   bool _trafficChosen = false;
   bool _traffic = false;
   bool get traffic => _traffic;
@@ -224,13 +249,14 @@ class Drive extends ChangeNotifier {
   void setTraffic(bool enabled) {
     if (_disposed) return;
     _trafficChosen = true;
+    if (_traffic != enabled) _trafficStatus = null;
     _traffic = enabled;
     _prefs?.setBool('traffic', enabled);
     _emit();
   }
 
-  String? get layerCredit => creditsFor(null);
-  String? creditsFor(String? source) {
+  String? get layerCredit => creditsFor(null, status: trafficStatus);
+  String? creditsFor(String? source, {required TrafficStatus? status}) {
     if (!showSatellite && !showTraffic && !showTerrain && source == null) {
       return null;
     }
@@ -238,7 +264,7 @@ class Drive extends ChangeNotifier {
       ?source,
       if (showSatellite) 'EOX · Copernicus · LGV HH',
       if (showTerrain) 'Mapzen',
-      if (showTraffic) tomTom ? '© TomTom' : 'Verkehr',
+      if (showTraffic) tomTom ? '© TomTom' : status?.key ?? 'Verkehr',
       '© OSM',
     ].join(' · ');
   }
@@ -1119,6 +1145,7 @@ class Drive extends ChangeNotifier {
       local.watch((active) {
         if (!_disposed && offlineMode != active) {
           offlineMode = active;
+          _trafficStatus = null;
           routing.reset();
           _emit();
         }

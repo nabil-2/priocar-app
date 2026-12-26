@@ -109,6 +109,20 @@ class _TrafficSettingsState extends State<TrafficSettingsPage> {
         builder: (_, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
+            const SectionLabel('Auf der Hauptkarte'),
+            GroupPanel(
+              children: [
+                SwitchListTile(
+                  title: const Text('Verkehrslage'),
+                  value: d.traffic,
+                  subtitle: Text(d.trafficDetail),
+                  onChanged: _busy ? null : d.setTraffic,
+                ),
+              ],
+            ),
+            const _SettingsNote(
+              'Grün bedeutet fließend, Orange dicht, Rot zäh und Dunkelrot Stau. Bei einer farblosen Straße kann die Messung fehlen. Die offenen Dienste brauchen keinen Schlüssel.',
+            ),
             const SectionLabel('PrioCar und Android Auto'),
             GroupPanel(
               children: [
@@ -133,6 +147,9 @@ class _TrafficSettingsState extends State<TrafficSettingsPage> {
                       : null,
                 ),
               ],
+            ),
+            const _SettingsNote(
+              'Unter „Verkehr & Routes API“ kannst du die Google-Prognose für eine passende geplante Strecke aktivieren. Diese Abfrage liefert keine Verkehrskarte der Umgebung.',
             ),
             const _SettingsNote(
               'Mit TomTom erhält der Anbieter Anfragen für den sichtbaren Kartenausschnitt. Je nach Tarif können Kosten entstehen. Die Farben ändern die PrioCar-Route nicht.',
