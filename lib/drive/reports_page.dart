@@ -261,6 +261,14 @@ class _ReportsPageState extends State<ReportsPage> {
             child: ExpansionTile(
               title: const Text('Speicherung & Löschen'),
               children: [
+                SwitchListTile(
+                  title: const Text('Fahrkomfort messen'),
+                  subtitle: const Text(
+                    'Bis zum App-Ende bei sichtbarer App. Benötigt eine feste Handyhalterung. Nur Summen und relative Zeiten im Rückblick.',
+                  ),
+                  value: reports.motionEnabled,
+                  onChanged: reports.setMotionEnabled,
+                ),
                 const _Block([
                   _Note(
                     'Gespeichert werden Datum, Uhrzeit, Streckenkennung, Fahrzeit, Messwerte und selbst vergebene Namen. Keine GPS-Spur, Zieladressen oder Google-Fahrzeiten. Eine unterbrochene Fahrt kann bis zum letzten Zwischenstand erscheinen.',

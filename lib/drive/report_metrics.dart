@@ -5,6 +5,7 @@ part of 'reports.dart';
 class TripMotion {
   TripMotion();
   final causes = StopLedger();
+  final comfort = ComfortTotals();
 
   int fixes = 0, gaps = 0, stops = 0;
   double meters = 0, peak = 0, accuracySum = 0;
@@ -81,6 +82,7 @@ class TripMotion {
     'longest': longestStopMs,
     'speeds': [...milliseconds],
     'causes': causes.encode(),
+    if (comfort.attempted) 'comfort': comfort.encode(),
   };
 
   TripMotion._read(Map<String, dynamic> data) {
@@ -93,6 +95,7 @@ class TripMotion {
     longestStopMs = data['longest'] as int;
     milliseconds.setAll(0, (data['speeds'] as List).cast<int>());
     causes.restore(data['causes'], stoppedMs, movingMs);
+    comfort.restore(data['comfort']);
   }
 }
 

@@ -16,6 +16,7 @@ import 'initial_learning.dart';
 import 'lanes.dart';
 import 'queue_delay.dart';
 import 'stop_causes.dart';
+import 'motion_samples.dart';
 import 'route.dart';
 import 'signals.dart';
 import 'timing_learning.dart';
@@ -305,6 +306,12 @@ class TripReports extends ChangeNotifier {
   bool _loaded = false;
   int _revision = 0, _generation = 0;
   bool get comparisons => _enabled;
+  bool motionEnabled = false;
+  void setMotionEnabled(bool value) {
+    motionEnabled = value;
+    _notify();
+  }
+
   bool get loaded => _loaded;
   bool get failed => _failed;
   int get revision => _revision;

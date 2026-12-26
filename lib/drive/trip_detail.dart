@@ -209,6 +209,54 @@ class TripDetails extends StatelessWidget {
                   ]),
                 ],
               ),
+              if (motion.comfort.attempted) ...[
+                const SectionLabel('Fahrkomfort'),
+                GroupPanel(
+                  children: [
+                    _Block([
+                      _Line(
+                        'Erfasst',
+                        '${(100 * motion.comfort.coverage(all)).floor()} % der Fahrzeit',
+                      ),
+                      if (motion.comfort.rms(all) case final rms?) ...[
+                        _Line('Ruck · Effektivwert', '${_decimal(rms)} m/s³'),
+                        _Line('Bremsphasen', '${motion.comfort.brakes}'),
+                        _Line(
+                          'Stärkere Verzögerung',
+                          _duration(motion.comfort.braking),
+                        ),
+                        _Line(
+                          'Verzögerung maximal',
+                          '${_decimal(motion.comfort.peakBrake)} m/s²',
+                        ),
+                        _Line(
+                          'Querbeschleunigung maximal',
+                          '${_decimal(motion.comfort.peakLateral)} m/s²',
+                        ),
+                        _Line('Vertikale Stöße', '${motion.comfort.bumps}'),
+                        _Line(
+                          'Vertikale Spitze',
+                          '${_decimal(motion.comfort.peakVertical)} m/s²',
+                        ),
+                        if (motion.comfort.peakAt > 0 &&
+                            motion.comfort.brakes > 0)
+                          _Line(
+                            'Stärkste Verzögerung nach',
+                            _duration(motion.comfort.peakAt),
+                          ),
+                        const Text(
+                          'Bremsungen können notwendig sein. Keine Bewertung des Fahrstils.',
+                        ),
+                      ] else
+                        Text(
+                          motion.comfort.loose
+                              ? 'Halterung oder Ausrichtung unsicher. Keine Auswertung.'
+                              : 'Zu wenig verlässlich erfasste Messzeit.',
+                        ),
+                    ]),
+                  ],
+                ),
+              ],
               const SectionLabel('Geschwindigkeit'),
               GroupPanel(
                 children: [
