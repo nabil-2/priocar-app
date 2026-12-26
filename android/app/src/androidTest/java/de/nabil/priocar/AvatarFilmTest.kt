@@ -60,6 +60,10 @@ import kotlin.math.abs
  * separate drags and a hands-off hold. Frames 006..011 show tap to return.
  * Add -e routePreview true for the same orbit with a navigation line.
  *
+ * -e wiperPreview true captures one simulated sweep at 250 ms intervals
+ * from the front quarter in cache/wiper-preview/. Optional -e car rs6,
+ * -e landscape true or -e film night. No weather service is contacted.
+ *
  * -e roofPreview true captures the Land Cruiser's orbit, a high rear view
  * in all six paints and an open-door comparison in cache/roof-preview/.
  * Runs day and night unless restricted with -e film day or -e film night.
@@ -89,7 +93,8 @@ class AvatarFilmTest {
     private var touchPreview = false
     private var routePreview = false
     private var roofPreview = false
-    private val preview get() = zoomPreview || touchPreview || roofPreview
+    private var wiperPreview = false
+    private val preview get() = zoomPreview || touchPreview || roofPreview || wiperPreview
     private val touchTimes = longArrayOf(0, 200, 2300, 2580, 2860, 3760, 4000, 4200, 4400, 4600, 4800, 5500)
     private val touchPoses = mutableListOf<CameraPosition>()
     private var dismissals = 0
@@ -105,6 +110,15 @@ class AvatarFilmTest {
         Triple(RoadPoint(53.5473838, 9.9887985), RoadPoint(53.547456, 9.988789), 175.4),
         Triple(RoadPoint(53.5483846, 9.9886000), RoadPoint(53.5483125, 9.988615), 353.0)
     )
+
+    private fun wiperShot(id: String): RoadFrame {
+        val utc = System.currentTimeMillis()
+        val weather = RoadWeather(utc, 140.0, 33.0, true, RoadWeather.RAIN, 10.0,
+            .9, null, null, null, utc + 60000, utc + 60000, 0, false, false)
+        val frame = follow(id, 22.4)
+        return frame.copy(camera = checkNotNull(frame.camera).copy(
+            bearing = 254.65, tilt = 52.0, ahead = false), weather = weather)
+    }
 
     private fun zoomShot(id: String, index: Int): RoadFrame {
         if (!junctionPreview) return follow(id, zoomLevels[index])
@@ -322,6 +336,7 @@ class AvatarFilmTest {
             ?.map { it.trim().toInt().also { n -> require(n in 315..812) } }?.toSet()
         var lastRoad: Int? = null
         val count = when {
+            wiperPreview -> 5
             roof != null -> roof.shots.size
             junctionPreview -> junctions.size
             zoomPreview -> zoomLevels.size
@@ -363,6 +378,9 @@ class AvatarFilmTest {
                     road.avatar.frameTimeMillis = shot.ms
                     road.render(follow(id, zoomLevels.first()).copy(focus = true,
                         vehiclePaint = shot.paint, vehicleDoors = shot.doors))
+                } else if (wiperPreview) {
+                    road.avatar.frameTimeMillis = index * 250L
+                    road.render(wiperShot(id))
                 } else if (touchPreview) touchFrame(road, id, index) else {
                     road.avatar.frameTimeNanos = index * 1_000_000_000L / 60L
                     road.render(if (zoomPreview) zoomShot(id, index) else scene(id, ms))
@@ -373,6 +391,7 @@ class AvatarFilmTest {
             // Stationary bookends and the last sub-tenth-degree change may
             // have no new SurfaceTexture buffer because poses are quantised.
             val moving = when {
+                wiperPreview -> true
                 roofPreview || zoomPreview -> index != 0
                 touchPreview -> index in 2..4 || index in 7..10
                 else -> ms in 150L..1930L || ms in 4500L..13583L || ms in 13650L..15850L
@@ -391,7 +410,7 @@ class AvatarFilmTest {
                     // still shows the camera from before the orbit/drag.
                     // After settling, require two new map buffers and a
                     // later display composition for this same timestamp.
-                    if (time >= minimum && (roof == null || !moving || carFrame.get() > previousCar)) {
+                    if (time >= minimum && ((roof == null && !wiperPreview) || !moving || carFrame.get() > previousCar)) {
                         instrumentation.runOnMainSync {
                             previousMap = mapTexture.get()
                             map.triggerRepaint()
@@ -443,6 +462,15 @@ class AvatarFilmTest {
                 SystemClock.sleep(8)
             }
             check(!failed.get() && road.avatar.hasPixels) { "Renderer failed at frame " + index }
+            if (wiperPreview) {
+                check(carFrame.get() > previousCar) { "Stale vehicle texture at wiper frame $index" }
+                instrumentation.runOnMainSync {
+                    val camera = map.cameraPosition
+                    check(abs(wrapDegrees(camera.bearing - 254.65)) < .1 && abs(camera.tilt - 52) < .1)
+                }
+                frames.write(dir, index)
+                continue
+            }
             if (roof != null && shot != null) {
                 if (index == 0) continue // begin orbit
                 frames.write(dir, index, shot.label)
@@ -497,7 +525,8 @@ class AvatarFilmTest {
         touchPreview = args.getString("touchPreview") == "true"
         routePreview = touchPreview && args.getString("routePreview") == "true"
         roofPreview = args.getString("roofPreview") == "true"
-        require(listOf(zoomPreview, touchPreview, roofPreview).count { it } <= 1) { "Select one preview per run" }
+        wiperPreview = args.getString("wiperPreview") == "true"
+        require(listOf(zoomPreview, touchPreview, roofPreview, wiperPreview).count { it } <= 1) { "Select one preview per run" }
         assumeTrue(preview || mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
         val wide = args.getString("landscape") == "true"
         if (roofPreview) {
@@ -527,7 +556,7 @@ class AvatarFilmTest {
             "golf", "lamps" -> "golf6r"
             else -> "spider"
         }
-        val defaultWait = if (zoomPreview) 900L else if (touchPreview) 550L else 110L
+        val defaultWait = if (zoomPreview || wiperPreview) 900L else if (touchPreview) 550L else 110L
         record(id, night, wide, defaultWait)
     }
 
@@ -538,6 +567,7 @@ class AvatarFilmTest {
             val theme = if (night) "night" else "day"
             val aspect = if (wide) "landscape" else "portrait"
             val kind = when {
+                wiperPreview -> "wiper-preview"
                 roofPreview -> "roof-preview"
                 junctionPreview -> "junction-preview"
                 routePreview -> "route-preview"

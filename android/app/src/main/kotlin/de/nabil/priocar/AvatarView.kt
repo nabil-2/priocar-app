@@ -41,7 +41,8 @@ internal data class AvatarPose(
     val id: String, val yaw: Float, val tilt: Float, val night: Boolean, val pixels: Int,
     val selection: Long, val perspective: Float, val distance: Float, val vehicleLights: Int = 0,
     val extent: Float = 1f, val powers: LampPowers = LampPowers.resolve(vehicleLights, night),
-    val vehiclePaint: Int = 0, val doors: DoorPose = DoorPose.SHUT
+    val vehiclePaint: Int = 0, val doors: DoorPose = DoorPose.SHUT,
+    val wiperPhase: Float = 0f
 )
 
 /**
@@ -66,6 +67,45 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
     private var centerY = 0f
     private var size = 0f
     val diameter get() = size
+
+    private val wipers = WiperMotion()
+    private var weather: RoadWeather? = null
+    private var wiperDiameter = 0f
+    private var fullRate = true
+    private var manualTime: Long? = null
+    private val sweep = Runnable {
+        val pose = current ?: return@Runnable
+        if (!ready || visibility != VISIBLE) return@Runnable
+        val phase = sampleWipers()
+        if (phase != pose.wiperPhase) {
+            val next = pose.copy(wiperPhase = phase)
+            current = next
+            requestFrame(next)
+        }
+    }
+
+    private fun sampleWipers(): Float {
+        removeCallbacks(sweep)
+        val time = manualTime
+        val level = ThermalProbe.level
+        wipers.advance(weather, System.currentTimeMillis(), time ?: SystemClock.uptimeMillis(),
+            wiperDiameter, time != null || ready && level < 2 && ValueAnimator.areAnimatorsEnabled(),
+            fullRate && level == 0)
+        if (time == null) wipers.delayMillis?.let { postOnAnimationDelayed(sweep, it) }
+        return wipers.phase
+    }
+
+    private fun stopWipers() {
+        removeCallbacks(sweep)
+        wipers.reset()
+    }
+
+    fun offscreen() {
+        if (visibility != VISIBLE) return
+        stopWipers()
+        weather = null
+        visibility = INVISIBLE
+    }
 
     // Real indicator pulses are supplied by the car. Smooth only the edges.
     // These few updates also run when stopped, without a perpetual frame loop.
@@ -128,7 +168,8 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
 
     fun pose(id: String, x: Float, y: Float, diameter: Float, yaw: Float, tilt: Float, night: Boolean,
              perspective: Float = .105f, distance: Float = 0f, vehicleLights: Int = 0,
-             vehiclePaint: Int = 0, vehicleDoors: Int = 0, performanceMode: Boolean = true) {
+             vehiclePaint: Int = 0, vehicleDoors: Int = 0, performanceMode: Boolean = true,
+             weather: RoadWeather? = null, frameTimeMillis: Long? = null) {
         if (disposed || failed == id) return
         if (!x.isFinite() || !y.isFinite() || !yaw.isFinite() || !tilt.isFinite() ||
             !diameter.isFinite() || diameter <= 0f || id !in AvatarMesh.models) {
@@ -148,11 +189,26 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         // Avoid redrawing for the last fractions of a degree while following a straight road.
         // The worker can skip a superseded request. Even A → B → A must
         // signal readiness again if B never made it to the display.
-        if (current?.id != id) selection++
+        val changed = current?.id != id
+        if (changed) {
+            selection++
+            visibleModel(false)
+            stopWipers()
+        }
+        // Keep a pending wake-up through repeated map projections. Include
+        // the actual car diameter here, never the extended headlight area.
+        val resample = changed || this.weather != weather || fullRate != performanceMode ||
+            (diameter < WiperMotion.MIN_DIAMETER) != (wiperDiameter < WiperMotion.MIN_DIAMETER) ||
+            manualTime != frameTimeMillis
+        this.weather = weather
+        wiperDiameter = diameter
+        fullRate = performanceMode
+        manualTime = frameTimeMillis
+        val phase = if (resample) sampleWipers() else wipers.phase
         var next = AvatarPose(id, (yaw * 10).roundToInt() / 10f,
             (tilt * 10).roundToInt() / 10f, night, resolution, selection,
             (perspective * 2000).roundToInt() / 2000f, distance, vehicleLights, extent,
-            vehiclePaint = vehiclePaint)
+            vehiclePaint = vehiclePaint, wiperPhase = phase)
         val previous = current
         val desired = DoorPose.from(id, vehicleDoors)
         if (previous == null || previous.id != id || desired != doorsTarget) {
@@ -183,7 +239,6 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
             }
         }
         if (current == next) return
-        if (current?.id != id) visibleModel(false)
         if (ground == null && (previous?.pixels != next.pixels || previous.selection != next.selection)) {
             requestedAt = presented
             refresh = null
@@ -218,6 +273,8 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         ready = show
         // Only the standalone renderer uses the view itself.
         alpha = if (show && ground == null) 1f else 0f
+        if (!show) stopWipers()
+        else if (manualTime == null && weather != null) sweep.run()
         onReady?.invoke(show)
     }
 
@@ -225,6 +282,8 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         if (current == null && worker == null) return
         removeCallbacks(swing)
         removeCallbacks(fade)
+        stopWipers()
+        weather = null
         current = null
         refresh = null
         visibleModel(false)

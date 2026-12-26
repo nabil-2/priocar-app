@@ -841,7 +841,8 @@ class NativeRoad(
             turning = true
             host.postOnAnimation(turnFrame)
         }
-        avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0, heading = yaw, following = point != null)
+        avatar.place(pixel, current.bearing, current.tilt, night, current.zoom + 1.0,
+            heading = yaw, following = point != null, weather = atmosphere.weather)
         // The beam and model share the interpolated ground point and geographic
         // heading. Orbiting or panning the map must never steer the headlights.
         headlights?.let { glow ->

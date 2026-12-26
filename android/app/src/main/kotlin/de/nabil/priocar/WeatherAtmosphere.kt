@@ -29,7 +29,9 @@ internal class WeatherAtmosphere {
     private var map: MapLibreMap? = null
     private var source: ImageSource? = null
     private var camera: CameraPosition? = null
-    private var weather: RoadWeather? = null
+    // Also used by the vehicle, including cover detected on this map.
+    var weather: RoadWeather? = null
+        private set
     private var width = 0
     private var height = 0
     // Keep a narrow margin around the screen between moving camera updates.

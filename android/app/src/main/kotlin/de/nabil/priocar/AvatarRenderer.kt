@@ -40,7 +40,10 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
     private var window = EGL_NO_SURFACE
     private var program = 0
     private var model: String? = null
-    private val buffers = IntArray(2)
+    private val buffers = IntArray(3) // ground, body, wipers
+    private var wipers: Wipers? = null
+    private var wiperBytes = 0
+    private var uploadedPhase = -1f
     private var vertices = 0
     private var opaque = 0
     private var resolution = 0
@@ -197,7 +200,7 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         extent = glGetUniformLocation(program,"extent")
         lens = glGetUniformLocation(program,"lens")
         setupShadow()
-        glGenBuffers(2,buffers,0)
+        glGenBuffers(buffers.size,buffers,0)
         val floor = ByteBuffer.allocateDirect(48).order(ByteOrder.nativeOrder()).asFloatBuffer()
         floor.put(floatArrayOf(-1.5f,0f,-1.5f, 1.5f,0f,-1.5f, -1.5f,0f,1.5f, 1.5f,0f,1.5f)).rewind()
         glBindBuffer(GL_ARRAY_BUFFER,buffers[0])
@@ -268,6 +271,8 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(glGetUniformLocation(program,"bounds"),mesh.widthRadius,mesh.midHeight,mesh.lengthRadius,VehicleCamera.NORMALIZED_RADIUS)
         check(glGetError() == GL_NO_ERROR)
         shadowKey = -1
+        wipers = Wipers.load(assets, id)
+        uploadedPhase = -1f
         model = id
     }
 
@@ -322,6 +327,14 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glUniform4f(location, axle.radius, axle.z, cos(angle).toFloat(), sin(angle).toFloat())
     }
 
+    private fun bindMesh(buffer: Int) {
+        glBindBuffer(GL_ARRAY_BUFFER, buffer)
+        glVertexAttribPointer(0,3,GL_FLOAT,false,AvatarMesh.STRIDE,0)
+        glVertexAttribPointer(1,3,GL_FLOAT,false,AvatarMesh.STRIDE,12)
+        glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,24)
+        glVertexAttribPointer(3,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,28)
+    }
+
     fun draw(pose: AvatarPose) {
         if (context == EGL_NO_CONTEXT) setup(pose.pixels)
         if (pose.id != model) upload(pose.id)
@@ -370,13 +383,24 @@ internal class AvatarRenderer(private val assets: AssetManager, private val text
         glVertexAttribPointer(0,3,GL_FLOAT,false,0,0)
         glDrawArrays(GL_TRIANGLE_STRIP,0,4)
         glUniform1f(shadow,0f)
-        glBindBuffer(GL_ARRAY_BUFFER,buffers[1])
         for (i in 1..3) glEnableVertexAttribArray(i)
-        glVertexAttribPointer(0,3,GL_FLOAT,false,AvatarMesh.STRIDE,0)
-        glVertexAttribPointer(1,3,GL_FLOAT,false,AvatarMesh.STRIDE,12)
-        glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,24)
-        glVertexAttribPointer(3,4,GL_UNSIGNED_BYTE,true,AvatarMesh.STRIDE,28)
+        bindMesh(buffers[1])
         glDrawArrays(GL_TRIANGLES, 0, opaque)
+        wipers?.let { blades ->
+            // The opaque blades share the body shader and depth buffer. One
+            // VBO survives both the reversal and a change of vehicle.
+            bindMesh(buffers[2])
+            if (uploadedPhase != pose.wiperPhase) {
+                val data = blades.pose(pose.wiperPhase)
+                if (wiperBytes != data.remaining()) {
+                    wiperBytes = data.remaining()
+                    glBufferData(GL_ARRAY_BUFFER, wiperBytes, data, GL_DYNAMIC_DRAW)
+                } else glBufferSubData(GL_ARRAY_BUFFER, 0, wiperBytes, data)
+                uploadedPhase = pose.wiperPhase
+            }
+            glDrawArrays(GL_TRIANGLES, 0, wiperBytes / AvatarMesh.STRIDE)
+            bindMesh(buffers[1])
+        }
         if (vertices > opaque) {
             // The cabin is convex. Opaque pillars and seats already wrote
             // depth, so the far panes only show through empty space.

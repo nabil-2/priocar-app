@@ -429,7 +429,7 @@ internal class RoadAvatar(
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */
     fun place(pixel: PointF?, bearing: Double, tilt: Double, night: Boolean, zoom: Double = 0.0,
-              heading: Double? = null, following: Boolean = false) {
+              heading: Double? = null, following: Boolean = false, weather: RoadWeather? = null) {
         val car = driver
         if (!enabled || disposed || !selected || car == null || !host.isAttachedToWindow) {
             hideModel()
@@ -446,7 +446,7 @@ internal class RoadAvatar(
             // A pan can cross the edge repeatedly. Keep the texture and its
             // worker alive without issuing GL requests for an off-screen car.
             ground?.offscreen()
-            model?.visibility = View.INVISIBLE
+            model?.offscreen()
             return
         }
         val view = model ?: AvatarView(host.context, ground).also { view ->
@@ -476,7 +476,8 @@ internal class RoadAvatar(
         // without bypassing the lower wheel cadence during GPS following.
         val distance = if (performanceMode) wheels.distance(time()) else sampledDistance
         view.pose(id, pixel.x, pixel.y - (rise * anchor).toFloat(), diameter, ((heading ?: car.rotation) - bearing).toFloat(),
-            tilt.toFloat(), night, perspective, distance, vehicleLights, vehiclePaint, vehicleDoors, performanceMode)
+            tilt.toFloat(), night, perspective, distance, vehicleLights, vehiclePaint, vehicleDoors, performanceMode,
+            weather, frameTimeMillis)
         ground?.place(car.point, view.diameter, (rise * anchor).toFloat(), mode == Mode.CLOSE, following)
     }
 
