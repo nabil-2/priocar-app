@@ -41,8 +41,8 @@ private val routeStrokes = listOf("route", "route-border", "next", "next-border"
 internal fun Style.showBuildings3d(enabled: Boolean) {
     val raised = visibility(if (enabled) "visible" else "none")
     getLayer("buildings")?.setProperties(raised)
-    // The solid ground route stays active. Matching dashes above the
-    // roofs become visible only where a facade covers that ground stroke.
+    // The pavement is opaque. A translucent copy of exactly the same
+    // stroke keeps the route visible through roofs at every camera angle.
     for (name in routeStrokes) {
         getLayer(name)?.setProperties(raised)
     }
@@ -51,8 +51,8 @@ internal fun Style.showBuildings3d(enabled: Boolean) {
     getLayer("footprints")?.setProperties(visibility(if (enabled) "none" else "visible"))
 }
 
-// A GeoJSON source is parsed off the UI thread. A change to an unknown phase
-// must replace the lit lamp without waiting for map symbols to be placed again.
+// Immediate fallback for devices without the custom GL layer. A change
+// to an unknown phase must never wait for GeoJSON symbol placement.
 internal class RoadLight(context: Context, private val icons: RoadIcons) {
     val view = ImageView(context).apply { visibility = View.INVISIBLE }
     var pin: RoadPin? = null
@@ -110,13 +110,13 @@ class NativeRoad(
     private val car = ImageView(context)
     private val icons = RoadIcons(context)
     private val light = RoadLight(context, icons)
+    private val signal = SignalLayer(host, icons, ::placeOverlays)
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var flagFrames: FlagFrames? = null
     private var earth: EarthLayer? = null
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
-    private var flatRoute = false
     private var satellite = false
     private var terrain = false
     private var traffic = false
@@ -152,6 +152,28 @@ class NativeRoad(
     private var camera: RoadCamera? = initialCamera
     private val viewport = Rect()
     private var latest: RoadFrame? = null
+    private val streets = DisplayRoads()
+    private val streetFollow = StreetFollow()
+    private var freeDrive: RoadFrame? = null
+    private val retryStreet = Runnable {
+        val raw = freeDrive
+        if (!paused && !destroyed && raw != null && streets.deferred && !host.touching &&
+            !motion.running && !avatar.active) {
+            val snapshot = raw.copy(camera = null)
+            val adjusted = streets.display(snapshot, map, host.resources.displayMetrics.density, host.width, host.height)
+            if (!streets.deferred) freeDrive = null
+            // No movement when tiles are absent. An idle camera must never
+            // continually queue itself to retry a missing road.
+            if (adjusted !== snapshot) display(streetFollow.apply(snapshot,adjusted,camera))
+        }
+    }
+
+    private fun checkStreet() {
+        if (streets.deferred && !destroyed && !paused) {
+            host.removeCallbacks(retryStreet)
+            host.postDelayed(retryStreet, 210)
+        }
+    }
     private var driver: RoadPin? = null
     private val phone = initialCamera == null
     private var worldView = false
@@ -223,6 +245,7 @@ class NativeRoad(
                     if (!destroyed && !ready) {
                         ready = true
                         events.loaded()
+                        checkStreet()
                         map?.let { publishBounds(it) }
                     }
                 }
@@ -279,6 +302,7 @@ class NativeRoad(
                 }) {
                     motion.cancel()
                     camera = null
+                    streetFollow.detach()
                     avatar.gesture()
                 }
             }
@@ -287,6 +311,7 @@ class NativeRoad(
                     motion.cancel()
                     if (phone) host.gestures?.begin() else {
                         camera = null
+                        streetFollow.detach()
                         avatar.gesture()
                         events.gesture()
                     }
@@ -312,6 +337,7 @@ class NativeRoad(
                 }
                 refreshCameraMotion()
                 refreshTraffic()
+                checkStreet()
                 placeOverlays()
             }
             camera?.let { position(it) }
@@ -342,6 +368,7 @@ class NativeRoad(
         headlights?.dispose()
         headlights = null
         vehicle.remove()
+        signal.remove()
         earth?.close()
         earth = null
         streetLabels = null
@@ -366,7 +393,6 @@ class NativeRoad(
             start = RouteLine("approach")
             rest = RouteLine("rest")
             buildings3d = true // The asset starts with extrusions visible.
-            flatRoute = false
             flagFrames = CityLandmarks.install(loaded, surface, road, night)
             alternatives = emptyList()
             pins = emptyList()
@@ -404,6 +430,7 @@ class NativeRoad(
             }
             loaded.addLayer(symbols("pins", false))
             vehicle.install(loaded, road)
+            signal.install(loaded, road)
             if (terrain) {
                 contours = TerrainContours(road, loaded)
                 relief.install(loaded)
@@ -503,6 +530,7 @@ class NativeRoad(
         if (!avatar.releaseCamera()) return false
         resumeCommand = false
         camera = null
+        streetFollow.detach()
         motion.move(from, from.copy(bearing = if (north) 0.0 else from.bearing,
             tilt = tilt ?: from.tilt), true)
         return true
@@ -510,6 +538,12 @@ class NativeRoad(
 
     override fun render(frame: RoadFrame) {
         if (destroyed) return
+        val positioned = streets.display(frame, map, host.resources.displayMetrics.density, host.width, host.height)
+        freeDrive = if (streets.deferred) frame else null
+        display(streetFollow.apply(frame,positioned,camera))
+    }
+
+    private fun display(frame: RoadFrame) {
         latest = frame
         if (satellite != frame.satellite || terrain != frame.terrain || traffic != frame.traffic ||
             (frame.traffic && tomTom != frame.tomTom)) {
@@ -616,22 +650,6 @@ class NativeRoad(
         placed = true
     }
 
-    // At zero pitch the thick overview line can be wider than a street.
-    // Keep its outline continuous past roofs, and use dashes for real
-    // occlusion in a tilted view. All strokes reuse the same two sources.
-    private fun routePitch(tilt: Double) {
-        val current = style ?: return
-        val flat = buildings3d && tilt < 1.0 && !latest?.route.isNullOrEmpty()
-        if (flatRoute == flat) return
-        flatRoute = flat
-        val solid = visibility(if (flat) "visible" else "none")
-        val dashed = visibility(if (buildings3d && !flat) "visible" else "none")
-        for (id in routeStrokes) {
-            current.getLayer("flat-$id")?.setProperties(solid)
-            current.getLayer(id)?.setProperties(dashed)
-        }
-    }
-
     private fun paint(style: Style, frame: RoadFrame) {
         earth?.update(frame)
         if (frame.buildings3d != buildings3d) {
@@ -639,7 +657,6 @@ class NativeRoad(
             style.showBuildings3d(buildings3d)
             map?.cameraPosition?.let { streetLabels?.update(buildings3d, it.tilt, it.target?.latitude ?: 0.0) }
         }
-        map?.let { routePitch(it.cameraPosition.tilt) }
         refreshFlags()
         if (frame.satellite && buildings3d) {
             if (roofs == null) roofs = PhotoRoofs(style, night)
@@ -726,7 +743,6 @@ class NativeRoad(
         // Screen-space overlays use a planar SDK projection. Don't float
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
-        routePitch(current.tilt)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {
@@ -738,6 +754,7 @@ class NativeRoad(
             }
             car.visibility = View.INVISIBLE
             light.view.visibility = View.INVISIBLE
+            signal.place(null)
             headlights?.clear()
             avatar.place(null, current.bearing, current.tilt, night, current.zoom + 1.0)
             return
@@ -752,8 +769,10 @@ class NativeRoad(
         val lampPoint = if (avatar.docked) null else lamp?.point?.let {
             project(road.projection.toScreenLocation(LatLng(it.lat, it.lon)))
         }
-        if (avatar.light(lamp, lampPoint)) light.view.visibility = View.INVISIBLE
-        else lampPoint?.let(light::place)
+        val docked = avatar.light(lamp, lampPoint)
+        val anchored = signal.place(if (docked) null else lamp)
+        if (docked || anchored || lampPoint == null) light.view.visibility = View.INVISIBLE
+        else light.place(lampPoint)
         val pin = driver
         // MapLibre projects the translation through the pitched map even
         // for upright icons. Bound the compensation near the foreground.
@@ -816,6 +835,8 @@ class NativeRoad(
     override fun stop() = surface.onStop()
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
+        host.removeCallbacks(retryStreet)
+        freeDrive = null
         destroyed = true
         tourFrames?.let { surface.removeOnDidFinishRenderingFrameListener(it) }
         tourFrames = null
@@ -844,6 +865,7 @@ class NativeRoad(
         avatar.dispose()
         map = null
         vehicle.remove()
+        signal.remove()
         earth?.close()
         earth = null
         streetLabels = null
@@ -855,7 +877,7 @@ class NativeRoad(
 
 // Keep road and label geometry identical in both modes. Recolour the actual
 // vector style instead of dimming the vehicle pointer or the signal markers.
-private fun nightStyle(json: String): String {
+internal fun nightStyle(json: String): String {
     val palette = mapOf(
         "#8797a8" to "#45576f", "#b0bdc9" to "#233247", "#f6f7fa" to "#8fa4bf",
         "#edf0f2" to "#172332", "#f6fbff" to "#9db4ce",
@@ -863,7 +885,7 @@ private fun nightStyle(json: String): String {
         "#f6e8cb" to "#403933", "#f9dfe4" to "#422f40", "#f6eed6" to "#393336",
         "#9dd6f4" to "#0a344e", "#d6dfe5" to "#28374a", "#c6cfd5" to "#334657",
         "#c7d4e4" to "#536b87",
-        "#cdd5db" to "#293747", "#aebfca" to "#2e4155", "#ffffff" to "#4d6176",
+        "#cdd5db" to "#293747", "#aebfca" to "#2e4155", "#ffffff" to "#4d6176", "#e7edf1" to "#4d6176",
         "#ffde91" to "#9b7851", "#113f95" to "#0b3169", "#267bff" to "#439aff",
         "#23ab70" to "#43cf94", "#f59516" to "#ffae42", "#ee4234" to "#ff6258",
         "#33475b" to "#ecf4ff", "#405970" to "#bfd4ed"

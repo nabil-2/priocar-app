@@ -311,7 +311,11 @@ class AvatarViewTest {
                     }
                     avatar.pose(ids.first(), 128f, 128f, 348f, 180f, 56f, false)
                 }
-                awaitFrame(reader, "stationary resize") { ready.get() && updates.get() >= 2 }
+                try {
+                    awaitFrame(reader, "stationary resize") { ready.get() && updates.get() >= 2 }
+                } catch (failure: AssertionError) {
+                    throw AssertionError("Ready=${ready.get()} updates=${updates.get()}",failure)
+                }
                 instrumentation.runOnMainSync {
                     avatar.surfaceTextureListener = avatar
                     avatar.pose(ids.first(), 128f, 128f, 192f, 180f, 56f, false)

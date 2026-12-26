@@ -6,9 +6,13 @@
 
 Die Standardkarte zeichnet das Fahrzeug an seinem Kartenpunkt im selben Bild wie die Gebäude. Beim Verschieben folgt es dem Boden. Steht ein Gebäude im Blickfeld, verdeckt es das Fahrzeug ganz oder teilweise. In der 360°-Nahansicht bleibt das Modell sichtbar.
 
-Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Als Mindestbreite der Karosserie dient ungefähr die Breite eines auf der Karte dargestellten Fahrstreifens, soweit der Platz reicht. PrioCar schätzt diesen Wert aus der Kartendarstellung. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
+Beim [Hineinzoomen](navigation.md#zoom-und-routenübersicht) vergrößert PrioCar alle zehn 3D-Modelle gleichmäßig in Länge, Breite und Höhe. Bei den üblichen Maßstäben soll das Auto auch im Abstand gut zu erkennen sein. Bei sehr starkem Zoom nähert sich die Anzeige kontinuierlich den hinterlegten Modellmaßen. Dabei können Teile des Autos über den Bildschirmrand hinausreichen. Die blaue Route folgt bei kurzem Abstand ungefähr der Breite eines gezeichneten Fahrstreifens. Daraus lässt sich weder die tatsächliche Spurbreite noch deine Position in der Spur ablesen.
 
-Das gilt auf dem Handy, auf Android-Radios mit direkt installierter App und in PrioCar Navi auf Android Auto. Der Navigationspfeil bleibt unverändert. Beim Übergang zur 360°-Nahansicht passt PrioCar das Fahrzeug wieder an den Kartenmaßstab und die hinterlegten Modellmaße an.
+<img src="screens/route-orbit-day.jpg" width="48%" alt="Der Golf auf der blauen Route in der Nahansicht"> <img src="screens/route-orbit-night.jpg" width="48%" alt="Scheinwerfer und breite Linie bei Nacht">
+
+Simulierte Fahrt auf der Willy-Brandt-Straße in Hamburg. Android-16-Emulator, Entwicklungsstand vom 26. Dezember 2026. Kartendaten von [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
+
+Das Fahrzeug wächst auf dem Handy, auf Android-Radios mit direkt installierter App und in PrioCar Navi auf Android Auto mit dem Maßstab. Der Navigationspfeil behält seine Größe. Beim Übergang zur 360°-Nahansicht wählt PrioCar den Abstand so, dass du das ganze Modell betrachten kannst.
 
 ## Innenraum und Türen
 

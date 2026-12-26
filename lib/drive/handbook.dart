@@ -42,7 +42,7 @@ enum Chapter {
     ),
     _Entry(
       'Route hinter Gebäuden',
-      'Die blaue Linie liegt auf der Straße. Verdeckt ein 3D-Gebäude den Weg, zeigen kurze blaue Striche den Verlauf hinter dem Haus.',
+      'Die blaue Linie liegt auf der Straße. Hinter einem 3D-Gebäude scheint sie durch die Fassade hindurch. Sie bleibt auch während der 360°-Ansicht etwa so breit wie ein gezeichneter Fahrstreifen.',
     ),
     _Entry(
       'Verkehr',

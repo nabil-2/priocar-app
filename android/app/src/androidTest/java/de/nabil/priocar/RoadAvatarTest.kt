@@ -239,6 +239,28 @@ class RoadAvatarTest {
         assertEquals(360.0, VehicleCamera.orbit(8.75), .001)
     }
 
+    @Test fun manuallyZoomedVehiclesGrowPastTheViewportAndReachPhysicalScale() {
+        for ((id, size) in VehicleCamera.sizes) for (density in listOf(1f, 3f)) {
+            for (lat in listOf(0.0, 47.0, 53.55, 64.0)) {
+                var old = 0.0
+                for (i in 0..140) {
+                    val zoom = 21 + i / 40.0
+                    val ppm = VehicleCamera.pixelsPerMetre(lat, zoom, density)
+                    val diameter = VehicleCamera.navigationDiameter(size, density, zoom,
+                        ppm, 240.0 * density, 0.0)
+                    assertTrue("$id at $lat/$zoom", diameter > old)
+                    if (old > 0) assertTrue(diameter < old * 1.025)
+                    old = diameter
+                    if (i == 140) {
+                        val projected = diameter * VehicleCamera.NORMALIZED_RADIUS
+                        assertTrue(projected > 390 * density)
+                        assertEquals(size.length, projected / ppm, .001)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun zoomedBodyCoversTheDisplayedLaneEvenOnAShortSplitScreen() {
         for (dp in listOf(1f, 1.75f, 3f)) {
             assertEquals(17.7 * dp, VehicleCamera.lanePixels(19.0, dp), .01)

@@ -1,5 +1,12 @@
 # Prüfstand vom 26. Dezember 2026
 
+## Version 2.35.0
+
+* **Gesamt- und Reststrecke** · Der [Android-Auto-Bildtest](../tools/projection_test/README.md) prüft in beiden Ansichten die blaue Route sowie die Positionen von Ziel und Warnsymbol. Für die freie Fahrt stellt die Bildprüfung einen GPS-Punkt drei Meter neben einer Teststraße dar. Bei maximalem Zoom liegt der GPS-Punkt außerhalb des Bildschirms. Der Test prüft die Position der Kamera und die seitliche Ausrichtung der Karosserie. Beim Halten löst sich die Anzeige von der Straße, wenn die Abweichung zu groß ist.
+
+* **Position auf der Straße** · Der [Android-Test](../android/app/src/androidTest/java/de/nabil/priocar/StreetMatchTest.kt) simuliert zwei parallele Straßen, Fahrtrichtungen auf zwei Ebenen und eine Fahrt mit ungenauen Messungen. Zusätzliche Stützpunkte einer geraden Straße sollen die Zuordnung unverändert lassen. [Weitere Prüfungen](../test/road_scene_test.dart) betreffen die Anzeige auf der Route und den unveränderten GPS-Punkt.
+* **Kamerabewegung** · Die [Bildprüfungen](../android/app/src/androidTest/java/de/nabil/priocar/MapCompositionTest.kt) vergleichen die Ampel während der Bewegung bei Tag und Nacht mit einem separat gezeichneten Referenzpunkt. Sie messen außerdem die Breite der Route in fünf Zoomstufen, die Position eines simulierten Fahrzeugs und die Durchlässigkeit der Linie auf einer Testwand. Die [Bedientests](../test/map_credits_test.dart) prüfen die Anordnung der Tasten bei engem Platz.
+
 ## Version 2.34.0
 
 * **Fahrten auf dem Gerät** · Die [Android-Tests](../android/app/src/androidTest/java/de/nabil/priocar/TripStoreTest.kt) lesen 2.705 gespeicherte Einträge in mehreren Abschnitten, öffnen die Datenbank erneut und prüfen die einmalige Übernahme älterer Werte, das Ausschalten und die Wiederherstellung unterbrochener Fahrten.

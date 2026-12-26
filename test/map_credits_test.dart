@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -296,6 +298,71 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('compass and both route actions stay vertical across overview, '
+      'return, rotation and small map layouts', (t) async {
+    drive.fix(18);
+    drive.route = DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [10.1, 53.5],
+              [10.2, 53.5],
+            ],
+          },
+        },
+      ],
+    });
+    await start(t);
+    List<dynamic>? lastCamera;
+    messenger.setMockMethodCallHandler(road.last, (call) async {
+      if (call.method == 'render') {
+        final camera = (call.arguments as Map)['camera'];
+        if (camera is List) lastCamera = camera;
+      }
+      return null;
+    });
+    await signal(t, 'loaded');
+    final north = find.byTooltip('Nach Norden ausrichten');
+    final all = find.byTooltip('Gesamte Route');
+    final rest = find.byTooltip('Restliche Route');
+    for (final size in [
+      const Size(390, 424),
+      const Size(320, 220),
+      const Size(720, 194),
+      const Size(360, 640),
+    ]) {
+      await t.binding.setSurfaceSize(size);
+      await t.pumpAndSettle();
+      final x = t.getCenter(north).dx;
+      for (final tap in [
+        rest,
+        all,
+        rest,
+        find.byTooltip('Zurück zur Navigation'),
+      ]) {
+        for (final button in [north, all, rest]) {
+          expect(button.hitTestable(), findsOneWidget);
+          expect(t.getCenter(button).dx, x);
+        }
+        expect(t.getCenter(all).dy - t.getCenter(north).dy, 48);
+        expect(t.getCenter(rest).dy - t.getCenter(all).dy, 48);
+        await t.tap(tap);
+        await t.pumpAndSettle();
+        if (tap == all && size.width == 320) {
+          final camera = lastCamera!;
+          final scale = 256 * math.pow(2, camera[2] as double) / 360;
+          final end = size.width / 2 + (10.2 - (camera[1] as double)) * scale;
+          expect(end, lessThan(t.getTopLeft(north).dx - 10));
+        }
+        expect(t.takeException(), isNull);
+      }
+    }
+    expect(road, hasLength(1));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('a short route view leaves a readable TomTom attribution slot', (
     t,

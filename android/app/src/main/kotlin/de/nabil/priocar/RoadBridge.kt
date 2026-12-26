@@ -50,7 +50,8 @@ data class RoadFrame @JvmOverloads constructor(
     val tomTom: Boolean = false,
     val routeTraffic: RouteTraffic? = null,
     val routeSource: String? = null,
-    val cameraDots: String? = null
+    val cameraDots: String? = null,
+    val streetAccuracy: Double = 0.0, val streetCourse: Double? = null
 )
 
 interface RoadEvents {
@@ -351,6 +352,8 @@ internal class RoadFrames {
     private var focusTop = 0f
     private var focusBottom = 0f
     private var speedMps = 0.0
+    private var streetAccuracy = 0.0
+    private var streetCourse: Double? = null
     private var approachingStop = false
     private var vehicleLights = 0
     private var vehiclePaint = 0
@@ -455,6 +458,12 @@ internal class RoadFrames {
         fun inset(key: String) = (data[key] as? Number)?.toFloat()?.takeIf { it.isFinite() && it >= 0f }
         inset("focusTop")?.let { focusTop = it }
         inset("focusBottom")?.let { focusBottom = it }
+        if ("streetAccuracy" in data) {
+            streetAccuracy = (data["streetAccuracy"] as? Number)?.toDouble()
+                ?.takeIf { it in .1..30.0 } ?: 0.0
+            streetCourse = (data["streetCourse"] as? Number)?.toDouble()
+                ?.takeIf { streetAccuracy > 0 && it in 0.0..360.0 }
+        }
         if ("speedMps" in data) {
             speedMps = (data["speedMps"] as? Number)?.toDouble()
                 ?.takeIf { it.isFinite() && it in 0.0..100.0 } ?: 0.0
@@ -475,7 +484,7 @@ internal class RoadFrames {
             slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
             tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
-            cameraDots = cameraDots)
+            cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {

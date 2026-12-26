@@ -130,7 +130,7 @@ class ProjectionCameraTest {
         controls.zoom(controls.frame(), Double.NaN)
         assertEquals(17.25, controls.frame().zoom, 0.0)
         controls.zoom(controls.frame(), 100.0)
-        assertEquals(21.0, controls.frame().zoom, 0.0)
+        assertEquals(24.5, controls.frame().zoom, 0.0)
         controls.zoom(controls.frame(), -100.0)
         assertEquals(5.0, controls.frame().zoom, 0.0)
         assertTrue(controls.following)

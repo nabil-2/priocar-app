@@ -57,6 +57,9 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
     private var current: AvatarPose? = null
     private var selection = 0L
     private var ready = false
+    private var presented = 0L
+    private var requestedAt = 0L
+    private var refresh: AvatarPose? = null
     private var disposed = false
     private var failed: String? = null
     private var centerX = 0f
@@ -181,6 +184,10 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         }
         if (current == next) return
         if (current?.id != id) visibleModel(false)
+        if (ground == null && (previous?.pixels != next.pixels || previous.selection != next.selection)) {
+            requestedAt = presented
+            refresh = null
+        }
         current = next
         visibility = VISIBLE
         if (ground == null && worker == null) surfaceTexture?.let { connect(it) }
@@ -219,6 +226,7 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         removeCallbacks(swing)
         removeCallbacks(fade)
         current = null
+        refresh = null
         visibleModel(false)
         visibility = INVISIBLE
         ground?.hide()
@@ -250,12 +258,12 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
             if (worker === sender && current?.selection == rendered.selection) {
                 if (ok) {
                     visibleModel(true)
-                    // The first dequeue can precede the layout/buffer size change.
-                    // Paint the latest pose once after composition, even without GPS movement.
-                    postOnAnimation {
-                        if (worker === sender && current?.selection == rendered.selection) {
-                            current?.let(sender::request)
-                        }
+                    // eglSwapBuffers and onSurfaceTextureUpdated can arrive
+                    // in either order. A timer or a vsync alone does not mean
+                    // that Android latched the first buffer at the new size.
+                    if (current?.pixels == rendered.pixels) {
+                        refresh = rendered
+                        redrawAfterLatch()
                     }
                 } else {
                     renderFailed(rendered.id)
@@ -263,6 +271,8 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
             }
         }
         worker = next
+        requestedAt = presented
+        refresh = null
         next.request(pose)
     }
 
@@ -275,6 +285,7 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
         if (ground != null) return true
         val owner = worker
+        refresh = null
         worker = null
         visibleModel(false)
         if (closing === texture) {
@@ -286,7 +297,29 @@ internal class AvatarView(context: Context, private val ground: VehicleLayer? = 
         return false
     }
 
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+        if (texture !== surfaceTexture || ground != null) return
+        presented++
+        redrawAfterLatch()
+    }
+
+    private fun redrawAfterLatch() {
+        val frame = refresh ?: return
+        if (presented <= requestedAt) return
+        refresh = null
+        val source = worker ?: return
+        val generation = requestedAt
+        // The listener may be running inside TextureView.draw(). Posting
+        // another buffer during that traversal can coalesce the invalidation.
+        // Submit on the following animation tick, using the newest pose.
+        postOnAnimation {
+            val latest = current ?: return@postOnAnimation
+            if (source === worker && generation == requestedAt &&
+                frame.selection == latest.selection && frame.pixels == latest.pixels) {
+                source.request(latest)
+            }
+        }
+    }
 }
 
 /** One pending pose maximum, even on a slow GPU. EGL is owned by this thread. */

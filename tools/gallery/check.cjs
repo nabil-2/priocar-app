@@ -18,7 +18,7 @@ async function files(dir = "") {
     if (entry.isDirectory()) paths.push(...await files(name + "/"));
     else {
       assert.ok(entry.isFile());
-      assert.match(name, /\.(?:html|js|css|woff2|webp|png|svg|json|txt)$/);
+      assert.match(name, /\.(?:html|js|css|woff2|webp|png|jpg|svg|json|txt)$/);
       paths.push(name);
     }
   }

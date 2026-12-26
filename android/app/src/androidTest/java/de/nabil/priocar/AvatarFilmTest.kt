@@ -58,6 +58,7 @@ import kotlin.math.abs
  * Substitute -e touchPreview true for the one-finger orbit preview in
  * cache/touch-preview/. Frames 002..005 are the automatic angle, two
  * separate drags and a hands-off hold. Frames 006..011 show tap to return.
+ * Add -e routePreview true for the same orbit with a navigation line.
  *
  * -e roofPreview true captures the Land Cruiser's orbit, a high rear view
  * in all six paints and an open-door comparison in cache/roof-preview/.
@@ -86,6 +87,7 @@ class AvatarFilmTest {
     private var junctionPreview = false
     private var zoomPreview = false
     private var touchPreview = false
+    private var routePreview = false
     private var roofPreview = false
     private val preview get() = zoomPreview || touchPreview || roofPreview
     private val touchTimes = longArrayOf(0, 200, 2300, 2580, 2860, 3760, 4000, 4200, 4400, 4600, 4800, 5500)
@@ -120,7 +122,10 @@ class AvatarFilmTest {
         val bearing = 104.65
         val camera = RoadCamera(centre, zoom, bearing, 50.0, ahead = true, animate = false)
         val car = RoadPin("car", centre, "car", 5, bearing)
-        return RoadFrame(camera, listOf(car), emptyList(), avatar = id)
+        val route = if (routePreview) listOf(
+            RoadPoint(53.547478, 9.987456), centre, RoadPoint(53.547333, 9.988389)
+        ) else emptyList()
+        return RoadFrame(camera, listOf(car), route, avatar = id)
     }
 
     // Send real Android pointer packets directly to the presentation's
@@ -490,6 +495,7 @@ class AvatarFilmTest {
         junctionPreview = args.getString("junctionPreview") == "true"
         zoomPreview = junctionPreview || args.getString("zoomPreview") == "true"
         touchPreview = args.getString("touchPreview") == "true"
+        routePreview = touchPreview && args.getString("routePreview") == "true"
         roofPreview = args.getString("roofPreview") == "true"
         require(listOf(zoomPreview, touchPreview, roofPreview).count { it } <= 1) { "Select one preview per run" }
         assumeTrue(preview || mode == "day" || mode == "night" || mode == "golf" || mode == "lamps")
@@ -534,6 +540,7 @@ class AvatarFilmTest {
             val kind = when {
                 roofPreview -> "roof-preview"
                 junctionPreview -> "junction-preview"
+                routePreview -> "route-preview"
                 touchPreview -> "touch-preview"
                 else -> "zoom-preview"
             }

@@ -655,8 +655,10 @@ class _RoadMapState extends State<RoadMap> {
   }
 
   Widget _mapControls({
-    required bool horizontal,
-    required bool split,
+    required bool sideBySide,
+    required double availableHeight,
+    required bool separateLayers,
+    required int viewRows,
     required bool vehicle,
     required bool overview,
   }) {
@@ -753,23 +755,40 @@ class _RoadMapState extends State<RoadMap> {
       elevation: 4,
       borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
-      child: Flex(
-        direction: horizontal ? Axis.horizontal : Axis.vertical,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final button in buttons)
-            SizedBox.square(dimension: 48, child: button),
-        ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: availableHeight),
+        // A very shallow map can have less than three touch targets of
+        // height. Keep the order and touch sizes, scroll only that column.
+        child: SingleChildScrollView(
+          primary: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final button in buttons)
+                SizedBox.square(dimension: 48, child: button),
+            ],
+          ),
+        ),
       ),
     );
-    return Flex(
-      direction: horizontal && !split ? Axis.horizontal : Axis.vertical,
+    if (!sideBySide) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [group(tools), const SizedBox(height: 8), group(view)],
+      );
+    }
+    return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 8,
       children: [
-        group(tools),
-        const SizedBox.square(dimension: 8),
-        group(view),
+        for (int i = 0; i < view.length; i += viewRows)
+          group(view.sublist(i, math.min(view.length, i + viewRows))),
+        if (separateLayers) ...[
+          group([tools.first]),
+          group(tools.sublist(1)),
+        ] else
+          group(tools),
       ],
     );
   }
@@ -807,15 +826,22 @@ class _RoadMapState extends State<RoadMap> {
           scene.overview == null &&
           d.garage.canPreview;
       final toolCount = (scene.focused ? 1 : 2) + (overviewButton ? 2 : 0);
-      final viewCount = (vehicle ? 1 : 0) + (scene.overview == null ? 2 : 1);
-      final length = (toolCount + viewCount) * 48.0 + 8;
-      final short = space < length + (vehicle ? 96 : 6);
-      final split = short && space >= 108 && bounds.maxWidth < length + 104;
-      final width = !short
-          ? 48.0
-          : split
-          ? math.max(toolCount, viewCount) * 48.0
-          : length;
+      // Base the layout on the largest set of tools, including those
+      // temporarily hidden by route overview or the vehicle camera.
+      final hasVehicle = widget.pending == null && d.garage.canPreview;
+      final tallest =
+          (2 + (overviewButton ? 2 : 0) + (hasVehicle ? 3 : 2)) * 48.0 + 8;
+      final forLamp = scene.focused ? math.min(96.0, space * .35) : 0.0;
+      final usable = space - forLamp;
+      final sideBySide = space < tallest + (hasVehicle ? 96 : 6);
+      final separateLayers =
+          sideBySide &&
+          toolCount > 1 &&
+          toolCount * 48 > usable - (bounds.maxWidth < 430 ? 16 : 0);
+      final viewRows = ((usable - 16) / 48).floor().clamp(1, 3);
+      final viewColumns = ((hasVehicle ? 3 : 2) / viewRows).ceil();
+      final columns = sideBySide ? viewColumns + (separateLayers ? 2 : 1) : 1;
+      final width = columns * 56.0 - 8;
       final limit = scene.overview == null && widget.pending == null
           ? d.roadLimitKmh
           : null;
@@ -828,23 +854,22 @@ class _RoadMapState extends State<RoadMap> {
           ? (pair && !stackLimit && bothFit ? 138.0 : 80.0)
           : 6.0;
       final right = space >= 48 ? width + 20 : 6.0;
+      final crowded = bounds.maxWidth - left - right < 180;
       final above =
-          bounds.maxWidth - left - right < 180 && space >= (split ? 138 : 82);
-      // When no horizontal slot remains beside the controls, reserve
-      // a short attribution row without letting it overlap a tap target.
+          crowded &&
+          space >= 82 &&
+          bounds.maxWidth - right >= 150 &&
+          !stackLimit;
       final below =
           !above && space >= 48 && bounds.maxWidth - left - right < 150;
+      final availableHeight = math.max(0.0, usable - (below ? 16 : 0));
+      final lowerBand = columns > 2 || space < 96;
       if (scene.viewport(
         bounds.maxWidth,
         bounds.maxHeight,
         top + 8,
-        bottom +
-            (split
-                ? 110
-                : short
-                ? 54
-                : 26),
-        short ? 10 : 66,
+        bottom + (lowerBand ? math.min(usable * .45, 80) : 26),
+        lowerBand ? 66 : width + 18,
       )) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _send();
@@ -928,14 +953,16 @@ class _RoadMapState extends State<RoadMap> {
               bottom: below ? 30 : bottom,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: below ? space - 16 : double.infinity,
+                  maxHeight: availableHeight,
                   maxWidth: math.max(0, bounds.maxWidth - 28),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: _mapControls(
-                    horizontal: short,
-                    split: split,
+                    sideBySide: sideBySide,
+                    availableHeight: availableHeight,
+                    separateLayers: separateLayers,
+                    viewRows: viewRows,
                     vehicle: vehicle,
                     overview: overviewButton,
                   ),
@@ -965,9 +992,9 @@ class _RoadMapState extends State<RoadMap> {
             Positioned(
               key: ValueKey(_map),
               left: above || below ? 6 : left,
-              right: (above && short) || below ? 6 : right,
+              right: below ? 6 : right,
               bottom: above
-                  ? (split ? 134 : 78)
+                  ? 78
                   : below
                   ? 2
                   : 5,

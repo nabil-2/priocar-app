@@ -4,6 +4,7 @@ import android.app.Presentation
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.PointF
 import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
@@ -21,11 +22,14 @@ import org.junit.runner.RunWith
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 import java.io.File
@@ -261,6 +265,114 @@ class MapCompositionTest {
         }
     }
 
+    // A native circle and the upright lamp share an independently projected
+    // geographic point. Read both centres from *one* texture, even in flight.
+    // Comparing a screenshot with the next UI camera pose can hide jitter.
+    private fun anchoredLens(image: Bitmap, green: Boolean): Double {
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        var left = image.width
+        var top = image.height
+        var right = 0
+        var bottom = 0
+        var n = 0
+        var x = 0.0
+        var y = 0.0
+        var stale = 0
+        for (i in pixels.indices) {
+            val r = Color.red(pixels[i])
+            val g = Color.green(pixels[i])
+            val b = Color.blue(pixels[i])
+            if (r > 245 && g < 12 && b > 245) {
+                left = min(left, i % image.width)
+                right = max(right, i % image.width)
+                top = min(top, i / image.width)
+                bottom = max(bottom, i / image.width)
+            }
+            val stop = r > 245 && g in 51..63 && b in 69..81
+            val go = r in 15..30 && g in 230..244 && b in 139..153
+            if (if (green) go else stop) {
+                n++
+                x += i % image.width
+                y += i / image.width
+            } else if (stop || go) stale++
+        }
+        check(right - left > 40 && bottom - top > 40) { "Missing map reference" }
+        assertTrue("Active lamp pixels: $n", n > 40)
+        assertEquals("Stale lamp pixels", 0, stale)
+        val cx = (left + right) * .5
+        val cy = (top + bottom) * .5
+        val size = (42 * surface.resources.displayMetrics.density).roundToInt()
+        assertEquals("horizontal alignment", cx, x / n, 2.0)
+        assertEquals("vertical alignment", cy + (if (green) 11.9 else -11.9) * size / 48, y / n, 2.0)
+        return cx
+    }
+
+    private fun verifySignals() {
+        for (night in listOf(false, true)) {
+            val mode = if (night) "night" else "day"
+            val pin = RoadPin("light", p, "green", 3, 0.0)
+            val camera = RoadCamera(p.copy(lon = p.lon - .00018), 19.35, 18.0, 55.0, false, false)
+            val first = RoadFrame(camera, listOf(pin), emptyList())
+            frame("lamp-$mode", first, night).recycle()
+            main {
+                val style = checkNotNull(map.style)
+                val point = Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat))
+                style.addSource(GeoJsonSource("reference", FeatureCollection.fromFeature(point)))
+                style.addLayerBelow(CircleLayer("reference", "reference").withProperties(
+                    circleRadius(36f), circleColor(Color.MAGENTA),
+                    circlePitchAlignment("viewport"), circlePitchScale("viewport")
+                ), "live-signal")
+            }
+            // The test marker is a separate, asynchronous GeoJSON source. The
+            // custom signal can be visible several frames before its reference.
+            await("lamp-$mode reference") {
+                map.triggerRepaint()
+                map.queryRenderedFeatures(RectF(0f, 0f, surface.width.toFloat(),
+                    surface.height.toFloat()), "reference").isNotEmpty()
+            }
+            val start = capture("lamp-$mode-initial")
+            val initial = anchoredLens(start, true)
+            start.recycle()
+            val end = first.copy(camera = camera.copy(target = p.copy(lon = p.lon + .00019),
+                tilt = 22.0, zoom = 18.95, bearing = -32.0, animate = true))
+            main { road.render(end) }
+            val xs = mutableListOf(initial)
+            // Read the animation first. Classifying 576,000 pixels during
+            // each sample would consume the animation on a slow host.
+            val samples = List(8) {
+                reader.acquireLatestImage()?.close()
+                SystemClock.sleep(42)
+                var sample: Bitmap? = null
+                main { sample = (surface.renderView as TextureView).bitmap }
+                checkNotNull(sample)
+            }
+            for (image in samples) {
+                xs.add(anchoredLens(image, true))
+                image.recycle()
+            }
+            val stop = end.copy(camera = null, pins = listOf(pin.copy(icon = "red")))
+            main { road.render(stop) }
+            val last = capture("lamp-$mode-stop")
+            val final = anchoredLens(last, false)
+            last.recycle()
+            assertTrue("Map did not pan $xs", initial - final > 135)
+            assertTrue("No moving frame $xs", xs.any { it < initial - 3 && it > final + 3 })
+            main {
+                val style = checkNotNull(map.style)
+                style.removeLayer("reference")
+                style.removeSource("reference")
+                road.render(first.copy(camera = null, pins = emptyList()))
+            }
+            val empty = capture("lamp-$mode-cleared")
+            val centre = Color.red(empty.getPixel(final.roundToInt(), empty.height / 2))
+            assertTrue("Map was not drawn", centre > 0)
+            empty.recycle()
+        }
+        main { road.appearance(false) }
+        await("day style") { map.style?.isFullyLoaded == true && map.style?.getLayer("live-signal") != null }
+    }
+
     private fun verifyPan() {
         val street = listOf(p.copy(lat = p.lat - .0006), p.copy(lat = p.lat + .0006))
         val lateral = input(-.00018).copy(route = street)
@@ -281,6 +393,177 @@ class MapCompositionTest {
         val last = capture("pan-end")
         assertTrue("Map did not pan", initial - alignment(last) > 190)
         last.recycle()
+    }
+
+    // Sample the exact same wall with the route removed. Check how much
+    // of the real surface is visible, including through the old dash gaps.
+    private fun throughWall(name: String, shot: Bitmap, input: RoadFrame) {
+        main { road.render(input.copy(route = emptyList())) }
+        await("unpainted $name") {
+            map.triggerRepaint()
+            map.queryRenderedFeatures(PointF(shot.width/2f, shot.height/2f),
+                "pavement-route", "pavement-next").isEmpty()
+        }
+        val clean = capture("$name-unpainted")
+        var count = 0
+        var gaps = 0
+        var longest = 0
+        for (x in shot.width/2 - 100..shot.width/2 + 100) {
+            val a = clean.getPixel(x, shot.height/2)
+            val b = shot.getPixel(x, shot.height/2)
+            // Projection of the pixel change onto the blue tint, so the
+            // measurement works on both grey blocks and surveyed brick.
+            val dr = 38 - Color.red(a)
+            val dg = 123 - Color.green(a)
+            val db = 255 - Color.blue(a)
+            val den = dr * dr + dg * dg + db * db
+            if (den < 1600) continue
+            val alpha = (dr * (Color.red(b) - Color.red(a)) +
+                dg * (Color.green(b) - Color.green(a)) +
+                db * (Color.blue(b) - Color.blue(a))) / den.toDouble()
+            if (alpha in 0.25..0.54) {
+                count++
+                gaps = 0
+            } else longest = max(longest, ++gaps)
+        }
+        clean.recycle()
+        assertTrue("$name needs a continuous translucent route ($count, gap $longest)",
+            count >= 185 && longest <= 5)
+    }
+
+    private fun verifyNearZoom() {
+        // The driver and the projected path must remain centred even once
+        // the bumper and the wheels have moved beyond the display edges.
+        val density = surface.resources.displayMetrics.density
+        var width = 0
+        for ((i,zoom) in listOf(20.8, 21.5, 22.25, 23.0, 24.5).withIndex()) {
+            val bearing = listOf(0.0, 27.0, 123.0, 210.0, 308.0)[i]
+            val a = Math.toRadians(bearing)
+            val ppm = VehicleCamera.pixelsPerMetre(p.lat, zoom, density)
+            val d = 330.0 / (111319.49 * ppm)
+            fun along(sign: Int) = RoadPoint(p.lat + sign*d*cos(a),
+                p.lon + sign*d*sin(a)/cos(Math.toRadians(p.lat)))
+            val scene = input(0.0).copy(
+                camera = RoadCamera(p,zoom,bearing,if(i%2==0) 48.0 else 0.0,false,false),
+                pins = listOf(driver.copy(rotation = bearing)),
+                route = listOf(along(-1),along(1)))
+            val label = "near-$zoom"
+            val shot = onRoad(label,scene)
+            main { assertEquals("Pinch limit",zoom,map.cameraPosition.zoom+1,.04) }
+            val centres = mutableListOf<Double>()
+            var reach = 0
+            for (y in 5 until shot.height-5 step 3) {
+                var lo = shot.width
+                var hi = 0
+                for (x in 0 until shot.width) {
+                    val pixel = shot.getPixel(x,y)
+                    if (Color.red(pixel) > 102 && Color.green(pixel) < 79 && Color.blue(pixel) < 79) {
+                        lo = min(lo,x)
+                        hi = max(hi,x)
+                    }
+                }
+                if (hi-lo > 24) {
+                    reach = max(reach,hi-lo)
+                    centres.add((lo+hi)*.5)
+                }
+            }
+            assertTrue("Car width $reach after $width at zoom $zoom",reach >= width*0.93 && reach > 40)
+            assertTrue("Red vehicle body missing in $label",centres.size > 6)
+            centres.sort()
+            assertEquals("Ground position at zoom $zoom",shot.width*.5,
+                centres[centres.size/2],max(5.0,reach*.035))
+            if (i == 4) {
+                assertTrue("Model still fits the safe area",reach > shot.width*.35)
+            }
+            width = reach
+            shot.recycle()
+        }
+    }
+
+    // Keep this last. A synthetic road in the lake makes the offset
+    // reproducible even after the underlying public tiles change.
+    private fun verifyFreeZoom() {
+        val raw = p.copy(lon = p.lon + 3.0/(111319.49*cos(Math.toRadians(p.lat))))
+        fun fix(here: RoadPoint, zoom: Double) = input(0.0).copy(
+            camera = RoadCamera(here,zoom,0.0,0.0,false,false),
+            pins = listOf(driver.copy(point = here)),speedMps = 3.0,
+            streetAccuracy = 4.0,streetCourse = 0.0)
+        val start = fix(raw,19.5)
+        frame("free-before",start,settle = 450).recycle()
+        main {
+            val style = checkNotNull(map.style)
+            assertTrue(style.removeLayer("street"))
+            style.addSource(GeoJsonSource("test-road",LineString.fromLngLats(listOf(
+                Point.fromLngLat(p.lon,p.lat-.0008),Point.fromLngLat(p.lon,p.lat+.0008)))))
+            style.addLayerBelow(LineLayer("street","test-road").withProperties(
+                lineWidth(8f),lineColor(Color.GRAY)),"pavement-next-border")
+        }
+        await("free-road") {
+            map.triggerRepaint()
+            map.queryRenderedFeatures(map.projection.toScreenLocation(LatLng(p.lat,p.lon)),"street").isNotEmpty()
+        }
+        val late = start.copy(camera = null)
+        frame("free-late",late,settle = 800).recycle()
+        fun centred(point: RoadPoint) = main {
+            val target = checkNotNull(map.cameraPosition.target)
+            assertEquals("free camera longitude",point.lon,target.longitude,.000004)
+            assertEquals("free camera latitude",point.lat,target.latitude,.000002)
+        }
+        centred(p)
+        frame("free-close",fix(raw,24.5),settle = 640).recycle()
+        val moved = raw.copy(lat = p.lat+.000006)
+        val narrow = fix(moved,24.5)
+        val shot = frame("free-24.5",narrow,settle = 820)
+        centred(moved.copy(lon = p.lon))
+        main {
+            val projected = map.projection.toScreenLocation(LatLng(moved.lat,moved.lon))
+            assertTrue("The raw fix should be beyond the visible map",projected.x > shot.width)
+        }
+        // Looking straight down, the windscreen occupies the front part
+        // of this crop. Check the lateral body axis on multiple roof rows.
+        // The camera's latitude and longitude were checked separately above.
+        var roofRows = 0
+        for (y in shot.height/2 until shot.height*9/10 step 8) {
+            fun paint(x: Int): Boolean {
+                val color = shot.getPixel(x,y)
+                return Color.red(color) > 102 && Color.green(color) < 79 && Color.blue(color) < 79
+            }
+            val left = (0 until shot.width).firstOrNull(::paint) ?: continue
+            val right = (shot.width-1 downTo 0).first(::paint)
+            if (right-left > shot.width*.35) {
+                assertEquals("Lateral centre on roof row $y",shot.width*.5,(left+right)*.5,8.0)
+                roofRows++
+            }
+        }
+        assertTrue("Free driving roof not visible",roofRows >= 20)
+        shot.recycle()
+        frame("free-parked",narrow.copy(camera = null,speedMps = 0.0),settle = 810).recycle()
+        centred(moved)
+    }
+
+    private fun verifyRouteWidth() {
+        // A straight line on the lake, perpendicular to a scan through the
+        // camera centre. Pitch changes the apparent length, not this width.
+        val density = surface.resources.displayMetrics.density
+        for (zoom in listOf(17.0, 19.35, 20.5, 21.75, 22.5)) {
+            val offset = 80 / (111320 * VehicleCamera.pixelsPerMetre(p.lat, zoom, density))
+            val scene = RoadFrame(RoadCamera(p, zoom, 0.0, 55.0, false, false), emptyList(),
+                listOf(p.copy(lat = p.lat - offset), p.copy(lat = p.lat + offset)))
+            val name = "lane-$zoom"
+            val shot = onRoad(name, scene)
+            val middle = shot.width / 2
+            val half = VehicleCamera.lanePixels(zoom, density).coerceAtLeast(11.0 * density) / 2.0
+            for (sign in listOf(-1, 1)) {
+                var radius = 0
+                while (radius < middle) {
+                    val pixel = shot.getPixel(middle + sign * radius, shot.height/2)
+                    if (Color.red(pixel) > 85 || Color.blue(pixel) < 120) break
+                    radius++
+                }
+                assertEquals(name, half, radius.toDouble(), max(3.0, half * .07))
+            }
+            shot.recycle()
+        }
     }
 
     private fun verifyOcclusion() {
@@ -314,53 +597,32 @@ class MapCompositionTest {
         assertTrue("Expected a grey wall between camera and car",
             abs(Color.red(wallPixel) - Color.blue(wallPixel)) < 22)
         assertTrue("A vehicle must not paint through a facade", position("occluded", behind, p) < 12)
-        // The middle of the road lies fully behind the wall, so this row
-        // should contain blue runs interrupted by sections of the facade.
-        val y = behind.height/2
-        var changes = 0
-        var blue = false
-        for (x in behind.width/2-100..behind.width/2+100) {
-            val pixel = behind.getPixel(x,y)
-            val isBlue = Color.blue(pixel) > 170 && Color.blue(pixel) > 1.45 * Color.red(pixel)
-            if (blue != isBlue) changes++
-            blue = isBlue
-        }
+        throughWall("occluded", behind, at)
         behind.recycle()
-        assertTrue("Covered route should be dashed ($changes changes)", changes >= 4)
         // Put the stroke under the footprint in plan view. Even on
         // narrow streets the full line and both edges must stay intact.
         val level = p.copy(lat = p.lat - .00013)
         val overview = at.copy(camera = RoadCamera(level, 19.35, 0.0, 0.0, false, false),
             pins = emptyList(), route = path.map { it.copy(lat = level.lat) })
         val top = onRoad("flat-route", overview)
-        for (x in top.width/2-100..top.width/2+100) {
-            val pixel = top.getPixel(x, top.height/2)
-            assertTrue("A roof clipped the overview at $x", Color.blue(pixel) > 180 && Color.red(pixel) < 80)
-            // At 240 dpi the 11 dp casing extends ~8 px to either side.
-            for (side in listOf(-1, 1)) {
-                assertTrue("Missing blue casing at $x on side $side", (5..10).any { dy ->
-                    val edge = top.getPixel(x, top.height/2 + dy*side)
-                    Color.red(edge) < 55 && Color.green(edge) < 95 && Color.blue(edge) in 105..190
-                })
-            }
-        }
+        throughWall("flat", top, overview)
         top.recycle()
-        fun assertStrokeLayers(flat: String, dashed: String) {
+        fun assertStrokeLayers(tint: String) {
             val style = checkNotNull(map.style)
             for (id in listOf("next", "next-border", "route", "route-border")) {
-                assertEquals("flat-$id", flat, style.getLayer("flat-$id")?.visibility?.value)
-                assertEquals(id, dashed, style.getLayer(id)?.visibility?.value)
+                assertNull(style.getLayer("flat-$id"))
+                assertEquals(id, tint, style.getLayer(id)?.visibility?.value)
             }
         }
         main {
-            assertStrokeLayers("visible", "none")
+            assertStrokeLayers("visible")
             road.render(overview.copy(buildings3d = false))
-            assertStrokeLayers("none", "none")
+            assertStrokeLayers("none")
         }
         onRoad("tilted-again", at).recycle()
         main {
             val style = checkNotNull(map.style)
-            assertStrokeLayers("none", "visible")
+            assertStrokeLayers("visible")
             style.removeLayer("occluder")
             style.removeSource("occluder")
         }
@@ -503,14 +765,20 @@ class MapCompositionTest {
             val part = args.getString("part")
             val allCars = part == null || part == "vehicle"
             if (allCars || part == "tracking") verifyVehicle()
+            if (allCars || part == "zoom") verifyNearZoom()
             if (allCars || part == "orientation") verifyOrientation()
             if (allCars || part == "pan") verifyPan()
-            if (allCars || part == "wall") verifyOcclusion()
+            if (allCars || part == "signal") verifySignals()
+            if (allCars || part == "wall") {
+                verifyOcclusion()
+                verifyRouteWidth()
+            }
             if (part == null || part == "earth") {
                 verifyEarth()
                 verifyLongRoute()
             }
             if (part == null || part == "city") inspectCity()
+            if (allCars || part == "zoom") verifyFreeZoom()
         }
     }
 
@@ -627,18 +895,8 @@ class MapCompositionTest {
         open.recycle()
         val covered = districtView("covered", drive)
         assertTrue("Vehicle rendered through the survey", position("district-covered", covered, here) < 12)
-        // When the real wall covers the road, the path must still be legible
-        // as a dashed line. A completely solid or missing line is incorrect.
-        var changes = 0
-        var blue = false
-        for (x in covered.width/2-100..covered.width/2+100) {
-            val pixel = covered.getPixel(x, covered.height/2)
-            val inRoute = Color.blue(pixel) > 175 && Color.red(pixel) < 80
-            if (inRoute != blue) changes++
-            blue = inRoute
-        }
+        throughWall("district-covered", covered, drive)
         covered.recycle()
-        assertTrue("Covered street lost route dashes ($changes changes)", changes >= 4)
         val back = onRoad("district-back", drive.copy(buildings3d = false))
         assertTrue("Vehicle did not return", position("district-back", back, here) > 35)
         back.recycle()
