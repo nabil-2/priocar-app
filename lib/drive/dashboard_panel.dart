@@ -23,72 +23,100 @@ class MapSearch extends StatelessWidget {
   final bool hasSelection, floating;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: floating ? context.surface : context.raisedSurface,
-    elevation: floating ? 3 : 0,
-    shadowColor: const Color(0x75061224),
-    shape: const StadiumBorder(),
-    clipBehavior: Clip.antiAlias,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Semantics(
-            button: true,
-            child: InkWell(
-              onTap: onSearch,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 17, right: 6),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 25,
-                      color: context.primaryText,
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Text(
-                        hasSelection ? 'Anderes Ziel' : 'Ziel suchen',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -.2,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final size = MediaQuery.textScalerOf(context).scale(14);
+      final room = box.maxWidth - 200 - (size - 14).clamp(0, 14) * 7;
+      return Material(
+        color: floating ? context.surface : context.raisedSurface,
+        elevation: floating ? 3 : 0,
+        shadowColor: const Color(0x75061224),
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: onSearch,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 17, right: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 25,
+                          color: context.primaryText,
                         ),
-                      ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Text(
+                            hasSelection ? 'Anderes Ziel' : 'Ziel suchen',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: -.2,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            if (onPlan != null)
+              if (room >= 100 && size <= 19)
+                Center(
+                  child: Tooltip(
+                    message: 'Route planen',
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize: const Size(48, 42),
+                      ),
+                      onPressed: onPlan,
+                      icon: const Icon(Icons.directions_rounded, size: 20),
+                      label: Text(
+                        room >= 148 ? 'Route planen' : 'Route',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  onPressed: onPlan,
+                  tooltip: 'Route planen',
+                  icon: const Icon(Icons.directions_rounded),
+                  color: context.accent,
+                ),
+            Center(
+              child: SizedBox(
+                height: 24,
+                child: VerticalDivider(width: 1, color: context.hairline),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: IconButton(
+                color: context.accent,
+                icon: const Icon(Icons.tune_rounded),
+                tooltip: 'Fahrt & Daten',
+                onPressed: onSettings,
+              ),
+            ),
+          ],
         ),
-        if (onPlan != null)
-          IconButton(
-            onPressed: onPlan,
-            tooltip: 'Route planen',
-            icon: const Icon(Icons.alt_route_rounded),
-            color: context.primaryText,
-          ),
-        Center(
-          child: SizedBox(
-            height: 24,
-            child: VerticalDivider(width: 1, color: context.hairline),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          child: IconButton(
-            color: context.accent,
-            icon: const Icon(Icons.tune_rounded),
-            tooltip: 'Fahrt & Daten',
-            onPressed: onSettings,
-          ),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 

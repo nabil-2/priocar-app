@@ -6,7 +6,7 @@ Die [Fahransicht](design.md) zeigt den nächsten Abzweig, Reststrecke und Ankunf
 
 Über **Ziel suchen** öffnest du **Ziel wählen** mit [gespeicherten Orten, häufigen und letzten Zielen](../README.md#ziele-speichern-und-wiederfinden). Hast du schon ein Ziel ausgewählt, heißt die Taste **Anderes Ziel**. Die [rote Zielmarke](design.md#kartenmarkierungen) zeigt mit ihrer Spitze auf den ausgewählten Ort. Tippe in der Vorschau auf den Ortsnamen, um die Tasten zu verbergen oder wieder einzublenden. Die lokale Suche und das Speichern funktionieren ohne Google-Schlüssel. Dein selbst gewählter Name bleibt bei der Routenanfrage in PrioCar.
 
-Für [mehrere Ziele](planner.md) wähle **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Während der Navigation öffnet **⋮** die Liste der Routenoptionen. Dort kannst du die ausstehenden Stopps bearbeiten oder den nächsten überspringen.
+Für [mehrere Ziele](planner.md) wähle **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Mit aktivem Standort kannst du direkt im Planer **Starten** wählen. Wenn du die Strecke zuerst prüfen möchtest, wähle **Route ansehen**. Tippe auf die Start- und Zielzeilen oben auf der Karte, um den Plan zu bearbeiten. Während der Navigation öffnet **⋮** die Liste der Routenoptionen. Dort kannst du die ausstehenden Stopps bearbeiten oder den nächsten überspringen.
 
 **Fahrt & Daten** öffnest du über das Reglersymbol rechts in der Suchleiste. Auf einer laufenden Standardroute wählst du **⋮ → Fahrt & Daten**. Unter **Hilfe & Datenschutz** findest du die Bedienhinweise in **Karte & Navigation** und die Datenquellen in **Standort & Dienste**.
 

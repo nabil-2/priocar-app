@@ -469,6 +469,11 @@ void main() {
     await share(tester);
     await tap(tester, 'In Google Maps starten');
     expect(drive.places.find(target)?.visits, 2);
+    await tap(tester, 'Stopp hinzufügen');
+    await tap(tester, 'Starten');
+    expect(drive.destination?.point, target.point);
+    expect(routes.requests, 2);
+    expect(drive.places.find(target)?.visits, 2);
     await close(tester);
   });
 

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:latlong2/latlong.dart' show LatLng;
@@ -431,6 +432,41 @@ class RoadScene {
       row['access'] = access?.wire ?? <Float64List>[];
     }
     _access = access;
+    // Keep the first road socket in sight, even on a narrow phone. While
+    // approaching it, centre the GPS point instead of looking down a road
+    // which the user has not reached. A pinch always overrides this scale.
+    if (phone &&
+        centered &&
+        !focus &&
+        _manualZoom == null &&
+        pose != null &&
+        access?.start != null &&
+        progress != null &&
+        progress.turnMeters > 0) {
+      final size = _viewport;
+      final radius = math.max(
+        28.0,
+        math.min(
+          size.width / 2 - size.right - 12,
+          size.height / 2 - math.max(size.top, size.bottom) - 12,
+        ),
+      );
+      final metres =
+          40075016.686 *
+          math.cos(pose.point.latitude.clamp(-85, 85) * math.pi / 180);
+      // Local Mercator scale, with extra space for perspective near the
+      // bottom of a tilted map. Quantise to avoid zooming with GPS noise.
+      final fit =
+          math.log(.80 * radius * metres / (256.0 * progress.turnMeters)) /
+          math.ln2;
+      next = (
+        point: next.point,
+        zoom: math.min(next.zoom, (fit * 4).floor() / 4).clamp(5.0, 24.5),
+        tilt: next.tilt,
+        bearing: next.bearing,
+        ahead: false,
+      );
+    }
     final meters = remaining == null ? null : progress?.meters;
     if (_fit && path != null && path.isNotEmpty) {
       // Cap frequent refits on long routes. Always fit on resize/reroute.

@@ -97,6 +97,7 @@ void main() {
     WidgetTester t,
     List<Place> stops, {
     bool gps = true,
+    VoidCallback? onGps,
     Future<PlannedTrip?> Function(BuildContext, JourneyDraft)? compare,
   }) async {
     service = _Service();
@@ -118,7 +119,12 @@ void main() {
                 accepted = await Navigator.push<PlannedTrip>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ItineraryPage(d, stops, onCompare: compare),
+                    builder: (_) => ItineraryPage(
+                      d,
+                      stops,
+                      onCompare: compare,
+                      onGps: onGps,
+                    ),
                   ),
                 );
               },
@@ -129,6 +135,139 @@ void main() {
     );
     await tap(t, find.text('Open'));
   }
+
+  testWidgets(
+    'one-tap start sends the edited order once without opening a preview',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      expect(find.text('Starten').hitTestable(), findsOneWidget);
+      expect(find.text('Route ansehen').hitTestable(), findsOneWidget);
+      expect(service.requests, isEmpty);
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops, [_first, _goal]);
+      expect(service.requests.single, [_first, _goal]);
+      expect(frames, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'reverse endpoints pins the former position while keeping all intermediate visits',
+    (t) async {
+      await open(t, const [_first, _extra, _goal]);
+      await tap(t, find.byTooltip('Start und Ziel tauschen'));
+      d.here = const LatLng(53.55, 10.1);
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(find.text('Standort beim Tausch'), findsOneWidget);
+      await tap(t, find.text('Starten'));
+      expect(accepted!.origin, _goal.point);
+      expect(accepted!.customOrigin, isTrue);
+      expect(accepted!.stops.map((p) => p.point), [
+        _first.point,
+        _extra.point,
+        _origin,
+      ]);
+      expect(d.needsApproach(accepted!), isTrue);
+    },
+  );
+
+  testWidgets(
+    'a destination keeps its own parking and walking times across swaps',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      await tap(t, find.text('Abfahrt planen'));
+      await tap(t, find.byTooltip('Parken'));
+      await tap(t, find.text('10 Min.'));
+      await tap(t, find.byTooltip('Fußweg'));
+      await tap(t, find.text('5 Min.'));
+      final confirm = find.text('Zeiten und Fixierungen übernehmen');
+      await t.scrollUntilVisible(confirm, 180);
+      await tap(t, confirm);
+      for (final (park, walk) in [(0, 0), (10, 5)]) {
+        await tap(t, find.byTooltip('Start und Ziel tauschen'));
+        await tap(t, find.text('Abfahrt planen'));
+        expect(find.text('Parken · $park Min. ▾'), findsOneWidget);
+        expect(find.text('Fußweg · $walk Min. ▾'), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'add from the map edits the current plan and invalidates only its outdated route',
+    (t) async {
+      await open(t, const [_goal]);
+      await tap(t, find.text('Route ansehen'));
+      expect(find.byTooltip('Route bearbeiten'), findsOneWidget);
+      expect(find.textContaining('Ankunft ca.'), findsWidgets);
+      await tap(t, find.byTooltip('Zwischenstopp hinzufügen'));
+      await tap(t, find.text(_first.name));
+      expect(service.requests, hasLength(1));
+      await tap(t, find.text('Starten'));
+      expect(service.requests, hasLength(2));
+      expect(accepted!.stops.map((p) => p.name), [_first.name, _goal.name]);
+    },
+  );
+
+  testWidgets(
+    'returning from the preview reuses the calculated plan on direct start',
+    (t) async {
+      await open(t, const [_first, _goal]);
+      await tap(t, find.text('Route ansehen'));
+      await tap(t, find.byTooltip('Route bearbeiten'));
+      await tap(t, find.text('Starten'));
+      expect(service.requests, hasLength(1));
+      expect(accepted!.stops, [_first, _goal]);
+    },
+  );
+
+  testWidgets(
+    'location remains an explicit choice and does not lose the itinerary',
+    (t) async {
+      var requests = 0;
+      await open(t, const [_goal], gps: false, onGps: () => requests++);
+      await tap(t, find.text('Starten'));
+      expect(requests, 0);
+      expect(service.requests, isEmpty);
+      await tap(t, find.text('Standort verwenden'));
+      expect(requests, 1);
+      d.here = _origin;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops, [_goal]);
+    },
+  );
+
+  testWidgets(
+    'start stays visible in portrait, landscape and with larger text',
+    (t) async {
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 1.65;
+      t.view.physicalSize = const Size(320, 570);
+      await open(t, const [_first, _extra, _goal]);
+      for (final preview in [false, true]) {
+        if (preview) await tap(t, find.text('Route ansehen'));
+        for (final size in const [
+          Size(320, 570),
+          Size(640, 320),
+          Size(915, 412),
+          Size(384, 780),
+        ]) {
+          t.view.physicalSize = size;
+          await t.pumpAndSettle();
+          expect(find.text('Starten').hitTestable(), findsOneWidget);
+          expect(t.takeException(), isNull);
+        }
+      }
+      await tap(t, find.text('Starten'));
+      expect(accepted!.stops, [_first, _extra, _goal]);
+    },
+  );
 
   testWidgets(
     'empty itinerary accepts a destination and permits drag reordering',
@@ -412,7 +551,16 @@ void main() {
       (i) => Place('Besuch $i', LatLng(53.501 + i * .001, 10)),
     );
     await open(t, stops);
-    await t.scrollUntilVisible(find.textContaining('Die Anfahrt'), 250);
+    await t.scrollUntilVisible(
+      find.textContaining('Die Anfahrt'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Ziel anhängen'), findsNothing);
     await tap(t, find.text('Route ansehen'));
     expect(service.requests.single, stops);

@@ -15,10 +15,12 @@ class ItineraryPage extends StatefulWidget {
     this.initialStops, {
     super.key,
     this.onCompare,
+    this.onGps,
   });
   final Drive drive;
   final List<Place> initialStops;
   final Future<PlannedTrip?> Function(BuildContext, JourneyDraft)? onCompare;
+  final VoidCallback? onGps;
 
   @override
   State<ItineraryPage> createState() => _ItineraryPageState();
@@ -26,10 +28,25 @@ class ItineraryPage extends StatefulWidget {
 
 enum _Edit { map, up, down, remove }
 
+enum _Action { start, edit, add, compare }
+
 class _ItineraryPageState extends State<ItineraryPage> {
   Drive get d => widget.drive;
   late final _visits = widget.initialStops.map(JourneyVisit.new).toList();
-  JourneyExtras _extras = noExtras;
+  // Parking and walking belong to the final visit. The reserve still
+  // applies to the whole journey, even after reversing the endpoints.
+  final _atDestination = Expando<JourneyExtras>();
+  int _reserve = 0;
+  JourneyExtras get _extras {
+    final end = _visits.lastOrNull;
+    final costs = end == null ? null : _atDestination[end];
+    return (
+      parking: costs?.parking ?? 0,
+      walking: costs?.walking ?? 0,
+      reserve: _reserve,
+    );
+  }
+
   DateTime? _deadline;
   bool _cautious = false;
   JourneyDraft get _draft => JourneyDraft(
@@ -41,7 +58,11 @@ class _ItineraryPageState extends State<ItineraryPage> {
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
-  Place? _origin;
+  JourneyVisit? _start;
+  Place? get _origin => _start?.place;
+  String get _from =>
+      _origin?.name ?? (d.demo ? 'Hamburg-Beispiel' : 'Aktueller Standort');
+  int? _revision;
 
   // A resumed trip can include a separate driving leg to the chosen
   // origin plus the original nine visits. Preserve all of them.
@@ -55,21 +76,44 @@ class _ItineraryPageState extends State<ItineraryPage> {
         builder: (_) => SearchPage(
           d,
           onUseLocation: () {
-            if (mounted) _edit(() => _origin = null);
+            if (mounted) _edit(() => _start = null);
           },
           seed: _origin,
         ),
       ),
     );
-    if (mounted && result != null) _edit(() => _origin = result);
+    if (mounted && result != null) _edit(() => _start = JourneyVisit(result));
   }
 
-  bool _canPreview(PlannedTrip plan) => _origin == null
-      ? d.canStartPlan(plan)
-      : plan.origin == _origin!.point &&
-            plan.preferences.bits == d.routePreferences.bits &&
-            plan.demo == d.demo &&
-            (!d.offlineMode || plan.route.offline);
+  void _swap() {
+    if (_busy || _visits.isEmpty || _visits.length > 9) return;
+    // The destination is a point in space. Never let a GPS update
+    // move it after the driver reverses the endpoints.
+    final old =
+        _start ??
+        (d.readyForRoute && d.here != null
+            ? JourneyVisit(
+                Place(
+                  d.demo ? 'Hamburg-Beispiel' : 'Standort beim Tausch',
+                  d.here!,
+                ),
+              )
+            : null);
+    if (old == null) return;
+    _edit(() {
+      _start = _visits.last;
+      _visits.last = old;
+    });
+  }
+
+  bool _canPreview(PlannedTrip plan) =>
+      _revision == d.routing.revision &&
+      (_origin == null
+          ? d.canStartPlan(plan)
+          : plan.origin == _origin!.point &&
+                plan.preferences.bits == d.routePreferences.bits &&
+                plan.demo == d.demo &&
+                (!d.offlineMode || plan.route.offline));
 
   void _edit([VoidCallback? action]) {
     if (_busy) return;
@@ -132,7 +176,8 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _visits
         ..clear()
         ..addAll(next.visits);
-      _extras = next.extras;
+      if (_visits.isNotEmpty) _atDestination[_visits.last] = next.extras;
+      _reserve = next.extras.reserve;
       _deadline = next.deadline;
       _cautious = next.cautious;
     });
@@ -169,14 +214,21 @@ class _ItineraryPageState extends State<ItineraryPage> {
     }
   }
 
-  Future<void> _preview() async {
-    if (_busy || _visits.isEmpty || _visits.length > _capacity) return;
+  Future<void> _preview({bool startNow = false}) async {
+    if (_busy ||
+        _visits.isEmpty ||
+        _visits.length > _capacity ||
+        (startNow && !d.readyForRoute)) {
+      return;
+    }
+    _Action? action;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final previous = _plan;
+      final revision = d.routing.revision;
       final plan = previous != null && _canPreview(previous)
           ? previous
           : await d.planTrip(
@@ -188,22 +240,40 @@ class _ItineraryPageState extends State<ItineraryPage> {
                   (_origin != null || d.readyForRoute),
             );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      _revision = revision;
       if (!_canPreview(plan)) {
+        _plan = null;
         throw const RouteException(
           'Standort oder Optionen geändert. Bitte neu planen.',
         );
       }
       _plan = plan;
-      final start = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(builder: (_) => _Preview(d, plan, _draft)),
-      );
+      action = startNow
+          ? _Action.start
+          : await Navigator.push<_Action>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _Preview(
+                  d,
+                  plan,
+                  _draft,
+                  from: _from,
+                  revision: revision,
+                  allowCompare: _origin == null && widget.onCompare != null,
+                  onGps: widget.onGps,
+                ),
+              ),
+            );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (!_canPreview(plan)) {
         _plan = null;
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
-      } else if (start == true && d.canStartPlan(plan)) {
-        Navigator.pop(context, plan);
+      } else if (action == _Action.start) {
+        if (d.canStartPlan(plan)) {
+          Navigator.pop(context, plan);
+        } else {
+          _error = 'Zum Starten ist ein aktueller Standort nötig.';
+        }
       }
     } on RouteException catch (error) {
       _error = error.message;
@@ -211,6 +281,12 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _error = 'Route nicht verfügbar. Bitte erneut versuchen.';
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    if (action == _Action.add) {
+      await _choose(_visits.length - 1);
+    } else if (action == _Action.compare && d.canCompare) {
+      await _compare();
     }
   }
 
@@ -224,6 +300,12 @@ class _ItineraryPageState extends State<ItineraryPage> {
       key: ObjectKey(visit),
       color: context.surface,
       child: ListTile(
+        dense: true,
+        titleTextStyle: Theme.of(context).textTheme.titleMedium,
+        subtitleTextStyle: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.muted),
+
         contentPadding: const EdgeInsetsDirectional.only(start: 12),
         horizontalTitleGap: 8,
         minLeadingWidth: 28,
@@ -304,7 +386,13 @@ class _ItineraryPageState extends State<ItineraryPage> {
 
   Widget _add(String label, int at) => ListTile(
     contentPadding: const EdgeInsetsDirectional.only(start: 12),
-    leading: Icon(Icons.add, color: context.accent),
+    dense: true,
+    minLeadingWidth: 28,
+    horizontalTitleGap: 8,
+    leading: Icon(
+      _visits.isEmpty ? Icons.location_on_outlined : Icons.add,
+      color: context.accent,
+    ),
     title: Text(label, style: TextStyle(color: context.accent)),
     onTap: _busy ? null : () => _choose(at),
     trailing: IconButton(
@@ -314,10 +402,291 @@ class _ItineraryPageState extends State<ItineraryPage> {
     ),
   );
 
+  Widget _startRow() => ListenableBuilder(
+    listenable: d,
+    builder: (context, _) => ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(start: 12),
+      dense: true,
+      titleTextStyle: Theme.of(context).textTheme.titleMedium,
+      subtitleTextStyle: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: context.muted),
+      minLeadingWidth: 28,
+      horizontalTitleGap: 8,
+      leading: Icon(
+        _origin == null ? Icons.my_location : Icons.trip_origin,
+        color: context.accent,
+      ),
+      title: Text(_from, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        _origin?.name == 'Kartenpunkt'
+            ? 'Start · ${_coordinates(_origin!)}'
+            : d.readyForRoute || _origin != null
+            ? 'Start'
+            : d.location,
+      ),
+      onTap: _busy ? null : _selectOrigin,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_visits.isNotEmpty && _visits.length <= 9)
+            IconButton(
+              tooltip: 'Start und Ziel tauschen',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: _busy || (_origin == null && !d.readyForRoute)
+                  ? null
+                  : _swap,
+            ),
+          IconButton(
+            tooltip: 'Startpunkt wählen',
+            icon: const Icon(Icons.edit_location_alt_outlined),
+            onPressed: _busy ? null : _selectOrigin,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _tools() => ListenableBuilder(
+    listenable: d,
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_visits.isNotEmpty && _visits.length <= _capacity)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dense: true,
+            minLeadingWidth: 28,
+            horizontalTitleGap: 8,
+            leading: const Icon(Icons.departure_board_outlined),
+            title: const Text('Abfahrt planen'),
+            subtitle: Text(
+              [
+                if (_deadline case final target?)
+                  'Termin ${journeyClock(target, d.now.toLocal())} Uhr',
+                if (_visits.length > 1) 'Aufenthalte',
+                if (_visits.length > 2) 'Reihenfolge',
+                'Parken und Fußweg',
+              ].join(' · '),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _busy || d.working || (_origin == null && !d.canCompare)
+                ? null
+                : _timing,
+          ),
+        if (_origin == null &&
+            widget.onCompare != null &&
+            _visits.isNotEmpty &&
+            _visits.length <= _capacity)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dense: true,
+            minLeadingWidth: 28,
+            horizontalTitleGap: 8,
+            leading: const Icon(Icons.alt_route_rounded),
+            title: const Text('Routen vergleichen'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: !_busy && d.canCompare ? _compare : null,
+          ),
+        if (!d.readyForRoute && !d.demo && widget.onGps != null)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dense: true,
+            minLeadingWidth: 28,
+            horizontalTitleGap: 8,
+            leading: Icon(Icons.location_searching, color: context.accent),
+            title: Text(
+              d.needsSettings || d.needsService
+                  ? 'Einstellungen öffnen'
+                  : 'Standort verwenden',
+            ),
+            subtitle: const Text(
+              'Zum Losfahren wird dein Standort benötigt. Für die Vorschau kannst du den Start selbst wählen.',
+            ),
+            onTap: _busy ? null : widget.onGps,
+          ),
+        if (_origin != null && d.readyForRoute)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dense: true,
+            minLeadingWidth: 28,
+            horizontalTitleGap: 8,
+            leading: Icon(Icons.my_location, color: context.accent),
+            title: const Text('Ab aktuellem Standort planen'),
+            subtitle: const Text(
+              'Sonst führt dich PrioCar bei Bedarf erst zum gewählten Start.',
+            ),
+            onTap: _busy ? null : () => _edit(() => _start = null),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.directions_car_outlined,
+                size: 18,
+                color: context.muted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  d.routePreferences.summary,
+                  style: TextStyle(color: context.muted, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _editor({required bool wide}) => ReorderableListView.builder(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+    buildDefaultDragHandles: false,
+    itemCount: _visits.length,
+    onReorder: (from, to) => _move(from, to > from ? to - 1 : to),
+    itemBuilder: (_, i) => _row(i),
+    header: Material(
+      color: context.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: _startRow(),
+    ),
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: context.surface,
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              if (_visits.length < 9) ...[
+                if (_visits.isNotEmpty) ...[
+                  const Divider(height: 1, indent: 48, endIndent: 12),
+                  _add('Zwischenstopp hinzufügen', _visits.length - 1),
+                ],
+                _add(
+                  _visits.isEmpty ? 'Ziel wählen' : 'Ziel anhängen',
+                  _visits.length,
+                ),
+              ] else if (_visits.length > 9)
+                ListTile(
+                  title: Text(
+                    _origin == null
+                        ? 'Die Anfahrt zum gewählten Start ist als Stopp enthalten.'
+                        : 'Für eine weitere Anfahrt einen Stopp entfernen oder den aktuellen Standort als Start wählen.',
+                  ),
+                )
+              else
+                const ListTile(
+                  title: Text('Maximal 9 Ziele einschließlich Endziel.'),
+                ),
+            ],
+          ),
+        ),
+        if (!wide) ...[const SizedBox(height: 10), _tools()],
+      ],
+    ),
+  );
+
+  Widget _actions() => ListenableBuilder(
+    listenable: d,
+    builder: (context, _) {
+      final ready =
+          !_busy &&
+          _visits.isNotEmpty &&
+          _visits.length <= _capacity &&
+          !d.working;
+      final direct = ready && d.readyForRoute;
+      final canPreview = direct || (ready && _origin != null);
+      return Material(
+        color: context.surface,
+        elevation: 3,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_busy)
+                const SizedBox(
+                  height: 48,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 12),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Route wird berechnet …'),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: canPreview ? () => _preview() : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(0, 48),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Route ansehen'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: direct
+                            ? () => _preview(startNow: true)
+                            : null,
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(0, 48),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.navigation_rounded, size: 20),
+                              SizedBox(width: 8),
+                              Text('Starten'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Route planen'),
+      title: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('Route planen'),
+      ),
       actions: [
         const ChapterButton(Chapter.planning),
         IconButton(
@@ -328,149 +697,44 @@ class _ItineraryPageState extends State<ItineraryPage> {
       ],
     ),
     body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ReorderableListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              buildDefaultDragHandles: false,
-              itemCount: _visits.length,
-              onReorder: (from, to) => _move(from, to > from ? to - 1 : to),
-              itemBuilder: (_, i) => _row(i),
-              header: ListenableBuilder(
-                listenable: d,
-                builder: (context, _) => ListTile(
-                  leading: Icon(
-                    _origin == null ? Icons.my_location : Icons.trip_origin,
-                    color: context.accent,
-                  ),
-                  title: Text(
-                    _origin?.name ??
-                        (d.demo ? 'Hamburg-Beispiel' : 'Aktueller Standort'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    _origin?.name == 'Kartenpunkt'
-                        ? 'Start · ${_coordinates(_origin!)}'
-                        : d.readyForRoute || _origin != null
-                        ? d.routePreferences.summary
-                        : d.location,
-                  ),
-                  onTap: _busy ? null : _selectOrigin,
-                  trailing: IconButton(
-                    tooltip: 'Startpunkt wählen',
-                    icon: const Icon(Icons.edit_location_alt_outlined),
-                    onPressed: _busy ? null : _selectOrigin,
-                  ),
-                ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 640 && box.maxWidth > box.maxHeight;
+          final controls = Column(
+            children: [
+              Expanded(
+                child: wide
+                    ? ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        children: [_tools()],
+                      )
+                    : _editor(wide: false),
               ),
-              footer: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_visits.length < 9) ...[
-                    if (_visits.isNotEmpty)
-                      _add('Zwischenstopp hinzufügen', _visits.length - 1),
-                    _add(
-                      _visits.isEmpty ? 'Ziel wählen' : 'Ziel anhängen',
-                      _visits.length,
-                    ),
-                  ] else if (_visits.length > 9)
-                    ListTile(
-                      title: Text(
-                        _origin == null
-                            ? 'Die Anfahrt zum gewählten Start ist als Stopp enthalten.'
-                            : 'Für eine weitere Anfahrt einen Stopp entfernen oder den aktuellen Standort als Start wählen.',
-                      ),
-                    )
-                  else
-                    const ListTile(
-                      title: Text('Maximal 9 Ziele einschließlich Endziel.'),
-                    ),
-                  if (_visits.isNotEmpty && _visits.length <= _capacity)
-                    ListenableBuilder(
-                      listenable: d,
-                      builder: (context, _) => ListTile(
-                        contentPadding: const EdgeInsetsDirectional.only(
-                          start: 12,
-                        ),
-                        leading: const Icon(Icons.departure_board_outlined),
-                        title: const Text('Abfahrt planen'),
-                        subtitle: Text(
-                          [
-                            if (_deadline case final target?)
-                              'Termin ${journeyClock(target, d.now.toLocal())} Uhr',
-                            if (_visits.length > 1) 'Aufenthalte',
-                            if (_visits.length > 2) 'Reihenfolge',
-                            'Parken und Fußweg',
-                          ].join(' · '),
-                        ),
-                        onTap:
-                            _busy ||
-                                d.working ||
-                                (_origin == null && !d.canCompare)
-                            ? null
-                            : _timing,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_error case final message?)
-                  Semantics(
-                    liveRegion: true,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+              if (_error case final message?)
+                Semantics(
+                  liveRegion: true,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: box.maxHeight * .28),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(8),
                       child: Text(
                         message,
                         style: TextStyle(color: context.gold),
                       ),
                     ),
                   ),
-                ListenableBuilder(
-                  listenable: d,
-                  builder: (context, _) => FilledButton.icon(
-                    onPressed:
-                        _busy ||
-                            _visits.isEmpty ||
-                            _visits.length > _capacity ||
-                            (!d.readyForRoute && _origin == null) ||
-                            d.working
-                        ? null
-                        : _preview,
-                    icon: _busy
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.route_outlined),
-                    label: Text(
-                      _busy ? 'Route wird berechnet …' : 'Route ansehen',
-                    ),
-                  ),
                 ),
-                if (_origin == null &&
-                    widget.onCompare != null &&
-                    _visits.isNotEmpty &&
-                    _visits.length <= _capacity)
-                  ListenableBuilder(
-                    listenable: d,
-                    builder: (context, _) => TextButton.icon(
-                      onPressed: !_busy && d.canCompare ? _compare : null,
-                      icon: const Icon(Icons.alt_route_rounded),
-                      label: const Text('Routen vergleichen'),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+              _actions(),
+            ],
+          );
+          if (!wide) return controls;
+          return Row(
+            children: [
+              Expanded(flex: 6, child: _editor(wide: true)),
+              Expanded(flex: 5, child: controls),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -503,7 +767,19 @@ String _legLabel(PlannedTrip plan, List<double>? legs, [int? i]) {
 }
 
 class _Preview extends StatelessWidget {
-  const _Preview(this.drive, this.plan, this.draft);
+  const _Preview(
+    this.drive,
+    this.plan,
+    this.draft, {
+    required this.from,
+    required this.revision,
+    required this.allowCompare,
+    this.onGps,
+  });
+  final String from;
+  final int revision;
+  final bool allowCompare;
+  final VoidCallback? onGps;
   final Drive drive;
   final PlannedTrip plan;
   final JourneyDraft draft;
@@ -512,7 +788,8 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: drive,
     builder: (context, _) {
-      final valid = drive.canStartPlan(plan);
+      final valid =
+          revision == drive.routing.revision && drive.canStartPlan(plan);
       final approach = valid && drive.needsApproach(plan);
       final now = drive.now.toLocal();
       final traffic = drive.routing.info(plan.route);
@@ -524,17 +801,27 @@ class _Preview extends StatelessWidget {
           : JourneySlot.fromLegs(draft, now, legs);
       return RoutePreview(
         drive: drive,
+        from: from,
+        onEdit: () => Navigator.pop(context, _Action.edit),
+        onAdd: plan.stops.length < 9
+            ? () => Navigator.pop(context, _Action.add)
+            : null,
+        onCompare: allowCompare && drive.canCompare
+            ? () => Navigator.pop(context, _Action.compare)
+            : null,
         routes: [plan.route],
         origin: plan.origin,
         customOrigin: plan.customOrigin,
         draft: draft,
         stops: plan.stops,
+        startIcon: valid ? Icons.navigation_rounded : Icons.edit_outlined,
         startLabel: !valid
             ? 'Zurück zur Planung'
             : approach
             ? 'Mit Anfahrt starten'
             : 'Starten',
-        onStart: () => Navigator.pop(context, valid),
+        onStart: () =>
+            Navigator.pop(context, valid ? _Action.start : _Action.edit),
         compact: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -554,10 +841,19 @@ class _Preview extends StatelessWidget {
                 child: Text(
                   approach
                       ? 'Geplante Strecke ohne Anfahrt'
-                      : plan.stops.length > 1
-                      ? '1. ${plan.stops.first.name} · ${_legLabel(plan, legs, 0)}'
                       : plan.customOrigin && !valid
                       ? 'Vorschau ab gewähltem Start'
+                      : !valid
+                      ? 'Bitte neu planen'
+                      : times != null
+                      ? 'Ankunft ca. ${journeyClock(times.ready, now)} Uhr'
+                            '${times.ready != times.arrivals.last
+                                ? ' · bis zur Tür'
+                                : plan.route.offline
+                                ? ' · offline'
+                                : plan.stops.length > 1
+                                ? (plan.stops.length == 2 ? ' · 1 Stopp' : ' · ${plan.stops.length - 1} Stopps')
+                                : ''}'
                       : plan.route.offline
                       ? 'Offline · reine Fahrzeit'
                       : 'Direkt zum Ziel',
@@ -574,9 +870,19 @@ class _Preview extends StatelessWidget {
             const Text(
               'Die Zeit und die Strecke gelten ab dem gewählten Start. Beim Starten berechnet PrioCar die Anfahrt von deinem Standort. Alle Stopps bleiben erhalten.',
             ),
-          if (plan.customOrigin && !valid)
+          if (plan.customOrigin && !drive.readyForRoute)
             const Text(
               'Vorschau ab gewähltem Start. Zum Starten ist ein aktueller Standort nötig.',
+            ),
+          if (!drive.demo && !drive.readyForRoute && onGps != null)
+            TextButton.icon(
+              onPressed: onGps,
+              icon: const Icon(Icons.my_location),
+              label: Text(
+                drive.needsSettings || drive.needsService
+                    ? 'Einstellungen öffnen'
+                    : 'Standort verwenden',
+              ),
             ),
           if (times != null &&
               (times.ready.difference(now) > times.driving ||
