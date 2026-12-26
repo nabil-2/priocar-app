@@ -10,6 +10,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
+    internal val displays by lazy { DriveWindows(this) }
     private lateinit var runtime: DriveRuntime
     private var commute: CommuteShortcuts? = null
     private var learningFiles: LearningFiles? = null
@@ -32,12 +33,31 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     override fun onPostResume() {
         super.onPostResume()
         runtime.screen(this, true)
+        displays.resume()
         commute?.resume()
     }
 
     override fun onStop() {
+        displays.stopped()
         runtime.screen(this, false)
         super.onStop()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        displays.leave()
+    }
+
+    override fun onPictureInPictureModeChanged(value: Boolean, config: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(value, config)
+        displays.picture(value)
+        if (value) runtime.inPicture(this)
+    }
+
+    @android.annotation.TargetApi(31)
+    override fun onPictureInPictureUiStateChanged(state: android.app.PictureInPictureUiState) {
+        super.onPictureInPictureUiStateChanged(state)
+        if (Build.VERSION.SDK_INT >= 35 && state.isTransitioningToPip) displays.transitioning()
     }
 
     override fun onPause() {
@@ -135,6 +155,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        displays.dispose()
         learningFiles?.close()
         learningFiles = null
         commute?.close()
