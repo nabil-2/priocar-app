@@ -160,6 +160,11 @@ void main() {
       expect(link, findsNothing);
       expect(checks, 0);
       expect(find.textContaining('ohne Auto'), findsOneWidget);
+      expect(
+        find.textContaining('Ampel und Blitzer als Kurztext'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Live-Grafik'), findsOneWidget);
       expect(find.textContaining('Sperrbildschirm'), findsOneWidget);
       await tester.tap(find.text('Fahrtanzeige starten'));
       await tester.pumpAndSettle();

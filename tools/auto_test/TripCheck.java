@@ -32,6 +32,9 @@ public final class TripCheck extends Instrumentation {
     private static final String RED = "Grün in 18 s  ·  max. 32 km/h";
     private static final String GREEN = "Rot in 14 s  ·  min. 23 km/h";
     private static final String CAMERA = "240 m · Amsinckstraße · Richtung NO";
+    private static final String SHORT_RED = "Grün in 18 s · max. 32 km/h";
+    private static final String SHORT_GREEN = "Rot in 14 s · min. 23 km/h";
+    private static final String SHORT_CAMERA = "Blitzer · 240 m";
     private boolean shade;
     private Context app;
     private volatile Activity activity;
@@ -150,6 +153,10 @@ public final class TripCheck extends Instrumentation {
     }
 
     private static void checkClear(Notification n) {
+        check(n.extras.getParcelable(EXTRA_PICTURE,android.graphics.Bitmap.class) == null &&
+            n.extras.getParcelable(EXTRA_PICTURE_ICON,android.graphics.drawable.Icon.class) == null &&
+            n.getLargeIcon() == null && text(n,EXTRA_PICTURE_CONTENT_DESCRIPTION).isEmpty(),
+            "Artwork leaked beyond the current private notification");
         for (String key : new String[]{EXTRA_TITLE, EXTRA_TEXT, EXTRA_SUB_TEXT, EXTRA_TITLE_BIG, EXTRA_BIG_TEXT}) {
             String s = text(n, key);
             check(!s.contains("Grün in") && !s.contains("Rot in") && !s.contains("km/h") &&
@@ -171,6 +178,21 @@ public final class TripCheck extends Instrumentation {
                     check((n.flags & FLAG_FOREGROUND_SERVICE) != 0, id + " lost foreground service status");
                     check(n.visibility == VISIBILITY_PRIVATE && n.publicVersion != null, "No private notice");
                     checkClear(n.publicVersion);
+                    if (!playing && !title.equals("Fahrtanzeige aktiv")) {
+                        check(Notification.BigPictureStyle.class.getName().equals(n.extras.getString(EXTRA_TEMPLATE)),
+                            "No expanded live artwork");
+                        check(n.getLargeIcon() == null && !n.extras.getBoolean(EXTRA_SHOW_BIG_PICTURE_WHEN_COLLAPSED),
+                            "Picture should not consume the collapsed text area");
+                        android.graphics.Bitmap image = n.extras.getParcelable(
+                            EXTRA_PICTURE,android.graphics.Bitmap.class);
+                        check(image != null && image.getWidth() > 0 && image.getHeight() > 0,
+                            "Missing live bitmap");
+                        check(!text(n, EXTRA_TEXT).contains("Amsinckstraße"), "Collapsed camera text too long");
+                        if (detail.equals(SHORT_CAMERA)) {
+                            check(text(n,EXTRA_PICTURE_CONTENT_DESCRIPTION).contains("Amsinckstraße"),
+                                "Camera detail missing from expanded artwork");
+                        }
+                    }
                     check(action(n, "Beenden") != null && action(n, playing ? "Pause" : "Medienkarte") != null,
                         "Missing action: " + last);
                     if (playing) {
@@ -242,7 +264,7 @@ public final class TripCheck extends Instrumentation {
         // Test a direct stop from the player, then exercise the complete flow
         // after leaving PrioCar. Only the initial trip start needs the activity.
         feed(red);
-        action(expect(false, RED, CAMERA), "Medienkarte").send();
+        action(expect(false, SHORT_RED, SHORT_CAMERA), "Medienkarte").send();
         Notification playing = expect(true, RED, CAMERA);
         playback(true, RED, CAMERA);
         endTrip(playing);
@@ -250,9 +272,17 @@ public final class TripCheck extends Instrumentation {
         check(main(() -> activity.moveTaskToBack(true)), "Could not background PrioCar");
         SystemClock.sleep(800);
         feed(red);
-        Notification basic = expect(false, RED, CAMERA);
+        Notification basic = expect(false, SHORT_RED, SHORT_CAMERA);
         capture("basic", red);
+        Map<String, Object> estimate = new HashMap<>(red);
+        estimate.put("seconds", 160);
+        estimate.put("kmh", 100);
+        estimate.put("uncertain", true);
+        feed(estimate);
+        expect(false, "Grün in ≈160s · max. ≈100km/h", SHORT_CAMERA);
+        capture("estimate", estimate);
         feed(red);
+        expect(false, SHORT_RED, SHORT_CAMERA);
         action(basic, "Medienkarte").send();
         expect(true, RED, CAMERA);
         playback(true, RED, CAMERA);
@@ -268,12 +298,12 @@ public final class TripCheck extends Instrumentation {
         playback(true, GREEN, "");
         SystemClock.sleep(350);
         media.getTransportControls().pause();
-        Notification paused = expect(false, GREEN, "");
+        Notification paused = expect(false, SHORT_GREEN, "");
         playback(false, "–", "");
         capture("paused", green);
 
         feed(red);
-        expect(false, RED, CAMERA);
+        expect(false, SHORT_RED, SHORT_CAMERA);
         SystemClock.sleep(350);
         action(paused, "Medienkarte").send();
         expect(true, RED, CAMERA);

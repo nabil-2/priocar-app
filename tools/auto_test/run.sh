@@ -58,7 +58,7 @@ if [[ ${1:-} == --trip ]]; then
         while IFS= read -r line; do
             line=${line%$'\r'}
             printf '%s\n' "$line"
-            if [[ $shade == true && $line =~ ^@SHADE\ (basic|media|paused|expired)$ ]]; then
+            if [[ $shade == true && $line =~ ^@SHADE\ (basic|estimate|media|paused|expired)$ ]]; then
                 stage=${BASH_REMATCH[1]}
                 device shell cmd statusbar expand-notifications </dev/null
                 sleep 2
@@ -67,6 +67,7 @@ if [[ ${1:-} == --trip ]]; then
                 # NotificationManager still lists it. Check what is on screen.
                 case "$stage" in
                     basic|media) title="Grün in 18" ;;
+                    estimate) title="Grün in ≈160s" ;;
                     paused) title="Rot in 14" ;;
                     expired) title="Fahrtanzeige aktiv" ;;
                 esac
@@ -82,7 +83,7 @@ if [[ ${1:-} == --trip ]]; then
         done
     grep -q '^PRIOCAR_TRIP_PASSED' "$out/status.log" || exit 1
     if [[ $shade == true ]]; then
-        for stage in basic media paused expired; do
+        for stage in basic estimate media paused expired; do
             [[ ! -e "$out/missing-$stage" ]] || exit 1
             [[ -s "$out/shade-$stage.png" ]] || { echo "Missing capture $stage" >&2; exit 1; }
         done

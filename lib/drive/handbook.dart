@@ -239,6 +239,10 @@ enum Chapter {
     ),
     _Entry(
       'Fahrtanzeige',
+      'Öffne „Fahrt & Daten → Android Auto“ und starte die Fahrtanzeige mit GPS und Benachrichtigungen. In der normalen Benachrichtigung stehen Ampel und Blitzer kurz untereinander. Klappe sie für die Live-Grafik auf. Dafür brauchst du keine Medienkarte. Sie bleibt als eigene Option im Player verfügbar.',
+    ),
+    _Entry(
+      'Sperrbildschirm',
       'Mit der Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Live-Werte und aktivierte Hinweise können auf dem Sperrbildschirm stehen. Beende die Anzeige in der Benachrichtigung.',
     ),
   ]),

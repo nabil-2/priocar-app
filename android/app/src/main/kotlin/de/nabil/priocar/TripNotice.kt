@@ -27,7 +27,8 @@ internal class TripNotice(private val service: TripService) {
     private data class Content(
         val title: String,
         val detail: String,
-        val token: MediaSession.Token?
+        val token: MediaSession.Token?,
+        val picture: PanelFrame? = null,
     )
 
     private var foregroundId = STATUS_ID
@@ -37,6 +38,11 @@ internal class TripNotice(private val service: TripService) {
 
     private fun content(): Content {
         val frame = PanelHub.latest
+        val token = PanelHub.media?.activeToken
+        if (token == null && frame != null) {
+            val (title, detail) = frame.compact
+            return Content(title, detail, null, frame.takeIf { it.hasHint })
+        }
         val title = frame?.title ?: "Fahrtanzeige aktiv"
         val detail = when {
             frame == null -> "Warte auf aktuelle Fahrdaten"
@@ -45,7 +51,7 @@ internal class TripNotice(private val service: TripService) {
             frame.signal == null -> "Derzeit keine Hinweise"
             else -> ""
         }
-        return Content(title, detail, PanelHub.media?.activeToken)
+        return Content(title, detail, token)
     }
 
     private fun action(id: Int, command: String, icon: Int, label: String): Notification.Action {
@@ -68,7 +74,7 @@ internal class TripNotice(private val service: TripService) {
             }
         }
 
-    private fun build(data: Content): Notification {
+    private fun build(data: Content, withPicture: Boolean = true): Notification {
         // Keep street names out of the public lock-screen version. The system
         // controls the visibility of the media session separately.
         val builder = base()
@@ -85,8 +91,18 @@ internal class TripNotice(private val service: TripService) {
         } else {
             builder.setCategory(Notification.CATEGORY_SERVICE)
                 .addAction(play)
-            if (data.detail.isNotEmpty()) {
-                builder.setStyle(Notification.BigTextStyle().bigText(data.detail))
+            val frame = data.picture
+            if (withPicture && frame != null) {
+                // BigPictureStyle leaves the collapsed template and media
+                // controls alone. Keep the payload below 600 KiB on all APIs.
+                val style = Notification.BigPictureStyle()
+                    .bigPicture(PanelArt.draw(frame, 576, 256))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    style.showBigPictureWhenCollapsed(false)
+                    style.setContentDescription(
+                        listOf(frame.title,frame.detail).filter(String::isNotBlank).joinToString(" · "))
+                }
+                builder.setStyle(style)
             }
         }
         return builder.addAction(end).build()
@@ -98,9 +114,24 @@ internal class TripNotice(private val service: TripService) {
         )
         val initial = content()
         foregroundId = if (initial.token == null) STATUS_ID else PLAYER_ID
-        service.startForeground(foregroundId, build(initial))
-        posted = initial
+        posted = deliver(foregroundId, initial, true)
         visible = enabled(service)
+    }
+
+    // Some OEMs apply tighter binder/bitmap ceilings. Preserve live text
+    // and the foreground trip if such a device refuses the picture.
+    private fun deliver(id: Int, data: Content, promote: Boolean): Content {
+        fun send(picture: Boolean) {
+            val n = build(data, picture)
+            if (promote) service.startForeground(id, n) else manager.notify(id, n)
+        }
+        try {
+            send(true)
+        } catch (e: RuntimeException) {
+            if (data.picture == null || e is SecurityException) throw e
+            send(false)
+        }
+        return data
     }
 
     fun refresh() {
@@ -122,14 +153,8 @@ internal class TripNotice(private val service: TripService) {
             // Switching foreground IDs lets Android retire the old notification
             // and place the replacement in the correct part of the shade.
             val id = if (next.token == null) STATUS_ID else PLAYER_ID
-            val notification = build(next)
-            if (id == foregroundId) {
-                manager.notify(id, notification)
-            } else {
-                service.startForeground(id, notification)
-                foregroundId = id
-            }
-            posted = next
+            posted = deliver(id, next, id != foregroundId)
+            foregroundId = id
         } catch (_: RuntimeException) {
             // A channel or permission can change mid-update. Retry with
             // current values on the next heartbeat, never an old frame.

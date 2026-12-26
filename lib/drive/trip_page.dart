@@ -424,8 +424,8 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
             ] else ...[
               Text(
                 active
-                    ? '„Beenden“ in der Benachrichtigung stoppt die Anzeige.'
-                    : 'Benachrichtigungen für Live-Werte auch ohne Auto erlauben. Musik und Ansagen laufen weiter.',
+                    ? 'Zum Anzeigen der Grafik die Benachrichtigung aufklappen. „Beenden“ stoppt die Fahrtanzeige.'
+                    : 'Auch ohne Auto siehst du Ampel und Blitzer als Kurztext. Aufgeklappt zeigt die Benachrichtigung die Live-Grafik. Musik kann weiterlaufen.',
               ),
               const SizedBox(height: 6),
               Text(
@@ -497,7 +497,7 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text(
-            'Die Medienkarte kann Musik und Ansagen unterbrechen. „Pause“ lässt Widget und Benachrichtigung aktiv.',
+            'Für die Live-Grafik bei laufender Musik kannst du die normale Benachrichtigung aufklappen. Die Medienkarte kann Musik und Ansagen unterbrechen. „Pause“ lässt Widget und Benachrichtigung aktiv.',
           ),
         ),
         Wrap(
