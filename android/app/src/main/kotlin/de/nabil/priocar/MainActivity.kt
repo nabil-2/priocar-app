@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private var commute: CommuteShortcuts? = null
     private var learningFiles: LearningFiles? = null
     private var sunObstacles: SunObstacles? = null
+    private var motionSamples: MotionSamples? = null
     private var channel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingShare: String? = null
@@ -120,6 +121,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         learningFiles = LearningFiles(this, messenger)
         sunObstacles = SunObstacles(this, messenger)
+        motionSamples = MotionSamples(this, messenger)
         commute = CommuteShortcuts(this, messenger)
         channel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "priocar/maps_share")
         channel?.setStreamHandler(this)
@@ -137,6 +139,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        motionSamples?.close()
+        motionSamples = null
         sunObstacles?.close()
         sunObstacles = null
         learningFiles?.close()

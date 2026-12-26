@@ -16,6 +16,7 @@ import 'city_traffic.dart';
 import 'bus_lanes.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
+import 'motion_samples.dart';
 import 'offline_access.dart';
 import 'forecast.dart';
 import 'green_chime.dart';
@@ -74,7 +75,36 @@ class Drive extends ChangeNotifier with DriveWeather {
       followUp: (stream) => hamburgHistory(_client, stream),
       clock: () => now,
     );
+    reports.addListener(_syncMotionSamples);
   }
+
+  late final _motionFeed = MotionFeed(
+    () => now,
+    () {
+      if (reversing || _unsafeStop) return null;
+      final v = currentSpeedKmh;
+      return v == null ? null : v / 3.6;
+    },
+    () {
+      final start = reports.current?.departure;
+      return start == null ? null : now.difference(start).inSeconds.toDouble();
+    },
+  );
+
+  void _syncMotionSamples() {
+    final trip = reports.current;
+    _motionFeed.sync(
+      !_disposed &&
+              visible &&
+              !demo &&
+              reports.motionEnabled &&
+              trip != null &&
+              trip.departure != null
+          ? trip.motion.comfort
+          : null,
+    );
+  }
+
   final CameraFeed _feed;
   CameraMode? _source;
   bool get warnings => _source != null;
@@ -1117,6 +1147,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   void _emit() {
     if (_disposed) return;
     if (offlineMode || demo || !routing.municipal) clearWeather();
+    _syncMotionSamples();
     _vehicle.checkPrompt();
     garage._sync();
     _chime.update(
@@ -1598,6 +1629,7 @@ class Drive extends ChangeNotifier with DriveWeather {
     if (!active && _visible) reports.checkpoint(force: true);
     final changed = _visible != active;
     _visible = active;
+    _syncMotionSamples();
     if (!active) _wave.reset();
     _syncActivity(retry: active);
     // Suspend just the phone map while projection continues. On return
@@ -2338,6 +2370,8 @@ class Drive extends ChangeNotifier with DriveWeather {
   @override
   void dispose() {
     _disposed = true;
+    reports.removeListener(_syncMotionSamples);
+    _motionFeed.sync(null);
     routing.reset();
     _routeCameras?.dispose();
     _vehicle.dispose();
