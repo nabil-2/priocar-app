@@ -1010,10 +1010,7 @@ class _Preview extends StatelessWidget {
               icon: const Icon(Icons.battery_charging_full_outlined),
               label: const Text('Hin- und Rückweg prüfen'),
             ),
-          if (!drive.demo &&
-              !plan.demo &&
-              !drive.offlineMode &&
-              !plan.route.offline)
+          if (!drive.demo && !plan.demo)
             VisitTools(CityVisit(drive, plan, draft, revision), (change) {
               onVisit(change);
               Navigator.pop(context, _Action.edit);

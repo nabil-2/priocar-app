@@ -6,13 +6,23 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'charge_plan.dart';
 import 'charge_ports.dart';
+import 'charge_register.dart';
+import 'charge_register_page.dart';
 import 'city_controls.dart';
 import 'city_visit.dart';
 import 'municipal_data.dart';
 import 'route.dart';
 
 class ChargePage extends StatefulWidget {
-  const ChargePage(this.session, {super.key, this.load = chargePorts});
+  const ChargePage(
+    this.session, {
+    super.key,
+    this.load = chargePorts,
+    this.lookup,
+    this.local = false,
+  });
+  final RegisterLookup? lookup;
+  final bool local;
   final CityVisit session;
   final Future<List<ChargePort>> Function(
     LatLng point, {
@@ -39,7 +49,38 @@ class _ChargePageState extends State<ChargePage> {
   List<ChargePort>? _ports;
   double _maxWalk = 0, _minPower = 0;
   int? _budget;
-  final _offers = <int, _Offer>{};
+  final _offers = <ChargePort, _Offer>{};
+  ({ChargePort port, RegisterChoice choice})? _selected;
+
+  bool _allowed() => mounted && (widget.local ? s.canBrowse : s.available);
+
+  List<HamburgReading> get _readings => [
+    for (final p in _ports ?? const <ChargePort>[])
+      if (hamburgEvse(p.streamName) case final id?) (evse: id, port: p),
+  ];
+
+  void _select(RegisterChoice choice) {
+    if (!_current() || !s.canReplace(_index) || _busy) return;
+    final live = choice.hamburg;
+    if (live != null && !live.free(DateTime.now())) {
+      setState(() => _error = 'Freimeldung abgelaufen. Erneut prüfen.');
+      return;
+    }
+    final port = ChargePort(
+      live?.id ?? choice.portNumber,
+      Place(choice.address, choice.point),
+      choice.connector,
+      live?.status ?? 'UNKNOWN',
+      live?.observed,
+      nearbyDistance(choice.point, s.door(_index)),
+    );
+    setState(() {
+      _offers.remove(_selected?.port);
+      _error = null;
+      _selected = (port: port, choice: choice);
+    });
+  }
+
   late final _timer = Timer.periodic(const Duration(seconds: 30), (_) {
     if (mounted) setState(() {});
   });
@@ -66,9 +107,13 @@ class _ChargePageState extends State<ChargePage> {
   }
 
   bool _current() =>
-      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+      !widget.local &&
+      mounted &&
+      s.available &&
+      ModalRoute.isCurrentOf(context) == true;
   void _clear() {
     _offers.clear();
+    _selected = null;
     _minPower = _maxWalk = 0;
     _budget = null;
     _error = null;
@@ -96,7 +141,7 @@ class _ChargePageState extends State<ChargePage> {
     }
   }
 
-  Future<void> _check(ChargePort port) async {
+  Future<void> _check(ChargePort port, RegisterChoice? choice) async {
     if (_busy || port.occupied(DateTime.now()) || !_current()) return;
     final original = s.draft.visits[_index];
     final plan = await showDialog<ChargePlan>(
@@ -104,7 +149,12 @@ class _ChargePageState extends State<ChargePage> {
       builder: (context) => ListenableBuilder(
         listenable: s.drive,
         builder: (_, _) => s.available
-            ? _Conditions(port, original.basePause ?? original.minutes, s)
+            ? _Conditions(
+                port,
+                original.basePause ?? original.minutes,
+                s,
+                choice,
+              )
             : AlertDialog(
                 title: const Text('Ladepause'),
                 content: Text(
@@ -125,7 +175,7 @@ class _ChargePageState extends State<ChargePage> {
     setState(() {
       _busy = true;
       _error = null;
-      _offers.remove(port.id);
+      _offers.remove(port);
     });
     try {
       final entry = Place(
@@ -139,7 +189,7 @@ class _ChargePageState extends State<ChargePage> {
         detourSeconds: math.max(0, roads.extraSeconds),
         walkSeconds: (roads.there.seconds + roads.back.seconds).ceil(),
       );
-      _offers[port.id] = (
+      _offers[port] = (
         result: result,
         roads: roads,
         pause: plan.pause,
@@ -160,7 +210,7 @@ class _ChargePageState extends State<ChargePage> {
         (_free && !port.free(now))) {
       return false;
     }
-    final offer = _offers[port.id];
+    final offer = _offers[port];
     if (offer == null || !freshReport(offer.checked, now, 15)) {
       return _minPower == 0 && _budget == null && _maxWalk == 0;
     }
@@ -177,8 +227,64 @@ class _ChargePageState extends State<ChargePage> {
             r.energyCents! + r.blockCents! <= _budget!;
   }
 
-  Widget _port(ChargePort p, DateTime now) {
-    final offer = _offers[p.id];
+  Future<void> _use(
+    ChargePort port,
+    _Offer offer, {
+    required bool unconfirmed,
+  }) async {
+    bool valid() =>
+        !_busy &&
+        _current() &&
+        identical(offer.roads.plan, _offers[port]?.roads.plan) &&
+        freshReport(offer.checked, DateTime.now(), 15) &&
+        (unconfirmed
+            ? identical(_selected?.port, port) &&
+                  _selected?.choice.hamburg == null &&
+                  port.status == 'UNKNOWN'
+            : port.free(DateTime.now()));
+    if (!valid()) return;
+    if (unconfirmed) {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (context) => ListenableBuilder(
+          listenable: s.drive,
+          builder: (_, _) => AlertDialog(
+            title: const Text('Ohne Live-Status einplanen?'),
+            content: Text(
+              s.available
+                  ? 'Für diesen Ladepunkt gibt es keine aktuelle Auskunft. Ob er funktioniert und frei ist, bleibt offen. Bitte beim Betreiber prüfen und eine Ausweichmöglichkeit vorsehen.'
+                  : 'Fahrt geändert oder in Bewegung. Bitte später neu prüfen.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Abbrechen'),
+              ),
+              if (s.available)
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Trotzdem einplanen'),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || consent != true || !valid()) return;
+    }
+    if (!await s.online(valid) || !mounted || !valid()) return;
+    Navigator.pop<VisitChange>(context, (
+      plan: offer.roads.plan,
+      index: _index,
+      minutes: (offer.result.visitSeconds / 60).ceil(),
+      basePause: offer.pause,
+      parking: offer.beforeWalk,
+      walking: offer.roads.there.minutes,
+    ));
+  }
+
+  Widget _port(ChargePort p, DateTime now, [RegisterChoice? choice]) {
+    final offer = _offers[p];
+    final unconfirmed = choice != null && choice.hamburg == null;
     final result = offer?.result;
     final valid = offer != null && freshReport(offer.checked, now, 15);
     return Card(
@@ -188,12 +294,25 @@ class _ChargePageState extends State<ChargePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(p.place.name, style: Theme.of(context).textTheme.titleMedium),
-            Text(
-              '${p.connector} · Anschluss ${p.id} · Luftlinie ${p.meters.round()} m',
-            ),
-            Text('${p.availability(now)} · ${reportStamp(p.observed)}'),
-            if (!p.free(now) && !p.occupied(now))
-              const Text('Keine aktuelle Freimeldung. Nur Rechenbeispiel.'),
+            if (choice == null)
+              Text(
+                '${p.connector} · Anschluss ${p.id} · Luftlinie ${p.meters.round()} m',
+              )
+            else ...[
+              Text(
+                'Einrichtung ${choice.stationId} · Ladepunkt ${choice.portNumber} · ${p.connector} · Luftlinie ${p.meters.round()} m',
+              ),
+              Text(
+                'Stecker ${compactNumber(choice.portKw)} kW · Zuteilung angenommen ${compactNumber(choice.assumedKw)} kW',
+              ),
+            ],
+            if (unconfirmed)
+              const Text('Verfügbarkeit unbekannt. Keine Reservierung.')
+            else ...[
+              Text('${p.availability(now)} · ${reportStamp(p.observed)}'),
+              if (!p.free(now) && !p.occupied(now))
+                const Text('Keine aktuelle Freimeldung. Nur Rechenbeispiel.'),
+            ],
             if (result != null && valid) ...[
               VisitSummary(offer.roads),
               Text(
@@ -212,32 +331,22 @@ class _ChargePageState extends State<ChargePage> {
                 'Strom ${euros(result.energyCents)} · Blockierung ${euros(result.blockCents)}',
               ),
               Text('Eigene Angaben · ${reportStamp(offer.checked)}'),
-              if (p.free(now))
+              if (p.free(now) || unconfirmed)
                 FilledButton(
                   onPressed: _busy
                       ? null
-                      : () {
-                          if (!_current() ||
-                              !p.free(DateTime.now()) ||
-                              !freshReport(offer.checked, DateTime.now(), 15)) {
-                            return;
-                          }
-                          Navigator.pop<VisitChange>(context, (
-                            plan: offer.roads.plan,
-                            index: _index,
-                            minutes: (result.visitSeconds / 60).ceil(),
-                            basePause: offer.pause,
-                            parking: offer.beforeWalk,
-                            walking: offer.roads.there.minutes,
-                          ));
-                        },
-                  child: const Text('Zum Laden dort parken'),
+                      : () => _use(p, offer, unconfirmed: unconfirmed),
+                  child: Text(
+                    unconfirmed
+                        ? 'Ohne Live-Status einplanen'
+                        : 'Zum Laden dort parken',
+                  ),
                 ),
             ] else if (offer != null)
               const Text('Angaben abgelaufen. Erneut prüfen.'),
             if (!p.occupied(now))
               OutlinedButton(
-                onPressed: _busy ? null : () => _check(p),
+                onPressed: _busy ? null : () => _check(p, choice),
                 child: const Text('Tarif, Leistung und Wege prüfen'),
               ),
           ],
@@ -248,7 +357,11 @@ class _ChargePageState extends State<ChargePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ladepause prüfen')),
+    appBar: AppBar(
+      title: Text(
+        widget.local ? 'Ladepunkte offline ansehen' : 'Ladepause prüfen',
+      ),
+    ),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: s.drive,
@@ -256,10 +369,10 @@ class _ChargePageState extends State<ChargePage> {
           if (!s.drive.parked) {
             return const Text('Zum Bearbeiten bitte anhalten.');
           }
-          if (!s.available) {
+          if (!_allowed()) {
             return const Text('Fahrt geändert oder offline. Bitte neu öffnen.');
           }
-          if (!s.canReplace(_index)) {
+          if (!widget.local && !s.canReplace(_index)) {
             return const Text(
               'Bitte zuerst einen Besuch ohne Tank- oder Raststopp hinzufügen.',
             );
@@ -281,7 +394,7 @@ class _ChargePageState extends State<ChargePage> {
                   for (final (i, p) in s.plan.stops.indexed)
                     DropdownMenuItem(
                       value: i,
-                      enabled: s.canReplace(i),
+                      enabled: widget.local || s.canReplace(i),
                       child: Text(p.name, overflow: TextOverflow.ellipsis),
                     ),
                 ],
@@ -292,92 +405,117 @@ class _ChargePageState extends State<ChargePage> {
                         _clear();
                       }),
               ),
-              const Text(
-                'Hamburg erhält das gerundete Suchgebiet. Für jeden ausgewählten Anschluss gehen Fahrtpunkte und Ladeort an den Routendienst, Fußwege an FOSSGIS.',
+              ChargeRegisterButton(
+                point: s.door(_index),
+                enabled: !_busy,
+                guard: (changes: s.drive, valid: _allowed),
+                lookup: widget.lookup,
+                hamburg: _readings,
+                onSelected: widget.local ? null : _select,
               ),
-              FilledButton(
-                onPressed: _busy ? null : _search,
-                child: const Text('Ladepunkte suchen'),
-              ),
-              if (_busy) const LinearProgressIndicator(),
-              if (_error != null) Text(_error!),
-              if (_ports != null) ...[
+              if (widget.local)
                 const Text(
-                  'Freie und Hansestadt Hamburg · SensorThings · dl-de/by-2-0 · bis zu 100 Anschlüsse im Umkreis von 1 km. Frei bedeutet eine Meldung der letzten fünf Minuten. Keine Reservierung.',
-                ),
+                  'Nur das lokale Verzeichnis. Ladewege und Live-Status benötigen eine Online-Route.',
+                )
+              else ...[
                 const Text(
-                  'Leistung und Preise beim Anbieter nachsehen. Die Filter unten beziehen sich auf selbst geprüfte Angebote.',
+                  'Das Register bleibt auf dem Gerät. Bei „Wege berechnen“ gehen Fahrtpunkte und Ladeort an den Routendienst, Fußwege an FOSSGIS.',
                 ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    FilterChip(
-                      label: const Text('Frei gemeldet'),
-                      selected: _free,
-                      onSelected: (v) => setState(() => _free = v),
-                    ),
-                    for (final plug in _ports!.map((p) => p.connector).toSet())
+                if (_selected case final selected?)
+                  _port(selected.port, now, selected.choice),
+                const SizedBox(height: 12),
+                const Text('Live-Status in Hamburg'),
+                const Text(
+                  '„Ladepunkte suchen“ schickt das gerundete Suchgebiet an Hamburg. Öffne danach das Register, um zugeordnete Meldungen zu sehen.',
+                ),
+                FilledButton(
+                  onPressed: _busy ? null : _search,
+                  child: const Text('Ladepunkte suchen'),
+                ),
+                if (_busy) const LinearProgressIndicator(),
+                if (_error != null) Text(_error!),
+                if (_ports != null) ...[
+                  const Text(
+                    'Freie und Hansestadt Hamburg · SensorThings · dl-de/by-2-0 · bis zu 100 Anschlüsse im Umkreis von 1 km. Frei bedeutet eine Meldung der letzten fünf Minuten. Keine Reservierung.',
+                  ),
+                  const Text(
+                    'Leistung und Preise beim Anbieter nachsehen. Die Filter unten beziehen sich auf selbst geprüfte Angebote.',
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    children: [
                       FilterChip(
-                        label: Text(plug),
-                        selected: _plug == plug,
-                        onSelected: (v) =>
-                            setState(() => _plug = v ? plug : null),
+                        label: const Text('Frei gemeldet'),
+                        selected: _free,
+                        onSelected: (v) => setState(() => _free = v),
                       ),
+                      for (final plug
+                          in _ports!.map((p) => p.connector).toSet())
+                        FilterChip(
+                          label: Text(plug),
+                          selected: _plug == plug,
+                          onSelected: (v) =>
+                              setState(() => _plug = v ? plug : null),
+                        ),
+                    ],
+                  ),
+                  if (_ports!.any(_offers.containsKey) ||
+                      _minPower != 0 ||
+                      _maxWalk != 0 ||
+                      _budget != null) ...[
+                    DropdownButton<double>(
+                      isExpanded: true,
+                      value: _minPower,
+                      items: [
+                        for (final n in [0.0, 11.0, 22.0, 50.0, 100.0])
+                          DropdownMenuItem(
+                            value: n,
+                            child: Text(
+                              n == 0
+                                  ? 'Alle Leistungen'
+                                  : 'Mindestens ${n.round()} kW',
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _minPower = v!),
+                    ),
+                    DropdownButton<int>(
+                      isExpanded: true,
+                      value: _budget ?? 0,
+                      items: [
+                        for (final n in [0, 500, 1000, 2000, 5000])
+                          DropdownMenuItem(
+                            value: n,
+                            child: Text(
+                              n == 0
+                                  ? 'Alle Tarife'
+                                  : 'Strom und Blockierung bis ${euros(n)}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _budget = v == 0 ? null : v),
+                    ),
+                    DropdownButton<double>(
+                      isExpanded: true,
+                      value: _maxWalk,
+                      items: [
+                        for (final n in [0.0, 250.0, 500.0, 1000.0, 1500.0])
+                          DropdownMenuItem(
+                            value: n,
+                            child: Text(
+                              n == 0
+                                  ? 'Alle Fußwege'
+                                  : 'Geprüfter Fußweg bis ${n.round()} m',
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _maxWalk = v!),
+                    ),
                   ],
-                ),
-                if (_offers.isNotEmpty) ...[
-                  DropdownButton<double>(
-                    isExpanded: true,
-                    value: _minPower,
-                    items: [
-                      for (final n in [0.0, 11.0, 22.0, 50.0, 100.0])
-                        DropdownMenuItem(
-                          value: n,
-                          child: Text(
-                            n == 0
-                                ? 'Alle Leistungen'
-                                : 'Mindestens ${n.round()} kW',
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => _minPower = v!),
-                  ),
-                  DropdownButton<int>(
-                    isExpanded: true,
-                    value: _budget ?? 0,
-                    items: [
-                      for (final n in [0, 500, 1000, 2000, 5000])
-                        DropdownMenuItem(
-                          value: n,
-                          child: Text(
-                            n == 0
-                                ? 'Alle Tarife'
-                                : 'Strom und Blockierung bis ${euros(n)}',
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _budget = v == 0 ? null : v),
-                  ),
-                  DropdownButton<double>(
-                    isExpanded: true,
-                    value: _maxWalk,
-                    items: [
-                      for (final n in [0.0, 250.0, 500.0, 1000.0, 1500.0])
-                        DropdownMenuItem(
-                          value: n,
-                          child: Text(
-                            n == 0
-                                ? 'Alle Fußwege'
-                                : 'Geprüfter Fußweg bis ${n.round()} m',
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => _maxWalk = v!),
-                  ),
+                  if (shown!.isEmpty) const Text('Keine passenden Ladepunkte.'),
+                  for (final port in shown) _port(port, now),
                 ],
-                if (shown!.isEmpty) const Text('Keine passenden Ladepunkte.'),
-                for (final port in shown) _port(port, now),
               ],
             ],
           );
@@ -388,7 +526,8 @@ class _ChargePageState extends State<ChargePage> {
 }
 
 class _Conditions extends StatefulWidget {
-  const _Conditions(this.port, this.pause, this.session);
+  const _Conditions(this.port, this.pause, this.session, this.choice);
+  final RegisterChoice? choice;
   final CityVisit session;
   final ChargePort port;
   final int pause;
@@ -436,6 +575,16 @@ class _ConditionsState extends State<_Conditions> {
             : numbers.whole(after),
         blockCents: numbers.cents(fee),
       );
+      final reg = widget.choice;
+      if (reg != null &&
+          (charge.sharedKw != reg.assumedKw ||
+              charge.sharedKw > reg.stationKw ||
+              charge.sharedKw > reg.portKw ||
+              charge.portKw != reg.portKw)) {
+        throw const FormatException(
+          'Die Zuteilung darf keinen der beiden Nennwerte übersteigen.',
+        );
+      }
       charge.estimate(detourSeconds: 0, walkSeconds: 0);
       Navigator.pop(context, charge);
     } on FormatException catch (e) {
@@ -453,6 +602,10 @@ class _ConditionsState extends State<_Conditions> {
         const Text(
           'Bestätigte Werte für diesen Anschluss eingeben. Bei kaltem Akku niedrigere Fahrzeugleistung und bei gemeinsamer Nutzung den eigenen Leistungsanteil ansetzen. Wirkungsgrad 90 %, ab 80 % sinkt die Fahrzeugleistung modellhaft.',
         ),
+        if (widget.choice != null)
+          const Text(
+            'Anschluss und Zuteilung stammen aus der Auswahl. Ändere die Zuteilung bei Bedarf im Register.',
+          ),
         for (final id in [
           capacity,
           soc,
@@ -467,7 +620,17 @@ class _ConditionsState extends State<_Conditions> {
           numbers.field(
             id,
             () {},
-            initial: id == pause ? widget.pause.toString() : null,
+            enabled: widget.choice == null || (id != port && id != share),
+            initial: switch (id) {
+              pause => widget.pause.toString(),
+              port when widget.choice != null => compactNumber(
+                widget.choice!.portKw,
+              ),
+              share when widget.choice != null => compactNumber(
+                widget.choice!.assumedKw,
+              ),
+              _ => null,
+            },
           ),
         const Text(
           'Die Pause enthält Warte- und Rüstzeit. Während der Fußwege bleibt das Auto angeschlossen. Optionale Preise gelten ab Anstecken. Ohne Blockiergebühr beide Blockierfelder auf 0 setzen.',

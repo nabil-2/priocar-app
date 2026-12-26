@@ -131,7 +131,11 @@ enum Chapter {
     ),
     _Entry(
       'Ladepause prüfen',
-      'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Nur Freimeldungen bis fünf Minuten erlauben die Übernahme. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
+      'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Als frei zählen nur Meldungen der letzten fünf Minuten. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
+    ),
+    _Entry(
+      'Laderegister Deutschland',
+      'Wähle im Routenplaner einen Besuch und öffne das Register. Die Standorte und Stecker kommen von der Bundesnetzagentur. „Ladepunkte offline ansehen“ funktioniert ohne Internet. Online kannst du die angenommene Zuteilung in die Ladepause übernehmen. Ist die Verfügbarkeit unbekannt, fragt PrioCar vor dem Einplanen noch einmal nach. Kläre Belegung und Strompreis beim Anbieter.',
     ),
     _Entry(
       'Routenberechnung',

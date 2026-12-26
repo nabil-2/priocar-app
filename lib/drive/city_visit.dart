@@ -34,20 +34,22 @@ class CityVisit {
   final int revision;
   final DriveRoute? _active;
   final int _visited;
-  bool get available =>
+  bool get canBrowse =>
       drive.parked &&
       !drive.demo &&
       !plan.demo &&
-      !plan.route.offline &&
       plan.stops.isNotEmpty &&
       plan.stops.length == draft.visits.length &&
-      !plan.stops.any(drive.restChecks.unverified) &&
-      !drive.offlineMode &&
       drive.visible &&
       drive.routing.revision == revision &&
       identical(drive.route, _active) &&
       drive.visitedStops == _visited &&
-      drive.routePreferences.bits == plan.preferences.bits &&
+      drive.routePreferences.bits == plan.preferences.bits;
+  bool get available =>
+      canBrowse &&
+      !plan.route.offline &&
+      !plan.stops.any(drive.restChecks.unverified) &&
+      !drive.offlineMode &&
       (plan.customOrigin || drive.canStartPlan(plan));
 
   // A named refuelling visit and an inspected motorway access carry
