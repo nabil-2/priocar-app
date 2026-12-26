@@ -53,6 +53,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
     this.maxAge = const Duration(minutes: 5),
     this.icon = Icons.info_outline,
     this.controls,
+    this.subtitle,
     this.localOnly = false,
     this.onReceived,
     this.selection,
@@ -62,6 +63,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
   final String title, disclosure;
   final IconData icon;
   final Widget? controls;
+  final String? subtitle;
   final bool localOnly;
   final void Function(T)? onReceived;
   final Object? selection;
@@ -155,6 +157,7 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
   @override
   Widget build(BuildContext context) => ExpansionTile(
     title: Text(widget.title),
+    subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     children: [

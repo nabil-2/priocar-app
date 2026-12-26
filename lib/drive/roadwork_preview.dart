@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'drive.dart';
 import 'map.dart' show meters;
+import 'road_catalog.dart';
 import 'roadwork_match.dart';
 import 'roadwork_time.dart';
 import 'route.dart';
+import 'route_check.dart';
 
 String _time(DateTime instant) {
   final at = hamburgClock(instant);
@@ -22,9 +25,11 @@ class RoadworkPreview extends StatefulWidget {
     this.selected, {
     this.onCompare,
     this.onSelected,
+    this.store = const RoadStore(),
     super.key,
   });
   final Drive drive;
+  final RoadStore store;
   final List<DriveRoute> routes;
   final int selected;
   final VoidCallback? onCompare;
@@ -95,10 +100,12 @@ class _RoadworkPreviewState extends State<RoadworkPreview> {
     builder: (context, _) {
       final drive = widget.drive, routing = drive.routing;
       final feed = routing.roadworks;
-      if (drive.demo || !feed.covers(route)) return const SizedBox.shrink();
+      if (drive.demo || !feed.inArea(route)) return const SizedBox.shrink();
       final data = feed.snapshot;
       const title = Text('Baustellen in Hamburg');
-      final reason = !routing.useCity
+      final reason = route.offline
+          ? 'Offline-Route'
+          : !routing.useCity
           ? 'Abruf pausiert · Offene Verkehrsdaten'
           : feed.failed || data != null && !data.fresh(drive.now)
           ? 'Kein aktueller Datenstand'
@@ -108,6 +115,12 @@ class _RoadworkPreviewState extends State<RoadworkPreview> {
           ? 'Durchfahrtszeit unbekannt'
           : null;
       if (reason != null || data == null) {
+        if (route.offline ||
+            !routing.useCity ||
+            feed.failed ||
+            data != null && !data.fresh(drive.now)) {
+          return _local(reason ?? 'Daten fehlen');
+        }
         return ListTile(title: title, subtitle: Text(reason ?? 'Daten fehlen'));
       }
       final traffic = routing.info(route);
@@ -169,6 +182,68 @@ class _RoadworkPreviewState extends State<RoadworkPreview> {
       );
     },
   );
+
+  Widget _local(String reason) {
+    final drive = widget.drive;
+    final path = route;
+    return RouteCheck<({RoadCatalog? catalog, List<RoadworkMatch> matches})>(
+      drive: drive,
+      route: path,
+      localOnly: true,
+      icon: Icons.construction,
+      title: 'Baustellen in Hamburg',
+      selection: reason,
+      subtitle: reason,
+      disclosure:
+          'Nur datierte Planungshilfe, keine aktuelle Sperrmeldung. '
+          'Ein leeres Ergebnis sagt nichts über die Durchfahrt aus. '
+          'Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende · DL-DE BY 2.0',
+      query: (_) async {
+        final data = await RoadCatalog.load(drive.now, store: widget.store);
+        if (data == null || data.initial) {
+          return (catalog: data, matches: const <RoadworkMatch>[]);
+        }
+        final levels = drive.routing.crossings(path);
+        return (catalog: data, matches: await _matchLocal(path, data, levels));
+      },
+      describe: (result, now) {
+        final data = result.catalog;
+        if (data == null || data.initial) {
+          return const Text('Keine datierten Baustellen gespeichert.');
+        }
+        final notices = roadworkNotices(
+          path,
+          result.matches,
+          now: now,
+          along: 0,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(data.label(data.stamps['baustelle']!, now)),
+            const Text(
+              'Abfahrt jetzt ohne Pausen · Ortszeit Hamburg · Durchfahrt ±2 Minuten. '
+              'Änderungen und weitere Arbeiten möglich. Hinweise vor Ort beachten.',
+            ),
+            if (path.seconds == null)
+              const Text('Durchfahrtszeit unbekannt.')
+            else if (notices.isEmpty)
+              const Text(
+                'Für das Zeitfenster keine Meldung zugeordnet · Lage offen.',
+              )
+            else
+              for (final notice in notices) _details(context, notice, null),
+          ],
+        );
+      },
+    );
+  }
+
+  static Future<List<RoadworkMatch>> _matchLocal(
+    DriveRoute route,
+    RoadCatalog catalog,
+    List<RoadCrossing> levels,
+  ) => Isolate.run(() => matchRoadworks(route, catalog.works, levels));
 
   Widget _details(
     BuildContext context,

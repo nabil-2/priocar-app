@@ -135,15 +135,15 @@ enum Chapter {
     ),
     _Entry(
       'Busspuren in Hamburg',
-      'Unter „Route ansehen → Details anzeigen“ siehst du mögliche Busspuren. Bei einer passenden Strecke fragt „Offene Verkehrsdaten“ das Hamburger Verzeichnis stadtweit ohne Standort und Ziel ab. Bei unklarer Zuordnung entfällt die konkrete Spurhilfe am betroffenen Manöver. Die Abbiegerichtung bleibt. Der Bestand kann Lücken haben. Taxi- und Radfreigaben gelten nicht automatisch für Pkw. Beachte die Beschilderung und Zeiten vor Ort.',
+      'Unter „Route ansehen → Details anzeigen“ siehst du mögliche Busspuren. Bei einer passenden Strecke fragt „Offene Verkehrsdaten“ das Hamburger Verzeichnis stadtweit ohne Standort und Ziel ab. Bei unklarer Zuordnung entfällt die konkrete Spurhilfe am betroffenen Manöver. Die Abbiegerichtung bleibt. Offline oder nach einem fehlgeschlagenen Abruf kannst du im Stand mit „Jetzt prüfen“ den gespeicherten oder mitgelieferten Bestand auswerten. Der Bestand kann Lücken haben. Taxi- und Radfreigaben gelten nicht automatisch für Pkw. Beachte die Beschilderung und Zeiten vor Ort.',
     ),
     _Entry(
       'Verkehrszeichen in Hamburg',
-      'Im Stand unter „Route ansehen → Details anzeigen → Verkehrszeichen in Hamburg“ den Kartenausschnitt an der Strecke wählen. Erst „Jetzt abrufen“ übermittelt den gerundeten Ausschnitt an Hamburg. Die App ordnet Schilder nach Abstand, Straße und möglicher Leserichtung zu. Das Erfassungsdatum und die Reihenfolge am Mast helfen dir, ältere Angaben und Zusatzzeichen zu erkennen. Für die Fahrt gelten die aktuellen Schilder vor Ort.',
+      'Im Stand unter „Route ansehen → Details anzeigen → Verkehrszeichen in Hamburg“ den Kartenausschnitt an der Strecke wählen. Erst „Jetzt abrufen“ oder ein erneuter Online-Abruf übermittelt den gerundeten Ausschnitt an Hamburg. Mit „Diesen Ausschnitt offline speichern“ behältst du die Schilder und den gerundeten Bereich auf dem Gerät. Du kannst einen Ausschnitt speichern, ihn ersetzen oder dort löschen. Wähle offline denselben Bereich und tippe auf „Jetzt prüfen“. Auch online kannst du „Nur gespeicherten Ausschnitt verwenden“ wählen. Die App ordnet Schilder nach Abstand, Straße und möglicher Leserichtung zu. Das Erfassungsdatum und die Reihenfolge am Mast helfen dir, ältere Angaben und Zusatzzeichen zu erkennen. Für die Fahrt gelten die aktuellen Schilder vor Ort.',
     ),
     _Entry(
       'Verkehrskameras in Hamburg',
-      'Im Stand kannst du unter „Route ansehen → Details anzeigen → Verkehrskameras in Hamburg“ die städtischen Verzeichnisse separat abrufen. Zuerst siehst du Standorte nahe einer gemeldeten Verzögerung, dann in Fahrtreihenfolge. Der Quellenlink führt zur Stadt. Blickwinkel und Aufnahmezeit sind unbestätigt. Es gibt keine automatische Bild- oder Videoanzeige. Die Einstellungen für Geschwindigkeitskontrollen bleiben unabhängig.',
+      'Im Stand kannst du unter „Route ansehen → Details anzeigen → Verkehrskameras in Hamburg“ die städtischen Verzeichnisse separat abrufen. Zuerst siehst du Standorte nahe einer gemeldeten Verzögerung, dann in Fahrtreihenfolge. Der Quellenlink führt zur Stadt. Auf einer Offline-Route oder nach einem fehlgeschlagenen Abruf siehst du nur die gespeicherten oder mitgelieferten Standorte entlang der Strecke. Blickwinkel und Aufnahmezeit sind unbestätigt. Es gibt keine automatische Bild- oder Videoanzeige. Die Einstellungen für Geschwindigkeitskontrollen bleiben unabhängig.',
     ),
     _Entry(
       'Wasserstand im Hamburger Hafen',
@@ -167,7 +167,7 @@ enum Chapter {
     ),
     _Entry(
       'Baustellen in Hamburg',
-      'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
+      'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Offline oder bei fehlenden aktuellen Daten kannst du im Stand mit „Jetzt prüfen“ die zuletzt heruntergeladenen Baustellen auswerten. Prüfe den Datenstand. Diese Planungshilfe löst unterwegs keine Warnung aus. Ein leeres Ergebnis sagt nichts über die Durchfahrt aus. Maßgeblich sind die Schilder vor Ort.',
     ),
     _Entry(
       'Baustellen unterwegs',

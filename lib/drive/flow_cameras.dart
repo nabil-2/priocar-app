@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' show LatLng, Distance;
 
 import 'drive.dart';
 import 'map.dart' show meters;
+import 'road_catalog.dart';
 import 'route.dart';
 import 'route_check.dart';
 import 'route_passage.dart';
@@ -65,13 +66,32 @@ Future<List<CameraSite>> _match(
   List<StreetData<FlowCamera>> catalog,
 ) => Isolate.run(() => cameraSites(route, catalog.expand((v) => v.rows)));
 
+Future<List<CameraSite>> _local(DriveRoute route, List<FlowCamera> cameras) =>
+    Isolate.run(() => cameraSites(route, cameras));
+
+typedef _CameraResult = ({
+  List<CameraSite> sites,
+  bool partial,
+  DateTime stamp,
+  RoadCatalog? catalog,
+});
+
 class FlowCameraPreview extends StatelessWidget {
-  const FlowCameraPreview(this.drive, this.route, {super.key});
+  const FlowCameraPreview(
+    this.drive,
+    this.route, {
+    super.key,
+    this.store = const RoadStore(),
+  });
+  final RoadStore store;
   final Drive drive;
   final DriveRoute route;
   @override
   Widget build(BuildContext context) {
-    return RouteCheck<({List<CameraSite> sites, bool partial, DateTime stamp})>(
+    final online = drive.routing.useCity && !route.offline;
+    return RouteCheck<_CameraResult>(
+      localOnly: !online,
+      selection: online,
       drive: drive,
       route: route,
       title: 'Verkehrskameras in Hamburg',
@@ -79,17 +99,32 @@ class FlowCameraPreview extends StatelessWidget {
       disclosure:
           'Nur zur Verkehrsbeobachtung im Stand. Getrennt von Geschwindigkeitskontrollen. Zwei stadtweite Verzeichnisse ohne Standortabfrage. Keine geprüften Einzelbilder oder Blickrichtungen. $hamburgCredit',
       query: (client) async {
-        final data = await loadCameras(client);
+        if (online) {
+          try {
+            final data = await loadCameras(client);
+            return (
+              catalog: null,
+              sites: await _match(route, data),
+              partial: data.length < 2 || data.any((v) => v.partial),
+              stamp: data
+                  .map((v) => v.stamp)
+                  .reduce((a, b) => a.isBefore(b) ? a : b),
+            );
+          } catch (_) {
+            // The citywide lookup failed. Show only a dated local inventory.
+          }
+        }
+        final data = await RoadCatalog.load(drive.now, store: store);
+        if (data == null) throw const FormatException('Kamerabestand');
         return (
-          sites: await _match(route, data),
-          partial: data.length < 2 || data.any((v) => v.partial),
-          stamp: data
-              .map((v) => v.stamp)
-              .reduce((a, b) => a.isBefore(b) ? a : b),
+          sites: await _local(route, data.cameras),
+          partial: false,
+          stamp: data.cameraStamp,
+          catalog: data,
         );
       },
       describe: (result, now) {
-        final info = drive.routing.info(route);
+        final info = result.catalog == null ? drive.routing.info(route) : null;
         bool slow(CameraSite site) =>
             info != null &&
             !info.at.isAfter(now) &&
@@ -113,7 +148,8 @@ class FlowCameraPreview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Abruf ${hamburgTimeLabel(result.stamp)} Uhr${result.partial ? " · unvollständig" : ""}',
+              result.catalog?.label(result.stamp, now) ??
+                  'Abruf ${hamburgTimeLabel(result.stamp)} Uhr${result.partial ? " · unvollständig" : ""}',
             ),
             if (sites.isEmpty)
               const Text(
@@ -135,11 +171,12 @@ class FlowCameraPreview extends StatelessWidget {
                   ].join(' · '),
                 ),
               ),
-            SourceLink(
-              drive,
-              'Quelle der Verkehrskameras',
-              'https://suche.transparenz.hamburg.de/dataset/verkehrskameras-hamburg36',
-            ),
+            if (result.catalog == null)
+              SourceLink(
+                drive,
+                'Quelle der Verkehrskameras',
+                'https://suche.transparenz.hamburg.de/dataset/verkehrskameras-hamburg36',
+              ),
           ],
         );
       },

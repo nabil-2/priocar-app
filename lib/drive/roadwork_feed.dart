@@ -28,9 +28,11 @@ class RoadworkFeed {
   bool get failed => _failed;
   RoadworkSnapshot? get snapshot => _snapshot;
 
-  bool covers(DriveRoute route) => _area[route] ??=
-      !route.offline &&
-      route.points.any((p) => inHamburg(p.latitude, p.longitude));
+  bool inArea(DriveRoute route) => _area[route] ??= route.points.any(
+    (p) => inHamburg(p.latitude, p.longitude),
+  );
+
+  bool covers(DriveRoute route) => !route.offline && inArea(route);
 
   void reset() {
     _client?.close();

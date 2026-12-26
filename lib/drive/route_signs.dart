@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -5,6 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng, Distance;
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bus_lanes.dart' show streetKey;
 import 'drive.dart';
@@ -14,6 +17,8 @@ import 'route_check.dart';
 import 'route_passage.dart';
 import 'street_data.dart';
 import 'traffic_match.dart';
+
+part 'saved_signs.dart';
 
 typedef RoadSign = ({
   String post,
@@ -152,20 +157,66 @@ Uri signUrl(LatLng center) {
   );
 }
 
-typedef SignResult = ({DateTime stamp, bool partial, List<SignGroup> groups});
+typedef SignResult = ({
+  StreetData<RoadSign>? data,
+  bool stored,
+  List<SignGroup> groups,
+});
+
 Future<SignResult> _match(
-  Uint8List bytes,
+  Uint8List? bytes,
+  StreetData<RoadSign>? saved,
   DriveRoute route,
   List<RoadCrossing> crossings,
   DateTime now,
 ) => Isolate.run(() {
-  final data = readSigns(bytes, now);
+  final data = bytes == null ? saved : readSigns(bytes, now);
   return (
-    stamp: data.stamp,
-    partial: data.partial,
-    groups: signGroups(route, data.rows, now, crossings),
+    data: data,
+    stored: bytes == null,
+    groups: data == null
+        ? const <SignGroup>[]
+        : signGroups(route, data.rows, now, crossings),
   );
 });
+
+Future<SignResult> lookupSigns(
+  http.Client client,
+  LatLng point,
+  DriveRoute route,
+  List<RoadCrossing> crossings,
+  DateTime now, {
+  required bool online,
+}) async {
+  if (online && !route.offline) {
+    try {
+      final bytes = await publicBytes(
+        client,
+        signUrl(point),
+        limit: 1024 * 1024,
+      );
+      return await _match(bytes, null, route, crossings, now);
+    } catch (_) {
+      // Only a previously approved copy of the exact box may substitute.
+    }
+  }
+  return _match(null, await SavedSigns.read(point, now), route, crossings, now);
+}
+
+String _label(StreetData<RoadSign> data, bool stored, DateTime now) {
+  final age = now.difference(data.stamp);
+  return [
+    stored ? 'Gespeicherter Ausschnitt' : 'Abruf',
+    '${hamburgTimeLabel(data.stamp)} Uhr',
+    if (stored)
+      age.inDays >= 1
+          ? '${age.inDays} ${age.inDays == 1 ? "Tag" : "Tage"} alt · Stand veraltet'
+          : age.inHours >= 1
+          ? '${age.inHours} Std. alt'
+          : '${age.inMinutes} Min. alt',
+    if (data.partial) 'unvollständig',
+  ].join(' · ');
+}
 
 class SignPreview extends StatefulWidget {
   const SignPreview(this.drive, this.route, {super.key});
@@ -176,7 +227,64 @@ class SignPreview extends StatefulWidget {
 }
 
 class _SignPreviewState extends State<SignPreview> {
-  int index = 0;
+  int index = 0, revision = 0;
+  bool saved = false, local = false, busy = false;
+  String? status;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSlot();
+  }
+
+  Future<void> _checkSlot() async {
+    try {
+      final present = await SavedSigns.exists();
+      if (mounted && present) setState(() => saved = true);
+    } catch (_) {
+      // The manual request remains available without local preferences.
+    }
+  }
+
+  Future<void> _write(LatLng point, StreetData<RoadSign>? data) async {
+    final drive = widget.drive;
+    if (!mounted || busy || !drive.visible || !drive.parked) return;
+    if (data != null &&
+        (!drive.routing.useCity ||
+            widget.route.offline ||
+            local ||
+            widget.route.positionAt(samples[index]) != point)) {
+      return;
+    }
+    setState(() => busy = true);
+    var success = false;
+    try {
+      success = data == null
+          ? await SavedSigns.remove()
+          : await SavedSigns.save(point, data);
+    } catch (_) {
+      success = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (success) {
+        saved = data != null;
+        if (!saved) {
+          local = false;
+          revision++;
+        }
+      }
+      status = success
+          ? saved
+                ? 'Ausschnitt gespeichert.'
+                : 'Ausschnitt gelöscht.'
+          : saved && data == null
+          ? 'Löschen fehlgeschlagen.'
+          : 'Speichern fehlgeschlagen.';
+    });
+  }
+
   late final List<double> samples = [
     for (
       var m = math.min(widget.route.totalMeters / 2, 125.0);
@@ -201,16 +309,37 @@ class _SignPreviewState extends State<SignPreview> {
                 .lastOrNull?[2]
             as String?;
     final color = Theme.of(context).colorScheme.primary;
+    final network = drive.routing.useCity && !route.offline;
+    final online = network && !local;
     return RouteCheck<SignResult>(
-      selection: index,
+      selection: (index, online, revision),
+      localOnly: !online,
       drive: drive,
       route: route,
       icon: Icons.signpost_outlined,
       title: 'Verkehrszeichen in Hamburg',
       disclosure:
-          'Bestand im Kartenausschnitt bei ${meters(offset)}. Beim Abruf erhält Hamburg einen gerundeten Kartenausschnitt von etwa 265 × 335 m. Die Erfassung kann Jahre zurückliegen. Keine aktuelle Geschwindigkeitsvorgabe. $hamburgCredit',
+          'Bestand im Kartenausschnitt bei ${meters(offset)}. ${online ? "Beim Online-Abruf erhält Hamburg einen gerundeten Kartenausschnitt von etwa 265 × 335 m." : "Die Prüfung erfolgt nur auf diesem Gerät."} Die Erfassung kann Jahre zurückliegen. Keine aktuelle Geschwindigkeitsvorgabe. $hamburgCredit',
       controls: Column(
         children: [
+          if (saved && network)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Nur gespeicherten Ausschnitt verwenden'),
+              value: local,
+              onChanged: busy
+                  ? null
+                  : (v) => setState(() {
+                      local = v;
+                      status = null;
+                    }),
+            ),
+          if (saved)
+            TextButton(
+              onPressed: busy ? null : () => _write(point, null),
+              child: const Text('Gespeicherten Ausschnitt löschen'),
+            ),
+          if (status != null) Text(status!),
           if (name != null && name.isNotEmpty) Text(name),
           SizedBox(
             height: 100,
@@ -226,56 +355,84 @@ class _SignPreviewState extends State<SignPreview> {
               max: samples.length - 1.0,
               divisions: math.min(samples.length - 1, 200),
               semanticFormatterCallback: (n) => meters(samples[n.round()]),
-              onChanged: (v) => setState(() => index = v.round()),
+              onChanged: busy
+                  ? null
+                  : (v) => setState(() {
+                      index = v.round();
+                      status = null;
+                    }),
             ),
         ],
       ),
-      query: (http.Client client) async {
-        final bytes = await publicBytes(
-          client,
-          signUrl(point),
-          limit: 1024 * 1024,
-        );
-        return _match(bytes, route, drive.routing.crossings(route), drive.now);
-      },
-      describe: (data, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Abruf ${hamburgTimeLabel(data.stamp)} Uhr${data.partial ? " · unvollständig" : ""}',
-          ),
-          if (data.groups.isEmpty)
-            const Text('Keine eindeutige Zuordnung in Fahrtrichtung.'),
-          if (data.groups.isNotEmpty)
-            SizedBox(
-              height: 132,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _MapSlice(
-                  route,
-                  offset,
-                  data.groups.take(6).toList(),
-                  color,
+      query: (client) => lookupSigns(
+        client,
+        point,
+        route,
+        drive.routing.crossings(route),
+        drive.now,
+        online: online,
+      ),
+      describe: (data, now) {
+        final section = data.data;
+        if (section == null) {
+          return Text(
+            online
+                ? 'Abruf fehlgeschlagen. Kein passender Ausschnitt gespeichert.'
+                : 'Kein passender Ausschnitt gespeichert.',
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (online && data.stored)
+              const Text('Online-Abruf fehlgeschlagen.'),
+            Text(_label(section, data.stored, now)),
+            if (!data.stored && section.rows.isNotEmpty) ...[
+              const Text(
+                'Auf Wunsch bleiben Schilder und gerundeter Bereich auf diesem Gerät. Es gibt einen Speicherplatz.',
+              ),
+              TextButton(
+                onPressed: busy ? null : () => _write(point, section),
+                child: Text(
+                  saved
+                      ? 'Gespeicherten Ausschnitt ersetzen'
+                      : 'Diesen Ausschnitt offline speichern',
                 ),
               ),
-            ),
-          for (final group in data.groups.take(6))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                '${group.signs.first.street} · ${meters(group.along)} · Richtung passt möglicherweise',
+            ],
+            if (data.groups.isEmpty)
+              const Text('Keine eindeutige Zuordnung in Fahrtrichtung.'),
+            if (data.groups.isNotEmpty)
+              SizedBox(
+                height: 132,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _MapSlice(
+                    route,
+                    offset,
+                    data.groups.take(6).toList(),
+                    color,
+                  ),
+                ),
               ),
-              subtitle: Text(
-                [
-                  for (final s in group.signs)
-                    'Zeichen ${s.number}${s.text.isEmpty ? "" : " · ${s.text}"} · erfasst ${s.captured.day}.${s.captured.month}.${s.captured.year}',
-                  if (group.signs.length > 1)
-                    'Zusatzbedingungen vor Ort prüfen.',
-                ].join('\n'),
+            for (final group in data.groups.take(6))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  '${group.signs.first.street} · ${meters(group.along)} · Richtung passt möglicherweise',
+                ),
+                subtitle: Text(
+                  [
+                    for (final s in group.signs)
+                      'Zeichen ${s.number}${s.text.isEmpty ? "" : " · ${s.text}"} · erfasst ${s.captured.day}.${s.captured.month}.${s.captured.year}',
+                    if (group.signs.length > 1)
+                      'Zusatzbedingungen vor Ort prüfen.',
+                  ].join('\n'),
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

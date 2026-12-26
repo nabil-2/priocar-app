@@ -26,6 +26,40 @@ class Roadwork {
     this.updated,
   );
 
+  static Roadwork? fromFields({
+    required String title,
+    required String scope,
+    required String organization,
+    required LatLng point,
+    required String begin,
+    required String end,
+    required DateTime? updated,
+    required DateTime stamp,
+  }) {
+    final schedule = RoadworkSchedule.tryParse(begin, end, scope);
+    if (schedule == null ||
+        title.trim().isEmpty ||
+        scope.trim().isEmpty ||
+        title.length > 256 ||
+        scope.length > 4096 ||
+        organization.length > 256 ||
+        !inHamburg(point.latitude, point.longitude)) {
+      return null;
+    }
+    return Roadwork._(
+      title,
+      scope,
+      organization,
+      point,
+      begin,
+      end,
+      schedule,
+      updated != null && updated.isAfter(stamp.add(const Duration(minutes: 2)))
+          ? null
+          : updated,
+    );
+  }
+
   final String title, scope, organization, begin, end;
   final LatLng point;
   final RoadworkSchedule schedule;
@@ -41,20 +75,10 @@ class Roadwork {
   static Roadwork? _read(XmlElement row, DateTime stamp) {
     String field(String key) =>
         row.getElement(key, namespace: _hh)?.innerText.trim() ?? '';
-    final title = field('titel'), scope = field('umfang');
-    final begin = field('baubeginn'), end = field('bauende');
-    final schedule = RoadworkSchedule.tryParse(begin, end, scope);
     final point = row
         .getElement('tns_koordinate_value', namespace: _hh)
         ?.getElement('Point', namespace: _gml);
-    if (point == null ||
-        point.getAttribute('srsName') != 'EPSG:4326' ||
-        schedule == null ||
-        title.isEmpty ||
-        scope.isEmpty ||
-        title.length > 256 ||
-        scope.length > 4096 ||
-        field('organisation').length > 256) {
+    if (point == null || point.getAttribute('srsName') != 'EPSG:4326') {
       return null;
     }
     // Hamburg serves x/y (longitude first) for this literal srsName.
@@ -66,19 +90,16 @@ class Roadwork {
         .split(RegExp(r'\s+'));
     if (xy == null || xy.length != 2) return null;
     final lon = double.tryParse(xy[0]), lat = double.tryParse(xy[1]);
-    if (lon == null || lat == null || !inHamburg(lat, lon)) return null;
-    final updated = hamburgTimestamp(field('letzteaktualisierung'));
-    return Roadwork._(
-      title,
-      scope,
-      field('organisation'),
-      LatLng(lat, lon),
-      begin,
-      end,
-      schedule,
-      updated != null && updated.isAfter(stamp.add(const Duration(minutes: 2)))
-          ? null
-          : updated,
+    if (lon == null || lat == null) return null;
+    return fromFields(
+      title: field('titel'),
+      scope: field('umfang'),
+      organization: field('organisation'),
+      point: LatLng(lat, lon),
+      begin: field('baubeginn'),
+      end: field('bauende'),
+      updated: hamburgTimestamp(field('letzteaktualisierung')),
+      stamp: stamp,
     );
   }
 }
