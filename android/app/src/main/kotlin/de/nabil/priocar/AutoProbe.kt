@@ -23,6 +23,40 @@ internal class AutoProbe(private val car: CarContext) {
         private val keys = listOf("speed", "range", "mileage", "profile", "connector", "model",
             "location", "gyro", "accel", "compass")
         private var current: AutoProbe? = null
+        fun identify(done: (Map<String, Any>?) -> Unit) {
+            val owner = current
+            if (owner == null || owner.car.carAppApiLevel < 3) {
+                done(null)
+                return
+            }
+            var waiting = true
+            val timeout = Runnable {
+                if (waiting) {
+                    waiting = false
+                    done(null)
+                }
+            }
+            owner.main.postDelayed(timeout, 7000)
+            try {
+                owner.car.getCarService(CarHardwareManager::class.java).carInfo.fetchModel(owner.executor) { data ->
+                    if (waiting) {
+                        waiting = false
+                        owner.main.removeCallbacks(timeout)
+                        val facts = mutableMapOf<String, Any>()
+                        fun field(key: String, raw: CarValue<*>) {
+                            if (raw.status == CarValue.STATUS_SUCCESS) raw.value?.let { facts[key] = it }
+                        }
+                        field("make", data.manufacturer)
+                        field("model", data.name)
+                        field("year", data.year)
+                        done(if (owner === current) facts else null)
+                    }
+                }
+            } catch (_: RuntimeException) {
+                owner.main.removeCallbacks(timeout)
+                timeout.run()
+            }
+        }
         fun attach(test: ProbeWindow): () -> Unit {
             val owner = current
             if (owner == null) {

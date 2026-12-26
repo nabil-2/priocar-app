@@ -59,6 +59,11 @@ internal class VehicleProbe(
                         return@setMethodCallHandler
                     }
                 }
+                "identify" -> {
+                    if (!foreground()) result.success(null)
+                    else AutoProbe.identify { result.success(it) }
+                    return@setMethodCallHandler
+                }
                 "mileage" -> {
                     result.success(foreground() && running == null && AutoProbe.requestMileage())
                     return@setMethodCallHandler
