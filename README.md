@@ -8,7 +8,13 @@ PrioCar plant Routen mit Zwischenstopps auf dem Handy und zeigt den Weg auch in 
 
 Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf einem Android-16-Emulator ohne API-Schlüssel. Die Positionen sind simuliert, die Hamburger Ampelmeldungen wurden live abgerufen. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
-## Neu in 2.33.1
+## Neu in 2.34.0
+
+Öffne **Fahrt & Daten → [Fahrtrückblick](docs/reports.md)** und tippe auf eine Fahrt. Schon die erste Fahrt hat eine eigene Auswertung mit Fahrzeit, Halten, Geschwindigkeiten und verfügbaren Ampelprognosen. Der Verlauf bleibt auf dem Gerät, bis du ihn löschst. Die Speicherung ist anfangs an. Eine frühere Entscheidung gegen die Speicherung bleibt beim Update erhalten.
+
+PrioCar schätzt den Verkehr aus den verfügbaren Daten der gewählten Route. Direkt nach dem Routenstart kannst du im Stand freiwillig eine Einschätzung oder eine Google-Fahrzeit ergänzen. Für den Rückblick kannst du einfach losfahren.
+
+## Änderungen in 2.33.1
 
 Mit **Kartenebenen → Blitzer** blendest du [bekannte Standorte](docs/design.md#feste-blitzer-auf-der-karte) auf der Hauptkarte ein und aus. In der persönlichen Ausgabe ergänzt der lokale Bestand von Blitzer.de die festen Standorte aus OpenStreetMap. Zahlen im Dreieck helfen bei Überlagerungen. Straßennamen und Ortsnamen stehen vor den Symbolen.
 
@@ -189,7 +195,7 @@ Die folgenden drei Aufnahmen zeigen die frühere Oberfläche aus Dezember 2026 m
 
 * **Vor der Fahrt** kannst du auf der Standardkarte [Routen vergleichen](docs/route-options.md). Für den Arbeitsweg lässt sich ein [Kurzbefehl zur Einfahrt](docs/commute.md) auf dem Startbildschirm ablegen.
 * **Unterwegs** siehst du, ob dein aktuelles Tempo voraussichtlich [für Grün reicht](docs/arrival.md). Bei stockendem Verkehr pausiert die Einschätzung. Auf einer Standardroute zeigt das Handy zusätzlich die Ankunftszeit und bei passenden Schaltungen einen gemeinsamen Tempobereich für bis zu drei Ampeln.
-* **Nach der Fahrt** zeigt der [Fahrtrückblick](docs/reports.md), welche Wechsel sich bestätigen ließen und wie lange die Fahrt gedauert hat. **Ton bei Grün**, **Fahrtzeiten lokal speichern** und **Lernen auf diesem Gerät** kannst du unter **Fahrt & Daten** unabhängig voneinander einschalten. Das lokale Lernen ist anfangs aktiv. Der Ton und das Speichern von Fahrtzeiten sind zunächst aus.
+* **Nach der Fahrt** findest du im [Fahrtrückblick](docs/reports.md) alle gespeicherten Fahrten, auch freie Fahrten ohne Ziel. **Ton bei Grün**, **Fahrzeiten lokal speichern** und **Lernen auf diesem Gerät** kannst du unter **Fahrt & Daten** unabhängig voneinander schalten. Speicherung und Lernen sind anfangs aktiv. Der Ton ist zunächst aus.
 
 ## Fahransicht und Google Maps
 
@@ -293,7 +299,7 @@ Beim Update bleiben gültige Einstellungen erhalten. Ist eine zuvor gewählte Qu
 
 PrioCar speichert Einstellungen, Kartenkacheln und deine Orte lokal auf dem Gerät. Die App zeichnet keine GPS-Spuren auf und benötigt kein Konto. [Zielvorschläge](docs/navigation.md#vorschläge-beim-tippen) verbinden lokale Treffer je nach Einstellung mit der Online-Suche. Es gibt keine Synchronisierung mit einem Google-Konto. Die Liste der Suchtreffer bleibt im Arbeitsspeicher. Netzbetreiber und angefragte Dienste können die jeweiligen Anfragen sehen.
 
-* **Fahrtrückblick** hält die aktuelle und letzte Auswertung im Arbeitsspeicher. Auf Wunsch speichert PrioCar [Zusammenfassungen von Standardfahrten](docs/reports.md#zeitvergleiche-und-datenschutz) bis zu 180 Tage.
+* **Fahrtrückblick** speichert [Fahrtstatistiken](docs/reports.md#zeitvergleiche-und-datenschutz) standardmäßig auf dem Gerät. Es gibt keine automatische Löschung nach Anzahl oder Alter. Du kannst einzelne Fahrten oder den ganzen Verlauf löschen und die Speicherung ausschalten. Der Verlauf enthält keine GPS-Spuren und keine Google-Fahrzeiten.
 * **[Lernen auf diesem Gerät](docs/reports.md#lernen-an-kreuzungen)** ist anfangs aktiv. Die Beobachtungen zu einzelnen Zufahrten bleiben gespeichert, bis du sie löschst. Neuere Werte zählen stärker. Die freiwillige JSON-Sicherung enthält die Beobachtungen im Klartext. Aus Kreuzungen und Besuchstagen lassen sich Wege ableiten.
 * **[Kartenansichten und Verkehrslage](docs/map-layers.md#verbindung-und-datenquellen)** laden je nach Auswahl Kartenbereiche von EOX, dem Hamburger LGV oder Mapzen auf AWS. Für die städtischen Verkehrsfarben erhält Hamburg einen gerundeten Kartenausschnitt. In Köln, Bordeaux, Nantes und Barcelona ruft PrioCar die jeweilige Übersicht ohne Standortkoordinaten ab. Bei Nutzung von TomTom gehen Anfragen für die Kartenkacheln mit deinem Schlüssel an TomTom. Für die routenbezogene Schätzung kann PrioCar die städtischen Daten auch bei ausgeblendeter Verkehrsebene abrufen.
 * **[Google Maps Routes API](docs/navigation.md#verkehr-und-routes-api-einrichten)** erhält nach Aktivierung auch unterwegs die genaue Startposition, Ziele, Zwischenpunkte und je nach Funktion Fahrtrichtung, Abfahrtszeit, Routenwünsche, Antrieb und Mautpassart. Google kann [pro Routenanfrage oder Matrixelement abrechnen](https://developers.google.com/maps/documentation/routes/usage-and-billing). Der bisherige Schlüssel für einen [einmaligen Fahrzeitvergleich](docs/reports.md#google-fahrzeit-mit-verkehr) bleibt auf ausdrücklich bestätigte Einzelabrufe beschränkt. Eine Dauer kannst du auch von Hand eintragen.

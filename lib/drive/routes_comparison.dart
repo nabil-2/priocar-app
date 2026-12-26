@@ -177,6 +177,7 @@ class _RoutesComparisonState extends State<RoutesComparison> {
     setState(() => _busy = true);
     final result = await _call('delete');
     if (!mounted) return;
+    if (result == 'deleted') d.routing.forgetLegacy();
     setState(() {
       _busy = false;
       if (result == 'deleted') _saved = false;

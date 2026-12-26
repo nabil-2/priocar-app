@@ -8,6 +8,7 @@ import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/reports_page.dart';
+import 'package:priobike/drive/reports.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/routes_comparison.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,7 +84,7 @@ void main() {
       MaterialApp(
         theme: driveTheme(report ? Brightness.dark : Brightness.light),
         home: report
-            ? ReportsPage(d.reports, routesComparison: RoutesComparison(d))
+            ? DepartureOptions(d)
             : Scaffold(body: RoutesComparison(d)),
       ),
     );
@@ -94,6 +95,60 @@ void main() {
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'optional note is clearly bound to a route and never leaks on rerouting',
+    (tester) async {
+      await start(tester, report: true);
+      expect(find.textContaining('Privater Spitzname'), findsOneWidget);
+      expect(find.text('Automatisch'), findsOneWidget);
+      await tap(tester, 'Dicht');
+      expect(d.reports.current!.traffic, TrafficLoad.heavy);
+      await tap(tester, 'Google-Fahrzeit eintragen');
+      await tester.enterText(find.byType(TextField), '28');
+      await tap(tester, 'Übernehmen');
+      expect(d.reports.manualSeconds, 1680);
+      expect(sent(), isEmpty);
+      d.reports.start(d.now, route: d.route);
+      await tester.pumpAndSettle();
+      expect(d.reports.manualSeconds, isNull);
+      expect(d.reports.current!.traffic, isNull);
+      expect(find.textContaining('Angaben sind nur vor'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'local notes work when GPS is not precise enough for an API comparison',
+    (tester) async {
+      await start(tester, report: true);
+      d.readyForComparison = false;
+      d.publish();
+      await tester.pumpAndSettle();
+      expect(DepartureOptions.available(d), isTrue);
+      await tap(tester, 'Wenig');
+      expect(d.reports.current!.traffic, TrafficLoad.light);
+      await tap(tester, 'Google-Fahrzeit eintragen');
+      await tester.enterText(find.byType(TextField), '5');
+      await tap(tester, 'Übernehmen');
+      expect(d.reports.current!.google, 300);
+      expect(sent(), isEmpty);
+    },
+  );
+
+  testWidgets('a pending manual estimate cannot be added after departure', (
+    tester,
+  ) async {
+    await start(tester, report: true);
+    await tap(tester, 'Google-Fahrzeit eintragen');
+    await tester.enterText(find.byType(TextField), '28');
+    d.reports.observe(d.now, accuracy: 3, kmh: 12);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Übernehmen');
+    expect(d.reports.current!.departure, d.now);
+    expect(d.reports.current!.google, isNull);
+    expect(find.textContaining('Angaben sind nur vor'), findsOneWidget);
+    expect(sent(), isEmpty);
+  });
 
   testWidgets('large-text report asks before requesting paid route data', (
     tester,

@@ -123,7 +123,7 @@ Ein gemeldeter Standort der Gegenrichtung bleibt auf der Karte sichtbar. Bei ein
 
 ### Rückblick
 
-Der Fahrtrückblick zeigt unter **Prognosen im Detail** die einzelnen Beobachtungen. Bei der ersten Einrichtung ist [lokales Lernen](reports.md#lernen-an-kreuzungen) eingeschaltet. Die Werte bleiben bis zum Löschen auf dem Gerät. Du kannst sie [sichern und importieren](reports.md#lerndaten-sichern-und-übertragen). [Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) speichert PrioCar erst auf Wunsch, höchstens 240 Einträge für jeweils bis zu 180 Tage.
+Im [Fahrtrückblick](reports.md) führt jede gespeicherte Fahrt zu ihrer eigenen Statistik. Die lokale Speicherung ist anfangs eingeschaltet. Du kannst sie ausschalten und den Verlauf ganz oder einzeln löschen. Das [lokale Lernen](reports.md#lernen-an-kreuzungen) ist unabhängig davon ebenfalls anfangs eingeschaltet. Du kannst die Lernwerte [sichern und importieren](reports.md#lerndaten-sichern-und-übertragen). Die Sicherung enthält keine Fahrten.
 
 Die Ampelanzeige stammt aus Version 2.22.0. Suche, Zielvorschau und Einstellungen zeigen Version 2.22.1 im Android-16-Emulator. Die Ansicht für lokales Lernen aus 2.23.0 zeigt simulierte Messungen. Ältere Menüansichten zeigen Version 2.13.0. Die Position und das Ziel in Hamburg sind Beispiele. Die Standardkarte läuft ohne Google-Schlüssel. Die App hat die Route und die Ampeldaten online abgefragt. Kartendaten von [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) und [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 

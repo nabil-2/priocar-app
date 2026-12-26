@@ -131,9 +131,13 @@ void main() {
       await t.pumpWidget(
         MaterialApp(theme: driveTheme(), home: TrafficSettingsPage(d)),
       );
+      expect(find.text('Offene Verkehrsdaten'), findsOneWidget);
+      expect(find.textContaining('Ohne Schlüssel in Hamburg'), findsOneWidget);
+      expect(find.text('TomTom einrichten').hitTestable(), findsOneWidget);
       await t.tap(find.text('TomTom einrichten'));
       await t.pumpAndSettle();
       final input = find.byType(TextField);
+      expect(find.textContaining('Kosten entstehen'), findsOneWidget);
       expect(protected, [true]);
       final field = t.widget<TextField>(input);
       expect(field.obscureText, isTrue);
@@ -149,6 +153,7 @@ void main() {
       await t.pumpAndSettle();
       expect(protected, [true, false]);
       expect(d.traffic && d.tomTom, isTrue);
+      expect(find.text('TomTom Traffic'), findsOneWidget);
       expect(prefs.getKeys(), {...existing, 'traffic'});
       expect(prefs.getBool('traffic'), isTrue);
       for (final choice in ['Abbrechen', 'Löschen']) {
@@ -159,6 +164,8 @@ void main() {
         expect(d.tomTom, choice == 'Abbrechen');
       }
       expect(calls, ['save', 'clear']);
+      expect(find.text('Offene Verkehrsdaten'), findsOneWidget);
+      expect(d.traffic, isTrue);
       await t.pumpWidget(const SizedBox.shrink());
       d.dispose();
     },

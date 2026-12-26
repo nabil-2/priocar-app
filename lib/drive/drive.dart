@@ -135,10 +135,7 @@ class Drive extends ChangeNotifier {
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
-    if (!_canMatch ||
-        !_speedKnown ||
-        _unsafeStop ||
-        approach?.usesIndicator == true) {
+    if (!_canMatch || !_speedKnown || _unsafeStop) {
       reports.interrupt();
       return;
     }
@@ -1136,6 +1133,7 @@ class Drive extends ChangeNotifier {
         return;
       }
       _refresh();
+      reports.expireIdle(at: now);
       _reportFix();
       routing.tick();
       _emit();
@@ -1534,6 +1532,7 @@ class Drive extends ChangeNotifier {
   }
 
   void active(bool active) {
+    if (!active && _visible) reports.checkpoint(force: true);
     final changed = _visible != active;
     _visible = active;
     if (!active) _wave.reset();
@@ -1564,6 +1563,7 @@ class Drive extends ChangeNotifier {
     }
     _active = active;
     if (!active) {
+      reports.checkpoint(force: true);
       _limits.reset();
       _limitKmh = null;
     }
@@ -2171,15 +2171,19 @@ class Drive extends ChangeNotifier {
       _stops = plan == null ? null : _StopProgress(plan);
       _vehicle.interruption();
       _vehicle.started(goal);
+      final continuing =
+          previous != null &&
+          PlaceLibrary.same(previous, goal) &&
+          reports.current?.departure != null;
       reports.start(
         now,
         route: result,
         live: live,
         demo: demo,
-        reroute: previous != null && PlaceLibrary.same(previous, goal),
+        reroute: continuing,
       );
       _routeId++;
-      routing.started(previous != null && PlaceLibrary.same(previous, goal));
+      routing.started(continuing);
       if (previous == null || !PlaceLibrary.same(previous, goal)) {
         garage._trip();
       }

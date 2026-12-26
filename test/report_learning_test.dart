@@ -147,8 +147,9 @@ void main() {
         );
       }
       await r.settled;
-      final rows = (jsonDecode(storage.records.values.single)['rows'] as List)
-          .cast<List>();
+      final rows =
+          (jsonDecode(storage.records['junctionLearning.v1']!)['rows'] as List)
+              .cast<List>();
       expect(rows.map((row) => (row[3], row[6])), [('2', 1), ('3', 0)]);
     },
   );
@@ -448,7 +449,7 @@ void main() {
       observe(r, 8, 4, movement: catalog.lanes.last);
       r.learning.setEnabled(false);
       await r.settled;
-      final saved = storage.records.values.single;
+      final saved = storage.records['junctionLearning.v1']!;
       expect(saved, isNot(contains('Avenue')));
       expect(saved, isNot(contains('53.51')));
       expect(saved, isNot(contains('08:15')));
@@ -525,7 +526,7 @@ void main() {
       await r.settled;
 
       // Expand a real serialized observation to avoid thousands of disk writes.
-      final key = storage.records.keys.single;
+      const key = 'junctionLearning.v1';
       final data = jsonDecode(storage.records[key]!) as Map<String, dynamic>;
       final first = (data['rows'] as List).single as List;
       data['rows'] = [

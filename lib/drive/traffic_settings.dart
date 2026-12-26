@@ -120,40 +120,24 @@ class _TrafficSettingsState extends State<TrafficSettingsPage> {
                 ),
               ],
             ),
-            const _SettingsNote(
-              'Grün bedeutet fließend, Orange dicht, Rot zäh und Dunkelrot Stau. Bei einer farblosen Straße kann die Messung fehlen. Die offenen Dienste brauchen keinen Schlüssel.',
+            const SectionLabel('Quelle für Handy und Android Auto'),
+            ListTile(
+              leading: Icon(Icons.check_rounded, color: context.accent),
+              title: Text(d.tomTom ? 'TomTom Traffic' : 'Offene Verkehrsdaten'),
+              subtitle: Text(
+                d.tomTom
+                    ? 'Schlüssel auf diesem Gerät gespeichert'
+                    : 'Ohne Schlüssel in Hamburg und Umgebung, Köln, Barcelona, Bordeaux und Nantes. Die Abdeckung variiert je nach Straße.',
+              ),
             ),
-            const SectionLabel('PrioCar und Android Auto'),
-            GroupPanel(
-              children: [
-                ListTile(
-                  title: const Text('Offene Verkehrsdaten'),
-                  subtitle: const Text(
-                    'Hamburg und Umgebung, Köln, Barcelona, Bordeaux und Nantes. Je nach Straße sind Messungen verfügbar.',
-                  ),
-                  trailing: d.tomTom
-                      ? null
-                      : Icon(Icons.check_rounded, color: context.accent),
-                ),
-                ListTile(
-                  title: const Text('TomTom Traffic'),
-                  subtitle: Text(
-                    d.tomTom
-                        ? 'Schlüssel auf diesem Gerät gespeichert'
-                        : 'Internationale Abdeckung mit eigenem Schlüssel',
-                  ),
-                  trailing: d.tomTom
-                      ? Icon(Icons.check_rounded, color: context.accent)
-                      : null,
-                ),
-              ],
-            ),
-            const _SettingsNote(
-              'Unter „Verkehr & Routes API“ kannst du die Google-Prognose für eine passende geplante Strecke aktivieren. Diese Abfrage liefert keine Verkehrskarte der Umgebung.',
-            ),
-            const _SettingsNote(
-              'Mit TomTom erhält der Anbieter Anfragen für den sichtbaren Kartenausschnitt. Je nach Tarif können Kosten entstehen. Die Farben ändern die PrioCar-Route nicht.',
-            ),
+            if (d.tomTom || _edit)
+              const _SettingsNote(
+                'TomTom erhält Anfragen für den sichtbaren Kartenausschnitt. Je nach Tarif können Kosten entstehen.',
+              )
+            else
+              const _SettingsNote(
+                'Für weitere Regionen kannst du einen eigenen TomTom-Schlüssel verwenden.',
+              ),
             if (_edit) ...[
               const SizedBox(height: 12),
               TextField(
@@ -194,6 +178,13 @@ class _TrafficSettingsState extends State<TrafficSettingsPage> {
                 child: const Text('Abbrechen'),
               ),
             ],
+            const SectionLabel('So liest du die Karte'),
+            const _SettingsNote(
+              'Grün bedeutet fließend, Orange dicht, Rot zäh und Dunkelrot Stau. Bei einer farblosen Straße kann die Messung fehlen. Die Farben ändern die PrioCar-Route nicht.',
+            ),
+            const _SettingsNote(
+              'Unter „Verkehr & Routes API“ kannst du die Google-Prognose für eine passende geplante Strecke aktivieren. Diese Abfrage liefert keine Verkehrskarte der Umgebung.',
+            ),
           ],
         ),
       ),

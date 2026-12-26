@@ -11,8 +11,10 @@ class RoutingSettings extends StatelessWidget {
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('Routes-Schlüssel löschen?'),
-          content: const Text(
-            'Die automatischen Google-Anfragen enden. Der Schlüssel bleibt in Google Cloud gültig.',
+          content: Text(
+            r.saved
+                ? 'Die automatischen Google-Anfragen enden. Der Schlüssel bleibt in Google Cloud gültig.'
+                : 'Der Schlüssel für den einmaligen Fahrzeitvergleich wird vom Gerät entfernt. Er bleibt in Google Cloud gültig.',
           ),
           actions: [
             TextButton(
@@ -159,9 +161,12 @@ class RoutingSettings extends StatelessWidget {
                         ? null
                         : () => _edit(context),
                   ),
-                  if (r.saved)
+                  if (r.saved || r.legacy)
                     ListTile(
                       title: const Text('Routes-Schlüssel löschen'),
+                      subtitle: r.saved
+                          ? null
+                          : const Text('Nur für Einzelvergleiche'),
                       leading: const Icon(Icons.delete_outline),
                       onTap: r.editing
                           ? null

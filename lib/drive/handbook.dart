@@ -233,11 +233,19 @@ enum Chapter {
   reports(Icons.query_stats_rounded, 'Fahrtrückblick', [
     _Entry(
       'Fahrzeit',
-      'Die Messung beginnt ab 4 km/h und zählt Wartezeit mit. Das Hamburg-Beispiel bleibt außen vor. Nach freier Fahrt kannst du „Rückblick abschließen“ wählen.',
+      'Öffne „Fahrt & Daten → Fahrtrückblick“ und tippe auf eine Fahrt. Schon ab der ersten Fahrt siehst du die verfügbaren Zeiten, Halte, Geschwindigkeiten und Ampelprognosen. Die Messung beginnt ab 4 km/h. Wartezeiten zählen mit. Nach freier Fahrt wähle „Rückblick abschließen“. Das Hamburg-Beispiel bleibt außen vor.',
+    ),
+    _Entry(
+      'Fahrzeiten lokal speichern',
+      'Die Speicherung ist anfangs an. Du kannst sie ausschalten. Frühere Fahrten bleiben ohne feste Obergrenze auf deinem Gerät. Mit dem Stift kannst du eine Fahrt benennen. Lösche einzelne Fahrten in den Details oder alle unter „Speicherung & Löschen“. GPS-Spuren und Google-Fahrzeiten werden nicht gespeichert.',
+    ),
+    _Entry(
+      'Verkehr bei Abfahrt',
+      'PrioCar nutzt vorhandene Verkehrsdaten deiner Route. Fehlen sie, kann die gemessene Fahrzeit einen groben Hinweis geben. Im Stand direkt nach dem Routenstart kannst du unter „Fahrtrückblick · optionale Angaben“ den Verkehr selbst einschätzen und eine Google-Fahrzeit eintragen. Du musst nichts angeben.',
     ),
     _Entry(
       'Vergleichszeit',
-      'Du kannst vor dem Losfahren eine Google-Fahrzeit von Hand eintragen. Der frühere Schlüssel für Einzelabrufe erlaubt nur bestätigte Vergleiche für direkte Fahrten. Mit aktivierter Routes API kann PrioCar die passende Schätzung zum Start übernehmen. Spätere Änderungen der Restzeit ändern diesen Vergleichswert nicht.',
+      'Eine frühere Fahrt auf derselben Strecke reicht für eine erste Orientierung. Wenige Fahrten und andere Bedingungen machen den Vergleich unsicher. Mit aktivierter Routes API kann PrioCar eine passende Schätzung zum Start übernehmen. Der frühere Schlüssel für Einzelabrufe erlaubt bestätigte Vergleiche für direkte Fahrten.',
     ),
     _Entry(
       'Ankunft',

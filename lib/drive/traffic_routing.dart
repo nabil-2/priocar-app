@@ -51,8 +51,14 @@ class TrafficRouting {
   }
 
   String? tollPass;
-  bool _saved = false, _editing = false;
+  bool _saved = false, _editing = false, _legacy = false;
   bool get saved => _saved;
+  bool get legacy => _legacy;
+  void forgetLegacy() {
+    _legacy = false;
+    _changed();
+  }
+
   bool get editing => _editing;
   bool get enabled =>
       saved && !_editing && !_d.demo && !_d.offlineMode && !_d._disposed;
@@ -177,6 +183,12 @@ class TrafficRouting {
       if (revision != _keyEdit || _d._disposed) return;
       _saved = hasKey;
       _changed();
+      if (!hasKey) {
+        final old = await _api.legacy();
+        if (revision != _keyEdit || _d._disposed) return;
+        _legacy = old;
+        _changed();
+      }
     } catch (_) {
       /* Optional native service. */
     }
@@ -272,8 +284,13 @@ class TrafficRouting {
       final result = remove
           ? (await _api.delete() ? 'deleted' : 'unavailable')
           : await _api.setup();
-      if (result == 'saved' || result == 'deleted') _saved = result == 'saved';
-      if (result != 'saved' && result != 'deleted') _saved = await _api.saved();
+      if (result == 'saved' || result == 'deleted') {
+        _saved = result == 'saved';
+        _legacy = false;
+      } else {
+        _saved = await _api.saved();
+        _legacy = !_saved && await _api.legacy();
+      }
       return result;
     } catch (_) {
       return 'unavailable';
@@ -749,6 +766,10 @@ class TrafficRouting {
         (_observed == null ? null : _attempts[_observed!]);
     _lastOfferCheck = null;
     if (!same) _dismissed = null;
+    if (!same && _observed != null) {
+      final data = info(_observed);
+      if (data != null) _d.reports.departureTraffic(data);
+    }
     if (!same && _observed != null && _d.viaPoints.isEmpty) {
       final data = info(_observed);
       if (data?.google != null && data!.start == 0) {
@@ -862,6 +883,7 @@ class TrafficRouting {
       );
       if (!valid()) return;
       final row = info(current);
+      if (row != null && !row.at.isBefore(at)) _d.reports.departureTraffic(row);
       if (row == null ||
           row.at.isBefore(at) ||
           ((row.delay ?? 0) < minimumSaving * 40 &&

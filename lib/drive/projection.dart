@@ -361,8 +361,8 @@ class _Projection {
         return null;
       case 'detach':
         _detach();
-        // Keep the car-only engine alive until the last parking write commits.
-        await drive.places.pendingWrites;
+        // The car-only engine can be destroyed as soon as we respond.
+        await Future.wait([drive.places.pendingWrites, drive.reports.settled]);
         return null;
       case 'cancelRequest':
         // The centre screen may close while the cluster is still attached.

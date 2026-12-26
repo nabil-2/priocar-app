@@ -1,55 +1,65 @@
 # Fahrtrückblick
 
-Öffne **Fahrt & Daten** über das Reglersymbol in der Suchleiste oder bei laufender Standardroute über **⋮**. Wähle in der Gruppe **Auswertung** den **Fahrtrückblick**. Hier kannst du vor der Abfahrt eine Vergleichszeit eintragen und nach der Fahrt die Schätzungen prüfen. Der Rückblick entsteht bei der Fahrt mit echter GPS-Position, auch ohne Ziel. Das Hamburg-Beispiel bleibt außen vor.
+Öffne **Fahrt & Daten → Auswertung → Fahrtrückblick**. Die neueste Fahrt steht oben. Beim Scrollen lädt PrioCar weitere Fahrten. Tippe auf einen Eintrag, um die Statistik zu sehen. Mit dem Stift kannst du der Fahrt einen eigenen Namen geben. Die Beispiele in der folgenden Reihe zeigen PrioCar 2.34.0 am 26. Dezember 2026 im Android-16-Emulator mit **simulierten Fahrten**.
+
+<img src="screens/trips.png" width="32%" alt="Fahrtrückblick mit gespeicherten Beispielfahrten"> <img src="screens/trip-detail.png" width="32%" alt="Zeit, Entfernung und Geschwindigkeit einer Beispielfahrt"> <img src="screens/trip-comparison.png" width="32%" alt="Persönlicher Zeitvergleich und Angaben zur Messqualität">
 
 ## Eine Fahrt abschließen
 
 PrioCar beginnt die Zeitmessung ab 4 km/h. Wartezeiten unterwegs gehören zur Fahrzeit. Auf einer Standardroute müssen für die automatische Ankunft noch höchstens 15 m Strecke verbleiben. Der Standort muss bei höchstens 12 m gemeldeter Ungenauigkeit innerhalb von 20 m um das Routenende liegen. Die App wartet auf sechs Sekunden unter 2 km/h ohne erkannte Haltelinie in den nächsten 30 m. Sie wertet dann den Beginn des Halts als Ankunft.
 
-Bei freier Fahrt oder nach Übergabe an eine externe App am Ziel **Rückblick abschließen** wählen. **Ankunft bestätigen** gilt für dieselbe Strecke ohne Umweg und Zwischenstopp. Bei Unsicherheit **Ohne Zeitvergleich** wählen. Der Rückblick beendet weder die Navigation noch die Standortanzeige. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
+Der Rückblick funktioniert mit und ohne Ziel, ohne Verkehrseingabe, ohne API-Schlüssel und unabhängig von früheren Fahrten. Eine echte Bewegung mit GPS ist nötig. Das Hamburg-Beispiel und eine bloße Routenplanung erzeugen keinen Eintrag.
 
-Nach 15 Minuten ohne verwertbare Position endet eine freie Messung beim nächsten Aufruf oder bei einer neuen Fahrt mit der letzten bekannten Messzeit. Sie erhält keine bestätigte Ankunft. So bleibt die Eingabe für die nächste Fahrt frei.
+Bei freier Fahrt oder nach Übergabe an eine externe App kannst du am Ziel **Rückblick abschließen** wählen. Mit **Ankunft bestätigen** meldest du, dass du das Ziel auf der geplanten Strecke erreicht hast. Wähle im Zweifel **Hier beenden**. Du bekommst in beiden Fällen eine Auswertung. Die Navigation und die Standortanzeige laufen weiter. Die Taste **Pause** der Medienkarte beendet keine Fahrt.
 
-<img src="screens/report-finished.png" width="32%" alt="Abgeschlossene Fahrt ohne bestätigte Ankunft und ohne Zeitvergleich">
+Bei freier Fahrt endet die Messung nach 15 Minuten Stillstand außerhalb einer erkannten Ampel am Beginn der Pause. Bleibt die Position mindestens 15 Minuten aus, endet sie beim nächsten Aufruf oder beim Beginn einer neuen Fahrt mit der letzten bekannten Messzeit. Bei eingeschalteter Speicherung sichert die App regelmäßig einen Zwischenstand. Wird sie unerwartet beendet, kann der Verlauf deshalb auch eine unterbrochene Fahrt bis zur letzten Sicherung enthalten.
 
-Beide Bilder in dieser Anleitung zeigen PrioCar 2.8.0 vom 22. Dezember 2026. Die simulierte freie Fahrt im Android-16-Emulator dauerte 37 Sekunden und endete ohne Zeitvergleich. Es lag kein bestätigter Signalwechsel vor.
+## Schon die erste Fahrt ansehen
+
+Die Fahrtdetails zeigen, was sich tatsächlich bestimmen lässt. Dazu gehören Abfahrt, Ende, Dauer, geschätzte Entfernung, Zeit in Bewegung und im Stand, Anzahl und Dauer der Halte, Durchschnitts- und Höchstgeschwindigkeit, Tempoverteilung, Verkehr und Messqualität. Die App schätzt die Entfernung aus den gemessenen Geschwindigkeiten. Messlücken über zehn Sekunden zählen zur verstrichenen Zeit. Sie zählen weder als Stillstand noch als gefahrene Strecke. Bei kurzen oder unvollständigen Messungen fehlen deshalb unter Umständen einzelne Werte.
 
 ## Ampeln auswerten
 
-Unter **Letzte Fahrt** stehen die gemessene Fahrzeit und die **Ampelprognosen**. Wenn Messwerte vorliegen, öffne **Prognosen im Detail** für die einzelnen Wechsel und fehlende Bestätigungen.
+Öffne eine Fahrt, um die verfügbaren **Ampelprognosen** zu sehen. Die Statistik bleibt mit der Fahrt erhalten. Für die letzte Fahrt kann **Prognosen im Detail** zusätzlich einzelne Beobachtungen zeigen, solange sie noch im Arbeitsspeicher sind.
 
 Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet die App den Gelbbeginn und den Countdown bis Rot getrennt. Bei gleichzeitiger Anzeige desselben Wechsels auf Handy und Auto hat die Zeitprognose am Handy Vorrang.
 
 * Je Wechsel und Vorlauf von höchstens 10 s, über 10 bis 30 s und über 30 s zählt höchstens eine Schätzung. Die Zahl der Schätzungen kann deshalb größer sein als die Zahl der Kreuzungen.
-* **auf 4 s genau** schließt vier Sekunden Abweichung ein. **Ø Abweichung** ist der Mittelwert der Fehlerbeträge. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
+* **auf 4 s genau** schließt vier Sekunden Abweichung ein. **Mittlere Abweichung** ist der Mittelwert der Fehlerbeträge. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
 * **Ohne Prognose** bedeutet, dass ein Wechsel bestätigt wurde, aber keine Zeitprognose vorlag. **Ohne spätere Bestätigung** bedeutet, dass der tatsächliche Wechsel offenblieb. Nach dem Wechsel der Zufahrt kann PrioCar bei weiter aktiver Fahrt noch bis zu drei Mal innerhalb von 35 Sekunden den bisherigen Hamburger Datenstrom abrufen. Eine unterbrochene Schaltfolge bleibt offen.
 * Die Ankunft bei gleichbleibendem Tempo ist ein Rechenbeispiel. Die App prüft, ob die erwartete Ankunft ab Grünbeginn und vor Gelbbeginn lag. Sie misst damit keine tatsächliche Überfahrt.
 
 ## Zeitvergleiche und Datenschutz
 
-Die erste Fahrzeitschätzung der Standardroute und eine verfügbare Google-Zeit bleiben von der laufenden Ankunftsschätzung getrennt. Externes Google Maps liefert über den Ziel-Link keine Dauer zurück. Die ursprüngliche Dauer kannst du vor der Abfahrt in Minuten eintragen. Sobald die Messung läuft, bleiben Vergleichszeit und Verkehrslage für diese Fahrt fest. Bei einer geänderten Route, einem erkannten längeren Zwischenstopp, einer größeren Messlücke oder unbestätigter Ankunft entfällt der Vergleich. Nicht jeder Zwischenstopp ist erkennbar.
+Bei einer Zielankunft auf der geplanten Route kannst du schon die erste gemessene Zeit der anfänglichen Schätzung gegenüberstellen. Nach einem Umweg, einem erkannten längeren Zwischenstopp, einer größeren Messlücke oder ohne bestätigte Ankunft kann dieser Vergleich entfallen. Die übrigen Messwerte bleiben sichtbar.
 
-Nur der aktuelle und der letzte Rückblick bleiben im Arbeitsspeicher. **Rückblick verwerfen** löscht die letzte Auswertung. Die Google-Zeit wird nie dauerhaft gespeichert. Die [Zielhistorie](../README.md#daten-und-datenschutz) ist unabhängig davon.
+Eine passende frühere Fahrt auf derselben Strecke reicht für einen ersten persönlichen Vergleich. PrioCar bevorzugt Fahrten in derselben Zweistundengruppe an einem ähnlichen Tag (Montag bis Freitag oder Wochenende) und mit ähnlichem Verkehr. Wenn möglich vergleicht es mit Fahrten ohne Hinweise. Ein Wechsel der Hinweise unterwegs schließt die Fahrt als Vergleichswert aus. Wenige oder abweichende Vergleichsfahrten sind als unsicher gekennzeichnet. Die Differenz zum mittleren Wert beweist keine Zeitersparnis durch die Hinweise. Die [Vorhersage vor der Fahrt](route-options.md#ankunftszeit-am-ziel) verwendet persönliche Zeiten weiterhin erst ab fünf passenden Fahrten.
 
-Unter **Eigene Vergleichsfahrten** ist **Fahrtzeiten lokal speichern** anfangs aus. Wenn du es einschaltest, wähle vor jeder Fahrt unter **Verkehr bei Abfahrt** eine Stufe. Ohne Auswahl wird die Fahrt nicht gespeichert. Schalte für einige Fahrten derselben Standardroute **Live-Ampeln** unter **Fahrt & Daten** aus. Ändere die Einstellung während der Fahrt nicht. Ab drei vergleichbaren Fahrten ohne Hinweise zeigt der Rückblick für eine Fahrt mit Hinweisen den Median und eine typische Spanne. Ein Unterschied beweist keine Zeitersparnis durch die App.
+**Fahrzeiten lokal speichern** ist standardmäßig eingeschaltet. Eine vorhandene Einstellung bleibt beim Update erhalten. Früher gespeicherte Vergleichsfahrten erscheinen mit den noch verfügbaren Werten und einem Zeitfenster. Bereits gelöschte oder nie gespeicherte Daten lassen sich nicht nachtragen.
 
-Für diesen Vergleich zählen dieselbe aus der Route abgeleitete Streckenkennung, Werktag von Montag bis Freitag oder Wochenende, dasselbe lokale Zweistundenfenster und dieselbe gewählte Verkehrslage. Die Kennung entsteht aus gerundeten Kartenpunkten. Auch kleine Änderungen am Routenverlauf können eine Zuordnung verhindern. Sie ist kein Anonymitätsschutz.
+PrioCar begrenzt weder das Alter noch die Anzahl der Fahrten. Voraussetzung ist freier Speicher auf dem Gerät. Die lokale Datenbank ist von Android-Backups ausgenommen. Sie enthält Datum, Zeit, eine abgeleitete Streckenkennung, Fahrtdauer, Messwerte, statistische Auswertungen und selbst vergebene Namen. Daraus können sich Gewohnheiten ableiten lassen. Die App schreibt keine GPS-Spur, Zieladressen oder Google-Fahrzeiten in den Verlauf. Wenn du die Speicherung ausschaltest, bleiben ältere Einträge erhalten. Neue Berichte bleiben dann nur für die aktuelle und die letzte Fahrt im Arbeitsspeicher.
 
-Lokal gespeichert werden höchstens 240 Zusammenfassungen mit Kennung, Kalendertag, Zeitfenster, Verkehrslage, Dauer, anfänglicher Fahrzeitschätzung und Einstellung der Ampelhinweise. Werte über 180 Tage werden beim Laden und bei neuen Einträgen verworfen. Es werden keine Ortsnamen oder GPS-Spuren in diese Liste geschrieben. Ausschalten pausiert die Erfassung. **Vergleichsfahrten löschen** entfernt die Zusammenfassungen.
+## Verkehr bei Abfahrt
+
+<img src="screens/trip-departure.png" width="32%" alt="Freiwillige Angaben mit Start und Ziel der ausgewählten Beispielroute">
+
+Die Angaben gehören zur gerade gestarteten Route. Im Stand siehst du **Fahrtrückblick · optionale Angaben** oder öffnest **⋮ → Angaben bei Abfahrt**. Prüfe Start und Ziel. Bei Bedarf kannst du den Verkehr selbst einschätzen. Sobald du losfährst, ist die Eingabe geschlossen.
+
+PrioCar verwendet automatisch die zur Route passenden Verkehrsdaten und wertet langsame Abschnitte, Stau und die Abweichung von der Referenzzeit aus. Dafür löst der Rückblick keine zusätzliche Online-Anfrage aus. Fehlen Daten, kann bei guter Messabdeckung die tatsächliche Dauer im Vergleich zum Plan einen groben Hinweis geben. Ampeln und andere Halte können den Unterschied ebenfalls erklären. Deshalb zeigt die App die Herkunft der Einschätzung an und lässt die Verkehrslage bei unzureichenden Daten offen. Ein erst aus der Dauer abgeleiteter Hinweis beeinflusst die Auswahl ähnlicher Vergleichsfahrten nicht.
 
 ## Google-Fahrzeit mit Verkehr
 
-Für einen Vergleich ohne Schlüssel wähle im Abschnitt **Vor der Abfahrt** die Taste **Google-Fahrzeit eintragen**. Gib die Dauer in Minuten ein und tippe auf **Übernehmen**. Die externe Google-Maps-App gibt beim Öffnen eines Ziels keine Fahrzeit an PrioCar zurück.
+Bei den freiwilligen Angaben zur gestarteten Route kannst du im Stand **Google-Fahrzeit eintragen** wählen, die Dauer in Minuten eingeben und auf **Übernehmen** tippen. Google Maps gibt über den Ziel-Link keine Dauer zurück. Die Vergleichszeit steht nur für die letzte Fahrt zur Verfügung, solange die App läuft.
 
 Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) kann PrioCar für eine direkte Fahrt eine zum gewählten Streckenverlauf passende Google-Schätzung beim Start übernehmen. Die Zeit im Rückblick bleibt von den späteren Verkehrsaktualisierungen getrennt. Ein Routenwechsel macht den Vergleich ungültig.
 
 ### Bisheriger Einzelabruf
 
-Ein vor dem Update gespeicherter Schlüssel für den Einzelabruf (lokal v1) erlaubt weiterhin nur den ausdrücklich bestätigten Vergleich. Für automatische Anfragen musst du **Routes API einrichten** öffnen und die neue Verwendung bestätigen. Das gilt auch für die Einrichtung aus dem Fahrtrückblick. Mit **Aktivieren** ersetzt du den bisherigen Schlüssel.
+Ein vor dem Update gespeicherter Schlüssel für den Einzelabruf (lokal v1) erlaubt weiterhin nur den ausdrücklich bestätigten Vergleich. Für automatische Anfragen musst du **Routes API einrichten** öffnen und die neue Verwendung bestätigen. Die Einrichtung findest du auch ohne aktive Route unter **Fahrt & Daten → Verkehr & Routes API**. Mit **Aktivieren** ersetzt du den bisherigen Schlüssel.
 
-1. Starte eine direkte Route ohne Zwischen-, Tank- oder Ladestopp. Öffne vor der Abfahrt **⋮ → Fahrt & Daten → Fahrtrückblick**. Für den Einzelabruf muss die erste Vergleichszeit noch fehlen und die GPS-Position zum Start passen.
+1. Starte eine direkte Route ohne Zwischen-, Tank- oder Ladestopp. Öffne im Stand **⋮ → Angaben bei Abfahrt**. Für den Einzelabruf muss die erste Vergleichszeit noch fehlen und die GPS-Position zum Start passen.
 2. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Das kann [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) verursachen. Die App fragt nur Dauer und Entfernung ab.
-3. Über **Routes-Schlüssel löschen** entfernst du den alten Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
+3. Über **Fahrt & Daten → Verkehr & Routes API → Routes-Schlüssel löschen** entfernst du den alten Schlüssel auch ohne Standortfreigabe vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
 
 Google kann für den Einzelabruf einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft diesen Vergleich bei stark abweichender Streckenlänge, veraltetem Standort oder nach der Abfahrt. Das gilt auch bei mehr als 15 m Abstand zur angefragten Startposition oder mehr als zwölf Sekunden Wartezeit. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Der Einzelabruf ändert die Navigation nicht.
 
@@ -61,7 +71,7 @@ PrioCar 2.23.0 im Android-16-Emulator. Die Werte am Kleinen Burstah sind eine si
 
 **Ab 2.21.0 bleiben Lerndaten auf diesem Gerät, bis du sie löschst.** Beim Update übernimmt PrioCar die noch vorhandenen Werte und die Einstellung einmalig in eine lokale [SQLite-Datenbank](../android/app/src/main/kotlin/de/nabil/priocar/LearningStore.kt). Die automatische Übernahme kann bereits gelöschte Werte nicht wiederherstellen.
 
-Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Bei der ersten Einrichtung ab 2.22.1 ist der Schalter eingeschaltet. Ein Update behält deine bisherige Auswahl bei. Die Speicherung von Vergleichsfahrten bleibt davon unabhängig und anfangs aus. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
+Unter **Fahrt & Daten** in der Gruppe **Auswertung** öffnet **Lernen auf diesem Gerät** die Seite **Lokales Lernen**. Bei der ersten Einrichtung ab 2.22.1 ist der Schalter eingeschaltet. Ein Update behält deine bisherige Auswahl bei. Die Speicherung von Fahrten kannst du unabhängig davon schalten. **Wie lernt PrioCar?** erklärt die Prüfung einer Korrektur. Die Auswertung verwendet nur echte Fahrten mit einer eindeutig zugeordneten Zufahrt und frischen Live-Daten. Eine unveränderte Meldung oder das Anfahren des Autos belegt keinen Signalwechsel.
 
 Für dieselbe Kreuzung und Signalgruppe zählt eine Schaltung auch bei mehrfachen Anzeigeaktualisierungen und mehreren Datenströmen nur einmal je Vorlauf. Fürs Lernen wird höchstens eine bestätigte Stichprobe je Richtung, Wechselart, Vorlauf, Zeitfenster und Kalendertag übernommen. Morgen und Abend, Abbieger und Wochentagsgruppen bleiben getrennt. Die Übersicht zählt alle gespeicherten Tageswerte je Kreuzung ohne Gewichtung.
 
@@ -82,7 +92,7 @@ Der Abstand ist keine gemessene Zahl wartender Autos. Hältst du bereits, hat de
 
 Unter stabilen Bedingungen berücksichtigt die Standardnavigation schon beim ersten Halt die Zeit bis zur Weiterfahrt in der Ankunftszeit. Die App zieht die vom Routenplaner bereits angesetzte Zeit durch die Kreuzung ab. Der Zuschlag bleibt auf 60 Sekunden begrenzt. Ab vier vollständigen Tageswerten gibt es außerdem eine persönliche Haltwahrscheinlichkeit und eine mittlere Wartezeit einschließlich Fahrten ohne Halt.
 
-Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer, Haltewerte und gemessene Abstände zur Linie. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung. Die Frist von 180 Tagen betrifft nur die [Vergleichsfahrten](#zeitvergleiche-und-datenschutz).
+Die lokale Speicherung enthält Kennungen für Kreuzung, Signalgruppe und Fahrtrichtung, Kalendertag und Zweistundenfenster, Vorlaufgruppe, Zeitfehler, Vergleichskorrektur, Umlaufdauer, Haltewerte und gemessene Abstände zur Linie. Aus Kreuzungskennungen lassen sich Orte ableiten. Es werden keine Adressen, exakten Tageszeiten oder GPS-Spuren in die Lerndaten geschrieben. Die Datenbank ist von Android-Backups ausgenommen. Es gibt keine automatische Löschung nach Alter oder Anzahl. Das Abschalten pausiert die Erfassung und Nutzung.
 
 ## Lerndaten sichern und übertragen
 
@@ -92,8 +102,8 @@ Auf dem Zielgerät wählst du **Importieren** und öffnest die Datei. PrioCar er
 
 ## Daten löschen
 
-* **Fahrt & Daten → Fahrtrückblick → Rückblick verwerfen** entfernt den letzten Bericht aus dem Arbeitsspeicher.
-* **Fahrt & Daten → Fahrtrückblick → Vergleichsfahrten löschen → Löschen** entfernt alle gespeicherten Fahrtzeiten.
+* Einzeln unter **Fahrt & Daten → Fahrtrückblick** die Fahrt öffnen und **Diese Fahrt löschen → Löschen** wählen.
+* Den ganzen Verlauf unter **Fahrt & Daten → Fahrtrückblick → Speicherung & Löschen → Alle Fahrten löschen → Löschen** entfernen.
 * **Fahrt & Daten → Lernen auf diesem Gerät** öffnen. Bei einem Eintrag **Kreuzung vergessen → Löschen** wählen oder über **Alle Lerndaten löschen → Löschen** sämtliche Stichproben und die daraus berechneten Korrekturen entfernen.
 
 Die Schalter zum Erfassen bleiben beim Löschen unverändert. Zum dauerhaften Beenden auch den jeweiligen Schalter ausschalten. Ausschalten allein lässt gespeicherte Werte bestehen. Gespeicherte Ziele bleiben von beidem unberührt. Exportierte Dateien musst du am gewählten Speicherort gesondert löschen.

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,10 +18,13 @@ import 'queue_delay.dart';
 import 'route.dart';
 import 'signals.dart';
 import 'timing_learning.dart';
+import 'traffic_match.dart';
 
 part 'report_signals.dart';
 part 'report_learning.dart';
 part 'learning_backup.dart';
+part 'report_metrics.dart';
+part 'trip_journal.dart';
 
 enum TrafficLoad {
   light('Wenig'),
@@ -31,8 +35,19 @@ enum TrafficLoad {
   final String label;
 }
 
-typedef Comparison = ({int count, int median, int low, int high});
+enum TrafficSource { manual, city, routes, pace, legacy }
+
+typedef Comparison = ({
+  int count,
+  int median,
+  int low,
+  int high,
+  bool withoutHints,
+  bool matchedTraffic,
+  bool matchedTime,
+});
 typedef _Journey = ({
+  int id,
   String route,
   int day,
   int slot,
@@ -79,30 +94,54 @@ bool _validDuration(double? seconds) =>
 class TripReport {
   TripReport._(
     this.started,
-    this.live,
+    this._live,
     this.route,
     this.baseline,
     this.google,
-    this.traffic,
+    this.overrideTraffic,
     this.compare,
     this.manual,
     this.free,
-  );
+  ) : routeKey = route == null ? null : _routeId(route),
+      plannedMeters = route?.totalMeters;
 
   final DateTime started;
-  final bool live, free;
+  final bool free;
+  bool _live;
+  bool get live => _live;
   bool compare;
   final DriveRoute? route;
   final double? baseline;
   double? google;
   bool manual;
-  TrafficLoad? traffic;
+  String? routeKey;
+  String? title;
+  double? plannedMeters;
+  int? id;
+  bool legacy = false, recovered = false;
+  int? _slotAtStart, _dayAtStart;
+  TrafficLoad? overrideTraffic, _automatic;
+  TrafficSource? _source;
+  DateTime? _trafficExpiry;
+  String? _pendingRecord;
+  TrafficLoad? get traffic => overrideTraffic ?? _automatic;
+  TrafficSource? get trafficSource =>
+      overrideTraffic == null ? _source : TrafficSource.manual;
+  TrafficLoad? get automaticTraffic => _automatic;
+  int get _matchingTraffic =>
+      trafficSource == TrafficSource.pace ? -1 : traffic?.index ?? -1;
+  TripMotion motion = TripMotion();
+  TripMotion? _atStop, _atRest;
+  ForecastStats? _stats;
+  ForecastStats get stats => _stats ?? ForecastStats._of(this);
+  DateTime? _checkpoint;
   DateTime? departure, ended;
   bool arrived = false,
       detour = false,
       interrupted = false,
       changedMode = false;
   bool extraStop = false;
+  bool _beforeRest = false;
   Comparison? comparison;
   DateTime? _lastFix, _standing, _near;
   final checks = <SignalCheck>[];
@@ -116,6 +155,7 @@ class TripReport {
       departure != null &&
       elapsed > 0 &&
       elapsed <= 86400;
+  bool get sample => comparable && !changedMode && routeKey != null;
   int get elapsed => departure == null || ended == null
       ? 0
       : math.max(0, ended!.difference(departure!).inSeconds);
@@ -133,15 +173,31 @@ class TripReport {
   ) {
     if (_lastFix != null) {
       final gap = now.difference(_lastFix!);
-      if (gap.isNegative || gap > const Duration(seconds: 30)) {
+      if (departure != null &&
+          (gap.isNegative || gap > const Duration(seconds: 30))) {
         interrupted = true;
       }
       if (gap.isNegative || gap > const Duration(seconds: 3)) {
         _near = _standing = null;
+        _atStop = _atRest = null;
       }
     }
+    final duplicate = _lastFix != null && !now.isAfter(_lastFix!);
+    if (_lastFix != null && now.isBefore(_lastFix!)) return false;
     _lastFix = now;
-    if (kmh >= 4) departure ??= now;
+    if (departure == null) {
+      if (_trafficExpiry != null && !now.isBefore(_trafficExpiry!)) {
+        _automatic = null;
+        _source = null;
+        _trafficExpiry = null;
+      }
+      if (kmh < 4) return false;
+      departure = now;
+      _live = liveNow;
+      motion._observe(now, kmh, accuracy);
+    } else if (!duplicate) {
+      motion._observe(now, kmh, accuracy);
+    }
     if (live != liveNow) changedMode = true;
     if (progress?.offRoute == true) detour = true;
     final near =
@@ -159,23 +215,35 @@ class TripReport {
         const DistanceHaversine(roundResult: false)(here, route!.points.last) <=
             20 &&
         kmh < 2;
-    if (!near) _near = null;
+    if (!near) {
+      _near = null;
+      _atStop = null;
+    }
     if (near) {
+      _atStop ??= TripMotion._read(motion._encode());
       _near ??= now;
-      if (now.difference(_near!).inSeconds >= 6) return true;
+      if (now.difference(_near!).inSeconds >= 6) {
+        motion = _atStop!;
+        return true;
+      }
     }
     if (departure == null || kmh >= 2 || near || approach != null) {
       _standing = null;
+      _atRest = null;
     } else {
       _standing ??= now;
+      if (free && _atRest == null) {
+        _atRest = TripMotion._read(motion._encode());
+        _beforeRest = extraStop;
+      }
       if (now.difference(_standing!).inMinutes >= 4) extraStop = true;
     }
     return false;
   }
 }
 
-/// One in-memory trip and one finished report. Only opted-in aggregate
-/// comparisons are retained across launches. Never persist a Google duration.
+/// The latest report retains live-only details. Older reports are loaded on
+/// demand from the local journal, independent of signal learning.
 class TripReports extends ChangeNotifier {
   TripReports({
     this.followUp,
@@ -183,6 +251,7 @@ class TripReports extends ChangeNotifier {
     Future<bool> Function(String, String)? write,
     DateTime Function()? clock,
     MethodChannel? learningDatabase,
+    MethodChannel? tripDatabase,
   }) : _read = read ?? _fromPrefs,
        _write = write ?? _toPrefs,
        _clock = clock ?? DateTime.now {
@@ -191,6 +260,13 @@ class TripReports extends ChangeNotifier {
       learningDatabase ??
           (read == null && write == null && Platform.isAndroid
               ? const MethodChannel('priocar/learning')
+              : null),
+    );
+    _journal = _TripJournal(
+      this,
+      tripDatabase ??
+          (read == null && write == null && Platform.isAndroid
+              ? const MethodChannel('priocar/trips')
               : null),
     );
     ready = Future.wait([_load(), learning._load()]).then((_) {});
@@ -215,79 +291,52 @@ class TripReports extends ChangeNotifier {
   late final Future<void> ready;
   late Future<void> _queue;
   Future<void> get settled => _queue;
-  static const _key = 'tripComparisons.v1';
   static Future<String?> _fromPrefs(String key) async =>
       (await SharedPreferences.getInstance()).getString(key);
   static Future<bool> _toPrefs(String key, String value) async =>
       (await SharedPreferences.getInstance()).setString(key, value);
 
-  final _journeys = <_Journey>[];
-  bool _disposed = false, _enabled = false, _failed = false;
+  late final _TripJournal _journal;
+  final _journeys = <String, List<_Journey>>{};
+  bool _disposed = false, _enabled = true, _failed = false;
   bool _toggled = false, _cleared = false;
+  bool _loaded = false;
+  int _revision = 0, _generation = 0;
   bool get comparisons => _enabled;
+  bool get loaded => _loaded;
   bool get failed => _failed;
-  int get comparisonCount => _journeys.length;
+  int get revision => _revision;
+  // A single edit can be reflected in an already paged list without
+  // discarding the user's position in years of earlier trips.
+  ({int revision, int id, bool removed, String? title})? _lastEdit;
+  ({int revision, int id, bool removed, String? title})? get lastEdit =>
+      _lastEdit;
+  int get tripCount => _journal.count;
+  int get comparisonCount =>
+      _journeys.values.fold(0, (n, rows) => n + rows.length);
   TripReport? current, last;
   _SignalNotes? _notes;
-  TrafficLoad? _traffic;
-  double? _manual;
-  TrafficLoad? get traffic => current != null ? current!.traffic : _traffic;
-  double? get manualSeconds => current == null
-      ? _manual
-      : current!.manual
-      ? current!.google
-      : null;
+  double? get manualSeconds => current?.manual == true ? current?.google : null;
+
+  void _index(_Journey j) => (_journeys[j.route] ??= []).add(j);
 
   Future<void> _load() async {
     try {
-      final text = await _read(_key);
-      if (text == null) return;
-      final data = jsonDecode(text);
-      if (data case {'enabled': bool enabled, 'rows': List rows}) {
-        final today = _day(_clock());
-        for (final row in rows.reversed.take(240).toList().reversed) {
-          if (_cleared) break;
-          if (row case [
-            String route,
-            int day,
-            int slot,
-            bool live,
-            int traffic,
-            int elapsed,
-            final baseline,
-          ]) {
-            if (route.length > 16 ||
-                day > today ||
-                day < today - 180 ||
-                slot < 0 ||
-                slot > 23 ||
-                traffic < 0 ||
-                traffic >= TrafficLoad.values.length ||
-                elapsed <= 0 ||
-                elapsed > 86400) {
-              continue;
-            }
-            _journeys.add((
-              route: route,
-              day: day,
-              slot: slot,
-              live: live,
-              traffic: traffic,
-              elapsed: elapsed,
-              baseline: baseline is num && _validDuration(baseline.toDouble())
-                  ? baseline.toDouble()
-                  : null,
-            ));
-          }
+      await _journal.open();
+      if (!_toggled) {
+        _enabled = _journal.enabled;
+        if (!_enabled) {
+          current?.compare = false;
+          last?.compare = false;
         }
-        if (!_toggled) _enabled = enabled;
-        if (_journeys.length != rows.length) _save();
-      } else {
-        _failed = true;
       }
     } catch (_) {
+      if (!_toggled) _enabled = _journal.opened && _journal.enabled;
       _failed = true;
     } finally {
+      if (_cleared) _journeys.clear();
+      _loaded = true;
+      _revision++;
       _notify();
     }
   }
@@ -296,31 +345,16 @@ class TripReports extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  void _save() {
+  void _defer(Future<void> Function() task, {bool silent = false}) {
     _queue = _queue.then((_) async {
       try {
-        _failed = !await _write(
-          _key,
-          jsonEncode({
-            'enabled': _enabled,
-            'rows': [
-              for (final j in _journeys)
-                [
-                  j.route,
-                  j.day,
-                  j.slot,
-                  j.live,
-                  j.traffic,
-                  j.elapsed,
-                  j.baseline,
-                ],
-            ],
-          }),
-        );
+        await task();
       } catch (_) {
         _failed = true;
+        _notify();
+        return;
       }
-      _notify();
+      if (!silent) _notify();
     });
   }
 
@@ -328,47 +362,148 @@ class TripReports extends ChangeNotifier {
     _toggled = true;
     _enabled = value;
     final trip = current;
-    if (trip != null && trip.departure == null) {
+    if (trip != null && (!value || trip.departure == null)) {
       trip.compare = value;
-    } else if (!value) {
-      trip?.changedMode = true;
     }
-    _save();
+    _defer(() => _journal.select(value));
     _notify();
   }
 
   void clearComparisons() {
     _cleared = true;
+    _generation++;
+    if (current?.departure != null) current!.compare = false;
+    last = null;
     _journeys.clear();
-    current?.changedMode = true;
-    last?.comparison = null;
-    _save();
+    _defer(() async {
+      await _journal.clear();
+      _lastEdit = null;
+      _journeys.clear();
+      _revision++;
+    });
     _notify();
   }
 
+  void remove(TripReport trip) {
+    _defer(() async {
+      // The detail page can be opened while the first insert is in flight.
+      final id = trip.id;
+      if (id == null) {
+        if (trip._pendingRecord case final pending?) {
+          await _journal.discard(pending);
+          trip._pendingRecord = null;
+        }
+        if (identical(last, trip)) last = null;
+        return;
+      }
+      await _journal.remove(id);
+      _journeys[trip.routeKey]?.removeWhere((j) => j.id == id);
+      if (last?.id == id) last = null;
+      if (last != null) last!.comparison = compareWithPast(last!);
+      _lastEdit = (revision: ++_revision, id: id, removed: true, title: null);
+    });
+  }
+
+  void rename(TripReport trip, String name) {
+    final trimmed = name.trim();
+    if (trimmed.characters.length > 60) return;
+    _defer(() async {
+      final id = trip.id;
+      if (id == null) return;
+      final title = trimmed.isEmpty ? null : trimmed;
+      await _journal.rename(trip, title);
+      trip.title = title;
+      if (last?.id == id) last!.title = title;
+      _lastEdit = (revision: ++_revision, id: id, removed: false, title: title);
+    });
+  }
+
+  Future<List<TripReport>> history({int? before}) async {
+    await settled;
+    final trips = await _journal.page(before);
+    return [
+      for (final trip in trips)
+        if (trip.id == last?.id) last! else trip,
+    ];
+  }
+
   void setTraffic(TrafficLoad? value) {
-    if (current?.departure != null) return;
-    if (current == null) {
-      _traffic = value;
-    } else {
-      current!.traffic = value;
+    final trip = current;
+    if (trip == null ||
+        trip.route == null ||
+        trip.departure != null ||
+        trip.detour) {
+      return;
     }
+    trip.overrideTraffic = value;
     _notify();
   }
 
   void setManual(double? seconds) {
-    expireIdle();
-    if (current?.departure != null ||
+    final trip = current;
+    if (trip == null ||
+        trip.route == null ||
+        trip.detour ||
+        trip.departure != null ||
         seconds != null && !_validDuration(seconds)) {
       return;
     }
-    final trip = current;
-    if (trip == null) {
-      _manual = seconds;
-    } else if (trip.manual || trip.google == null) {
+    if (trip.manual || trip.google == null) {
       trip.google = seconds;
       trip.manual = seconds != null;
+      _notify();
     }
+  }
+
+  /// Only use fresh observations matched by TrafficRouting to this exact
+  /// driving line. Partial coverage cannot establish free flow elsewhere.
+  void departureTraffic(RouteTraffic data) {
+    final trip = current;
+    if (trip == null ||
+        trip.detour ||
+        !identical(trip.route, data.route) ||
+        data.start > 35 ||
+        trip.departure != null &&
+            data.at.difference(trip.departure!).inSeconds.abs() > 45) {
+      return;
+    }
+    final ttl = data.at.add(const Duration(minutes: 2));
+    final expires = data.expires != null && data.expires!.isBefore(ttl)
+        ? data.expires!
+        : ttl;
+    if (!(trip.departure ?? trip._lastFix ?? trip.started).isBefore(expires)) {
+      return;
+    }
+    final total = data.route.totalMeters;
+    if (!total.isFinite || total <= 0) return;
+    double covered = 0, slow = 0, jam = 0;
+    for (final section in data.sections) {
+      final length = (section.end - section.start).clamp(0, total).toDouble();
+      covered += length;
+      if (section.level > 0) slow += length;
+      if (section.level >= 2) jam += length;
+    }
+    final reference = data.reference;
+    final ratio = _validDuration(reference) && _validDuration(data.seconds)
+        ? data.seconds / reference!
+        : null;
+    final load = switch (ratio) {
+      _ when jam / total >= .05 || slow / total >= .25 => TrafficLoad.heavy,
+      final r? when r >= 1.25 => TrafficLoad.heavy,
+      _ when slow > 0 => TrafficLoad.normal,
+      final r? when r >= 1.05 => TrafficLoad.normal,
+      final r?
+          when r < 1.05 && (data.google != null || covered / total >= .7) =>
+        TrafficLoad.light,
+      _ when covered / total >= .7 => TrafficLoad.light,
+      _ => null,
+    };
+    if (load == null) return;
+    trip._automatic = load;
+    trip._trafficExpiry = expires;
+    trip._source = data.google == null
+        ? TrafficSource.city
+        : TrafficSource.routes;
     _notify();
   }
 
@@ -386,14 +521,9 @@ class TripReports extends ChangeNotifier {
   }
 
   Iterable<_Journey> _matches(DriveRoute route, DateTime when) {
-    final key = _routeId(route);
     final slot = _slot(when), day = _day(when);
-    return _journeys.where(
-      (j) =>
-          j.route == key &&
-          j.slot == slot &&
-          j.day <= day &&
-          j.day >= day - 180,
+    return (_journeys[_routeId(route)] ?? const <_Journey>[]).where(
+      (j) => j.slot == slot && j.day <= day,
     );
   }
 
@@ -410,45 +540,83 @@ class TripReports extends ChangeNotifier {
     );
   }
 
-  void _compare(TripReport trip) {
-    if (!trip.comparable ||
-        !_enabled ||
+  Comparison? compareWithPast(TripReport trip) {
+    if (!trip.sample || !_enabled || !trip.compare) return null;
+    final options = [
+      for (final j in _journeys[trip.routeKey] ?? const <_Journey>[])
+        if ((trip.id == null || j.id < trip.id!) && j.day <= trip.day) j,
+    ];
+    if (options.isEmpty) return null;
+    // Prefer like-for-like conditions. With a sparse history show a clearly
+    // qualified reference, including trips with hints if no control exists.
+    final sameSlot = options.where((j) => j.slot == trip.slot).toList();
+    final period = sameSlot.isEmpty ? options : sameSlot;
+    final key = trip._matchingTraffic;
+    final similar = period.where((j) => key >= 0 && j.traffic == key).toList();
+    final pool = similar.isEmpty ? period : similar;
+    final off = pool.where((j) => !j.live).toList();
+    final prior = (off.isEmpty ? pool : off).map((j) => j.elapsed).toList()
+      ..sort();
+    final n = prior.length;
+    return (
+      count: n,
+      median: ((prior[(n - 1) ~/ 2] + prior[n ~/ 2]) / 2).round(),
+      low: prior[n ~/ 4],
+      high: prior[(3 * n) ~/ 4],
+      withoutHints: off.isNotEmpty,
+      matchedTime: sameSlot.isNotEmpty,
+      matchedTraffic: similar.isNotEmpty,
+    );
+  }
+
+  /// A checkpoint is replaced in place and never counted as a second trip.
+  /// If the engine dies it will appear once as a partial measurement.
+  void checkpoint({bool force = false}) {
+    final trip = current;
+    final time = trip?._lastFix;
+    if (trip == null ||
+        trip.departure == null ||
+        time == null ||
         !trip.compare ||
-        trip.changedMode ||
-        trip.route == null ||
-        trip.traffic == null) {
+        !_enabled ||
+        time.isBefore(trip.departure!)) {
       return;
     }
-    final time = trip.departure!;
-    final traffic = trip.traffic!.index;
-    final prior =
-        _matches(trip.route!, time)
-            .where((j) => !j.live && j.traffic == traffic)
-            .map((j) => j.elapsed)
-            .toList()
-          ..sort();
-    final n = prior.length;
-    if (trip.live && n >= 3) {
-      trip.comparison = (
-        count: n,
-        median: ((prior[(n - 1) ~/ 2] + prior[n ~/ 2]) / 2).round(),
-        low: prior[n ~/ 4],
-        high: prior[(3 * n) ~/ 4],
-      );
+    if (trip._checkpoint case final saved?) {
+      if (!time.isAfter(saved) ||
+          !force && time.difference(saved) < const Duration(seconds: 30)) {
+        return;
+      }
     }
-    final day = _day(time);
-    _journeys.removeWhere((j) => j.day < day - 180);
-    _journeys.add((
-      route: _routeId(trip.route!),
-      day: day,
-      slot: _slot(time),
-      live: trip.live,
-      traffic: traffic,
-      elapsed: trip.elapsed,
-      baseline: trip.baseline,
-    ));
-    if (_journeys.length > 240) _journeys.removeAt(0);
-    _save();
+    trip._checkpoint = time;
+    final data = trip._row(checkpoint: time)['report']!;
+    final generation = _generation;
+    _defer(() async {
+      if (generation == _generation &&
+          trip.compare &&
+          _journal.enabled &&
+          identical(current, trip)) {
+        await _journal.checkpoint(data);
+        trip._pendingRecord = data;
+      }
+    }, silent: true);
+  }
+
+  void _saveTrip(TripReport trip) {
+    if (!trip.compare || !_enabled) return;
+    final generation = _generation;
+    trip.comparison = compareWithPast(trip);
+    _defer(() async {
+      // The persisted choice may finish loading after the first GPS fix.
+      if (generation != _generation || !_journal.enabled) return;
+      final id = await _journal.append(trip);
+      trip._pendingRecord = null;
+      trip.id = id;
+      if (generation != _generation) return;
+      trip.comparison = compareWithPast(trip);
+      if (trip.sample) _index(_sampleFrom(id, trip._summary)!);
+      _revision++;
+    });
   }
 
   void start(
@@ -464,7 +632,7 @@ class TripReports extends ChangeNotifier {
     if (_disposed || demo) return;
     expireIdle(at: now);
     if (current != null) {
-      if (reroute) {
+      if (reroute && current!.departure != null) {
         interrupt();
         current!.detour = true;
         _notify();
@@ -478,14 +646,12 @@ class TripReports extends ChangeNotifier {
       live,
       route,
       _validDuration(duration) ? duration : null,
-      _manual ?? (_validDuration(googleSeconds) ? googleSeconds : null),
-      _traffic,
+      _validDuration(googleSeconds) ? googleSeconds : null,
+      null,
       _enabled,
-      _manual != null,
+      false,
       free,
     );
-    _manual = null;
-    _traffic = null;
     _notes = _SignalNotes(this, current!);
     _notify();
   }
@@ -517,7 +683,8 @@ class TripReports extends ChangeNotifier {
         accuracy <= 0 ||
         accuracy > 18 ||
         !kmh.isFinite ||
-        kmh < 0) {
+        kmh < 0 ||
+        kmh > 350) {
       interrupt();
       return;
     }
@@ -527,6 +694,7 @@ class TripReports extends ChangeNotifier {
     final trip = current;
     if (trip == null) return;
     final moving = trip.departure != null;
+    final load = trip.automaticTraffic;
     // Signal refreshes can reuse a GPS fix for up to 2.2 seconds. They
     // still confirm transitions below, but cannot extend a stationary fix.
     final measured = fix ?? now;
@@ -539,7 +707,9 @@ class TripReports extends ChangeNotifier {
       here,
       approach,
     );
-    if (!moving && trip.departure != null) _notify();
+    if (!moving && (trip.departure != null || load != trip.automaticTraffic)) {
+      _notify();
+    }
     if (!live ||
         progress?.offRoute == true ||
         approach?.usesIndicator == true) {
@@ -559,11 +729,24 @@ class TripReports extends ChangeNotifier {
         phoneChange,
       );
     }
-    if (arrived) finish(trip._near!, arrived: true);
+    if (arrived) {
+      finish(trip._near!, arrived: true);
+    } else if (trip.free &&
+        trip._standing != null &&
+        trip._atRest != null &&
+        measured.difference(trip._standing!) >= const Duration(minutes: 15)) {
+      // An always-on head unit can keep delivering good fixes in a car
+      // park. End a free drive at the start of the sustained stop, so the
+      // next departure gets its own report. Never split a guided route.
+      trip.motion = trip._atRest!;
+      trip.extraStop = trip._beforeRest;
+      finish(trip._standing!);
+    } else {
+      checkpoint();
+    }
   }
 
-  /// Don't carry a free drive across an overnight break or block entering
-  /// the manual departure time for tomorrow's journey.
+  /// Don't carry a free drive across an overnight break without GPS.
   void expireIdle({DateTime? at}) {
     final trip = current;
     if (trip == null || !trip.free) return;
@@ -576,6 +759,8 @@ class TripReports extends ChangeNotifier {
   void interrupt() {
     _notes?.interrupt();
     current?._near = null;
+    current?._atStop = null;
+    current?._atRest = null;
     current?._standing = null;
   }
 
@@ -594,13 +779,22 @@ class TripReports extends ChangeNotifier {
     trip.arrived = arrived;
     if (trip.departure != null) {
       last = trip;
-      _compare(trip);
+      final reference = trip.baseline;
+      if (trip.traffic == null &&
+          reference != null &&
+          trip.comparable &&
+          trip.routeKey != null &&
+          trip.motion.observedMs >= trip.elapsed * 800) {
+        final ratio = trip.elapsed / reference;
+        trip._automatic = ratio >= 1.25
+            ? TrafficLoad.heavy
+            : ratio < 1.05
+            ? TrafficLoad.light
+            : TrafficLoad.normal;
+        trip._source = TrafficSource.pace;
+      }
+      _saveTrip(trip);
     }
-    _notify();
-  }
-
-  void clearReport() {
-    last = null;
     _notify();
   }
 
@@ -643,6 +837,7 @@ class TripReports extends ChangeNotifier {
 
   @override
   void dispose() {
+    checkpoint(force: true);
     _disposed = true;
     interrupt();
     learning.dispose();

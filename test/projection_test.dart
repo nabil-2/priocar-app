@@ -921,6 +921,25 @@ void main() {
     },
   );
 
+  testWidgets('car-only detach flushes even a short drive before responding', (
+    tester,
+  ) async {
+    await start(tester);
+    d.active(false);
+    d.now = d.now.add(const Duration(seconds: 9));
+    gps.emit(d.now, lat: 53.5008);
+    await tester.pump();
+    expect(d.reports.current!.departure, isNotNull);
+    await send('detach');
+    final prefs = await SharedPreferences.getInstance();
+    final journal = jsonDecode(prefs.getString('tripJournal.v2')!) as Map;
+    final partial = jsonDecode(journal['pending'] as String) as Map;
+    expect(partial['end'], d.now.millisecondsSinceEpoch);
+    expect(partial['end'] - partial['start'], 9000);
+    expect(partial['recovered'], isTrue);
+    d.dispose();
+  });
+
   testWidgets(
     'attached car owns a heartbeat independent of the media session',
     (tester) async {
