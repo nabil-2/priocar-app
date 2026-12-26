@@ -146,6 +146,10 @@ enum Chapter {
       'In den Routendetails kannst du im Stand eine Parkdauer wählen und Pegel, Evakuierungsgebiete und Hamburger Meldungen des Bundeswarnportals gemeinsam abrufen. St. Pauli zeigt Zentimeter über Pegelnull und den jüngsten Trend. Das Gebiet am Straßenende ist keine aktuelle Warnung. Vor Abfahrt und Rückkehr die amtliche Vorhersage und den Geltungsbereich der Warnungen prüfen. Deiche, Sperrwerke und örtliche Gegebenheiten können den Schutz verändern.',
     ),
     _Entry(
+      'Schwerverkehr im Hafenumfeld',
+      'In den Routendetails kannst du die Hamburger Infrarotzählungen für einen festen Hafenausschnitt ohne Standort abrufen. Die App vergleicht nur gleichzeitige Zählungen an derselben Zählstelle in passender Richtung. Bei wenigen Fahrzeugen bleibt der Anteil besonders unsicher. Ein Modell mit je einem zusätzlichen schweren und sonstigen Fahrzeug glättet die Schätzung. Die Streuung beschreibt die Unsicherheit des Anteils im Modell. Die Verkehrslage wird getrennt angezeigt.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),

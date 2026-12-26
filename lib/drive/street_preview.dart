@@ -8,6 +8,7 @@ import 'route_check.dart';
 import 'route_signs.dart';
 import 'flow_cameras.dart';
 import 'harbour_water.dart';
+import 'lorry_counts.dart';
 import 'street_data.dart';
 
 /// Local matches are scoped to one alternative. No route is sent with the
@@ -23,6 +24,7 @@ class StreetPreview extends StatelessWidget {
     return Column(
       children: [
         ListenableBuilder(listenable: drive, builder: (_, _) => _buses()),
+        HeavyPreview(drive, route),
         HarbourPreview(drive, route, key: ValueKey(route)),
         FlowCameraPreview(drive, route),
         SignPreview(drive, route, key: ObjectKey(route)),
