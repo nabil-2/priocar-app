@@ -85,6 +85,13 @@ class TrainRealtime {
     DateTime now,
   ) {
     final byKey = {for (final train in trains) train.key: train};
+    // A non-frequency train may omit its start clock. Match a missing
+    // clock only when this trip and operating day identify exactly one run.
+    final unique = <(String, String), RegionalTrain?>{};
+    for (final train in trains) {
+      final day = (train.key.id, train.key.day);
+      unique[day] = unique.containsKey(day) ? null : train;
+    }
     final result = <TrainKey, TrainUpdate>{};
     final seen = <TrainKey>{};
     DateTime? stamp;
@@ -104,9 +111,11 @@ class TrainRealtime {
       final trip = (parts[1] as Uint8List)._parts;
       final id = trip.text(1), date = trip.text(3);
       if (id == null || date == null) continue;
-      final train =
-          byKey[(id: id, day: date, startTime: trip.text(2))] ??
-          byKey[(id: id, day: date, startTime: null)];
+      final clock = trip.text(2);
+      final train = clock == null
+          ? unique[(id, date)]
+          : byKey[(id: id, day: date, startTime: clock)] ??
+                byKey[(id: id, day: date, startTime: null)];
       if (train == null) continue;
       final key = train.key;
       if (!seen.add(key)) {

@@ -127,7 +127,7 @@ enum Chapter {
     ),
     _Entry(
       'Bahnübergang und Hafenbrücken',
-      'Unter „Route ansehen → Details anzeigen“ kannst du am Koppeldamm im Stand den Regionalfahrplan und Echtzeitmeldungen von GTFS.de abrufen. Dafür braucht die App „Offene Verkehrsdaten“ und bis zu 32 MiB ohne Standort. Die Lage der Schranke bleibt unbekannt. Die Schätzung umfasst nur mögliche Regionalzüge zwischen Tornesch und Elmshorn. Güterzüge, andere Gleiswege und Störungen können die Wartezeit verändern. An drei beweglichen Hafenbrücken findest du den Verweis zur Hafenbehörde. Beachte die Signale vor Ort.',
+      'Öffne im Stand „Route ansehen → Details anzeigen → Bahnübergang Koppeldamm“. „Jetzt prüfen“ nutzt den gespeicherten Regionalfahrplan auch ohne Netz. Beachte Ausgabetag und letzte Prüfung. Fehlt der Fahrplantag, ist keine Schätzung möglich. Online kannst du mit „Offene Verkehrsdaten“ auch ohne Paket Fahrplan und Echtzeitmeldungen von GTFS.de abrufen. Zusammen bis zu 32 MiB ohne Standort. Echtzeit wird nicht offline gespeichert. Die Lage der Schranke bleibt unbekannt. Die Schätzung umfasst nur mögliche Regionalzüge zwischen Tornesch und Elmshorn. Güterzüge, andere Gleiswege und Störungen können die Wartezeit verändern. An drei beweglichen Hafenbrücken findest du den Verweis zur Hafenbehörde. Beachte die Signale vor Ort.',
     ),
     _Entry(
       'Wie wird die Wartezeit geschätzt?',

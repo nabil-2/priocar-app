@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'drive.dart';
 import 'map.dart' show meters;
 import 'passage_delay.dart';
+import 'rail_source.dart';
 import 'regional_trains.dart';
 import 'route.dart';
 import 'route_check.dart';
@@ -60,44 +61,78 @@ typedef RailBoard = ({
   TrainRealtime? realtime,
   DateTime received,
 });
-Future<List<RegionalTrain>> _decode(Uint8List bytes, DateTime at) =>
-    Isolate.run(() => RegionalSchedule(bytes).corridor(at));
+Future<(List<RegionalTrain>, DateTime?)> _decode(
+  Uint8List bytes,
+  DateTime at,
+) => Isolate.run(() async {
+  final schedule = RegionalSchedule(bytes);
+  return (await schedule.corridor(at), await schedule.edition());
+});
+
 Future<TrainRealtime> _update(
   Uint8List bytes,
   List<RegionalTrain> trains,
   DateTime at,
 ) => Isolate.run(() => TrainRealtime.decode(bytes, trains, at));
 
-/// One user-initiated read. Share the static corridor across comparisons.
-RailBoard? _previous;
-Future<RailBoard> regionalBoard(http.Client client, DateTime at) async {
+typedef RailPassage = ({
+  RailPlan<List<RegionalTrain>>? plan,
+  TrainRealtime? realtime,
+  String? failure,
+});
+
+// Only a manually downloaded static index can be shared across online
+// comparisons. Never retain a protobuf response or cache a live board.
+RailPlan<List<RegionalTrain>>? _previous;
+Future<RailPassage> regionalPassage(
+  http.Client client,
+  DateTime now,
+  DateTime arrival, {
+  required bool Function() online,
+  RailStore store = const RailStore(),
+  DateTime Function()? clock,
+}) async {
   final old = _previous;
-  final age = old == null ? null : at.difference(old.received);
-  final cached =
-      age != null && !age.isNegative && age < const Duration(hours: 4);
-  final trains = cached
-      ? old!.trains
-      : await _decode(
-          await publicBytes(
-            client,
-            Uri.parse('https://download.gtfs.de/germany/rv_free/latest.zip'),
-            limit: 16 << 20,
-          ),
-          at,
-        );
-  final received = cached ? old!.received : DateTime.now().toUtc();
-  TrainRealtime? realtime;
+  final day = railDay(arrival);
+  final useOld = old != null && old.data.any((t) => t.key.day == day);
+  late final RailPlan<List<RegionalTrain>> plan;
   try {
-    final bytes = await publicBytes(
-      client,
-      Uri.parse('https://realtime.gtfs.de/realtime-free.pb'),
-      limit: 16 << 20,
+    plan = await loadRailPlan<List<RegionalTrain>>(
+      now: now,
+      online: online,
+      store: store,
+      recent: useOld ? old : null,
+      decode: (bytes, _) => _decode(bytes, arrival),
+      download: () => publicBytes(
+        client,
+        Uri.parse('https://download.gtfs.de/germany/rv_free/latest.zip'),
+        limit: 16 << 20,
+      ),
     );
-    realtime = await _update(bytes, trains, DateTime.now().toUtc());
-  } catch (_) {
-    // A missing update never cancels a scheduled service.
+  } on FormatException catch (e) {
+    return (plan: null, realtime: null, failure: e.message);
   }
-  return _previous = (trains: trains, realtime: realtime, received: received);
+  if (!plan.local) _previous = plan;
+  TrainRealtime? realtime;
+  if (online()) {
+    try {
+      final bytes = await publicBytes(
+        client,
+        Uri.parse('https://realtime.gtfs.de/realtime-free.pb'),
+        limit: 16 << 20,
+      );
+      if (online()) {
+        realtime = await _update(
+          bytes,
+          plan.data,
+          clock?.call() ?? DateTime.now().toUtc(),
+        );
+      }
+    } catch (_) {
+      // A missing update never cancels a scheduled service.
+    }
+  }
+  return (plan: plan, realtime: online() ? realtime : null, failure: null);
 }
 
 String railSummary(
@@ -105,8 +140,10 @@ String railSummary(
   DateTime now,
   DateTime arrival, {
   bool queued = false,
+  String? source,
+  bool offline = false,
 }) {
-  final rt = board.realtime;
+  final rt = offline ? null : board.realtime;
   final live = rt != null && TrainRealtime.fresh(rt.stamp, now);
   final times = <DateTime>[];
   var updated = 0, cancelled = 0, skipped = 0;
@@ -133,22 +170,33 @@ String railSummary(
   }
   final estimate = scenarioDelay(times, arrival, queued: queued);
   return [
-    'Tornesch–Elmshorn · Fahrplanabruf ${hamburgTimeLabel(board.received)} Uhr',
+    'Tornesch–Elmshorn · ${source ?? "Fahrplanabruf ${hamburgTimeLabel(board.received)} Uhr"}',
     live
         ? 'Echtzeitstand ${hamburgTimeLabel(rt.stamp)} Uhr'
+        : offline
+        ? 'Nur Planzeiten · keine Echtzeit'
         : 'Echtzeit fehlt oder veraltet',
-    '${times.length} mögliche Zugfahrten im Bereich ±10 Min. · $updated zeitlich aktualisiert · $cancelled ausgefallen · $skipped mit Haltausfall',
+    if (offline)
+      '${times.length} mögliche Zugfahrten im Bereich ±10 Min. · Ausfälle und Verspätungen unbekannt'
+    else
+      '${times.length} mögliche Zugfahrten im Bereich ±10 Min. · $updated zeitlich aktualisiert · $cancelled ausgefallen · $skipped mit Haltausfall',
     if (estimate == null || estimate.p90 < 1)
       'Keine belastbare Wartezeit. Schrankenstellung unbekannt.'
     else ...[
       'Falls diese Züge hier fahren · Wartezeit geschätzt im Mittel ${estimate.mean.ceil()} s, 90. Perzentil ${estimate.p90.ceil()} s.',
-      'Ungeprüftes Szenario mit geschätztem Rückstau. Gleiswege fehlen, weitere Züge möglich.',
+      'Ungeprüftes Szenario mit geschätztem Rückstau. Gleiswege fehlen, weitere Züge möglich. Schrankenstellung unbekannt.',
     ],
   ].join('\n');
 }
 
 class PassagePreview extends StatelessWidget {
-  const PassagePreview(this.drive, this.route, {super.key});
+  const PassagePreview(
+    this.drive,
+    this.route, {
+    super.key,
+    this.store = const RailStore(),
+  });
+  final RailStore store;
   final Drive drive;
   final DriveRoute route;
   @override
@@ -220,25 +268,94 @@ class PassagePreview extends StatelessWidget {
         ],
       );
     }
-    return RouteCheck<RailBoard>(
-      drive: drive,
-      route: route,
-      title: title,
-      icon: Icons.train,
-      disclosure:
-          '$eta. Schrankenstellung unbekannt. Örtliche Signale beachten. GTFS.de · DELFI und Echtzeit · CC BY-SA 4.0. Je Abruf bis 32 MiB ohne Standort. Lage © OpenStreetMap-Mitwirkende, ODbL 1.0.',
-      query: (client) => regionalBoard(client, drive.now),
-      describe: (data, now) {
-        final info = drive.routing.info(route);
-        final at = routeArrival(route, site.along, now, info);
-        if (at == null) return const Text('Ankunftszeit unbekannt.');
-        final queued =
-            info?.sections.any(
-              (s) =>
-                  s.level > 0 && s.start <= site.along && s.end >= site.along,
-            ) ??
-            false;
-        return Text(railSummary(data, now, at, queued: queued));
+    bool online() =>
+        drive.routing.useCity &&
+        drive.weatherOnline &&
+        !route.offline &&
+        drive.parked &&
+        drive.visible;
+    return ListenableBuilder(
+      listenable: drive,
+      builder: (context, _) {
+        final network = online();
+        return RouteCheck<RailPassage>(
+          drive: drive,
+          route: route,
+          title: title,
+          icon: Icons.train,
+          localOnly: !network,
+          selection: (
+            network,
+            railDay(
+              routeArrival(
+                    route,
+                    site.along,
+                    drive.now,
+                    drive.routing.info(route),
+                  ) ??
+                  drive.now,
+            ),
+          ),
+          disclosure:
+              '$eta. Schrankenstellung unbekannt. Örtliche Signale beachten. '
+              'GTFS.de · DELFI e.V. · CC BY 4.0. Lage © OpenStreetMap-Mitwirkende, ODbL 1.0. '
+              '${network ? "Fahrplan und Echtzeit (CC BY-SA 4.0) bis je 16 MiB ohne Standort." : "Nur gespeicherter Fahrplan. Keine Echtzeit."}',
+          query: (client) {
+            final now = drive.now;
+            final target = routeArrival(
+              route,
+              site.along,
+              now,
+              drive.routing.info(route),
+            );
+            if (target == null) {
+              return Future.value((
+                plan: null,
+                realtime: null,
+                failure: 'Ankunftszeit unbekannt.',
+              ));
+            }
+            return regionalPassage(
+              client,
+              now,
+              target,
+              online: () => network && online(),
+              store: store,
+              clock: () => drive.now,
+            );
+          },
+          describe: (data, now) {
+            final plan = data.plan;
+            if (plan == null) {
+              return Text('${data.failure} Schrankenstellung unbekannt.');
+            }
+            final info = drive.routing.info(route);
+            final at = routeArrival(route, site.along, now, info);
+            if (at == null) return const Text('Ankunftszeit unbekannt.');
+            final queued =
+                info?.sections.any(
+                  (s) =>
+                      s.level > 0 &&
+                      s.start <= site.along &&
+                      s.end >= site.along,
+                ) ??
+                false;
+            return Text(
+              railSummary(
+                (
+                  trains: plan.data,
+                  realtime: network && online() ? data.realtime : null,
+                  received: plan.checked ?? now,
+                ),
+                now,
+                at,
+                queued: queued,
+                source: plan.label(now),
+                offline: !network || !online(),
+              ),
+            );
+          },
+        );
       },
     );
   }

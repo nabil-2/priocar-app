@@ -81,14 +81,55 @@ List<String> _csv(String line) {
   return cells..add(field.toString());
 }
 
+String railDay(DateTime at) =>
+    hamburgClock(at).toIso8601String().substring(0, 10).replaceAll('-', '');
+
+class RailDayMissing extends FormatException {
+  const RailDayMissing()
+    : super('Für diesen Tag fehlt ein gültiger Regionalfahrplan.');
+}
+
+DateTime _date(String text) {
+  final parsed = DateTime.tryParse('${text}T00:00:00Z');
+  if (text.length != 8 || parsed == null || railDay(parsed) != text) {
+    throw const FormatException('GTFS date');
+  }
+  return parsed;
+}
+
 /// In-memory, streaming ZIP reader. Never extract paths or keep stop_times.
 class RegionalSchedule {
   RegionalSchedule(Uint8List bytes)
-    : _zip = ZipDirectory.read(InputStream(bytes));
+    : _zip = ZipDirectory.read(InputStream(_bounded(bytes)));
+
+  static Uint8List _bounded(Uint8List bytes) {
+    if (bytes.length > 16 << 20) throw const FormatException('GTFS size');
+    return bytes;
+  }
+
+  /// Civil date of the issue. Distinct from the last local HTTP check.
+  Future<DateTime?> edition() async {
+    if (!hasTable('feed_info')) return null;
+    DateTime? day;
+    await readRows('feed_info', (r) {
+      final version = r('feed_version');
+      const prefix = 'latest-free-';
+      if (day != null || !version.startsWith(prefix)) {
+        throw const FormatException('GTFS version');
+      }
+      day = _date(version.substring(prefix.length));
+    });
+    if (day == null) throw const FormatException('GTFS version');
+    return day;
+  }
+
   final ZipDirectory _zip;
-  bool _has(String name) =>
+  bool hasTable(String name) =>
       _zip.fileHeaders.any((h) => h.filename == '$name.txt');
-  Future<void> _rows(
+
+  /// Bounded, CRC-checked iteration. Callers must still check exact field
+  /// matches when using the optional substring prefilter.
+  Future<void> readRows(
     String name,
     void Function(String Function(String)) read, {
     Set<String>? filter,
@@ -130,12 +171,16 @@ class RegionalSchedule {
       if (line.length > 16384) throw const FormatException('GTFS row');
       if (fields.isEmpty) {
         for (final (i, key) in _csv(line).indexed) {
+          if (key.isEmpty || fields.containsKey(key)) {
+            throw const FormatException('GTFS duplicate column');
+          }
           fields[key] = i;
         }
         continue;
       }
       if (filter != null && !filter.any(line.contains)) continue;
       final row = _csv(line);
+      if (row.length != fields.length) throw const FormatException('GTFS row');
       String cell(String key) {
         final i = fields[key];
         if (i == null || i >= row.length) {
@@ -153,18 +198,23 @@ class RegionalSchedule {
     }
   }
 
-  /// Koppeldamm pilot, adjacent scheduled stops only. No inference about
-  /// other passenger services, freight or a specific track assignment.
-  Future<List<RegionalTrain>> corridor(DateTime at) async {
-    if (_has('frequencies')) throw const FormatException('GTFS frequencies');
-    await _rows('agency', (r) {
+  /// Schedules covering a visit of at most 24 hours, including a previous
+  /// operating day's late trains and the extra date across a DST change.
+  Future<(Map<String, DateTime>, Map<String, Set<String>>)> activeDays(
+    DateTime at, {
+    bool longVisit = false,
+  }) async {
+    if (hasTable('frequencies')) {
+      throw const FormatException('GTFS frequencies');
+    }
+    await readRows('agency', (r) {
       if (r('agency_timezone') != 'Europe/Berlin') {
         throw const FormatException('GTFS zone');
       }
     });
     final local = hamburgClock(at);
     final days = <String, DateTime>{};
-    for (final shift in [-1, 0, 1]) {
+    for (final shift in [-1, 0, 1, if (longVisit) 2]) {
       final date = DateTime.utc(local.year, local.month, local.day + shift);
       days[date.toIso8601String().substring(0, 10).replaceAll('-', '')] = date;
     }
@@ -178,31 +228,56 @@ class RegionalSchedule {
       'saturday',
       'sunday',
     ];
-    if (_has('calendar')) {
-      await _rows('calendar', (r) {
+    if (hasTable('calendar')) {
+      final seen = <String>{};
+      await readRows('calendar', (r) {
+        if (r('service_id').isEmpty ||
+            !seen.add(r('service_id')) ||
+            _date(r('start_date')).isAfter(_date(r('end_date')))) {
+          throw const FormatException('GTFS calendar');
+        }
         for (final entry in days.entries) {
           final day = entry.key;
-          if (day.compareTo(r('start_date')) >= 0 &&
-              day.compareTo(r('end_date')) <= 0 &&
-              r(weekdays[entry.value.weekday - 1]) == '1') {
-            active[day]!.add(r('service_id'));
+          if (day.compareTo(r('start_date')) < 0 ||
+              day.compareTo(r('end_date')) > 0) {
+            continue;
           }
+          final flag = r(weekdays[entry.value.weekday - 1]);
+          if (flag != '0' && flag != '1') {
+            throw const FormatException('GTFS weekday');
+          }
+          if (flag == '1') active[day]!.add(r('service_id'));
         }
       });
     }
-    if (_has('calendar_dates')) {
-      await _rows('calendar_dates', (r) {
+    if (hasTable('calendar_dates')) {
+      final seen = <(String, String)>{};
+      await readRows('calendar_dates', (r) {
         final day = active[r('date')];
         if (day == null) return;
+        if (r('service_id').isEmpty ||
+            !seen.add((r('date'), r('service_id')))) {
+          throw const FormatException('GTFS duplicate exception');
+        }
         if (r('exception_type') == '1') {
           day.add(r('service_id'));
         } else if (r('exception_type') == '2') {
           day.remove(r('service_id'));
+        } else {
+          throw const FormatException('GTFS exception');
         }
       });
     }
+    if (active[railDay(at)]!.isEmpty) throw const RailDayMissing();
+    return (days, active);
+  }
+
+  /// Koppeldamm pilot, adjacent scheduled stops only. No inference about
+  /// other passenger services, freight or a specific track assignment.
+  Future<List<RegionalTrain>> corridor(DateTime at) async {
+    final (days, active) = await activeDays(at);
     final stops = <String, String>{};
-    await _rows('stops', (r) {
+    await readRows('stops', (r) {
       final name = r('stop_name').split(',').first;
       if (name == 'Tornesch' || name == 'Elmshorn') stops[r('stop_id')] = name;
     });
@@ -211,7 +286,7 @@ class RegionalSchedule {
     }
     final pairs =
         <String, List<({String stop, int seq, String dep, String arr})>>{};
-    await _rows('stop_times', (r) {
+    await readRows('stop_times', (r) {
       final stop = r('stop_id');
       if (!stops.containsKey(stop)) return;
       (pairs[r('trip_id')] ??= []).add((
@@ -222,7 +297,7 @@ class RegionalSchedule {
       ));
     }, filter: stops.keys.toSet());
     final result = <RegionalTrain>[];
-    await _rows('trips', (r) {
+    await readRows('trips', (r) {
       final id = r('trip_id');
       final rows = pairs[id];
       if (rows == null || rows.length != 2) return;
@@ -244,7 +319,10 @@ class RegionalSchedule {
         );
       }
     });
-    if (result.isEmpty) throw const FormatException('GTFS service dates');
+    final day = railDay(at);
+    if (!result.any((t) => t.key.day == day || railDay(t.from.at) == day)) {
+      throw const RailDayMissing();
+    }
     return result;
   }
 }
