@@ -15,6 +15,7 @@ part 'turn_lanes.dart';
 part 'route_preferences.dart';
 part 'route_itinerary.dart';
 part 'road_access.dart';
+part 'local_access.dart';
 part 'route_choices.dart';
 part 'road_limits.dart';
 
