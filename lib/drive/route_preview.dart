@@ -12,6 +12,7 @@ import 'cameras.dart';
 import 'drive.dart';
 import 'map.dart' show MapAttribution, meters;
 import 'route.dart';
+import 'roadwork_preview.dart';
 import 'route_cameras.dart';
 import 'route_overview.dart';
 import 'journey_tools.dart';
@@ -628,7 +629,20 @@ class _RoutePreviewState extends State<RoutePreview> {
                       ),
                     );
                   }
-                  if (index == 1) return _traffic();
+                  if (index == 1) {
+                    return Column(
+                      children: [
+                        _traffic(),
+                        RoadworkPreview(
+                          widget.drive,
+                          widget.routes,
+                          widget.selected,
+                          onCompare: widget.onCompare,
+                          onSelected: widget.onSelected,
+                        ),
+                      ],
+                    );
+                  }
                   index--;
                   if (index <= widget.details.length) {
                     return widget.details[index - 1];

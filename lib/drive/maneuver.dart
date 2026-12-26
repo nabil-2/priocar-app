@@ -468,7 +468,9 @@ class NavigationSummary extends StatelessWidget {
     final d = drive;
     final hit = d.warnings ? d.warning : null;
     final departure = DepartureOptions.available(d);
+    final roadwork = d.routing.roadworkAhead;
     final hasAlerts =
+        roadwork != null ||
         departure ||
         d.toNextStop != null ||
         d.openDoors != 0 ||
@@ -557,6 +559,14 @@ class NavigationSummary extends StatelessWidget {
                       icon: const Icon(Icons.close_rounded),
                     ),
                   ],
+                ),
+              ),
+            if (roadwork != null)
+              Text(
+                roadwork.label,
+                style: TextStyle(
+                  color: context.gold,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             if (d.routing.active case final info?)
