@@ -16,11 +16,29 @@ class _JourneyPoint {
     }) {
       final time = DateTime.tryParse(stamp);
       if (time == null || !time.isUtc || time.isAfter(now)) return null;
+      for (final tag in ['restStop', 'fuelStop', 'chargingStop']) {
+        if (raw.containsKey(tag) && raw[tag] is! bool) return null;
+      }
       // Older versions wrote full provider labels. Bound them by code point
       // like the place library, without dropping the route for a long title.
+      LatLng? door;
+      if (raw.containsKey('chargingDoor')) {
+        if (raw['chargingStop'] != true) return null;
+        final pair = raw['chargingDoor'];
+        if (pair case [num y, num x]) {
+          if (!(y.abs() <= 90 && x.abs() <= 180)) return null;
+          door = LatLng(y.toDouble(), x.toDouble());
+        } else {
+          return null;
+        }
+      }
       final place = Place(
         _clean(label, 512),
         LatLng(lat.toDouble(), lon.toDouble()),
+        restStop: raw['restStop'] == true,
+        fuelStop: raw['fuelStop'] == true,
+        chargingStop: raw['chargingStop'] == true,
+        addressPoint: door,
       );
       if (!PlaceLibrary._valid(place)) return null;
       final via = <Place>[];
@@ -39,20 +57,23 @@ class _JourneyPoint {
     return null;
   }
 
+  // Store the door only for a charging visit that needs to be rechecked.
+  // Never store its nickname, quote, weather, payment or battery settings.
+  static Map<String, Object> _point(Place p) => {
+    'name': _clean(p.originalName ?? p.name, 512),
+    'lat': p.point.latitude,
+    'lon': p.point.longitude,
+    if (p.restStop) 'restStop': true,
+    if (p.fuelStop) 'fuelStop': true,
+    if (p.chargingStop) 'chargingStop': true,
+    if (p.chargingStop && p.addressPoint != null)
+      'chargingDoor': [p.addressPoint!.latitude, p.addressPoint!.longitude],
+  };
+
   Map<String, Object> json() => {
-    'name': _clean(goal.originalName ?? goal.name, 512),
-    'lat': goal.point.latitude,
-    'lon': goal.point.longitude,
+    ..._point(goal),
     'at': time.toIso8601String(),
-    if (via.isNotEmpty)
-      'via': [
-        for (final p in via)
-          {
-            'name': _clean(p.originalName ?? p.name, 512),
-            'lat': p.point.latitude,
-            'lon': p.point.longitude,
-          },
-      ],
+    if (via.isNotEmpty) 'via': [for (final p in via) _point(p)],
   };
 }
 

@@ -619,6 +619,33 @@ void main() {
     },
   );
 
+  test(
+    'restored rest stops require a new check on phone and Android Auto',
+    () async {
+      await d.places.unfinished(
+        _goal,
+        via: [Place('Pause', _second.point, restStop: true)],
+      );
+      await d.places.pendingWrites;
+      d.dispose();
+      await start();
+      final rest = d.places.unfinishedVia.single;
+      expect(rest.restStop, isTrue);
+      roads.goals.clear();
+      await expectLater(
+        d.planTrip([rest, _goal]),
+        throwsA(isA<RouteException>()),
+      );
+      await send('attach');
+      final rows = (await send('suggest', '')) as List;
+      final row = rows.singleWhere((p) => p['journey'] == 'resume');
+      expect(await send('route', row), contains('Rastplatz'));
+      expect(await send('routeOptions', {'goal': row}), contains('Rastplatz'));
+      expect(roads.goals, isEmpty);
+      expect(d.route, isNull);
+    },
+  );
+
   for (final withStops in [true, false]) {
     test(
       'Android Auto resumes exactly the saved route after restart (via: $withStops)',

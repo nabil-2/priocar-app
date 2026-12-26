@@ -125,6 +125,7 @@ void main() {
       );
       final hit = result.areas.single;
       expect(hit.place.name, 'Testwald Ost');
+      expect(hit.place.restStop, isTrue);
       expect(hit.direction, 'Fernziel');
       expect(hit.carSpaces, 12);
       expect(hit.amenities, {'Toilette vorhanden'});
@@ -139,7 +140,12 @@ void main() {
       final result = await search(
         [
           area,
-          {...area, 'subtitle': 'Testwald'},
+          area,
+          {
+            ...area,
+            'subtitle': 'Testwald',
+            'coordinate': {'lat': 52.9999, 'long': 10.0},
+          },
         ],
         [
           {...charger, 'title': 'A7 | Fernziel | Testwald West'},

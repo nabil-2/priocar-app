@@ -104,13 +104,15 @@ Lies die [Bedingungen von Tankerkönig](https://creativecommons.tankerkoenig.de/
 
 Öffne im Stand **Preise einrichten**. Android speichert den Schlüssel verschlüsselt auf dem Gerät. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. **Hier suchen** sendet Schlüssel, Kartenmitte und Radius per HTTPS an Tankerkönig. Wähle bis 25 km. Zwischen zwei Preisabfragen liegt mindestens eine Minute. Das Verschieben der Karte und der Wechsel zwischen **E5**, **E10** und **Diesel** lösen keine weitere Preisabfrage aus.
 
-Die Pins zeigen Euro pro Liter. Ein Strich steht für einen fehlenden Preis. Bei engem Abstand zeigt die Karte einzelne Stationen als Punkte. Zoome hinein oder wähle sie in der Liste aus. Die Öffnungsangabe gilt für den Abruf. Die Quelle liefert keinen Zeitpunkt der letzten Preisänderung. Nach fünf Minuten blendet PrioCar die Preise und die Öffnungsangaben aus, bis du erneut suchst.
+Die Pins zeigen Euro pro Liter. Fehlt ein aktueller Preis, erscheint auf der Karte eine Zapfsäule und in der Liste ein Strich. Bei engem Abstand zeigt die Karte einzelne Stationen als Punkte. Zoome hinein oder wähle sie in der Liste aus. Die Öffnungsangabe gilt für den Abruf. Die Quelle liefert keinen Zeitpunkt der letzten Preisänderung. Nach fünf Minuten blendet PrioCar die Preise und die Öffnungsangaben aus, bis du erneut suchst.
 
 **Tankkosten vergleichen** schätzt für geprüfte Stationen die Tankfüllung zuzüglich Kraftstoff für den Umweg und auf Wunsch den Wert der zusätzlichen Fahrzeit. Prüfe Tankmenge, Verbrauch, Vergleichspreis und Zeitwert. Bei 40 Litern und vier Cent weniger je Liter sparst du zunächst 1,60 €. Sechs Kilometer Umweg bei 7 l/100 km und 1,80 €/l kosten rund 0,76 €. Ohne Zeitkosten bleiben rund 0,84 €. Der Filter **Nur geprüfte Stopps mit Preisvorteil** vergleicht mit derselben Tankmenge zum Vergleichspreis ohne Umweg. Er ist zunächst ausgeschaltet.
 
 Preise und Stationsangaben für Deutschland stammen von [Tankerkönig](https://creativecommons.tankerkoenig.de/) über die MTS-K unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). PrioCar formatiert die Angaben und berechnet Entfernungen und Kosten selbst.
 
 ### Rast an der Autobahn
+
+Die Suche ist zehn Minuten gültig. Wenn du bereits an der Anlage vorbeigefahren bist oder weniger als 300 Meter bis zur Vorbeifahrt bleiben, suche erneut. Nach einem Neustart bleibt der Raststopp im gespeicherten Fahrtplan erkennbar. PrioCar speichert die geprüfte Straßenführung nicht dauerhaft. Entferne den Stopp deshalb im Planer und suche ihn erneut, bevor du die Fahrt auf dem Telefon oder über Android Auto fortsetzt. Beim Öffnen in Google Maps werden nur die Fahrtpunkte übermittelt. Google Maps berechnet den Weg zur Anlage selbst.
 
 Wähle **Rastplatz suchen** im Planer oder während der Navigation unter **⋮**. Gib die Autobahn ein, etwa A7, und wähle die gewünschte Fahrzeit bis zur Pause. Mit den Filtern kannst du beispielsweise eine Toilette, einen Spielplatz oder einen gemeldeten Ladepunkt verlangen. Der Abruf startet erst mit **Rastplätze suchen**.
 
@@ -121,6 +123,10 @@ Die Liste berücksichtigt nur Streckenabschnitte, für die der Routendienst die 
 Bei laufender Fahrt muss die Anlage auch noch an der gewählten Strecke vor dir liegen. Für den Umweg rechnet PrioCar ab dem Standort neu. Der übrige Streckenverlauf kann sich dadurch ändern. Der Planer übernimmt die geprüfte Route. Bei einer Änderung im Planer prüft PrioCar die Zu- und Abfahrt erneut. Wenn sie vom geprüften Weg abweichen, entferne den Stopp und suche ihn auf der neuen Strecke erneut. Passt die Anfahrt zu einem selbst gewählten Start nicht an die geprüfte Strecke, plane ab dem aktuellen Standort.
 
 ### Hin- und Rückweg prüfen
+
+Für die Fahrwiderstände gewichtet PrioCar die Windrichtung entlang der einzelnen Straßenstücke. In einer Kehre können Gegenwind und Rückenwind kurz aufeinanderfolgen. Ein Höhenunterschied geht erst dann in die Rechnung ein, wenn mindestens drei benachbarte Messpunkte eine zusammenhängende Steigung oder ein Gefälle plausibel machen.
+
+Für jedes Teilstück müssen Weg und Fahrzeit zusammenpassen. Das Modell teilt diese Zeit in Beschleunigen, konstantes Tempo und Bremsen auf. Es fasst Abschnitte mit gleichem Durchschnittstempo bis zum nächsten Stopp zusammen, damit die Abstände der Höhenmessungen keine zusätzlichen Bremsvorgänge auslösen. Wenn die gemeldete Fahrzeit für die angenommenen 2 m/s² zu kurz ist, verkürzt es die Übergänge. Antrieb, Gefälle und Bremsen ergeben gemeinsam die Leistung am Rad. Die anrechenbare Bremsleistung sinkt bei geringem Tempo und hängt von Temperatur und Ladezustand ab. Bei vollem Akku bleibt kein Platz für zusätzliche Energie. Nebenverbraucher laufen während aller drei Phasen.
 
 Öffne **Route planen → Route ansehen** und ziehe die Einzelheiten hoch. **Hin- und Rückweg prüfen** übernimmt den geplanten Weg mit allen Zwischenhalten. **Tour prüfen** berechnet den direkten Straßenweg vom Ziel zurück zum gewählten Start. Ist das Ziel schon der Start, kommt keine weitere Strecke hinzu. Die Anfahrt zu einem selbst gewählten Start, Nachladen und Nachtanken sind nicht enthalten. Die Prüfung ändert die Navigation nicht.
 
@@ -140,7 +146,7 @@ Die folgenden Werte sind Modellannahmen für einen Pkw. Sie sind keine Messungen
 | --- | --- |
 | Rollbeiwert, Luftwiderstandsfläche, Luftdichte | 0,011 · 0,65 m² · 1,225 kg/m³ |
 | Elektroantrieb | 88 % Wirkungsgrad, 65 % Rückgewinnung bei höchstens 50 kW mechanischer Bremsleistung |
-| Rückgewinnung | Bei mehr als 85 % Akkustand sinkt die Leistung bis null bei vollem Akku. Zwischen −10 und 15 °C steigt sie, zwischen 40 und 50 °C fällt sie. Für Bremsvorgänge gelten 2 m/s². |
+| Rückgewinnung | Bei mehr als 85 % Akkustand sinkt die Leistung bis null bei vollem Akku. Zwischen −10 und 15 °C steigt sie, zwischen 40 und 50 °C fällt sie. Die Standardverzögerung beträgt 2 m/s². |
 | Benzin, Diesel | 8,8 bzw. 9,8 kWh/l mit 25 bzw. 30 % Antriebswirkungsgrad |
 | Nebenverbrauch und Stand | Bei Verbrennern 20 % Wirkungsgrad für elektrische Verbraucher, bei laufendem Motor zusätzlich 0,7 l/h im Stand |
 
@@ -152,14 +158,18 @@ PrioCar glättet benachbarte Messwerte und verwendet lokale Höhenunterschiede. 
 
 ### Ladepause prüfen
 
-Wähle unter **Route ansehen** den Eintrag **Ladepause prüfen** und dann den Besuch. **Ladepunkte suchen** schickt ein gerundetes Suchgebiet an den Hamburger SensorThings-Dienst. Die Liste enthält bis zu 100 Anschlüsse im Umkreis von einem Kilometer. Prüfe den Steckertyp. Ein Anschluss gilt nur bei einer höchstens fünf Minuten alten Freimeldung als frei. Bei älteren oder fehlenden Meldungen lässt sich die Pause beispielhaft berechnen. Eine Belegung am Ankunftstag lässt sich daraus nicht ableiten.
+Wähle unter **Route ansehen** den Eintrag **Ladepause prüfen** und dann den Besuch. Im [Laderegister Deutschland](charging-register.md) findest du Anschlüsse in der Nähe. Prüfe im Register den eigenen Leistungsanteil und wähle **Annahme übernehmen**. Bei unbekannter Belegung lässt sich nach einer gesonderten Bestätigung **Ohne Live-Status einplanen** wählen. Prüfe die Verfügbarkeit dann beim Betreiber. Die geplante Abfahrt und die Gebühren beruhen auf deinen Angaben.
+
+**Ladepunkte suchen** schickt ein gerundetes Suchgebiet an den Hamburger SensorThings-Dienst. Die Liste enthält bis zu 100 Anschlüsse im Umkreis von einem Kilometer. Prüfe den Steckertyp. Ein Anschluss gilt nur bei einer höchstens fünf Minuten alten Freimeldung als frei. Bei älteren oder fehlenden Meldungen lässt sich die Pause beispielhaft berechnen. Eine Belegung am Ankunftstag lässt sich daraus nicht ableiten.
 
 1. Wähle **Tarif, Leistung und Wege prüfen**. Trage nutzbare Akkukapazität, erwarteten Stand bei Ankunft und Ladeziel ein. Prüfe die Leistung des Anschlusses, die bei der Akkutemperatur erreichbare Fahrzeugleistung und den tatsächlich verfügbaren Anteil bei geteilter Leistung. Wenn nichts geteilt wird, trage die volle verfügbare Anschlussleistung ein. Die Außentemperatur beschreibt die Luft.
 2. Gib die geplante Pause sowie Warte- und Rüstzeit an. Preise sind optional. Übernimm sie für genau diesen Anschluss aus deinem aktuellen Tarif. Eine Blockiergebühr je angefangene Minute ab einer festen Anschlussdauer kannst du separat eintragen. Sind keine solchen Gebühren fällig, gib in beiden Feldern 0 ein. Andere Preisregeln, Parkgebühren und Rabatte bleiben offen.
 3. **Wege berechnen** sendet die Fahrtpunkte mit Ladeort an den Routendienst. FOSSGIS erhält den Fußweg zwischen Ladeort und ursprünglichem Besuch in beiden Richtungen. Prüfe den markierten Zugang. Die Leistungs-, Weg- und Preisfilter vergleichen deine geprüften Angebote. Nach 15 Minuten musst du die Eingaben erneuern.
-4. **Zum Laden dort parken** ersetzt nach deiner Wahl die Anfahrt zum Besuch durch die Fahrt zum Ladeort. Die ursprüngliche Adresse bleibt als Ziel des Fußwegs erhalten. Die übrigen Besuche behalten ihre Reihenfolge. Keine Reservierung oder Zahlung. Vor Ort gelten Beschilderung, Belegung und Vertrag.
+4. **Zum Laden dort parken** ersetzt nach deiner Wahl die Anfahrt zum Besuch durch die Fahrt zum Ladeort. Die ursprüngliche Adresse bleibt als Ziel des Fußwegs erhalten. Die übrigen Besuche behalten ihre Reihenfolge. Die App prüft die Zufahrt auch bei einer geänderten Route. Zum Anschluss darf die Straßenroute höchstens 35 Meter Abstand haben. Bearbeiten kannst du die Ladepause im Stand. Keine Reservierung oder Zahlung. Vor Ort gelten Beschilderung, Belegung und Vertrag.
 
-Das Rechenbeispiel begrenzt die Leistung auf das Minimum aus Anschluss, Fahrzeug und verfügbarem Anteil. Der angenommene Wirkungsgrad beträgt 90 %. Ab 80 % Ladestand sinkt die Fahrzeugleistung im Modell linear auf 25 % des Ausgangswerts. Die Pause umfasst Warte- und Rüstzeit. Als Mehrzeit zählen zusätzliche Fahrzeit, beide Fußwege und die Zeit, die über die Pause hinausgeht. Die Blockierzeit beginnt beim Anschließen. Überprüfe den tatsächlichen Verlauf am Fahrzeug.
+Wenn der Verlauf eingeschaltet ist, merkt sich die angefangene Fahrt für einen Ladestopp auch die ursprüngliche Zielkoordinate. So kann PrioCar den Fußweg nach dem Neustart wieder prüfen. Deine Rechenwerte, Preise und Verfügbarkeitsmeldungen werden dabei nicht gespeichert. Für den Reichweitenhinweis zählt ein geplanter Ladevorgang erst, wenn das Auto eine aktualisierte Reichweite meldet.
+
+Das Rechenbeispiel begrenzt die Leistung auf das Minimum aus Anschluss, Fahrzeug und verfügbarem Anteil. Der angenommene Wirkungsgrad beträgt 90 %. Ab 80 % Ladestand sinkt die Fahrzeugleistung im Modell linear auf 25 % des Ausgangswerts. Die Pause umfasst Warte- und Rüstzeit. Die Fußwege verlängern den Besuch. Währenddessen bleibt das Auto angeschlossen. Wenn es länger lädt, zählt nur die verbleibende Zeit nach der Rückkehr als zusätzliche Wartezeit. Für die Blockiergebühr zählt die ganze Anschlussdauer. Zur geplanten Pause kommen der Umweg, beide Fußwege und die gegebenenfalls nötige Restzeit hinzu. Beim letzten Ziel berücksichtigt die Ankunft an der Tür nur Wartezeit, Rüstzeit und den Hinweg zu Fuß. Der Rückweg zum Auto zählt dort erst, wenn der Besuch ein Zwischenstopp wird. Überprüfe den tatsächlichen Verlauf am Fahrzeug.
 
 Daten aus [Elektro Ladestandorte Hamburg](https://suche.transparenz.hamburg.de/dataset/elektro-ladestandorte-hamburg40) der Freien und Hansestadt Hamburg unter [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0), ausgewählt und formatiert von PrioCar. Wege über [FOSSGIS und OSRM](https://routing.openstreetmap.de/about.html) mit [OpenStreetMap-Daten](https://www.openstreetmap.org/copyright).
 

@@ -64,7 +64,17 @@ class ChargePlan {
     }
 
     final requiredMinutes = minutes(targetPercent);
+    if (!requiredMinutes.isFinite || requiredMinutes > 31 * 1440) {
+      throw const FormatException(
+        'Ladedauer über 31 Tagen. Bitte die Leistung prüfen.',
+      );
+    }
+    // The visit includes wait and setup. Both walks extend the time at
+    // the port. They overlap charging and can incur blocking charges.
     final usable = math.max(0, pause - wait - setup);
+    final planned = usable + walkSeconds / 60;
+    final plugged = math.max(planned, requiredMinutes);
+    final totalSeconds = ((plugged + wait + setup) * 60 - 1e-7).ceil();
     var low = initialPercent, high = targetPercent;
     if (requiredMinutes <= usable) {
       low = targetPercent;
@@ -79,22 +89,20 @@ class ChargePlan {
       }
     }
     final grid = capacity * (targetPercent - initialPercent) / 100 / efficiency;
-    final plugged = math.max(usable.toDouble(), requiredMinutes);
+
     final blockMinutes = blockAfter == null
         ? null
         : math.max(0, (plugged - blockAfter! - 1e-8).ceil());
-    final initialLimit = vehicleKw * (1 - 3.75 * math.max(0.0, initialPercent / 100 - .8));
+    final initialLimit =
+        vehicleKw * (1 - 3.75 * math.max(0.0, initialPercent / 100 - .8));
     return ChargeResult(
       low,
       math.min(kW, initialLimit),
       requiredMinutes,
       grid,
-      detourSeconds +
-          walkSeconds +
-          math.max(
-            0,
-            ((requiredMinutes + wait + setup - pause) * 60 - 1e-7).ceil(),
-          ),
+      detourSeconds + totalSeconds - pause * 60,
+      totalSeconds,
+      plugged,
       priceCents == null ? null : (grid * priceCents!).round(),
       blockMinutes == null ? null : blockMinutes * blockCents!,
     );
@@ -108,10 +116,13 @@ class ChargeResult {
     this.minutes,
     this.gridKwh,
     this.extraSeconds,
+    this.visitSeconds,
+    this.pluggedMinutes,
     this.energyCents,
     this.blockCents,
   );
   final double afterPause, peakKw, minutes, gridKwh;
-  final int extraSeconds;
+  final int extraSeconds, visitSeconds;
+  final double pluggedMinutes;
   final int? energyCents, blockCents;
 }

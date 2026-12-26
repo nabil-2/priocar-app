@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/design.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/fuel.dart';
+import 'package:priobike/drive/fuel_trip.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/route_fuel_stop.dart';
@@ -105,7 +106,7 @@ class _Service extends RouteService {
 }
 
 class _Drive extends Drive {
-  _Drive(_Service service)
+  _Drive(RouteService service)
     : super(services: service, places: PlaceLibrary.memory()) {
     here = start;
   }
@@ -238,6 +239,31 @@ void main() {
       expect(route.progress(goal.point).instruction, 'Ziel erreicht');
       broken = true;
       await expectLater(via(), throwsA(isA<RouteException>()));
+    },
+  );
+
+  test(
+    'a longer declared range never shifts the actual station maneuver',
+    () async {
+      final service = RouteService(
+        client: MockClient((req) async {
+          final response = data();
+          final legs = response['routes'][0]['legs'];
+          legs[0]['distance'] = 3430;
+          legs[1]['distance'] = 7670;
+          return http.Response(jsonEncode(response), 200);
+        }),
+      );
+      final d = _Drive(service);
+      addTearDown(d.dispose);
+      final trip = await FuelJourney(d, [
+        goal,
+      ], preview: true).check(stop, 0, () => true);
+      expect(trip.toStop, 3430);
+      expect(trip.reachable(3400), isFalse);
+      expect(trip.reachable(3500), isTrue);
+      expect(trip.plan.arrivals.first, closeTo(3330, .1));
+      expect(trip.plan.route.stationMeters, trip.plan.arrivals.first);
     },
   );
 

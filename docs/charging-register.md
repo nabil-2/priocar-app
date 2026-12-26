@@ -6,13 +6,13 @@
 2. Filtere nach Steckertyp und Nennleistung. Prüfe Adresse und Einrichtungsnummer. Mehrere Stecker mit derselben Ladepunktnummer sind Alternativen. Sie ergeben keinen zusätzlichen Stellplatz.
 3. Beachte beide Leistungsangaben. Die Nennleistung des Steckers gilt für diesen Anschluss. Die Nennleistung der Einrichtung kann sich auf mehrere Fahrzeuge verteilen. Wie viel dir zugeteilt wird, geht aus dem Register nicht hervor.
 4. Wähle **Zuteilung prüfen** und gib deine Annahme in kW mit höchstens einer Nachkommastelle ein. Sie muss positiv sein und darf keinen der beiden Nennwerte überschreiten. Bei einer Einrichtung mit 50 kW und zwei Steckern mit je 50 kW ist eine Aufteilung zu je 25 kW nur eine mögliche Annahme. Der Akku und das Fahrzeug können die tatsächliche Ladeleistung weiter begrenzen.
-5. Mit **Annahme anzeigen** prüfst du den Wert für diese Ansicht. Ist der Ladeplan angeschlossen, kannst du ihn mit **Annahme übernehmen** zur weiteren Prüfung übergeben. Bei Wartung, aktuell belegtem Anschluss oder uneindeutiger Leistungsangabe gibt es keine Auswahl.
+5. Mit **Annahme anzeigen** prüfst du den Wert bei „Ladepunkte offline ansehen“ nur für diese Ansicht. Im Online-Planer übergibst du ihn mit **Annahme übernehmen** für die [Ladepause](planner.md#ladepause-prüfen). Für einen anderen Leistungsanteil wähle den Anschluss erneut aus. Bei Wartung, aktuell belegtem Anschluss oder uneindeutiger Leistungsangabe gibt es keine Auswahl.
 
 **Vor Ort prüfen** · Die Liste kann Lücken enthalten. Ein Betriebseintrag zum Stichtag sagt nichts darüber aus, ob der Anschluss gerade frei ist. Preise, Öffnungszeiten, Zugänglichkeit, Wartezeit und Aufteilung der Leistung fehlen im Paket. Es gibt keine Reservierung. Ein freier Parkplatz garantiert keinen freien Ladepunkt.
 
 ## Hamburger Statusmeldungen
 
-Das Register startet keine Statusabfrage. Wenn du bereits die Hamburger Suche ausgelöst hast, kann die aufrufende Seite diese Meldungen für einen Abgleich mitgeben. **Nur in Hamburg frei gemeldet** setzt eine passende Meldung innerhalb der letzten fünf Minuten voraus. Bei fehlender oder veralteter Meldung bleibt die Verfügbarkeit unbekannt. Die Messzeit steht in UTC.
+Das Register startet keine Statusabfrage. Wenn du bereits die Hamburger Suche ausgelöst hast, gleicht die App diese Meldungen lokal ab. **Nur in Hamburg frei gemeldet** setzt eine passende Meldung innerhalb der letzten fünf Minuten voraus. Bei fehlender oder veralteter Meldung bleibt die Verfügbarkeit unbekannt. Die Messzeit steht in UTC.
 
 Nur eine eindeutige EVSE-Kennung des Ladepunkts, ein passender Steckertyp und höchstens 25 m Abstand erlauben die Zuordnung. Die SensorThings-Nummer und die bundesweite Einrichtungsnummer sind unterschiedliche Kennungen. Sammeltypen, Mehrfachkennungen und widersprüchliche Angaben bleiben getrennt. Der Abgleich unterstützt die Typ-2-Steckdose und CCS Combo 2. Die Entfernungsschwelle ist eine zusätzliche Plausibilitätsprüfung.
 
@@ -27,7 +27,7 @@ Steckersysteme und Leistungen werden je Ladepunkt in Listenreihenfolge gepaart. 
 
 ## Paket neu erstellen
 
-Die lokale Quelldatei bleibt außerhalb des Projekts. Das Skript benutzt ausschließlich die Python-Standardbibliothek und fordert keine Daten im Netz an. Für die folgende Anleitung im Wurzelverzeichnis des Klons beginnen. Im geteilten Arbeitsbereich die Befehle mit der vereinbarten Testhilfe ausführen.
+Die lokale Quelldatei bleibt außerhalb des Projekts. Das Skript benutzt ausschließlich die Python-Standardbibliothek und fordert keine Daten im Netz an. Für die folgende Anleitung im Wurzelverzeichnis des Klons beginnen.
 
 ```bash
 workdir="$(mktemp -d)"

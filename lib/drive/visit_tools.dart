@@ -22,15 +22,18 @@ class VisitTools extends StatelessWidget {
       }
     }
 
+    final local = session.plan.route.offline || session.drive.offlineMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton.icon(
-          onPressed: session.available && !session.plan.route.offline
-              ? () => open(ChargePage(session))
+          onPressed: (local ? session.canBrowse : session.available)
+              ? () => open(ChargePage(session, local: local))
               : null,
           icon: const Icon(Icons.ev_station_outlined),
-          label: const Text('Ladepause prüfen'),
+          label: Text(
+            local ? 'Ladepunkte offline ansehen' : 'Ladepause prüfen',
+          ),
         ),
       ],
     );

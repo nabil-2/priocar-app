@@ -7,6 +7,39 @@ import 'charge_ports.dart' show ChargePort;
 import 'charge_register.dart';
 import 'municipal_data.dart' show freshReport, reportStamp;
 
+typedef RegisterGuard = ({Listenable changes, bool Function() valid});
+
+Widget _guard(RegisterGuard? guard, Widget body) {
+  if (guard == null) return body;
+  return ListenableBuilder(
+    listenable: guard.changes,
+    child: body,
+    builder: (context, child) => guard.valid()
+        ? child!
+        : body is _RegisterPage
+        ? Scaffold(
+            appBar: AppBar(title: const Text('Laderegister')),
+            body: const Center(
+              child: Text(
+                'Bitte im Stand mit der aktuellen Planung neu öffnen.',
+              ),
+            ),
+          )
+        : AlertDialog(
+            title: const Text('Laderegister'),
+            content: const Text(
+              'Bitte im Stand mit der aktuellen Planung neu öffnen.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Schließen'),
+              ),
+            ],
+          ),
+  );
+}
+
 typedef RegisterLookup = Future<List<RegisterSite>> Function(LatLng center);
 
 Future<List<RegisterSite>> _local(LatLng point) async =>
@@ -24,31 +57,52 @@ class ChargeRegisterButton extends StatelessWidget {
     this.onSelected,
     this.hamburg = const [],
     this.enabled = true,
-    this.lookup = _local,
+    this.lookup,
+    this.guard,
   });
   final LatLng point;
   final bool enabled;
   final List<HamburgReading> hamburg;
   final ValueChanged<RegisterChoice>? onSelected;
-  final RegisterLookup lookup;
+  final RegisterLookup? lookup;
+  final RegisterGuard? guard;
 
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     onPressed: !enabled
         ? null
         : () async {
+            // Once the visit is invalid, dismissing the modal and reopening
+            // the browser must use the new planning snapshot.
+            final initial = guard;
+            var ended = false;
+            bool valid() {
+              if (initial != null && !initial.valid()) ended = true;
+              return !ended;
+            }
+
+            if (!valid()) return;
+            final scope = initial == null
+                ? null
+                : (changes: initial.changes, valid: valid);
             final choice = await Navigator.push<RegisterChoice>(
               context,
               MaterialPageRoute(
-                builder: (_) => _RegisterPage(
-                  point,
-                  lookup,
-                  List.unmodifiable(hamburg),
-                  onSelected != null,
+                builder: (_) => _guard(
+                  scope,
+                  _RegisterPage(
+                    point,
+                    lookup ?? _local,
+                    List.unmodifiable(hamburg),
+                    onSelected != null,
+                    scope,
+                  ),
                 ),
               ),
             );
-            if (context.mounted && choice != null) onSelected?.call(choice);
+            if (context.mounted && choice != null && valid()) {
+              onSelected?.call(choice);
+            }
           },
     icon: const Icon(Icons.ev_station_outlined),
     label: const Text('Laderegister Deutschland'),
@@ -56,7 +110,14 @@ class ChargeRegisterButton extends StatelessWidget {
 }
 
 class _RegisterPage extends StatefulWidget {
-  const _RegisterPage(this.point, this.lookup, this.readings, this.select);
+  const _RegisterPage(
+    this.point,
+    this.lookup,
+    this.readings,
+    this.select,
+    this.guard,
+  );
+  final RegisterGuard? guard;
   final LatLng point;
   final RegisterLookup lookup;
   final List<HamburgReading> readings;
@@ -106,13 +167,24 @@ class _RegisterState extends State<_RegisterPage> {
   }
 
   Future<void> _select(RegisterSite site, RegisterSocket socket) async {
-    final reading = _matched[socket];
+    final prior = _matched[socket];
+    final reading = freshReport(prior?.port.observed, DateTime.now(), 5)
+        ? prior
+        : null;
+    if (freeOnly && reading == null) {
+      setState(() {});
+      return;
+    }
     final result = await showDialog<RegisterChoice>(
       context: context,
-      builder: (_) => _PowerDialog(site, socket, [?reading], widget.select),
+      builder: (_) => _guard(
+        widget.guard,
+        _PowerDialog(site, socket, [?reading], widget.select),
+      ),
     );
-    if (!mounted || result == null) return;
-    if (freeOnly && result.hamburg?.free(DateTime.now()) != true) {
+    if (!mounted || result == null || widget.guard?.valid() == false) return;
+    if ((freeOnly || reading != null) &&
+        result.hamburg?.free(DateTime.now()) != true) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Freimeldung abgelaufen. Erneut prüfen.')),
       );

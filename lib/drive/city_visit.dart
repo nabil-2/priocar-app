@@ -1,11 +1,19 @@
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'drive.dart';
+import 'fuel_trip.dart';
 import 'journey_planner.dart';
 import 'municipal_data.dart';
 import 'route.dart';
 import 'visit_weather.dart';
 
-typedef VisitChange = ({PlannedTrip plan, int index, int minutes});
+typedef VisitChange = ({
+  PlannedTrip plan,
+  int index,
+  int minutes,
+  int basePause,
+  int parking,
+  int walking,
+});
 typedef VisitRoads = ({
   PlannedTrip plan,
   StreetPath there,
@@ -26,15 +34,44 @@ class CityVisit {
   final int revision;
   final DriveRoute? _active;
   final int _visited;
-  bool get available =>
+  bool get canBrowse =>
+      drive.parked &&
       !drive.demo &&
-      !drive.offlineMode &&
+      !plan.demo &&
+      plan.stops.isNotEmpty &&
+      plan.stops.length == draft.visits.length &&
       drive.visible &&
       drive.routing.revision == revision &&
       identical(drive.route, _active) &&
       drive.visitedStops == _visited &&
-      drive.routePreferences.bits == plan.preferences.bits &&
+      drive.routePreferences.bits == plan.preferences.bits;
+  bool get available =>
+      canBrowse &&
+      !plan.route.offline &&
+      !plan.stops.any(drive.restChecks.unverified) &&
+      !drive.offlineMode &&
       (plan.customOrigin || drive.canStartPlan(plan));
+
+  // A named refuelling visit and an inspected motorway access carry
+  // navigation obligations. Only ordinary visits can become parking sites.
+  bool canReplace(int index) =>
+      index >= 0 &&
+      index < plan.stops.length &&
+      !plan.stops[index].fuelStop &&
+      !drive.restChecks.contains(plan.stops[index]);
+
+  Future<bool> online(bool Function() active) async {
+    if (!active() || !available) return false;
+    final store = drive.services.offline;
+    try {
+      if (store != null && await store.policy() == LocalPolicy.local) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+    return active() && available;
+  }
 
   LatLng door(int index) =>
       plan.stops[index].addressPoint ?? plan.stops[index].point;
@@ -52,26 +89,45 @@ class CityVisit {
     if (!valid() ||
         plan.route.offline ||
         plan.route.seconds == null ||
-        index < 0 ||
-        index >= plan.stops.length) {
+        !canReplace(index) ||
+        !await online(active)) {
       throw failure;
     }
     final ordered = List<Place>.of(plan.stops);
-    ordered[index] = Place(entry.name, entry.point, addressPoint: door(index));
-    final via = await drive.services.itinerary(
-      plan.origin,
-      ordered,
-      active: valid,
+    final visit = plan.stops[index];
+    ordered[index] = Place(
+      visit.name,
+      entry.point,
+      originalName: visit.originalName ?? visit.name,
+      addressPoint: door(index),
+      chargingStop: entry.chargingStop,
     );
+    final via = await drive.orderedVisitRoute(plan.origin, ordered, valid);
     final after = via.route.seconds;
     if (!valid() ||
         via.route.offline ||
         after == null ||
+        !after.isFinite ||
+        after <= 0 ||
         via.arrivals.length != ordered.length ||
+        !via.arrivals[index].isFinite ||
+        via.arrivals[index] < 0 ||
+        via.arrivals[index] > via.route.totalMeters + .5 ||
         nearbyDistance(via.route.positionAt(via.arrivals[index]), entry.point) >
             35) {
       throw failure;
     }
+    final checked = drive.restChecks.verify(
+      PlannedTrip(
+        route: via.route,
+        arrivals: List.unmodifiable(via.arrivals),
+        stops: List.unmodifiable(ordered),
+        origin: plan.origin,
+        preferences: plan.preferences,
+        customOrigin: plan.customOrigin,
+        preserveGeometry: true,
+      ),
+    );
     final there = await drive.services.streetPath(
       exit,
       door(index),
@@ -85,15 +141,7 @@ class CityVisit {
     );
     if (!valid()) throw failure;
     return (
-      plan: PlannedTrip(
-        route: via.route,
-        arrivals: List.unmodifiable(via.arrivals),
-        stops: List.unmodifiable(ordered),
-        origin: plan.origin,
-        preferences: plan.preferences,
-        customOrigin: plan.customOrigin,
-        preserveGeometry: true,
-      ),
+      plan: checked,
       there: there,
       back: back,
       extraSeconds: (after - plan.route.seconds!).ceil(),

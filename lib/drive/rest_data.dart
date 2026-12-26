@@ -118,15 +118,16 @@ Future<RestData> loadRestAreas(
       // A failure of the supplementary feed must not erase the parking data.
     }
     check();
-    final points = <String, List<LatLng>>{};
+    final points = <String, Set<LatLng>>{};
     for (final row in charging ?? const <Map>[]) {
       final parts = _title(row, road);
       final point = _point(row);
       if (parts.length != 3 || point == null) continue;
       final key = _side(parts.last);
-      if (key != null) (points[key] ??= []).add(point);
+      if (key != null) (points[key] ??= {}).add(point);
     }
     final areas = <RestArea>[];
+    final seen = <LatLng>{};
     for (final row in rows) {
       final parts = _title(row, road);
       final point = _point(row);
@@ -143,7 +144,7 @@ Future<RestData> loadRestAreas(
       );
       if (car.length != 1) continue;
       final count = _capacity.firstMatch(car.single)?.group(1);
-      if (count == null) continue;
+      if (count == null || !seen.add(point)) continue;
       final amenities = <String>{};
       if (row['lorryParkingFeatureIcons'] case final List icons) {
         for (final icon in icons.whereType<Map>()) {
@@ -155,12 +156,12 @@ Future<RestData> loadRestAreas(
         }
       }
       const distance = DistanceHaversine(roundResult: false);
-      final nearby = (points[_side(name)] ?? const <LatLng>[]).where(
+      final nearby = (points[_side(name)] ?? const <LatLng>{}).where(
         (p) => distance(p, point) <= 250,
       );
       areas.add(
         RestArea(
-          Place(name, point),
+          Place(name, point, restStop: true),
           parts[1],
           int.parse(count),
           Set.unmodifiable(amenities),

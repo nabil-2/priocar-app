@@ -253,6 +253,99 @@ void main() {
   );
 
   test(
+    'a sub-metre OSRM stop trim preserves the full road in both stop flows',
+    () async {
+      Map<String, dynamic> trimmed([String? mismatch]) {
+        final data = _online();
+        final row = data['routes'][0];
+        final left = row['legs'][0]['steps'];
+        final right = row['legs'][1]['steps'];
+        final near = _xy(LatLng(mismatch == 'far' ? 53.00203 : 53.002004, 10));
+        left[1]['geometry'] = {
+          'coordinates': [_xy(mismatch == 'previous' ? _start : _right), near],
+        };
+        left[2]['maneuver']['location'] = near;
+        right[0]['maneuver']['location'] = mismatch == 'joint'
+            ? _xy(_middle)
+            : near;
+        right[0]['geometry'] = {
+          'coordinates': [_xy(_middle), _xy(mismatch == 'next' ? _end : _left)],
+        };
+        if (mismatch == 'exact') {
+          const x = LatLng(53.002, 10.0001);
+          row['geometry']['coordinates'] = [
+            _xy(_start),
+            _xy(_right),
+            _xy(x),
+            near,
+            _xy(x),
+            _xy(_middle),
+            _xy(_left),
+            _xy(_end),
+          ];
+          left[1]['geometry'] = {
+            'coordinates': [_xy(_right), _xy(x), near],
+          };
+        }
+        if (mismatch == 'repeat') {
+          const x = LatLng(53.002, 10.00025);
+          row['geometry']['coordinates'] = [
+            _start,
+            _right,
+            _middle,
+            x,
+            _middle,
+            _left,
+            _end,
+          ].map(_xy).toList();
+          left[1]['geometry'] = {
+            'coordinates': [_xy(_right), _xy(x), near],
+          };
+        }
+        data['waypoints'] = [
+          {'location': _xy(_start)},
+          {'location': mismatch == 'waypoint' ? _xy(_middle) : near},
+          {'location': _xy(_end)},
+        ];
+        return data;
+      }
+
+      final payload = trimmed();
+      final routes = service(reply: (_) => payload);
+      final result = await routes.itinerary(_start, [_stop, _goal]);
+      _verify(result, offline: false);
+      expect(result.route.points[2], _middle);
+      final via = await routes.viaStation(_start, _stop, _end, electric: false);
+      expect(via.route.stationMeters, closeTo(220, .001));
+      expect(via.route.points, result.route.points);
+      final exact = service(reply: (_) => trimmed('exact'));
+      final earlier = await exact.itinerary(_start, [_stop, _goal]);
+      expect(earlier.arrivals.first, lessThan(220));
+      for (final issue in [
+        'far',
+        'joint',
+        'previous',
+        'next',
+        'waypoint',
+        'repeat',
+      ]) {
+        final disconnected = service(reply: (_) => trimmed(issue));
+        await expectLater(
+          disconnected.itinerary(_start, [_stop, _goal]),
+          throwsA(isA<RouteException>()),
+          reason: issue,
+        );
+        if (issue == 'repeat') {
+          await expectLater(
+            disconnected.viaStation(_start, _stop, _end, electric: false),
+            throwsA(isA<RouteException>()),
+          );
+        }
+      }
+    },
+  );
+
+  test(
     'disconnected online legs request a full offline itinerary, never a partial one',
     () async {
       final local = _Local()..mode = LocalPolicy.fallback;

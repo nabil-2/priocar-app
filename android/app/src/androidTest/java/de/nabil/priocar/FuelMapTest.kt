@@ -13,6 +13,19 @@ class FuelMapTest {
     private fun row(id: Int, lon: Double, selected: Boolean = false, price: String = "1,679") =
         listOf(id, 50.0, lon, price, selected)
 
+    @Test fun noPriceShowsAPumpAndKeepsTheSearchCrossBehindTheLabel() {
+        val pins = FuelPins(false, 1f, 1f)
+        val target = Bitmap.createBitmap(200, 190, Bitmap.Config.ARGB_8888)
+        pins.replace(listOf(row(1,10.0,price="–")))
+        pins.draw(Canvas(target),200,190) { PointF(100f,120f) }
+        assertEquals(1,pins.hit(PointF(100f,95f)))
+        // Filled pump base and housing, cut-out display, no red on top.
+        assertEquals(0xff075bc9.toInt(),target.getPixel(96,98))
+        assertEquals(0xffffffff.toInt(),target.getPixel(96,91))
+        assertNotEquals(0xffcc3917.toInt(),target.getPixel(100,95))
+        target.recycle()
+    }
+
     @Test fun selectedStationGetsTheLabelAndCrowdedNeighboursKeepTheirAnchors() {
         val pins = FuelPins(false, 1f, 1f)
         val canvas = Canvas(Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888))

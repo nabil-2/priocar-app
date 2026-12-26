@@ -61,11 +61,11 @@ void main() {
 
   test('the motorway must match exactly on the current segment', () {
     const steps = [
-      [0.0, 'A 7', 'A 70', '', ''],
-      [200.0, '', 'A 1 / A 7', '', ''],
-      [450.0, 'A7', '', '', ''],
-      [550.0, '', 'Zubringer zur A 7', '', ''],
-      [650.0, '', 'A 7;E 45', '', ''],
+      (at: 0.0, road: 'A 70'),
+      (at: 200.0, road: 'A 1 / A 7'),
+      (at: 450.0, road: ''),
+      (at: 550.0, road: 'Zubringer zur A 7'),
+      (at: 650.0, road: 'A 7;E 45'),
     ];
     expect(restRoadMatches(steps, 100, 'A7'), isFalse);
     expect(restRoadMatches(steps, 200, 'A7'), isTrue);
@@ -138,4 +138,96 @@ void main() {
     expect(restAccess(direct, p, site, direct, p.at), isFalse);
     expect(restAccess(direct, p, site, direct, double.nan), isFalse);
   });
+
+  test('a closer start may trim the approach but cannot omit the exit', () {
+    final via = _route(access);
+    final approach = restApproach(direct, south, 300)!;
+    late RestPass pass;
+    expect(
+      restAccess(
+        direct,
+        approach,
+        south,
+        via,
+        via.offsetAtVertex(3),
+        onVerified: (p) => pass = p,
+      ),
+      isTrue,
+    );
+    final shorter = _route([_point(-1000), ...access.skip(1)]);
+    expect(pass.matches(shorter, shorter.offsetAtVertex(3)), isTrue);
+    final entered = _route(access.skip(2).toList());
+    expect(pass.matches(entered, entered.offsetAtVertex(1)), isFalse);
+    final changed = _route([
+      _point(-1000),
+      access[1],
+      _point(-220, -40),
+      ...access.skip(3),
+    ]);
+    expect(pass.matches(changed, changed.offsetAtVertex(3)), isFalse);
+  });
+
+  test(
+    'a parallel carriageway with an explicit motorway reference is rejected',
+    () {
+      final parallel = [
+        start,
+        _point(-500),
+        _point(-220, -45),
+        _point(0, -45),
+        _point(220, -45),
+        _point(500),
+        end,
+      ];
+      final approach = restApproach(direct, south, 300)!;
+      final via = _route(parallel);
+      expect(
+        restAccess(direct, approach, south, via, via.offsetAtVertex(3)),
+        isTrue,
+      );
+      final motorway = DriveRoute.fromOsrm({
+        'code': 'Ok',
+        'routes': [
+          {
+            'geometry': {
+              'coordinates': [
+                for (final p in parallel) [p.longitude, p.latitude],
+              ],
+            },
+            'legs': [
+              {
+                'steps': [
+                  {
+                    'ref': 'A 7 / E 45',
+                    'name': 'Stadtring',
+                    'maneuver': {
+                      'type': 'depart',
+                      'location': [start.longitude, start.latitude],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(
+        restAccess(
+          direct,
+          approach,
+          south,
+          motorway,
+          motorway.offsetAtVertex(3),
+        ),
+        isFalse,
+      );
+      expect(
+        RestPass(
+          via,
+          via.offsetAtVertex(3),
+        ).matches(motorway, motorway.offsetAtVertex(3)),
+        isFalse,
+      );
+    },
+  );
 }
