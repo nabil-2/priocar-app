@@ -22,7 +22,33 @@ class Detour {
 /// The device key is never exposed to Flutter. Only settings and a daily
 /// counter survive a restart, never coordinates, route details or forecasts.
 class TrafficRouting {
-  TrafficRouting(this._d, this._api);
+  TrafficRouting(this._d, this._api, {RoadworkLoader? roadworkLoader}) {
+    roadworks = RoadworkFeed(() => _d.now, _changed, load: roadworkLoader);
+  }
+
+  late final RoadworkFeed roadworks;
+
+  RoadworkNotice? get roadworkAhead {
+    final route = _d.route, progress = _d.progress;
+    if (route == null ||
+        progress == null ||
+        !useCity ||
+        !_d.readyForRoute ||
+        _d.approachingRoad ||
+        progress.atDestination ||
+        progress.offRoute ||
+        _d.estimatedPosition != null ||
+        !(_d.accuracy > 0 && _d.accuracy <= 20) ||
+        roadworks.snapshot == null ||
+        !roadworks.covers(route)) {
+      return null;
+    }
+    return roadworks
+        .notices(route, crossings(route), along: _along, traffic: active)
+        .where((notice) => notice.showOnDrive)
+        .firstOrNull;
+  }
+
   final Drive _d;
   final RoutesApi _api;
   int _revision = 0;
@@ -301,6 +327,7 @@ class TrafficRouting {
   }
 
   void reset() {
+    if (!useCity || _d._disposed) roadworks.reset();
     _city = null;
     ++_revision;
     _data = Expando<RouteTraffic>();
@@ -833,6 +860,9 @@ class TrafficRouting {
     }
     _firstMiss = null;
     _misses = 0;
+    if (useCity && _d.estimatedPosition == null) {
+      unawaited(roadworks.refresh(route));
+    }
     if (_checking ||
         route.offline ||
         _d.offlineMode ||

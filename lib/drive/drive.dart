@@ -25,6 +25,8 @@ import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
 import 'road_crossings.dart';
+import 'roadwork_feed.dart';
+import 'roadwork_match.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -60,10 +62,11 @@ class Drive extends ChangeNotifier {
     RouteService? services,
     PlaceLibrary? places,
     RoutesApi routesApi = const RoutesApi(),
+    RoadworkLoader? roadworkLoader,
   }) : places = places ?? PlaceLibrary(),
        _feed = feed ?? CameraFeed(),
        services = services ?? RouteService(offline: OfflineAccess()) {
-    routing = TrafficRouting(this, routesApi);
+    routing = TrafficRouting(this, routesApi, roadworkLoader: roadworkLoader);
     this.places.addListener(_emit);
     reports = TripReports(
       followUp: (stream) => hamburgHistory(_client, stream),
