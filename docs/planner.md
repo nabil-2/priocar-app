@@ -252,3 +252,11 @@ Wähle bei einem aufgenommenen Parkhaus oder Straßenplatz **Weiter mit StadtRAD
 Wähle eine Ausleihe und eine andere Rückgabestation bis jeweils einen Kilometer von Ausgang und Tür. Prüfe die [Rückgaberegeln](https://stadtrad.hamburg.de/de/fragen-und-antworten) beim Anbieter. Lastenpedelecs sind an die Heimatstation gebunden. Die Einwegfahrt gilt für normale Räder. Berücksichtige Wetter, Betriebszeiten, Rückgabe und die Chance auf ein Rad bei deiner Ankunft. Gib den bestätigten Preis ein, bei abgedeckter Fahrt null Euro. FOSSGIS erhält die Wegepunkte für Fußwege und Radfahrt. Der Ersatzweg enthält den Umweg zur Ausleihe und die Wartezeit. Für die Rückkehr zum Auto bleibt der geroutete Fußweg sichtbar.
 
 Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [StadtRAD-Stationen Hamburg und SensorThings](https://suche.transparenz.hamburg.de/dataset/stadtrad-stationen-hamburg39), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Luft am Fußweg
+
+Tippe bei einem geprüften Ort auf **Luft am Fußweg prüfen**. Bei P+R gilt die Anzeige für den Zugang zur Haltestelle. Hamburg erhält keine Wegpunkte. Die App sucht lokal die drei nächsten Messstationen bis fünf Kilometer vom Weg und zeigt Stationstyp, kürzesten Abstand zum Weg, Hamburger Messzeit und Alter. Fehlende Werte und Messungen über zwei Stunden bleiben ohne aktuellen Index.
+
+Der [Luftqualitätsindex](https://hamburg.luftmessnetz.de/lqi) beschreibt stündliche Stufen von 1 bis 5. Er lässt sich weder in eine persönliche Dosis umrechnen noch über Wegminuten aufsummieren. Bei dieser Stationsdichte ist keine Empfehlung für einzelne Seitenstraßen möglich.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Hamburger Luftmessnetz](https://suche.transparenz.hamburg.de/dataset/hamburger-luftmessnetz-halm29), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).

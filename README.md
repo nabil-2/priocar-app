@@ -370,3 +370,5 @@ Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 too
 [Parkplätze vergleichen](docs/planner.md#parkplätze-vergleichen) stellt Straßenrand, Parkhaus und P+R gegenüber. Eigene Angaben zu Kosten, Termin und Verzögerungen bleiben auf der Vergleichsseite.
 
 [Weiter mit StadtRAD](docs/planner.md#weiter-mit-stadtrad) zeigt ab dem Parkplatz die Radfahrt und den Ersatzweg, falls das letzte Rad vergriffen ist.
+
+[Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.

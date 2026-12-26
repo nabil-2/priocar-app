@@ -154,6 +154,10 @@ enum Chapter {
       'Öffne einen geprüften Straßenplatz oder ein Parkhaus und wähle „Weiter mit StadtRAD“. Prüfe Ausleihe, Rückgabe und Tarif. Bei Ausfall rechnet die App mit Weg zur Station, Wartezeit und Fußweg zur Tür. Für die Rückkehr zum Auto ist der Fußweg vorgesehen.',
     ),
     _Entry(
+      'Luft am Fußweg',
+      'Unter „Parken am Ziel“ wählst du bei einem aufgenommenen Ort „Luft am Fußweg prüfen“. Die Angaben beschreiben die Umgebung der Messstation. Prüfe Typ, Zeit und Abstand. Der Index erlaubt keinen Vergleich einzelner Seitenstraßen.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
