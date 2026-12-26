@@ -122,6 +122,14 @@ enum Chapter {
       'Eingeschaltet bedeutet erlaubt. Schalte eine Option aus, um sie zu meiden. Online kann es unvermeidbare Abschnitte geben. Bei „Kürzeste Strecke“ vergleicht PrioCar dann die Länge der angebotenen Ausweichrouten.',
     ),
     _Entry(
+      'Bahnübergang und Hafenbrücken',
+      'Unter „Route ansehen → Details anzeigen“ kannst du am Koppeldamm im Stand den Regionalfahrplan und Echtzeitmeldungen von GTFS.de abrufen. Dafür braucht die App „Offene Verkehrsdaten“ und bis zu 32 MiB ohne Standort. Die Lage der Schranke bleibt unbekannt. Die Schätzung umfasst nur mögliche Regionalzüge zwischen Tornesch und Elmshorn. Güterzüge, andere Gleiswege und Störungen können die Wartezeit verändern. An drei beweglichen Hafenbrücken findest du den Verweis zur Hafenbehörde. Beachte die Signale vor Ort.',
+    ),
+    _Entry(
+      'Wie wird die Wartezeit geschätzt?',
+      'Aus den Haltzeiten schätzt die App den Zuglauf mit bis zu 20 Sekunden zum Anfahren und Bremsen. 18 gleich gewichtete Szenarien verschieben die Ankunft um bis zu 30 Sekunden und die Zugzeiten um bis zu eine Minute. Angenommen sind 35 oder 60 Sekunden Vorlauf, 25 Sekunden Nachlauf und 12, bei stockendem Verkehr 32, ankommende Autos pro 100 Sekunden. Nach dem Öffnen fahren im Modell 50 pro 100 Sekunden ab. Neun von zehn Szenarien liegen ungefähr bis zum 90. Perzentil. Diese Annahmen sind vor Ort ungeprüft. Die Routenzeit bleibt unverändert.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),
