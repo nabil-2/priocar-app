@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
 import 'car_profiles.dart';
 import 'city_visit.dart';
+import 'facility_browser.dart';
 import 'door_page.dart';
 import 'rail_comparison.dart';
 import 'rail_page.dart';
@@ -328,8 +329,17 @@ class _ParkingPageState extends State<ParkingPage> {
         listenable: s.drive,
         builder: (context, _) {
           if (!s.available) {
-            return const Text(
-              'Offline oder Fahrt geändert. Bitte Planung neu öffnen.',
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text(
+                  'Offline oder Fahrt geändert. Bitte Planung neu öffnen.',
+                ),
+                FacilityLink(
+                  s,
+                  _pr ? FacilityKind.parkRide : FacilityKind.garage,
+                ),
+              ],
             );
           }
           final now = DateTime.now();
@@ -399,6 +409,11 @@ class _ParkingPageState extends State<ParkingPage> {
                 onPressed: _busy ? null : () => _search(parkRide: true),
                 child: const Text('P+R suchen'),
               ),
+              if (!_busy)
+                FacilityLink(
+                  s,
+                  _pr ? FacilityKind.parkRide : FacilityKind.garage,
+                ),
               if (_offers.isNotEmpty) ...[
                 FilledButton(
                   onPressed: _busy || _offers.length < 2

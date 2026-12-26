@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'city_controls.dart';
 import 'city_visit.dart';
+import 'facility_browser.dart';
 import 'map.dart' show MapPointPicker;
 import 'municipal_data.dart';
 import 'parking_choice.dart';
@@ -272,6 +273,7 @@ class _MeterState extends State<MeterPage> {
                 onPressed: busy ? null : search,
                 child: const Text('Automaten suchen'),
               ),
+              if (!busy) FacilityLink(s, FacilityKind.meter),
               if (found != null) ...[
                 TextFormField(
                   initialValue: street,

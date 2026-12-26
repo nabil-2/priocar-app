@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'bike_access.dart';
 import 'city_controls.dart';
 import 'city_visit.dart';
+import 'facility_browser.dart';
 import 'municipal_data.dart';
 import 'parking_choice.dart';
 import 'route.dart';
@@ -169,6 +170,7 @@ class _BikeState extends State<BikePage> {
               onPressed: busy ? null : search,
               child: const Text('Stationen und Räder abrufen'),
             ),
+            if (!busy) FacilityLink(s, FacilityKind.bike),
             if (all != null) ...[
               stations(true),
               stations(false),
