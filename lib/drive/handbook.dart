@@ -126,6 +126,10 @@ enum Chapter {
       'Wähle im Planer oder über ⋮ eine Autobahn, die gewünschte Fahrzeit und Ausstattung. Die Autobahn GmbH erhält nur die Autobahnnummer. Der Routendienst erhält die Fahrtpunkte. Gezeigt werden Anlagen mit Pkw-Stellplätzen rechts der Fahrtrichtung. „Zufahrt und Umweg prüfen“ berechnet die Route über die Anlage. Prüfe Richtung und Beschilderung. Belegung und freie Ladesäulen sind unbekannt.',
     ),
     _Entry(
+      'Hin- und Rückweg prüfen',
+      'Öffne im Planer „Route ansehen“ und ziehe die Einzelheiten hoch. „Tour prüfen“ berechnet den direkten Rückweg zum Start. Gib Reichweite und Reserve ein oder schätze den Verbrauch mit deinen Fahrzeugwerten. Achte auf den niedrigsten Vorrat unterwegs. Ein Gefälle am Schluss kann eine frühere Lücke verdecken. Ohne Wind oder Höhen zählt eine windstille bzw. ebene Strecke. Nur auf Wunsch gehen grobe Gebiete für das Geländemodell an AWS. Abweichungen an Brücken und Tunneln sind möglich.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
