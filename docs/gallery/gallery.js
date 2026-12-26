@@ -199,7 +199,7 @@ get("copy").addEventListener("click", async () => {
 });
 document.addEventListener("keydown", event => {
   if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-  if (event.target.closest("input,select,textarea,summary,[contenteditable]")) return;
+  if (event.target.closest("input,select,textarea,summary,.features,[contenteditable]")) return;
   const rect = viewer.getBoundingClientRect();
   if (!dialog.open && (rect.top >= innerHeight || rect.bottom < 100)) return;
   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {

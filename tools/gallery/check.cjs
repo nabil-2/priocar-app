@@ -79,7 +79,7 @@ async function visit(browser, width) {
   };
   await page.goto(base.href);
   await ready(page, "st-georg", "night");
-  const cameras = page.locator("details").filter({hasText: "Wie lese ich die Blitzerkarte?"});
+  const cameras = page.locator("details").filter({hasText: "Wie blende ich Blitzer auf der Karte ein?"});
   await cameras.locator("summary").click();
   for (const id of ["camera-browser", "camera-browser-night"]) {
     const link = cameras.locator('a[href="info/' + id + '.png"]');
@@ -126,14 +126,14 @@ async function visit(browser, width) {
     await ready(page, name, right);
     assert.ok((await page.locator(".secondary").getAttribute("src")).endsWith(name + "-" + left + ".webp"));
     await press("#enlarge");
-    await page.locator("dialog[open]").waitFor();
+    await page.locator("#large[open]").waitFor();
     const slider = page.locator("input[type=range]");
     await slider.press("Home");
     assert.equal(await slider.inputValue(), "0");
     await slider.press("End");
     assert.equal(await slider.inputValue(), "100");
     await page.keyboard.press("Escape");
-    await page.locator("dialog").waitFor({state: "hidden"});
+    await page.locator("#large").waitFor({state: "hidden"});
     await press("#toggle");
     await page.locator(".compareTools").waitFor({state: "hidden"});
   }
@@ -189,10 +189,81 @@ async function visit(browser, width) {
   await page.close();
 }
 
+async function features(browser, width, height = 900) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 600, isMobile: width < 600 });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", e => { if (e.type() === "error") errors.push(e.text()); });
+  page.on("request", r => {
+    if (new URL(r.url()).origin !== base.origin) errors.push(r.url());
+  });
+  page.on("response", r => { if (r.status() >= 400) errors.push(r.url()); });
+  page.setDefaultTimeout(7500);
+  await page.goto(base.href + "#funktion-auto");
+  await page.waitForSelector("#funktion-auto:not([hidden])");
+  await page.evaluate(() => document.fonts.ready);
+  const links = page.locator(".tourTopics a");
+  const count = await links.count();
+  assert.ok(count >= 8);
+  assert.equal(await page.locator(".tourPage").count(), count);
+  assert.equal(await page.locator(".tourPage:visible").count(), 1);
+  await page.waitForFunction(() => Math.abs(document.getElementById("funktionen").getBoundingClientRect().top) < 36, null, {timeout: 2000});
+  assert.ok(await page.locator("#funktionen").evaluate(e => Math.abs(e.getBoundingClientRect().top) < 36));
+  const select = page.locator(".tourTopics [aria-current]");
+  assert.equal(await select.getAttribute("data-topic"), "auto");
+  await links.first().focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await select.getAttribute("href"), await links.nth(1).getAttribute("href"));
+  await page.locator(".flip button").first().click();
+  assert.equal(await select.getAttribute("href"), await links.first().getAttribute("href"));
+  await page.locator(".flip button").first().click();
+  assert.equal(await select.getAttribute("href"), await links.last().getAttribute("href"));
+  await page.locator(".flip button").last().click();
+  for (let i = 0; i < count; ++i) {
+    await links.nth(i).click();
+    const id = await links.nth(i).getAttribute("href");
+    assert.equal(new URL(page.url()).hash, id);
+    assert.equal(await select.getAttribute("href"), id);
+    assert.equal(await page.locator(".tourPage:visible").count(), 1);
+    const images = page.locator(id + " a[data-big]");
+    assert.equal(await images.count(), 2);
+    for (let j = 0; j < 2; ++j) {
+      const link = images.nth(j);
+      const img = link.locator("img");
+      await img.scrollIntoViewIfNeeded();
+      const dims = await img.evaluate(async e => {
+        await e.decode();
+        return [e.naturalWidth, e.naturalHeight, +e.getAttribute("width"), +e.getAttribute("height"), !!e.alt];
+      });
+      assert.deepEqual(dims, [dims[2], dims[3], dims[2], dims[3], true]);
+      if (i === 0 || id === "#funktion-auto") {
+        await link.click();
+        const dialog = page.locator(".tourZoom[open]");
+        await dialog.waitFor();
+        assert.equal(await dialog.locator("img").getAttribute("alt"), await img.getAttribute("alt"));
+        assert.ok(await dialog.locator("img").evaluate(async e => { await e.decode(); return e.naturalWidth > 200; }));
+        if (j === 0) await page.keyboard.press("Escape");
+        else await dialog.locator("button").click();
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
+    const layout = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]);
+    assert.ok(layout[1] <= layout[0], JSON.stringify({ width, id, layout }));
+  }
+  await page.goto(base.href + "#funktionen");
+  await page.waitForSelector(".tourPage:first-child:not([hidden])");
+  assert.deepEqual(errors, []);
+  console.log(width, "px passed", count, "feature topics, screenshots, deep links, keyboard and zoom");
+  await page.close();
+}
+
 async function run() {
   await verifyFiles();
   const browser = await chromium.launch({headless: true});
   try {
+    for (const [width, height] of [[320,760], [390,840], [600,710], [768,980], [915,412], [1440,970]]) {
+      await features(browser, width, height);
+    }
     for (const width of [1440, 390]) await visit(browser, width);
   } finally {
     await browser.close();

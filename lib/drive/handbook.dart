@@ -251,11 +251,11 @@ enum Chapter {
   cameras(Icons.camera_alt_outlined, 'Kameras', [
     _Entry(
       'Ohne Route',
-      'Öffne unter „Fahrt & Daten → Kameras“ die Kartenansicht, um Standorte im Stand zu prüfen. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
+      'Tippe im Stand auf der Hauptkarte auf „Kartenebenen → Blitzer“. Derselbe Schalter ist unter „Fahrt & Daten → Kameras“ erreichbar. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
     ),
     _Entry(
-      'Blitzer auf Karte ansehen',
-      'Die Karte zeigt alle bekannten Standorte im Ausschnitt. In der Übersicht siehst du Punkte. Eine Zahl im Dreieck steht für mehrere nahe Einträge. Zoome hinein, um sie getrennt zu sehen. Dieselbe Anlage kann mit leicht versetzten Positionen erfasst sein.',
+      'Blitzer auf der Hauptkarte',
+      'Die Karte zeigt die bekannten Standorte im Ausschnitt unter den Straßennamen. Schieben und Zoomen aktualisieren die Auswahl. In der Übersicht siehst du Punkte. Eine Zahl im Dreieck steht für mehrere nahe Einträge. Zoome hinein, um sie getrennt zu sehen. Dieselbe Anlage kann mit leicht versetzten Positionen erfasst sein.',
     ),
     if (cameraEndpoint == 'native')
       _Entry(

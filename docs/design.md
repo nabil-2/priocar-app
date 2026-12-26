@@ -99,13 +99,13 @@ Auf einem langsameren Radio kannst du den Schalter ausschalten. Dann fragt PrioC
 
 ### Feste Blitzer auf der Karte
 
-Über **Fahrt & Daten → Blitzer auf Karte ansehen** kannst du im Stand den Ausschnitt ohne Route und ohne Standortfreigabe frei verschieben. Auch in großen Übersichten bleibt jeder bekannte Punkt erhalten. Auf Straßenniveau siehst du rote Dreiecke hinter den Beschriftungen. Eine Zahl im Dreieck zählt die dicht beieinanderliegenden Positionen. Zoome hinein, um sie getrennt zu sehen.
+Tippe auf der Hauptkarte auf das Ebenensymbol und schalte **Blitzer** im Stand ein. Der Ausschnitt lässt sich ohne Route und ohne Standortfreigabe frei verschieben. Im Ebenenmenü siehst du die Quellen und die Anzahl der Positionen. Die übrigen Kartenebenen und ein gesetztes Ziel bleiben beim Umschalten erhalten. Auch in großen Übersichten bleibt jeder bekannte Punkt erhalten. Auf Straßenniveau siehst du rote Dreiecke hinter den Beschriftungen. Eine Zahl im Dreieck zählt die dicht beieinanderliegenden Positionen. Zoome hinein, um sie getrennt zu sehen.
 
-Mit dem persönlichen Datenmodul ergänzt die Karte OpenStreetMap um die festen Standorte von Blitzer.de. Identische Koordinaten zählen einmal. Verschiedene Quellen können dieselbe Anlage um einige Meter versetzt melden. Bei gewähltem Direktabruf kommen mobile Meldungen dazu, solange der letzte erfolgreiche Abruf weniger als zehn Minuten zurückliegt. Die Karte aktiviert weder einen Abruf noch Warnungen.
+Mit dem persönlichen Datenmodul ergänzt die Karte OpenStreetMap um die festen Standorte von Blitzer.de. Identische Koordinaten zählen einmal. Verschiedene Quellen können dieselbe Anlage um einige Meter versetzt melden. Bei gewähltem Direktabruf kommen mobile Meldungen dazu, solange der letzte erfolgreiche Abruf weniger als zehn Minuten zurückliegt. Verschieben und Zoomen lösen keinen Abruf aus. Unter **Fahrt & Daten → Kameras** kannst du die Warnquelle wechseln. Der Schalter im Ebenenmenü steuert Anzeige und Warnungen gemeinsam.
 
-<p><a href="screens/camera-browser.png"><img src="screens/camera-browser.png" width="245" alt="Blitzerkarte im Hamburger Zentrum am Tag"></a> <a href="screens/camera-browser-night.png"><img src="screens/camera-browser-night.png" width="245" alt="Derselbe Ausschnitt mit gut lesbaren Ortsnamen bei Nacht"></a></p>
+<p><a href="screens/camera-browser.png"><img src="screens/camera-browser.png" width="245" alt="Eingeblendete Blitzer auf der Hauptkarte im Hamburger Zentrum am Tag"></a> <a href="screens/camera-browser-night.png"><img src="screens/camera-browser-night.png" width="245" alt="Derselbe Ausschnitt bei Nacht mit geöffnetem Ebenenmenü und der Zahl der Standorte"></a></p>
 
-PrioCar 2.33.1 im Android-16-Emulator am 25. Dezember 2026 ohne Standortfreigabe. Diese Beispiele zeigen den öffentlichen Build mit den festen Positionen aus OpenStreetMap. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
+PrioCar Lite 2.33.1 im Android-16-Emulator am 26. Dezember 2026 ohne Standortfreigabe. Diese Beispiele zeigen den öffentlichen Build mit den festen Positionen aus OpenStreetMap. Kartendaten und feste Standorte © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 | Amsinckstraße am Tag | Amsinckstraße bei Nacht |
 |---|---|

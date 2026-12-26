@@ -2,6 +2,8 @@
 
 Tippe auf das Ebenensymbol am Kartenrand. Auch bei laufender Navigation wechselst du so zwischen Straßenkarte, Satellitenbild und Gelände und schaltest 3D-Gebäude ein oder aus. Das Info-Symbol öffnet die Quellen und Lizenzen.
 
+Mit **Blitzer** blendest du [die bekannten Standorte des Kartenausschnitts](design.md#feste-blitzer-auf-der-karte) direkt auf der Hauptkarte ein und aus. Der Schalter steuert auch die Warnungen. Richte die Quelle im Stand ein. In Deutschland vor der Fahrt ausschalten.
+
 Für weitere Einstellungen öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
 
 ## Ohne Google-Schlüssel

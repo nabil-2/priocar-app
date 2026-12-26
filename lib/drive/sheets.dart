@@ -12,7 +12,6 @@ import 'journey_tools.dart';
 import 'routes_api.dart' show googleTollPasses;
 import 'drive.dart';
 import 'camera_feed.dart';
-import 'camera_map.dart';
 import 'coverage.dart';
 import 'garage_page.dart';
 import 'landmark_tour.dart';
@@ -426,63 +425,73 @@ class _SearchState extends State<SearchPage> {
   }
 }
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage(this.d, {super.key});
-  final Drive d;
-
-  Future<void> toggle(BuildContext context, bool value) async {
-    if (!value) {
-      d.setWarnings(false);
-      return;
-    }
-    final mode = await showDialog<CameraMode>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Blitzer einblenden?'),
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+Future<void> toggleCameras(BuildContext context, Drive d, bool value) async {
+  if (!value) {
+    d.setWarnings(false);
+    return;
+  }
+  if (!d.canConfigureCameras) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Blitzer bitte nur im Stand einrichten.')),
+    );
+    return;
+  }
+  final mode = await showDialog<CameraMode>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Blitzer einblenden?'),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Wer in Deutschland fährt, darf Blitzerwarnungen nicht nutzen (§ 23 Abs. 1c StVO). Vor der Fahrt ausschalten.',
+          ),
+          const _Link(
+            '§ 23 StVO',
+            'https://www.gesetze-im-internet.de/stvo_2013/__23.html',
+          ),
+          if (d.supportsDirect) ...[
             const Text(
-              'Wer in Deutschland fährt, darf Blitzerwarnungen nicht nutzen (§ 23 Abs. 1c StVO). Vor der Fahrt ausschalten.',
+              'Für Warnungen von Blitzer.de erhält der Dienst GPS-Position, Tempo, Fahrtrichtung, App-Version und Installationskennung. Nur mit Erlaubnis nutzen.',
             ),
-            const _Link(
-              '§ 23 StVO',
-              'https://www.gesetze-im-internet.de/stvo_2013/__23.html',
-            ),
-            if (d.supportsDirect) ...[
-              const Text(
-                'Für Warnungen von Blitzer.de erhält der Dienst GPS-Position, Tempo, Fahrtrichtung, App-Version und Installationskennung. Nur mit Erlaubnis nutzen.',
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, CameraMode.direct),
-                child: const Text('Blitzer.de direkt'),
-              ),
-            ],
             const SizedBox(height: 12),
-            Text(
-              'Feste Standorte. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.',
-              style: TextStyle(color: ctx.muted),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(ctx, CameraMode.offline),
-              child: const Text('Nur Offline-Karte'),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, CameraMode.direct),
+              child: const Text('Blitzer.de direkt'),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+          const SizedBox(height: 12),
+          Text(
+            d.supportsDirect
+                ? 'Auf der Karte erscheinen feste Standorte aus OpenStreetMap und dem lokalen Bestand von Blitzer.de. Offline nutzt die Warnung OpenStreetMap. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.'
+                : 'Feste Standorte aus OpenStreetMap. Android kann fehlende Straßennamen über die Kameraposition online ermitteln.',
+            style: TextStyle(color: ctx.muted),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, CameraMode.offline),
+            child: const Text('Nur Offline-Karte'),
           ),
         ],
       ),
-    );
-    if (mode != null && context.mounted) d.setWarnings(true, mode: mode);
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Abbrechen'),
+        ),
+      ],
+    ),
+  );
+  if (mode != null && context.mounted && d.canConfigureCameras) {
+    d.setWarnings(true, mode: mode);
   }
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage(this.d, {super.key});
+  final Drive d;
 
   Future<void> _selectCap(BuildContext context) async {
     var selected = d.cap;
@@ -699,20 +708,7 @@ class SettingsPage extends StatelessWidget {
                         : 'In Deutschland vor der Fahrt ausschalten',
                   ),
                   value: d.warnings,
-                  onChanged: (v) => toggle(ctx, v),
-                ),
-                // Give the browser its own bounds even when this panel
-                // contains only a switch and one tappable row.
-                Semantics(
-                  container: true,
-                  child: _SettingsLink(
-                    Icons.map_outlined,
-                    'Blitzer auf Karte ansehen',
-                    (_) => CameraMapPage(d),
-                    detail: d.supportsDirect
-                        ? 'Nur im Stand · OpenStreetMap und Blitzer.de'
-                        : 'Nur im Stand',
-                  ),
+                  onChanged: (v) => toggleCameras(ctx, d, v),
                 ),
                 if (d.warnings) ...[
                   if (d.supportsDirect)
@@ -720,7 +716,7 @@ class SettingsPage extends StatelessWidget {
                       leading: Icon(Icons.sync_alt, color: ctx.accent),
                       title: const Text('Datenquelle wechseln'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => toggle(ctx, true),
+                      onTap: () => toggleCameras(ctx, d, true),
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -728,7 +724,7 @@ class SettingsPage extends StatelessWidget {
                       CameraMode.direct =>
                         'Blitzer.de · Mobil alle 5 Minuten · Feste Standorte wöchentlich',
                       CameraMode.offline =>
-                        'Feste Standorte aus OpenStreetMap, auch aus der Gegenrichtung.',
+                        'Warnungen aus OpenStreetMap, auch aus der Gegenrichtung.',
                     }, style: TextStyle(color: ctx.muted)),
                   ),
                 ],

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import 'camera_layer.dart';
 import 'drive.dart';
 import 'map_layers.dart';
 import 'places.dart';
@@ -318,6 +319,7 @@ class _RoadMapState extends State<RoadMap> {
   final scene = RoadScene();
   final _bearing = ValueNotifier<double>(0);
   MethodChannel? _map;
+  VisibleCameras? _cameras;
   Timer? _timeout, _slowLoad;
   bool _waitingForTiles = false;
   bool _ready = false;
@@ -418,6 +420,10 @@ class _RoadMapState extends State<RoadMap> {
     super.didUpdateWidget(oldWidget);
     if (d != oldWidget.drive) {
       oldWidget.drive.removeListener(_send);
+      _cameras?.dispose();
+      if (_map != null) {
+        _cameras = VisibleCameras(d, _cameraDelta)..available(!_failed);
+      }
       d.addListener(_send);
       scene.reset();
     }
@@ -429,6 +435,8 @@ class _RoadMapState extends State<RoadMap> {
   }
 
   void _detach() {
+    _cameras?.dispose();
+    _cameras = null;
     _timeout?.cancel();
     _slowLoad?.cancel();
     _waitingForTiles = false;
@@ -453,6 +461,7 @@ class _RoadMapState extends State<RoadMap> {
     _bearing.value = 0;
     final map = MethodChannel('priocar/road/$id');
     _map = map;
+    _cameras = VisibleCameras(d, _cameraDelta);
     _timeout = Timer(const Duration(seconds: 18), () => _failure(map));
     _slowLoad = Timer(const Duration(milliseconds: 1500), () {
       if (mounted && _map == map && !_failed) {
@@ -462,6 +471,8 @@ class _RoadMapState extends State<RoadMap> {
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
+        case 'bounds':
+          _cameras?.bounds(call.arguments);
         case 'bearing':
           final bearing = call.arguments;
           if (bearing is num && bearing.isFinite) {
@@ -493,6 +504,7 @@ class _RoadMapState extends State<RoadMap> {
         case 'loaded':
           _timeout?.cancel();
           _slowLoad?.cancel();
+          if (_failed) _cameras?.available(true);
           if (!_ready || _failed || _waitingForTiles) {
             setState(() {
               _ready = true;
@@ -510,7 +522,17 @@ class _RoadMapState extends State<RoadMap> {
   }
 
   void _failure(MethodChannel map) {
-    if (mounted && _map == map && !_failed) setState(() => _failed = true);
+    if (mounted && _map == map && !_failed) {
+      // Keep delivering driving deltas to the visible surface. A delayed
+      // tile can still recover on this same channel even after the timeout.
+      _timeout?.cancel();
+      _slowLoad?.cancel();
+      setState(() {
+        _waitingForTiles = false;
+        _failed = true;
+      });
+      _cameras?.available(false);
+    }
   }
 
   Future<void> _send() async {
@@ -525,7 +547,15 @@ class _RoadMapState extends State<RoadMap> {
             focusBottom: _bottom,
           )
         : scene.suspend();
-    if (change == null) return;
+    if (change != null) await _render(map, change);
+  }
+
+  void _cameraDelta(Map<String, Object?> change) {
+    final map = _map;
+    if (map != null && mounted) unawaited(_render(map, change));
+  }
+
+  Future<void> _render(MethodChannel map, Map<String, Object?> change) async {
     try {
       await map.invokeMethod<void>('render', change);
     } on PlatformException {
@@ -594,7 +624,7 @@ class _RoadMapState extends State<RoadMap> {
     key: ValueKey(_revision),
     viewType: 'priocar/road',
     creationParamsCodec: const StandardMessageCodec(),
-    creationParams: {'night': context.night},
+    creationParams: {'night': context.night, 'watchBounds': true},
     gestureRecognizers: {
       Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
     },
@@ -615,7 +645,12 @@ class _RoadMapState extends State<RoadMap> {
     required bool overview,
   }) {
     final tools = [
-      MapLayers(d, credits: () => showMapCredits(context)),
+      MapLayers(
+        d,
+        credits: () => showMapCredits(context),
+        cameraStatus: _cameras?.status,
+        cameras: (value) => toggleCameras(context, d, value),
+      ),
       if (!scene.focused)
         IconButton(
           tooltip: 'Nach Norden ausrichten',
