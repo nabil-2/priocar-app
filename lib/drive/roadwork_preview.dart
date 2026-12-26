@@ -50,7 +50,7 @@ class _RoadworkPreviewState extends State<RoadworkPreview> {
     final drive = widget.drive;
     _enabled = drive.visible && drive.routing.useCity;
     if (_enabled) {
-      unawaited(drive.routing.roadworks.refresh(route));
+      drive.routing.refreshStreets(route);
     }
   }
 

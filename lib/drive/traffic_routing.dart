@@ -23,10 +23,17 @@ class Detour {
 /// counter survive a restart, never coordinates, route details or forecasts.
 class TrafficRouting {
   TrafficRouting(this._d, this._api, {RoadworkLoader? roadworkLoader}) {
+    busLanes = BusLaneFeed(() => _d.now, _changed);
     roadworks = RoadworkFeed(() => _d.now, _changed, load: roadworkLoader);
   }
 
   late final RoadworkFeed roadworks;
+  late final BusLaneFeed busLanes;
+  void refreshStreets(DriveRoute route) {
+    if (!useCity || !roadworks.covers(route)) return;
+    unawaited(roadworks.refresh(route));
+    unawaited(busLanes.refresh(route, crossings(route)));
+  }
 
   RoadworkNotice? get roadworkAhead {
     final route = _d.route, progress = _d.progress;
@@ -327,7 +334,10 @@ class TrafficRouting {
   }
 
   void reset() {
-    if (!useCity || _d._disposed) roadworks.reset();
+    if (!useCity || _d._disposed) {
+      roadworks.reset();
+      busLanes.reset();
+    }
     _city = null;
     ++_revision;
     _data = Expando<RouteTraffic>();
@@ -861,7 +871,7 @@ class TrafficRouting {
     _firstMiss = null;
     _misses = 0;
     if (useCity && _d.estimatedPosition == null) {
-      unawaited(roadworks.refresh(route));
+      refreshStreets(route);
     }
     if (_checking ||
         route.offline ||

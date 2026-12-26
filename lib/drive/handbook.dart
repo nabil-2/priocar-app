@@ -130,6 +130,10 @@ enum Chapter {
       'Aus den Haltzeiten schätzt die App den Zuglauf mit bis zu 20 Sekunden zum Anfahren und Bremsen. 18 gleich gewichtete Szenarien verschieben die Ankunft um bis zu 30 Sekunden und die Zugzeiten um bis zu eine Minute. Angenommen sind 35 oder 60 Sekunden Vorlauf, 25 Sekunden Nachlauf und 12, bei stockendem Verkehr 32, ankommende Autos pro 100 Sekunden. Nach dem Öffnen fahren im Modell 50 pro 100 Sekunden ab. Neun von zehn Szenarien liegen ungefähr bis zum 90. Perzentil. Diese Annahmen sind vor Ort ungeprüft. Die Routenzeit bleibt unverändert.',
     ),
     _Entry(
+      'Busspuren in Hamburg',
+      'Unter „Route ansehen → Details anzeigen“ siehst du mögliche Busspuren. Bei einer passenden Strecke fragt „Offene Verkehrsdaten“ das Hamburger Verzeichnis stadtweit ohne Standort und Ziel ab. Bei unklarer Zuordnung entfällt die konkrete Spurhilfe am betroffenen Manöver. Die Abbiegerichtung bleibt. Der Bestand kann Lücken haben. Taxi- und Radfreigaben gelten nicht automatisch für Pkw. Beachte die Beschilderung und Zeiten vor Ort.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),

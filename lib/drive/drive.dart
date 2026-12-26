@@ -13,6 +13,7 @@ import 'approach_motion.dart';
 import 'auto_panel.dart';
 import 'cameras.dart';
 import 'city_traffic.dart';
+import 'bus_lanes.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
 import 'offline_access.dart';

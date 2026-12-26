@@ -11,6 +11,7 @@ class _Projection {
   Timer? _timer;
   bool _registered = false;
   bool _parkedOnly = false;
+  int _laneRevision = 0;
   int _revision = 0;
   int _session = 0;
   int _queryId = 0;
@@ -539,7 +540,11 @@ class _Projection {
       // Stationary devices may report less often. Keep the map visible for
       // Drive's seven-second fix window, but expire live markers and turns.
       final parkedOnly = !fresh;
-      if (_parkedOnly != parkedOnly) _scene.reset();
+      final revision = drive.route?.laneRevision ?? 0;
+      if (_parkedOnly != parkedOnly || _laneRevision != revision) {
+        _scene.reset();
+      }
+      _laneRevision = revision;
       _parkedOnly = parkedOnly;
       final changes = _scene.frame(drive, null);
       if (changes != null) road.addAll(changes);
