@@ -6,6 +6,7 @@ import 'fuel_search.dart';
 import 'map.dart';
 import 'phone_estimate.dart';
 import 'reports_page.dart';
+import 'rest_search.dart';
 import 'route.dart';
 import 'sheets.dart';
 import 'signals.dart';
@@ -271,6 +272,7 @@ enum _RouteAction {
   compare,
   plan,
   fuel,
+  rest,
   skip,
   departure,
   maps,
@@ -393,6 +395,7 @@ class NavigationSummary extends StatelessWidget {
                 _RouteAction.compare => onCompare?.call(),
                 _RouteAction.plan => onPlan?.call(),
                 _RouteAction.fuel => addFuelStop(context, d),
+                _RouteAction.rest => addRestStop(context, d),
                 _RouteAction.skip => onSkip?.call(),
                 _RouteAction.departure => DepartureOptions.open(context, d),
                 _RouteAction.maps => onMaps(),
@@ -440,6 +443,12 @@ class NavigationSummary extends StatelessWidget {
                     value: _RouteAction.fuel,
                     enabled: d.canCompare && d.remainingStops.length < 9,
                     child: const Text('Tankstopp hinzufügen'),
+                  ),
+                if (goal != null && !d.demo)
+                  PopupMenuItem(
+                    value: _RouteAction.rest,
+                    enabled: d.canCompare && d.remainingStops.length < 9,
+                    child: const Text('Rastplatz suchen'),
                   ),
                 if (onSkip != null && d.viaPoints.isNotEmpty)
                   PopupMenuItem(

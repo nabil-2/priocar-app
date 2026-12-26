@@ -6,6 +6,7 @@ import 'handbook.dart';
 import 'journey_planner.dart';
 import 'journey_tools.dart';
 import 'map.dart' show MapPointPicker, meters;
+import 'rest_search.dart';
 import 'route.dart';
 import 'route_preview.dart';
 import 'sheets.dart';
@@ -59,6 +60,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
+  final _restStops = RestChecks();
   JourneyVisit? _start;
   Place? get _origin => _start?.place;
   String get _from =>
@@ -163,6 +165,25 @@ class _ItineraryPageState extends State<ItineraryPage> {
     _edit(() => _visits.insert(choice.index, JourneyVisit(choice.place)));
   }
 
+  Future<void> _rest() async {
+    if (_busy || _visits.isEmpty || _visits.length >= 9) return;
+    final trip = await chooseRest(
+      context,
+      d,
+      [for (final visit in _visits) visit.place],
+      from: _origin?.point,
+    );
+    if (!mounted || trip == null) return;
+    setState(() {
+      final place = trip.plan.stops[trip.index];
+      _visits.insert(trip.index, JourneyVisit(place));
+      _restStops.remember(trip);
+      _plan = trip.plan;
+      _revision = d.routing.revision;
+      _error = null;
+    });
+  }
+
   Future<void> _options() async {
     final before = d.routing.revision;
     await Navigator.push<void>(
@@ -216,7 +237,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
         return;
       }
       if (d.canStartPlan(result)) {
-        Navigator.pop(context, result);
+        Navigator.pop(context, _restStops.verify(result));
       } else {
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
       }
@@ -242,7 +263,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
     try {
       final previous = _plan;
       final revision = d.routing.revision;
-      final plan = previous != null && _canPreview(previous)
+      final candidate = previous != null && _canPreview(previous)
           ? previous
           : await d.planTrip(
               [for (final visit in _visits) visit.place],
@@ -253,6 +274,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                   (_origin != null || d.readyForRoute),
             );
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      final plan = _restStops.verify(candidate);
       _revision = revision;
       if (!_canPreview(plan)) {
         _plan = null;
@@ -331,6 +353,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
         subtitle: Text(
           [
             last ? 'Ziel' : 'Stopp ${i + 1}',
+            if (_restStops.contains(visit.place) &&
+                (_plan?.preserveGeometry != true || !_canPreview(_plan!)))
+              'Zufahrt wird erneut geprüft',
             if (!last && visit.locked) 'fix',
             if (!last && visit.minutes > 0) '${visit.minutes} Min.',
             if (visit.place.addressPoint != null)
@@ -590,6 +615,16 @@ class _ItineraryPageState extends State<ItineraryPage> {
                       ),
                       title: const Text('Tankstopp hinzufügen'),
                       onTap: _busy ? null : _fuel,
+                    ),
+                  if (!d.demo)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.local_cafe_outlined,
+                        color: context.accent,
+                      ),
+                      title: const Text('Rastplatz suchen'),
+                      onTap: _busy ? null : _rest,
                     ),
                 ],
                 _add(
