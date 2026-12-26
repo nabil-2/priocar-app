@@ -136,6 +136,7 @@ abstract interface class LocalDirections {
 
 class RouteService {
   final LocalDirections? offline;
+  void Function(bool)? Function()? networkAttempt;
   RoutePreferences preferences = const RoutePreferences();
   RouteService({http.Client? client, this.offline})
     : _client = client ?? http.Client();
@@ -213,6 +214,7 @@ class RouteService {
     }
     if (active?.call() == false) throw const _Superseded();
     final http.Response response;
+    final observe = pacer == _routing ? networkAttempt?.call() : null;
     try {
       response = await _client
           .get(
@@ -222,9 +224,12 @@ class RouteService {
                 : _headers,
           )
           .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) observe?.call(true);
     } on TimeoutException {
+      if (!_closed && active?.call() != false) observe?.call(false);
       throw const RouteException('Zeitüberschreitung. Bitte erneut versuchen.');
     } on http.ClientException {
+      if (!_closed && active?.call() != false) observe?.call(false);
       // ClientException may contain the query or coordinates. Keep it private.
       throw const RouteException(
         'Verbindung fehlgeschlagen. Bitte erneut versuchen.',

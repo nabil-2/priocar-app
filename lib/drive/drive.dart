@@ -18,6 +18,7 @@ import 'branch_estimate.dart';
 import 'camera_feed.dart';
 import 'lanes.dart';
 import 'motion_samples.dart';
+import 'network_gaps.dart';
 import 'offline_access.dart';
 import 'forecast.dart';
 import 'green_chime.dart';
@@ -77,6 +78,7 @@ class Drive extends ChangeNotifier with DriveWeather {
       clock: () => now,
     );
     reports.addListener(_syncMotionSamples);
+    this.services.networkAttempt = networkDiary.beginRoute;
   }
 
   late final _motionFeed = MotionFeed(
@@ -168,9 +170,20 @@ class Drive extends ChangeNotifier with DriveWeather {
   final PlaceLibrary places;
   late final Garage garage = Garage._(this);
   late final TripReports reports;
+  final networkDiary = NetworkDiary();
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
+    if (networkDiary.enabled) {
+      if (_canMatch &&
+          accuracy > 0 &&
+          accuracy <= 18 &&
+          (route != null || reports.current?.departure != null)) {
+        unawaited(networkDiary.observe(here!, now));
+      } else {
+        networkDiary.pause();
+      }
+    }
     if (approachingRoad) {
       // The dotted connector has no car travel time. A replan can retain
       // an existing trip, so never integrate motion across this gap.
@@ -1166,6 +1179,7 @@ class Drive extends ChangeNotifier with DriveWeather {
   void _emit() {
     if (_disposed) return;
     if (offlineMode || demo || !routing.municipal) clearWeather();
+    if (demo || !_active || !located) networkDiary.pause();
     _syncMotionSamples();
     _vehicle.checkPrompt();
     garage._sync();
@@ -1267,6 +1281,7 @@ class Drive extends ChangeNotifier with DriveWeather {
     try {
       _prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
+      networkDiary.restore(_prefs!, now);
       if (_mapChosen) {
         _prefs!.setString('baseMap', _baseMap.name);
       } else {
@@ -2394,6 +2409,8 @@ class Drive extends ChangeNotifier with DriveWeather {
   @override
   void dispose() {
     _disposed = true;
+    services.networkAttempt = null;
+    networkDiary.dispose();
     reports.removeListener(_syncMotionSamples);
     _motionFeed.sync(null);
     routing.reset();
