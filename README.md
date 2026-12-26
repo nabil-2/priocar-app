@@ -155,9 +155,19 @@ PrioCar erkennt verfügbare Datenquellen auf dem Handy, direkt auf dem Android-R
 
 In **Route ansehen** kannst du [Hin- und Rückweg prüfen](docs/planner.md#hin--und-rückweg-prüfen). Trage die verfügbare Reichweite ein oder schätze den niedrigsten Vorrat für beide Richtungen mit deinen Fahrzeugwerten. Auf Wunsch lädt die App für die Steigungen grobe Geländekacheln von [Mapzen auf AWS](https://registry.opendata.aws/terrain-tiles/).
 
-Mit [Ladepause prüfen](docs/planner.md#ladepause-prüfen) vergleichst du in Hamburg den Ladestand während eines Besuchs mit der gewünschten Weiterfahrt. Hamburg erhält das gerundete Suchgebiet. Für jeden gewählten Anschluss prüfen die Routendienste Fahr- und Fußwege. Leistung und Tarif gibst du selbst ein.
+Über [Ladepause prüfen](docs/planner.md#ladepause-prüfen) findest du [Ladepunkte in Deutschland](docs/charging-register.md) auch ohne Internet. Nennleistungen und Steckertypen stammen von der Bundesnetzagentur. Für eine Live-Abfrage erhält Hamburg das gerundete Suchgebiet. Wenn du Wege berechnen lässt, prüfen die Routendienste Fahr- und Fußwege. Die tatsächlich nutzbare Leistung und den Tarif trägst du selbst ein.
 
-Über [Parken am Ziel](docs/planner.md#parken-am-ziel) prüfst du Hamburger Parkhäuser nach Höhe, Preis und Öffnung. Die Stadt erhält bei der Verzeichnisabfrage keinen Zielpunkt. Der Routendienst erhält die Fahrtpunkte bei der Wegprüfung. Einfahrt und Fußgängerausgang lassen sich getrennt markieren.
+Über [Parken am Ziel](docs/planner.md#parken-am-ziel) prüfst du Hamburger Parkhäuser nach Höhe, Preis und Öffnung. Die Stadt erhält bei der Verzeichnisabfrage keinen Zielpunkt. Der Routendienst erhält die Fahrtpunkte bei der Wegprüfung. Einfahrt und Fußgängerausgang lassen sich getrennt markieren. Prüfe vor der Übernahme die Zeiten für Suche, Hinweg und Rückweg. Die Adresse bleibt als Ziel des Fußwegs erhalten.
+
+[Ankunft an der Tür](docs/planner.md#ankunft-an-der-tür) ergänzt die Autofahrt um Suche, Ausstieg und Fußweg. Frühere Besuche kannst du freiwillig bestätigen und auf dem Gerät löschen.
+
+[Hamburger Parkscheinautomaten](docs/planner.md#parkscheinautomaten) zeigen Tarifzeiten und Höchstdauer. Die optionale Erinnerung öffnet die Android-Uhr und zieht den Fußweg zum Auto ab.
+
+[Parkplätze vergleichen](docs/planner.md#parkplätze-vergleichen) stellt Straßenrand, Parkhaus und P+R gegenüber. Eigene Angaben zu Kosten, Termin und Verzögerungen bleiben auf der Vergleichsseite.
+
+[Weiter mit StadtRAD](docs/planner.md#weiter-mit-stadtrad) zeigt ab dem Parkplatz die Radfahrt und den Ersatzweg, falls das letzte Rad vergriffen ist.
+
+[Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.
 
 Über **Rastplatz suchen** im Planer oder im Menü der Navigation findest du [Pausen an deutschen Autobahnen](docs/planner.md#rast-an-der-autobahn). Wähle die gewünschte Fahrzeit, Ausstattung und den zulässigen Umweg. Prüfe vor dem Einfügen die berechnete Zufahrt. Die Zahl der Pkw-Stellplätze beschreibt die Größe der Anlage. Die Belegung ist unbekannt.
 
@@ -166,6 +176,8 @@ Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW
 ## Fahrzeuge in 3D
 
 Seit Version 2.19.0 hat jedes der zehn Modelle **sechs Lackierungen**. Unter **Fahrt & Daten → Fahrzeug** kannst du Modell und Lackierung auch bei laufender Navigation wechseln. PrioCar merkt sich die Auswahl für jedes Auto auf diesem Gerät. Sie gilt auch für die animierte Nahansicht und für Android Auto. [Alle Farben ansehen](docs/vehicles.md#lackierungen)
+
+Bei der Zielführung mit einem [3D-Auto](docs/vehicles.md#größe-auf-der-karte) beginnt die Routenfarbe sanft vor der Motorhaube. Unter dem Auto siehst du den Straßenbelag.
 
 Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Fahren und im Rundblick folgt der simulierte Fernlichtkegel der Ausrichtung des Autos und trifft auf nahe Gebäudefassaden. Seit Version 2.21.0 leuchten die [Bremslichter](docs/vehicles.md#bremslicht) beim Verzögern auch ohne Verbindung zum Auto auf. PrioCar nutzt dafür das Fahrzeugtempo oder GPS. Meldet das Auto den Zustand der Bremslichter, übernimmt das Modell ihn direkt.
 
@@ -189,7 +201,7 @@ Die [Anleitung für Offlinekarten](docs/offline.md) erklärt Größenangaben, Da
 
 Unter **Fahrt & Daten → Grafik & GPS → Kartenansicht** wählst du **Standard**, **Satellit** oder **Gelände**. Online siehst du weltweite Satellitenbilder von EOX für die nicht kommerzielle Nutzung. In Hamburg kommen Luftbilder mit Dachfarben für nahe 3D-Gebäude hinzu. In der geneigten Geländeansicht folgt die Karte dem Höhenprofil. [Kartenquellen und Lizenzen](docs/map-layers.md#verbindung-und-datenquellen)
 
-Auf der Hauptkarte zeigt **Kartenebenen → Verkehrslage** verfügbare Straßenmessungen und ihren Stand. Fehlen Farben, findest du dort einen Hinweis zur Abdeckung, zum Zoom oder zum letzten Abruf. Google Routes liefert Verkehr für geprüfte Routenabschnitte. In der Routenvorschau schaltet das Ampelsymbol die [stadtweiten Verkehrsfarben](docs/map-layers.md#verkehrslage) ein und aus. Für diese Kartenebene auf Handy und Android Auto kannst du unter **Fahrt & Daten → Grafik & GPS → Verkehrsdaten** einen eigenen [TomTom Traffic API-Schlüssel](docs/map-layers.md#international-mit-tomtom) speichern. Dann kommen die Farben ausschließlich von TomTom. Je nach Nutzung und Tarif können Kosten entstehen. Die Verkehrsschätzung für die gewählte Route lässt sich getrennt einstellen.
+Auf der Hauptkarte zeigt das Ampelsymbol unter **Kartenebenen** die gemeldete Verkehrslage. Die Uhr öffnet **Datenstand** mit Messzeit, Abdeckung und Hinweisen zum Abruf. Halte ein Symbol gedrückt, um seinen Namen zu lesen. Google Routes liefert Verkehr für geprüfte Routenabschnitte. In der Routenvorschau schaltet das Ampelsymbol die [stadtweiten Verkehrsfarben](docs/map-layers.md#verkehrslage) ein und aus. Für diese Kartenebene auf Handy und Android Auto kannst du unter **Fahrt & Daten → Grafik & GPS → Verkehrsdaten** einen eigenen [TomTom Traffic API-Schlüssel](docs/map-layers.md#international-mit-tomtom) speichern. Dann kommen die Farben ausschließlich von TomTom. Je nach Nutzung und Tarif können Kosten entstehen. Die Verkehrsschätzung für die gewählte Route lässt sich getrennt einstellen.
 
 Dein [eigenes Tempo](docs/vehicle-inputs.md#tempoquelle) stammt bevorzugt aus einer aktuellen, ausreichend genauen GPS-Messung, ersatzweise aus dem Fahrzeug. Das Schild mit dem [Tempolimit](docs/planner.md#tempolimits) zeigt den Wert aus OpenStreetMap. Ein bekanntes niedrigeres Limit begrenzt die Ampelprognose. Schilder vor Ort haben Vorrang.
 
@@ -276,9 +288,11 @@ Auch [PrioCar Navi in Android Auto](docs/android-auto.md) bietet die Vorschläge
 
 Die Aufnahme zeigt die Kartenfläche mit simulierten Werten. Die Bedienelemente kommen vom Fahrzeug. [Android Auto verlangt eine vertrauenswürdige Installation](https://developer.android.com/training/cars/testing#unknown-sources) für die Navigations-App. Bei einer direkt installierten APK kann nur der Medieneintrag sichtbar sein.
 
-**Auf dem Handy ohne Auto** unter **Fahrt & Daten → Android Auto → Fahrtanzeige starten** den genauen Standort und Benachrichtigungen erlauben. In der kompakten Benachrichtigung siehst du die Ampelprognose und die Entfernung zum Blitzer. Klappe sie für die Live-Grafik auf. So kann dein Musikplayer weiterspielen. Tippe auf **Medienkarte**, um sie auch im [Medienplayer des Handys](docs/android-auto.md#auf-dem-handy-ohne-android-auto) zu sehen. **Pause** kehrt zur normalen Anzeige zurück. **Beenden** stoppt die Sitzung.
+**Beim App-Wechsel** bleiben [Bild im Bild und die Statusleiste](docs/android-auto.md#im-hintergrund) unabhängig voneinander verfügbar. Beide sind voreingestellt. Beim ersten präzisen GPS-Signal am Handy startet die Fahrtanzeige mit laufender Standortnutzung. Über **Fahrt & Daten → Im Hintergrund** kannst du beide Automatiken abschalten, zur Ampel wechseln oder die optionale Kamera-Kapsel einrichten. „Beenden“ in der Benachrichtigung stoppt die Fahrtanzeige für diese Sitzung.
 
-**Widget und Medienkarte** bleiben separat verfügbar. Über **Fahrt & Daten → Android Auto** die Vorschau ansehen und die Fahrtanzeige starten. Der linke Bereich zählt bis zum nächsten geschätzten Farbwechsel auf Grün oder Rot. Rechts steht bei Rot die rechnerische Höchstgeschwindigkeit, bei Grün die Mindestgeschwindigkeit bis zum Beginn von Gelb. Der untere Bereich erscheint nur bei aktivierter Kameraquelle mit einer passenden Meldung.
+**Auf dem Handy ohne Auto** genauen Standort und Benachrichtigungen erlauben. Ist die Anzeige aus, tippe auf **Fahrt & Daten → Android Auto → Fahrtanzeige starten**. In der kompakten Benachrichtigung siehst du die Ampelprognose und die Entfernung zum Blitzer. Klappe sie für die Live-Grafik auf. So kann dein Musikplayer weiterspielen. Tippe auf **Medienkarte**, um sie auch im [Medienplayer des Handys](docs/android-auto.md#auf-dem-handy-ohne-android-auto) zu sehen. **Pause** kehrt zur normalen Anzeige zurück. **Beenden** stoppt die Sitzung.
+
+**Widget und Medienkarte** bleiben separat verfügbar. Über **Fahrt & Daten → Android Auto** die Vorschau ansehen und bei Bedarf die Fahrtanzeige starten. Der linke Bereich zählt bis zum nächsten geschätzten Farbwechsel auf Grün oder Rot. Rechts steht bei Rot die rechnerische Höchstgeschwindigkeit, bei Grün die Mindestgeschwindigkeit bis zum Beginn von Gelb. Der untere Bereich erscheint nur bei aktivierter Kameraquelle mit einer passenden Meldung.
 
 <img src="docs/screens/widget-red.png" width="49%" alt="Rote Ampel mit Zeit bis Grün, Höchsttempo und Kamerahinweis"> <img src="docs/screens/widget-green.png" width="49%" alt="Grüne Ampel mit Zeit bis Rot und Mindesttempo">
 
@@ -304,7 +318,7 @@ Ampeln und Schilder vor Ort haben Vorrang. Nie für Grün beschleunigen. [Beispi
 
 **Bei einer Neuinstallation ist die Offline-Karte aktiviert.** In Deutschland dürfen Fahrzeugführende Blitzerwarnungen während der Fahrt nicht verwenden. Für die Planung im Stand einschalten und vor der Fahrt wieder ausschalten. [§ 23 Abs. 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html)
 
-Tippe im Stand auf der Hauptkarte auf das Ebenensymbol und aktiviere **Blitzer**. Du kannst ohne Route und ohne Standortfreigabe nachsehen. Die Karte behält beim Umschalten den gewählten Ausschnitt, das Ziel und die Route. Die Karte zeigt alle bekannten festen Positionen aus OpenStreetMap und, wenn das persönliche Datenmodul installiert ist, aus Blitzer.de. Bei gewähltem Direktabruf kommen aktuelle mobile Meldungen aus dem lokalen Speicher dazu. Verschieben und Zoomen lesen nur die lokalen Bestände des Ausschnitts. Bei der Auswahl eines Direktabrufs bleibt dieser an den Gerätestandort gebunden.
+Tippe im Stand auf der Hauptkarte auf das Ebenensymbol und aktiviere **Blitzer** über das rote Dreieck. Du kannst ohne Route und ohne Standortfreigabe nachsehen. Die Karte behält beim Umschalten den gewählten Ausschnitt, das Ziel und die Route. Die Karte zeigt alle bekannten festen Positionen aus OpenStreetMap und, wenn das persönliche Datenmodul installiert ist, aus Blitzer.de. Bei gewähltem Direktabruf kommen aktuelle mobile Meldungen aus dem lokalen Speicher dazu. Verschieben und Zoomen lesen nur die lokalen Bestände des Ausschnitts. Bei der Auswahl eines Direktabrufs bleibt dieser an den Gerätestandort gebunden.
 
 Unter **Fahrt & Daten → Kameras → Blitzer auf der Karte** findest du denselben Schalter. Bestätige die Quelle beim Einschalten im Stand. Ausschalten ist jederzeit möglich und beendet auch die Warnungen. In der öffentlichen Version steht nur die Offline-Karte zur Verfügung. In der persönlichen Version gibt es zusätzlich **Blitzer.de direkt** und bei aktiver Anzeige **Datenquelle wechseln**. Im Stand ohne Route sieht man den nächsten Punkt im Umkreis. Auf der Route prüft die App den Abstand entlang der Strecke.
 
@@ -362,13 +376,3 @@ Für Lite allein genügt `flutter build apk --release --dart-define=PRIOCAR_LITE
 Beim ersten Android-Build lädt [Gradle](android/brouter.gradle) die festgelegten BRouter-Quellen, prüft die SHA-256-Prüfsumme und bindet das Fahrprofil mit der MIT-Lizenz ein. [Entwicklerhinweise zu Offlinekarten](docs/offline.md#entwicklung)
 
 Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 tools/hamburg_catalog.py`, `python3 tools/cameras.py` mit curl und 7z sowie [tools/camera_streets.py](tools/camera_streets.py) mit einem passenden Hamburg-Auszug. Anschließend die Datenänderungen und Referenztests prüfen. Der [Prüfbericht](docs/checks.md) beschreibt die Grenzen der Tests. Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Die gesonderten Datenlizenzen bleiben bestehen.
-
-[Ankunft an der Tür](docs/planner.md#ankunft-an-der-tür) ergänzt die Autofahrt um Suche, Ausstieg und Fußweg. Frühere Besuche kannst du freiwillig bestätigen und auf dem Gerät löschen.
-
-[Hamburger Parkscheinautomaten](docs/planner.md#parkscheinautomaten) zeigen Tarifzeiten und Höchstdauer. Die optionale Erinnerung öffnet die Android-Uhr und zieht den Fußweg zum Auto ab.
-
-[Parkplätze vergleichen](docs/planner.md#parkplätze-vergleichen) stellt Straßenrand, Parkhaus und P+R gegenüber. Eigene Angaben zu Kosten, Termin und Verzögerungen bleiben auf der Vergleichsseite.
-
-[Weiter mit StadtRAD](docs/planner.md#weiter-mit-stadtrad) zeigt ab dem Parkplatz die Radfahrt und den Ersatzweg, falls das letzte Rad vergriffen ist.
-
-[Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.

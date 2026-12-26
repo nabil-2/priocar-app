@@ -80,6 +80,9 @@ class _Drive extends Drive {
     : super(services: routes, places: PlaceLibrary.memory());
   @override
   bool get located => here != null;
+  bool awaitingStop = false;
+  @override
+  bool get canEditWhileParked => !awaitingStop && super.canEditWhileParked;
   @override
   double? get vehicleRangeMeters => 4000;
   @override
@@ -268,6 +271,147 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'edit the door estimate, then move the visit before a later appointment',
+    (t) async {
+      await start(t);
+      const gate = Place(
+        'Praxis',
+        LatLng(53.542, 10),
+        addressPoint: LatLng(53.54, 10),
+      );
+      final visit = JourneyVisit(
+        gate,
+        minutes: 32,
+        basePause: 20,
+        locked: true,
+      );
+      const extras = (parking: 4, walking: 3, reserve: 0);
+      final draft = JourneyDraft([visit], extras: extras);
+      final editing = editJourneyTools(
+        t.element(find.byType(Scaffold)),
+        d,
+        _origin,
+        draft,
+        customOrigin: false,
+      );
+      await t.pumpAndSettle();
+      await tap(t, find.byTooltip('Parken'));
+      await tap(t, find.text('10 Min.'));
+      await tap(t, find.text('Zeiten und Fixierungen übernehmen'));
+      final next = (await editing)!.visits.single;
+      expect(next.identity, same(visit.identity));
+      expect(next.locked, isTrue);
+      expect(next.basePause, 20);
+      expect(next.minutes, 38);
+      final now = DateTime.utc(2026, 12, 26);
+      final slot = JourneySlot.fromLegs(
+        JourneyDraft([next, JourneyVisit(_a)]),
+        now,
+        [120, 300],
+      )!;
+      expect(slot.arrivals.last.difference(now), const Duration(minutes: 45));
+      final changed = (parking: 4, walking: 10, reserve: 0);
+      expect(visit.adjustAccess(extras, changed).minutes, 39);
+      expect(
+        JourneyVisit(
+          gate,
+          minutes: 30,
+          basePause: 20,
+          sameWalkBack: true,
+        ).adjustAccess(extras, changed).minutes,
+        44,
+      );
+      const port = Place(
+        'Laden',
+        LatLng(53.542, 10),
+        addressPoint: LatLng(53.54, 10),
+        chargingStop: true,
+      );
+      final charging = JourneyVisit(port, minutes: 66, basePause: 20);
+      expect(charging.adjustAccess(extras, changed), same(charging));
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'a custom origin cannot bypass a vehicle in motion when GPS is lost',
+    (t) async {
+      await start(t);
+      d.here = null;
+      d.awaitingStop = true;
+      final editing = editJourneyTools(
+        t.element(find.byType(Scaffold)),
+        d,
+        _origin,
+        JourneyDraft([JourneyVisit(_a)]),
+        customOrigin: true,
+      );
+      await t.pumpAndSettle();
+      expect(d.parked, isTrue);
+      expect(find.text('Zum Bearbeiten bitte anhalten.'), findsOneWidget);
+      expect(
+        t.widget<MinuteChoice>(find.byType(MinuteChoice).first).onChanged,
+        isNull,
+      );
+      expect(
+        t
+            .widget<OutlinedButton>(
+              find.widgetWithText(
+                OutlinedButton,
+                'Zeiten und Fixierungen übernehmen',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      Navigator.of(t.element(find.byType(MinuteChoice).first)).pop();
+      await t.pumpAndSettle();
+      expect(await editing, isNull);
+      d.dispose();
+    },
+  );
+
+  testWidgets(
+    'manual parking keeps the original pause and lock without compounding an earlier walk',
+    (t) async {
+      await start(t);
+      const gate = Place(
+        'Praxis',
+        LatLng(53.542, 10),
+        originalName: 'Praxis am Hof',
+        addressPoint: LatLng(53.54, 10),
+      );
+      final first = JourneyVisit(_a, minutes: 12);
+      final planned = JourneyDraft(
+        [first, JourneyVisit(gate, minutes: 47, basePause: 20, locked: true)],
+        extras: (parking: 5, walking: 7, reserve: 10),
+      );
+      final changed = editJourneyTools(
+        t.element(find.byType(Scaffold)),
+        d,
+        _origin,
+        planned,
+        customOrigin: false,
+      );
+      await t.pumpAndSettle();
+      await tap(t, find.text('Parken am Ziel'));
+      await tap(t, find.text('Parkplätze suchen'));
+      await tap(t, find.text('Als Einfahrt übernehmen').first);
+      final after = (await changed)!;
+      expect(after.visits.first, same(first));
+      final visit = after.visits.last;
+      expect(visit.locked, isTrue);
+      expect(visit.basePause, 20);
+      expect(visit.minutes, 39);
+      expect(visit.place.addressPoint, gate.addressPoint);
+      expect(visit.place.originalName, gate.originalName);
+      expect(after.extras, planned.extras);
+      expect(d.destination, isNull);
+      d.dispose();
+    },
+  );
 
   testWidgets(
     'parking matrix shortlists final legs, then compares complete trips',

@@ -39,6 +39,8 @@ class FuelMapState extends State<FuelMap> {
   MethodChannel? _map;
   bool _failed = false;
   int _revision = 0;
+  // Night mode rebuilds the native view. Restore the last settled viewport.
+  double _zoom = 10.4;
   Timer? _timeout;
 
   Map<String, Object> _position(LatLng p, double zoom) => {
@@ -110,9 +112,14 @@ class FuelMapState extends State<FuelMap> {
         case 'moving':
           widget.onMoving();
         case 'idle':
-          if (_point(data) case final point?) {
+          if (data case [
+            double lat,
+            double lon,
+            double zoom,
+          ] when lat.abs() <= 85.1 && lon.abs() <= 180 && zoom.isFinite) {
             _timeout?.cancel();
-            widget.onCenter(point);
+            _zoom = zoom.clamp(2.0, 19.0);
+            widget.onCenter(LatLng(lat, lon));
           }
         case 'select':
           if (data is int && widget.pins.containsKey(data)) {
@@ -167,18 +174,13 @@ class FuelMapState extends State<FuelMap> {
               viewType: 'priocar/fuel-map',
               creationParamsCodec: const StandardMessageCodec(),
               creationParams: {
-                ..._position(widget.center, 10.4),
+                ..._position(widget.center, _zoom),
                 'night': context.night,
               },
               gestureRecognizers: {
                 Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
               },
               onPlatformViewCreated: _attach,
-            ),
-            const IgnorePointer(
-              child: Center(
-                child: Icon(Icons.add, size: 18, color: Color(0xffcc3917)),
-              ),
             ),
             const Positioned(
               bottom: 4,

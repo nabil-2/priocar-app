@@ -203,16 +203,26 @@ void main() {
     WidgetTester t, {
     bool plan = false,
     bool nav = false,
+    bool Function()? rangeReview,
   }) async {
     await t.pumpWidget(
       MaterialApp(
         theme: driveTheme(),
+        darkTheme: driveTheme(Brightness.dark),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
               child: const Text('Open'),
               onPressed: () async {
-                if (nav) {
+                if (rangeReview != null) {
+                  await chooseFuel(
+                    context,
+                    d,
+                    stops: stops,
+                    preview: true,
+                    rangeReviewActive: rangeReview,
+                  );
+                } else if (nav) {
                   await addFuelStop(context, d);
                 } else if (plan) {
                   await Navigator.push<PlannedTrip>(
@@ -232,14 +242,37 @@ void main() {
       ),
     );
     await tap(t, find.text('Open'));
-    if (!nav) {
+    if (!nav && rangeReview == null) {
       await tap(t, find.text(plan ? 'Tankstopp hinzufügen' : 'Tankstellen'));
     }
-    await send('idle', [53.5, 10.0]);
+    await send('idle', [53.5, 10.0, 10.4]);
     await t.pumpAndSettle();
     expect(queries, isEmpty);
     expect(roads.lookups, 0);
   }
+
+  testWidgets('a change of theme retains the last settled viewport', (t) async {
+    final platform = t.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await open(t);
+    final original = map.name;
+    await send('idle', [53.411, 10.181, 14.7]);
+    await t.pumpAndSettle();
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await t.pumpAndSettle();
+    expect(map.name, isNot(original));
+    final view = t.widget<AndroidView>(find.byType(AndroidView));
+    expect(view.creationParams, {
+      'lat': 53.411,
+      'lon': 10.181,
+      'zoom': 14.7,
+      'night': true,
+    });
+    expect(queries, isEmpty);
+    await t.pageBack();
+    await t.pumpAndSettle();
+  });
 
   test(
     'price and opening fields retain missing values and never become zero',
@@ -247,12 +280,23 @@ void main() {
       final data = FuelResults.decode(reply, center, 4, d.now);
       expect(data.stations, hasLength(2));
       expect(data.stations.first.place.name, name);
+      final repeated = FuelResults.decode(
+        reply.replaceFirst('Test Ost', 'Test Ost Weg 7'),
+        center,
+        4,
+        d.now,
+      );
+      expect(repeated.stations.first.place.name, 'Test Ost Weg 7, 01234 Stadt');
       expect(data.stations.last.open, isFalse);
       expect(data.stations.last.prices, isEmpty);
       expect(data.stations.last.label(FuelGrade.e10), '–');
       expect(data.stale(d.now), isFalse);
       expect(data.stale(d.now.subtract(const Duration(seconds: 1))), isTrue);
+      expect(data.stale(d.now), isTrue);
       expect(data.stale(d.now.add(const Duration(minutes: 5))), isTrue);
+      final forward = FuelResults.decode(reply, center, 4, d.now);
+      expect(forward.stale(d.now.add(FuelResults.lifetime)), isTrue);
+      expect(forward.stale(d.now), isTrue);
       expect(
         () => FuelResults.decode('{"ok":false}', center, 4, d.now),
         throwsFormatException,
@@ -330,7 +374,8 @@ void main() {
       expect(pins.first.last, isTrue);
       expect(queries, hasLength(1));
       expect(roads.lookups, 0);
-      d.now = d.now.add(FuelResults.lifetime);
+      // The wall clock moved back three minutes while open.
+      d.now = d.now.add(const Duration(minutes: 2));
       await t.pump(FuelResults.lifetime);
       await t.pumpAndSettle();
       expect(find.textContaining('Abruf veraltet'), findsOneWidget);
@@ -350,7 +395,7 @@ void main() {
       await t.tap(find.text('Hier suchen'));
       await t.pump();
       await send('moving');
-      await send('idle', [53.4, 10.1]);
+      await send('idle', [53.4, 10.1, 13.0]);
       pending!.complete(reply);
       await t.pumpAndSettle();
       expect(pins, isEmpty);
@@ -419,6 +464,26 @@ void main() {
     },
   );
 
+  testWidgets('the range review closes its actions when the reading expires', (
+    t,
+  ) async {
+    var valid = true;
+    await open(t, rangeReview: () => valid);
+    await tap(t, find.text('Hier suchen'));
+    await tap(t, find.text(poi.name));
+    expect(find.text('Umweg prüfen'), findsOneWidget);
+    valid = false;
+    d.routing.configure(stop: true);
+    await t.pumpAndSettle();
+    expect(
+      find.text('Reichweite oder Fahrt geändert. Bitte erneut prüfen.'),
+      findsOneWidget,
+    );
+    expect(find.text('Umweg prüfen'), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
+  });
+
   testWidgets('insert into an edited itinerary even with plenty of range', (
     t,
   ) async {
@@ -451,7 +516,11 @@ void main() {
     expect(find.textContaining('1,0 km Umweg'), findsOneWidget);
     expect(d.remainingStops, stops);
     await tap(t, find.text('Route mit Tankstopp übernehmen'));
-    expect(d.remainingStops, [poi, ...stops]);
+    expect(d.remainingStops.first.point, poi.point);
+    expect(d.remainingStops.first.fuelStop, isTrue);
+    expect(d.remainingStops.skip(1), stops);
+    expect(d.route!.station, same(d.remainingStops.first));
+    expect(d.route!.stationMeters, d.route!.offsetAtVertex(1));
     expect(d.destination, stops.last);
   });
 }

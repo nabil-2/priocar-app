@@ -26,8 +26,39 @@ class Place {
     this.originalName,
     this.addressPoint,
     this.offline = false,
+    this.fuelStop = false,
+    this.restStop = false,
+    this.chargingStop = false,
+    this.parkingStop = false,
   });
   final bool offline;
+
+  /// A deliberate fuelling visit, scoped to this trip and its recalculations.
+  final bool fuelStop;
+
+  /// Requires the original verified access path, even after an app restart.
+  final bool restStop;
+
+  /// A checked charging entrance must stay within reach after a reroute.
+  final bool chargingStop;
+
+  /// A verified walking route starts at this particular car park or meter.
+  /// Ordinary destinations and manually entered access estimates stay flexible.
+  final bool parkingStop;
+  bool get checkedEntrance => chargingStop || parkingStop;
+  Place asFuelStop() => fuelStop
+      ? this
+      : Place(
+          name,
+          point,
+          originalName: originalName,
+          addressPoint: addressPoint,
+          offline: offline,
+          fuelStop: true,
+          restStop: restStop,
+          chargingStop: chargingStop,
+          parkingStop: parkingStop,
+        );
   final String name;
   final LatLng point;
 
@@ -539,11 +570,18 @@ class RouteService {
     if (!points.every(_valid)) throw const RouteException('Ungültiger Stopp.');
     final uri = _roadUri(points);
     final options = preferences;
-    final data = await _resolve(
+    final response = await _resolve(
       (budget) => _roadRequest(uri, points, budget, options, active: active),
       (_) async =>
           throw const RouteException('Eine Route mit Stopp benötigt Internet.'),
     );
+    final data = switch (response['routes']) {
+      [Map first, ...] => {
+        ...response,
+        'routes': [_alignedStops(first, response['waypoints'])],
+      },
+      _ => response,
+    };
     const invalid = RouteException(
       'Keine durchgehende Route über diese Station.',
     );
@@ -595,6 +633,7 @@ class RouteService {
       steps[split] = (
         at: step.at,
         street: step.street,
+        ref: step.ref,
         instruction: '$kind · ${station.name.split(',').first}',
         type: 'notification',
         modifier: '',
@@ -790,6 +829,7 @@ class RouteProgress {
 typedef _Step = ({
   double at,
   String street,
+  String ref,
   String instruction,
   String type,
   String modifier,
@@ -931,6 +971,33 @@ class DriveRoute {
   Place? get station => _station;
   double? get stationMeters => _stationMeters;
 
+  /// A checked itinerary can contain other visits on either side of the
+  /// station. Use the exact leg boundary rather than a nearest-POI search.
+  void noteFuelStop(Place place, double at) {
+    final vertex = _offsets.indexOf(at);
+    if (!at.isFinite ||
+        at <= 0 ||
+        at >= totalMeters ||
+        vertex < 1 ||
+        !_valid(place.point) ||
+        _roadDistance(points[vertex], place.point) > 100) {
+      throw _disconnected;
+    }
+    _station = place;
+    _stationMeters = at;
+    final index = _steps.indexWhere(
+      (s) => s.at == at && s.type == 'notification',
+    );
+    if (index >= 0) {
+      _steps[index] = _stopNotice(
+        at,
+        place.asFuelStop(),
+        _steps[index].street,
+        _steps[index].ref,
+      );
+    }
+  }
+
   /// Elapsed time at a road offset, independent of the mutable GPS cursor.
   /// A step's duration belongs to the stretch *after* its maneuver.
   double? secondsAt(double offset) {
@@ -1008,6 +1075,13 @@ class DriveRoute {
   List<List<Object>> get projectionSteps => [
     for (final step in _steps)
       [step.at, step.instruction, step.street, step.type, step.modifier],
+  ];
+
+  /// Road numbers are independent of spoken street names. They survive
+  /// waypoint notifications and joining legs without altering the car wire.
+  List<({double at, String road})> get roadReferences => [
+    for (final step in _steps)
+      (at: step.at, road: step.ref.isEmpty ? step.street : step.ref),
   ];
 
   List<List<Object>> get projectionLanes => [
@@ -1137,6 +1211,7 @@ class DriveRoute {
         steps.add((
           at: offsets[i],
           street: street,
+          ref: _text(step['ref']),
           instruction: _instruction(maneuver, street),
           type: _text(maneuver['type']),
           modifier: _text(maneuver['modifier']),

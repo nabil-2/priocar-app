@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/map.dart';
+import 'package:priobike/drive/itinerary_page.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/sheets.dart';
@@ -255,6 +256,49 @@ void main() {
       expect(urls, hasLength(1));
       expect(drive.running, isFalse);
       expect(drive.started, 0);
+    },
+  );
+
+  testWidgets(
+    'resuming a single charger preserves its entrance through a bookmark edit',
+    (tester) async {
+      setup();
+      const charger = Place(
+        'Büro',
+        LatLng(53.502, 9.91),
+        addressPoint: LatLng(53.5, 9.91),
+        chargingStop: true,
+      );
+      await drive.places.unfinished(charger);
+      const shares = MethodChannel('priocar/maps_share');
+      messenger.setMockMethodCallHandler(shares, (call) async => null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method == 'create') return 1;
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(shares, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+      });
+      await tester.pumpWidget(PrioCar(drive));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Route fortsetzen'));
+      await tester.pumpAndSettle();
+      await drive.places.save(
+        office,
+        entrance: (point: const LatLng(53.501, 9.91), preferred: true),
+      );
+      await tester.pumpAndSettle();
+      final plan = tester.widget<ItineraryPage>(find.byType(ItineraryPage));
+      final stop = plan.initialStops.single;
+      expect(stop.point, charger.point);
+      expect(stop.addressPoint, office.point);
+      expect(stop.chargingStop, isTrue);
+      expect(find.textContaining('Ladestopp'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     },
   );
 

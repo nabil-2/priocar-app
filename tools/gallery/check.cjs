@@ -28,7 +28,9 @@ async function files(dir = "") {
 async function verifyFiles() {
   const paths = await files();
   assert.equal(paths.filter(p => /^media\/[^/]+\.webp$/.test(p)).length, 69);
-  assert.equal(paths.filter(p => p.startsWith("info/")).length, 13);
+  assert.ok(paths.includes("info/drive-capsule.png"));
+  assert.equal(paths.filter(p => p.startsWith("info/") && p !== "info/drive-capsule.png").length, 13);
+  assert.match(await fs.readFile(path.join(root,"index.html"),"utf8"), /href="info\/drive-capsule.png"/);
   for (const file of paths) {
     const local = await fs.readFile(path.join(root, file));
     const url = new URL(file === "index.html" ? "" : file, base);

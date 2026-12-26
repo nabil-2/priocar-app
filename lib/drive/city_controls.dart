@@ -110,3 +110,24 @@ class CityNumbers {
     ),
   );
 }
+
+/// All parking subpages, including map selection and local-only tools,
+/// expire with the same preview. Do not revive a form after a brief drive.
+Route<T> parkingRoute<T>(CityVisit session, Widget child) =>
+    MaterialPageRoute<T>(
+      builder: (_) => ListenableBuilder(
+        listenable: session.drive,
+        child: child,
+        builder: (_, page) => session.canPark
+            ? page!
+            : Scaffold(
+                appBar: AppBar(title: const Text('Parken am Ziel')),
+                body: const SafeArea(
+                  child: Center(child: Text(parkingExpired)),
+                ),
+              ),
+      ),
+    );
+
+const parkingExpired =
+    'Fahrt geändert oder in Bewegung. Bitte im Stand neu öffnen.';

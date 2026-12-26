@@ -4,15 +4,60 @@ import 'route.dart';
 
 /// Identity belongs to a visit. Two errands can share the exact same pin.
 class JourneyVisit {
-  JourneyVisit(this.place, {this.minutes = 0, this.locked = false});
+  JourneyVisit(
+    this.place, {
+    this.minutes = 0,
+    this.locked = false,
+    this.basePause,
+    this.sameWalkBack = false,
+  }) : identity = Object();
+  JourneyVisit._edit(
+    this.place,
+    this.minutes,
+    this.locked,
+    this.basePause,
+    this.sameWalkBack,
+    this.identity,
+  );
+
+  // Access times belong to this particular errand, even when edited.
+  final Object identity;
+  // Keep the original pause separate from a previously computed round trip on foot.
+  final int? basePause;
+  // A manually entered parking place uses a single estimate for both walks.
+  // Routed parking visits keep their independently measured return leg.
+  final bool sameWalkBack;
+
+  JourneyVisit adjustAccess(JourneyExtras before, JourneyExtras after) {
+    final pause = basePause;
+    if (pause == null || place.chargingStop || place.addressPoint == null) {
+      return this;
+    }
+    final back = sameWalkBack
+        ? after.walking
+        : minutes - pause - before.parking - before.walking;
+    if (back < 0) return this;
+    return JourneyVisit._edit(
+      place,
+      pause + after.parking + after.walking + back,
+      locked,
+      pause,
+      sameWalkBack,
+      identity,
+    );
+  }
+
   final Place place;
   final int minutes;
   final bool locked;
 
-  JourneyVisit edit({int? minutes, bool? locked}) => JourneyVisit(
+  JourneyVisit edit({int? minutes, bool? locked}) => JourneyVisit._edit(
     place,
-    minutes: minutes ?? this.minutes,
-    locked: locked ?? this.locked,
+    minutes ?? this.minutes,
+    locked ?? this.locked,
+    minutes == null ? basePause : null,
+    sameWalkBack,
+    identity,
   );
 }
 

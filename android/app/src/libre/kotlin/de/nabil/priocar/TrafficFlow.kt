@@ -27,7 +27,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 // Use the same slot for both feeds and raster refreshes. The first symbol
 // can be a contour label below the roads. Traffic belongs on the pavement,
 // before street names and solid facades, never over a building's roof.
-internal const val TRAFFIC_ANCHOR = "road-names"
+internal const val TRAFFIC_ANCHOR = "pavement-route-border"
 internal fun JSONObject.withTrafficLayer(traffic: JSONObject): String {
     val layers = getJSONArray("layers")
     val ordered = JSONArray()

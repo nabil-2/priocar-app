@@ -298,7 +298,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         // while parked. Host controls still animate on an existing surface.
         val next = command?.copy(animate = !scaling && !controls.detached && lastCamera != null)
         map.render(data.copy(camera = next,
-            route = controls.route, focus = show,
+            route = controls.route, guidance = data.guidance && !controls.overview, focus = show,
             slowOrbit = show && (if (manual) !rolling else data.slowOrbit),
             approachingStop = closeArea != null && data.approachingStop && !dismissed,
             focusTop = 0f, focusBottom = 0f))

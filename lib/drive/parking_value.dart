@@ -15,15 +15,25 @@ class ParkingValue {
     required this.risk,
     required this.deadline,
     required this.stay,
+    this.visit = 0,
   });
   final int? parking;
-  final int car, ticket, drive, search, outbound, back, delay, deadline, stay;
+  final int car,
+      ticket,
+      drive,
+      search,
+      outbound,
+      back,
+      delay,
+      deadline,
+      stay,
+      visit;
   final double risk;
   int? get money => parking == null ? null : parking! + car + ticket;
   int get normal => drive + search + outbound;
   int get late => normal + delay;
   int get spare => stay - search - outbound - back;
-  bool get possible => spare >= 0;
+  bool get possible => spare - (risk == 1 ? delay : 0) >= visit;
   double get expected => normal + risk * delay;
   double get onTime =>
       (normal <= deadline ? 1 - risk : 0.0) + (late <= deadline ? risk : 0.0);

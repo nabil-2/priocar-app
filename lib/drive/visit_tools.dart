@@ -10,36 +10,49 @@ class VisitTools extends StatelessWidget {
   final ValueChanged<VisitChange> onChange;
   @override
   Widget build(BuildContext context) {
-    Future<void> open(Widget child) async {
+    Future<void> open(Widget child, {bool parking = false}) async {
       final choice = await Navigator.push<VisitChange>(
         context,
         MaterialPageRoute(builder: (_) => child),
       );
       if (context.mounted &&
           ModalRoute.isCurrentOf(context) == true &&
-          session.available &&
+          (parking ? session.canPark : session.available) &&
           choice != null) {
         onChange(choice);
       }
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final local = session.plan.route.offline || session.drive.offlineMode;
+    final style = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      minimumSize: const Size(0, 38),
+      iconSize: 18,
+    );
+    return Wrap(
+      spacing: 8,
       children: [
         OutlinedButton.icon(
-          onPressed: session.available && !session.plan.route.offline
-              ? () => open(ChargePage(session))
+          style: style,
+          onPressed: (local ? session.canBrowse : session.available)
+              ? () => open(ChargePage(session, local: local))
               : null,
           icon: const Icon(Icons.ev_station_outlined),
-          label: const Text('Ladepause prüfen'),
+          label: Text(
+            local ? 'Ladepunkte offline ansehen' : 'Ladepause prüfen',
+          ),
         ),
-        OutlinedButton.icon(
-          onPressed: session.available && !session.plan.route.offline
-              ? () => open(ParkingPage(session))
-              : null,
-          icon: const Icon(Icons.local_parking),
-          label: const Text('Parken am Ziel'),
-        ),
+        if (!local &&
+            session.canReplace(session.plan.stops.length - 1) &&
+            !session.plan.stops.last.chargingStop)
+          OutlinedButton.icon(
+            style: style,
+            onPressed: session.canPark
+                ? () => open(ParkingPage(session), parking: true)
+                : null,
+            icon: const Icon(Icons.local_parking),
+            label: const Text('Parken am Ziel'),
+          ),
       ],
     );
   }

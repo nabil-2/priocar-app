@@ -1,8 +1,8 @@
 # Kartenansicht und Verkehrslage
 
-Tippe auf das Ebenensymbol am Kartenrand. Auch bei laufender Navigation wechselst du so zwischen Straßenkarte, Satellitenbild und Gelände und schaltest 3D-Gebäude ein oder aus. Das Info-Symbol öffnet die Quellen und Lizenzen.
+Tippe auf das Ebenensymbol am Kartenrand. Halte ein Symbol gedrückt, um seinen Namen zu lesen. Aktive Ebenen sind farbig hinterlegt und umrandet. Die Uhr öffnet **Datenstand** mit den Meldungen für diesen Kartenausschnitt. Auch bei laufender Navigation wechselst du so zwischen Straßenkarte, Satellitenbild und Gelände und schaltest 3D-Gebäude ein oder aus. Das Info-Symbol öffnet die Quellen und Lizenzen.
 
-Mit **Blitzer** blendest du [die bekannten Standorte des Kartenausschnitts](design.md#feste-blitzer-auf-der-karte) direkt auf der Hauptkarte ein und aus. Der Schalter steuert auch die Warnungen. Richte die Quelle im Stand ein. In Deutschland vor der Fahrt ausschalten.
+Mit dem roten Dreieck **Blitzer** blendest du [die bekannten Standorte des Kartenausschnitts](design.md#feste-blitzer-auf-der-karte) direkt auf der Hauptkarte ein und aus. Der Schalter steuert auch die Warnungen. Richte die Quelle im Stand ein. In Deutschland vor der Fahrt ausschalten.
 
 Für weitere Einstellungen öffne **Fahrt & Daten → Grafik & GPS → Kartenansicht**. Wähle **Standard**, **Satellit** oder **Gelände**. Die Schalter **3D-Gebäude** und **Verkehrslage** gelten unabhängig von dieser Auswahl. Beim ersten Start ist die Straßenkarte mit 3D-Gebäuden aktiv, die Verkehrslage ist ausgeblendet.
 
@@ -60,7 +60,7 @@ Die Aufnahmen zeigen simulierte Standorte im Android-Emulator. Die beiden Gelän
 
 ## Verkehrslage
 
-Öffne **Kartenebenen → Verkehrslage** auf der Hauptkarte. Den gleichen Schalter findest du unter **Fahrt & Daten → Grafik & GPS → Verkehrslage**. In der Routenvorschau kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
+Tippe auf der Hauptkarte unter **Kartenebenen** auf die Ampel **Verkehrslage**. Den gleichen Schalter findest du unter **Fahrt & Daten → Grafik & GPS → Verkehrslage**. In der Routenvorschau kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
 
 Der Schalter steuert die Darstellung auf der Karte. Die [Verkehrsschätzung für die Route](#verkehr-auf-der-route) lässt sich unabhängig davon einstellen. Die [Ampelprognose](forecast.md) bezieht ihre Daten aus einem eigenen Dienst. Eine farbig markierte Straße sagt nichts darüber aus, ob dort Ampeldaten verfügbar sind.
 
@@ -68,9 +68,9 @@ Der Schalter steuert die Darstellung auf der Karte. Die [Verkehrsschätzung für
 
 Auf der Standardkarte und in **PrioCar Navi** siehst du in **Hamburg und Teilen des Umlands, Köln, Bordeaux, Nantes und Barcelona** die gemeldete Verkehrslage. Grün bedeutet fließenden Verkehr, Orange dichten Verkehr, Rot stockenden Verkehr und Dunkelrot Stau. Köln meldet keine eigene Stufe für dichten Verkehr. Eine Straße ohne Farbe kann auch bedeuten, dass dort Messwerte fehlen. Zoome näher heran, um kleinere Straßen zu sehen. Bei größerem Ausschnitt erscheinen im Raum Hamburg vor allem Autobahnen und Hauptverkehrsstraßen.
 
-**Keine Farben zu sehen?** Öffne das Ebenenmenü. Die Zeile unter **Verkehrslage** gibt je nach Situation einen Hinweis zum Zoomen, zur regionalen Abdeckung oder zum Abruf. Im Offline-Modus ist die Ebene pausiert. Bei Erfolg siehst du die Stadt, die Zahl der Abschnitte im abgerufenen Gebiet und die Uhrzeit der neuesten Messung in deiner Ortszeit. In Köln steht dort die Abrufzeit. Der abgerufene Bereich kann über den sichtbaren Kartenausschnitt hinausgehen. Ein Abschnitt entspricht einem gemeldeten Linienzug. Die beiden Richtungen einer Straße können einzeln gezählt werden.
+**Keine Farben zu sehen?** Tippe unter **Kartenebenen** auf die Uhr. Die Zeile unter **Verkehrslage** gibt je nach Situation einen Hinweis zum Zoomen, zur regionalen Abdeckung oder zum Abruf. Im Offline-Modus ist die Ebene pausiert. Bei Erfolg siehst du die Stadt, die Zahl der Abschnitte im abgerufenen Gebiet und die Uhrzeit der neuesten Messung in deiner Ortszeit. In Köln steht dort die Abrufzeit. Der abgerufene Bereich kann über den sichtbaren Kartenausschnitt hinausgehen. Ein Abschnitt entspricht einem gemeldeten Linienzug. Die beiden Richtungen einer Straße können einzeln gezählt werden.
 
-<img src="screens/traffic-menu.png" width="260" alt="Eingeschaltete Verkehrslage mit den zuletzt abgerufenen Hamburger Straßenabschnitten und Uhrzeit">
+<img src="screens/traffic-menu.png" width="260" alt="Ebenenmenü mit markierter Ampel, Blitzerdreieck und Uhr für den Datenstand">
 <img src="screens/traffic-main.png" width="260" alt="Verkehrsfarben auf der Hauptkarte in Hamburg ohne TomTom">
 
 Aufnahmen vom 26. Dezember 2026 im Android-Emulator. Verkehrslage Hamburg, Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende. Darstellung angepasst, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).

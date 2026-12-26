@@ -107,6 +107,7 @@ internal class RoadAvatar(
     private var vehicleDoors = 0
     private var performanceMode = true
     private var driver: RoadPin? = null
+    val driverPoint: RoadPoint? get() = driver?.point
     private var road: RoadCamera? = null
     private var transfer = false
     private var enabled = false
@@ -425,6 +426,18 @@ internal class RoadAvatar(
 
     private fun insetTop() = safeTop() + top.coerceIn(0f, safeHeight() * .6f)
     private fun insetBottom() = safeBottom() + bottom.coerceIn(0f, safeHeight() * .25f)
+
+    /** Distance from the tracked point to the rendered front bumper on
+     * the ground, including the legibility scale used in normal navigation. */
+    fun bumperMetres(zoom: Double): Double? {
+        val car = driver ?: return null
+        if (!enabled || disposed || !selected || zoom < 15.0) return null
+        val ppm = VehicleCamera.pixelsPerMetre(car.point.lat, zoom, dp)
+        val size = VehicleCamera.sizes.getValue(id)
+        val diameter = VehicleCamera.navigationDiameter(size, dp, zoom, ppm,
+            usable() * .94, amount.toDouble())
+        return .5 * diameter * VehicleCamera.NORMALIZED_RADIUS / ppm
+    }
 
     /** Called with actual SDK-projected coordinates, also during a gesture
      * or SDK camera ease. A failed/late GL frame leaves the 2D pin visible. */

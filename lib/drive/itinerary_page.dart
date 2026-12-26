@@ -44,7 +44,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
   int _reserve = 0;
   JourneyExtras get _extras {
     final end = _visits.lastOrNull;
-    final costs = end == null ? null : _atDestination[end];
+    final costs = end == null ? null : _atDestination[end.identity];
     return (
       parking: costs?.parking ?? 0,
       walking: costs?.walking ?? 0,
@@ -63,7 +63,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
-  final _restStops = RestChecks();
+  RestChecks get _restStops => d.restChecks;
+  bool get _renewRest => _visits.any((v) => _restStops.unverified(v.place));
+  bool get _restAtEnd =>
+      _visits.isNotEmpty && _restStops.contains(_visits.last.place);
   JourneyVisit? _start;
   Place? get _origin => _start?.place;
   String get _from =>
@@ -88,11 +91,16 @@ class _ItineraryPageState extends State<ItineraryPage> {
         ),
       ),
     );
-    if (mounted && result != null) _edit(() => _start = JourneyVisit(result));
+    if (!mounted || result == null) return;
+    if (_restStops.contains(result)) {
+      setState(() => _error = 'Rastplätze nur als Zwischenstopp einfügen.');
+      return;
+    }
+    _edit(() => _start = JourneyVisit(result));
   }
 
   void _swap() {
-    if (_busy || _visits.isEmpty || _visits.length > 9) return;
+    if (_busy || _visits.isEmpty || _visits.length > 9 || _restAtEnd) return;
     // The destination is a point in space. Never let a GPS update
     // move it after the driver reverses the endpoints.
     final old =
@@ -169,18 +177,27 @@ class _ItineraryPageState extends State<ItineraryPage> {
   }
 
   Future<void> _rest() async {
-    if (_busy || _visits.isEmpty || _visits.length >= 9) return;
+    if (_busy || _visits.isEmpty || _visits.length >= 9 || _renewRest) return;
+    final stops = [for (final visit in _visits) visit.place];
+    final remaining = d.remainingStops;
+    final sameTrip =
+        _origin == null &&
+        d.route != null &&
+        remaining.length == stops.length &&
+        stops.asMap().entries.every(
+          (v) => identical(v.value, remaining[v.key]),
+        );
     final trip = await chooseRest(
       context,
       d,
-      [for (final visit in _visits) visit.place],
+      stops,
       from: _origin?.point,
+      navigating: sameTrip,
     );
     if (!mounted || trip == null) return;
     setState(() {
       final place = trip.plan.stops[trip.index];
       _visits.insert(trip.index, JourneyVisit(place));
-      _restStops.remember(trip);
       _plan = trip.plan;
       _revision = d.routing.revision;
       _error = null;
@@ -213,7 +230,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _visits
         ..clear()
         ..addAll(next.visits);
-      if (_visits.isNotEmpty) _atDestination[_visits.last] = next.extras;
+      if (_visits.isNotEmpty) {
+        _atDestination[_visits.last.identity] = next.extras;
+      }
       _reserve = next.extras.reserve;
       _deadline = next.deadline;
       _cautious = next.cautious;
@@ -310,17 +329,35 @@ class _ItineraryPageState extends State<ItineraryPage> {
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
       } else if (replacement case final change?) {
         final i = change.index;
+        if (i < 0 ||
+            i >= _visits.length ||
+            change.plan.stops.length != _visits.length ||
+            !identical(plan, _plan) ||
+            !d.canEditWhileParked) {
+          throw const RouteException('Besuch geändert. Bitte neu planen.');
+        }
         final old = _visits[i];
-        if (_restStops.contains(old.place) || !_canPreview(change.plan)) {
-          throw const RouteException('Geprüfte Rast oder Fahrt geändert. Bitte neu planen.');
+        if (_restStops.contains(old.place) ||
+            old.place.fuelStop ||
+            !_canPreview(change.plan)) {
+          throw const RouteException(
+            'Geprüfte Rast oder Fahrt geändert. Bitte neu planen.',
+          );
         }
         final checked = _restStops.verify(change.plan);
         final visit = JourneyVisit(
           checked.stops[i],
           minutes: change.minutes,
+          basePause: change.basePause,
           locked: old.locked,
         );
-        _atDestination[visit] = _atDestination[old];
+        // At the last stop the appointment concerns the door, not
+        // unplugging and walking back to the car.
+        _atDestination[visit.identity] = (
+          parking: change.parking,
+          walking: change.walking,
+          reserve: _reserve,
+        );
         _visits[i] = visit;
         _plan = checked;
       } else if (action == _Action.start) {
@@ -373,9 +410,13 @@ class _ItineraryPageState extends State<ItineraryPage> {
         subtitle: Text(
           [
             last ? 'Ziel' : 'Stopp ${i + 1}',
-            if (_restStops.contains(visit.place) &&
+            if (_restStops.unverified(visit.place))
+              RestChecks.renew
+            else if (_restStops.contains(visit.place) &&
                 (_plan?.preserveGeometry != true || !_canPreview(_plan!)))
               'Zufahrt wird erneut geprüft',
+            if (visit.place.chargingStop) 'Ladestopp',
+            if (visit.place.parkingStop) 'Parkstopp',
             if (!last && visit.locked) 'fix',
             if (!last && visit.minutes > 0) '${visit.minutes} Min.',
             if (visit.place.addressPoint != null)
@@ -491,7 +532,8 @@ class _ItineraryPageState extends State<ItineraryPage> {
             IconButton(
               tooltip: 'Start und Ziel tauschen',
               icon: const Icon(Icons.swap_vert_rounded),
-              onPressed: _busy || (_origin == null && !d.readyForRoute)
+              onPressed:
+                  _busy || _restAtEnd || (_origin == null && !d.readyForRoute)
                   ? null
                   : _swap,
             ),
@@ -528,7 +570,11 @@ class _ItineraryPageState extends State<ItineraryPage> {
               ].join(' · '),
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: _busy || d.working || (_origin == null && !d.canCompare)
+            onTap:
+                _busy ||
+                    _renewRest ||
+                    d.working ||
+                    (_origin == null && !d.canCompare)
                 ? null
                 : _timing,
           ),
@@ -544,7 +590,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
             leading: const Icon(Icons.alt_route_rounded),
             title: const Text('Routen vergleichen'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: !_busy && d.canCompare ? _compare : null,
+            onTap: !_busy && !_renewRest && d.canCompare ? _compare : null,
           ),
         if (!d.readyForRoute && !d.demo && widget.onGps != null)
           ListTile(
@@ -634,7 +680,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                         color: context.accent,
                       ),
                       title: const Text('Tankstopp hinzufügen'),
-                      onTap: _busy ? null : _fuel,
+                      onTap: _busy || _renewRest ? null : _fuel,
                     ),
                   if (!d.demo)
                     ListTile(
@@ -644,7 +690,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                         color: context.accent,
                       ),
                       title: const Text('Rastplatz suchen'),
-                      onTap: _busy ? null : _rest,
+                      onTap: _busy || _renewRest ? null : _rest,
                     ),
                 ],
                 _add(
@@ -676,6 +722,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
     builder: (context, _) {
       final ready =
           !_busy &&
+          !_renewRest &&
           _visits.isNotEmpty &&
           _visits.length <= _capacity &&
           !d.working;
@@ -946,23 +993,25 @@ class _Preview extends StatelessWidget {
           ],
         ),
         details: [
-          if (!drive.demo)
+          if (!drive.demo &&
+              !plan.demo &&
+              (!drive.offlineMode || plan.route.offline) &&
+              (valid ||
+                  (plan.customOrigin &&
+                      revision == drive.routing.revision &&
+                      plan.preferences.bits == drive.routePreferences.bits)))
             OutlinedButton.icon(
               onPressed: () => Navigator.push<void>(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => EnergyPage(
-                    drive,
-                    plan,
-                    draft,
-                    revision: revision,
-                  ),
+                  builder: (_) =>
+                      EnergyPage(drive, plan, draft, revision: revision),
                 ),
               ),
               icon: const Icon(Icons.battery_charging_full_outlined),
               label: const Text('Hin- und Rückweg prüfen'),
             ),
-          if (!drive.demo)
+          if (!drive.demo && !plan.demo)
             VisitTools(CityVisit(drive, plan, draft, revision), (change) {
               onVisit(change);
               Navigator.pop(context, _Action.edit);

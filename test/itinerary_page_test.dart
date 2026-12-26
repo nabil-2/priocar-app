@@ -1,8 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:priobike/drive/charge_page.dart';
+import 'package:priobike/drive/charge_ports.dart';
+import 'package:priobike/drive/charge_register.dart';
+import 'package:priobike/drive/city_visit.dart';
+import 'package:priobike/drive/visit_tools.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/cameras.dart';
@@ -20,6 +28,7 @@ const _goal = Place('Hafen', LatLng(53.52, 10));
 const _extra = Place('Theater', LatLng(53.53, 10));
 
 class _Service extends RouteService {
+  _Service({super.client});
   final requests = <List<Place>>[];
   Completer<void>? wait;
   bool fail = false;
@@ -73,6 +82,9 @@ class _Drive extends Drive {
 
   @override
   CameraIndex? cameraIndex;
+  @override
+  bool get parked => !moving;
+  bool moving = false;
 }
 
 void main() {
@@ -97,10 +109,11 @@ void main() {
     WidgetTester t,
     List<Place> stops, {
     bool gps = true,
+    http.Client? client,
     VoidCallback? onGps,
     Future<PlannedTrip?> Function(BuildContext, JourneyDraft)? compare,
   }) async {
-    service = _Service();
+    service = _Service(client: client);
     d = _Drive(service);
     if (!gps) d.here = null;
     accepted = null;
@@ -137,6 +150,301 @@ void main() {
   }
 
   testWidgets(
+    'city, matched and register visits keep the door, label and pause on recheck',
+    (t) async {
+      // Keep the shared FOSSGIS pacer on a single fake clock, just as
+      // successive requests run on one event loop in a real session.
+      for (final source in ['city', 'matched', 'register']) {
+        const home = Place(
+          'Mein Leseplatz',
+          LatLng(53.52, 10),
+          originalName: 'Bibliothek',
+        );
+        const station = Place('CCS', LatLng(53.519, 10));
+        const evse = 'DE*ABC*E123';
+        final site = RegisterSite(
+          stationId: '1234567',
+          address: 'Ladepark',
+          point: station.point,
+          stationKw: 125,
+          maintenance: false,
+          ports: 1,
+          sockets: const [RegisterSocket(1, 'CCS Combo 2', 100, evse: evse)],
+          meters: 115,
+        );
+        var walks = 0;
+        await open(
+          t,
+          const [home],
+          client: MockClient((req) async {
+            expect(req.url.host, 'routing.openstreetmap.de');
+            expect(req.url.path, startsWith('/routed-foot/'));
+            final outward = walks++ % 2 == 0;
+            final line = [
+              [10.0, 53.519],
+              [10.0, 53.52],
+            ];
+            return http.Response(
+              jsonEncode({
+                'code': 'Ok',
+                'routes': [
+                  {
+                    'duration': outward ? 480 : 162,
+                    'distance': 190,
+                    'geometry': {
+                      'coordinates': outward ? line : line.reversed.toList(),
+                    },
+                  },
+                ],
+              }),
+              200,
+            );
+          }),
+        );
+        Future<VisitTools> preview() async {
+          await tap(t, find.text('Route ansehen'));
+          await tap(t, find.byTooltip('Details anzeigen'));
+          return t.widget<VisitTools>(find.byType(VisitTools));
+        }
+
+        Future<VisitChange?> charger(VisitTools tools) {
+          final navigator = Navigator.of(t.element(find.byType(VisitTools)));
+          // Simulate the municipal endpoint only. Use the actual visit flow,
+          // both pedestrian requests and the planner's own change handler.
+          return navigator.push<VisitChange>(
+            MaterialPageRoute(
+              builder: (_) => ChargePage(
+                tools.session,
+                lookup: (p) async {
+                  expect(p, home.point);
+                  return [site];
+                },
+                load: (point, {required current}) async {
+                  expect(point, home.point);
+                  return [
+                    ChargePort(
+                      22,
+                      station,
+                      'C_CCS_2',
+                      'AVAILABLE',
+                      DateTime.now(),
+                      115,
+                      streamName: 'Ladepunkt $evse',
+                    ),
+                  ];
+                },
+              ),
+            ),
+          );
+        }
+
+        Future<void> check() async {
+          await t.pumpAndSettle();
+          if (source != 'register') {
+            await tap(t, find.text('Ladepunkte suchen'));
+          }
+          if (source != 'city') {
+            await tap(t, find.text('Laderegister Deutschland'));
+            expect(
+              find.textContaining('Hamburg · Frei gemeldet'),
+              source == 'matched' ? findsOneWidget : findsNothing,
+            );
+            await tap(t, find.text('Zuteilung prüfen'));
+            await t.enterText(find.byType(TextField), '85');
+            await tap(t, find.text('Annahme übernehmen'));
+            expect(
+              find.textContaining('Zuteilung angenommen 85,0 kW'),
+              findsOneWidget,
+            );
+          }
+          await tap(t, find.text('Tarif, Leistung und Wege prüfen').first);
+        }
+
+        final tools = await preview();
+        final pending = charger(tools);
+        await check();
+        d.moving = true;
+        d.notifyListeners();
+        await t.pumpAndSettle();
+        expect(find.text('Wege berechnen'), findsNothing);
+        expect(find.text('Zum Bearbeiten bitte anhalten.'), findsWidgets);
+        await tap(t, find.text('Schließen'));
+        d.moving = false;
+        d.notifyListeners();
+        await t.pumpAndSettle();
+        await tap(t, find.text('Tarif, Leistung und Wege prüfen').first);
+        final fields = find.byType(TextField);
+        if (source != 'city') {
+          expect(t.widget<TextField>(fields.at(4)).enabled, isFalse);
+          expect(t.widget<TextField>(fields.at(4)).controller!.text, '100,0');
+          expect(t.widget<TextField>(fields.at(5)).controller!.text, '85,0');
+          expect(t.widget<TextField>(fields.at(5)).enabled, isFalse);
+        }
+        for (final (i, value) in [
+          '60',
+          '20',
+          '70',
+          '100',
+          '100',
+          '100',
+          '30',
+          '4',
+          '2',
+          '0,45',
+          '20',
+          '0,10',
+        ].indexed) {
+          if ((i == 4 || i == 5) && source != 'city') continue;
+          await t.ensureVisible(fields.at(i));
+          await t.enterText(fields.at(i), value);
+        }
+        t.testTextInput.hide();
+        // Dialog actions stay fixed while the fields scroll.
+        await t.tap(find.text('Wege berechnen'));
+        await t.pump(const Duration(milliseconds: 350));
+        await t.pumpAndSettle();
+        if (source == 'register') {
+          expect(find.text('Zum Laden dort parken'), findsNothing);
+          await tap(t, find.text('Ohne Live-Status einplanen'));
+          await tap(t, find.text('Abbrechen'));
+          await tap(t, find.text('Ohne Live-Status einplanen'));
+          await tap(t, find.text('Trotzdem einplanen'));
+        } else {
+          await tap(t, find.text('Zum Laden dort parken'));
+        }
+        final change = (await pending)!;
+        expect(change.parking, 6);
+        expect(change.walking, 8);
+        expect(change.minutes, 41);
+        expect(change.basePause, 30);
+        expect(walks, 2);
+        tools.onChange(change);
+        await t.pumpAndSettle();
+        expect(find.textContaining('Ladestopp'), findsWidgets);
+
+        final next = await preview();
+        final s = next.session;
+        expect(s.plan.stops.single.name, home.name);
+        expect(s.plan.stops.single.originalName, home.originalName);
+        expect(s.plan.stops.single.addressPoint, home.point);
+        expect(s.plan.stops.single.point, station.point);
+        expect(s.plan.stops.single.chargingStop, isTrue);
+        expect(s.draft.extras, (parking: 6, walking: 8, reserve: 0));
+        final saved = s.draft.visits.single;
+        final locked = saved.edit(locked: true);
+        expect(locked.identity, same(saved.identity));
+        expect(locked.basePause, 30);
+        expect(locked.edit(minutes: 15).basePause, isNull);
+        expect(JourneyVisit(saved.place).identity, isNot(same(saved.identity)));
+        final slot = JourneySlot.fromLegs(s.draft, DateTime.utc(2026, 1, 1), [
+          120,
+        ])!;
+        expect(slot.ready.difference(slot.arrivals.single).inMinutes, 14);
+        final second = charger(next);
+        await check();
+        expect(t.widget<TextField>(fields.at(6)).controller!.text, '30');
+        await tap(t, find.text('Abbrechen'));
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(await second, isNull);
+        await tap(t, find.text('Starten'));
+        expect(accepted!.stops.single.chargingStop, isTrue);
+        expect(accepted!.route, s.plan.route);
+        expect(service.requests.length, 2);
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'offline catalogues need no live routing and close their controls while moving',
+    (t) async {
+      await open(t, const [_goal]);
+      d.offlineMode = true;
+      final r = DriveRoute.fromOsrm({
+        'code': 'Ok',
+        'routes': [
+          {
+            'duration': 100,
+            'geometry': {
+              'coordinates': [
+                [10, 53.518],
+                [10, 53.52],
+              ],
+            },
+          },
+        ],
+      });
+      final s = CityVisit(
+        d,
+        PlannedTrip(
+          route: r,
+          arrivals: [r.totalMeters],
+          stops: const [_goal],
+          origin: r.points.first,
+          customOrigin: true,
+          preferences: d.routePreferences,
+        ),
+        JourneyDraft([JourneyVisit(_goal)]),
+        d.routing.revision,
+      );
+      expect(s.available, isFalse);
+      final nav = Navigator.of(t.element(find.byType(ItineraryPage)));
+      var queries = 0;
+      final pending = nav.push<VisitChange>(
+        MaterialPageRoute(
+          builder: (_) => ChargePage(
+            s,
+            local: true,
+            load: (_, {required current}) async =>
+                fail('Unexpected network request'),
+            lookup: (p) async {
+              expect(p, _goal.point);
+              queries++;
+              return [
+                RegisterSite(
+                  stationId: '1234567',
+                  address: 'Ladepark',
+                  point: p,
+                  stationKw: 22,
+                  maintenance: false,
+                  ports: 1,
+                  sockets: const [RegisterSocket(1, 'Typ 2 · Kabel', 11)],
+                  meters: 90,
+                ),
+              ];
+            },
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Ladepunkte suchen'), findsNothing);
+      await tap(t, find.text('Laderegister Deutschland'));
+      await tap(t, find.text('Zuteilung prüfen'));
+      expect(find.text('Annahme anzeigen'), findsOneWidget);
+      expect(find.text('Annahme übernehmen'), findsNothing);
+      d.moving = true;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(find.text('Annahme anzeigen'), findsNothing);
+      d.moving = false;
+      d.notifyListeners();
+      await t.pumpAndSettle();
+      expect(find.text('Annahme anzeigen'), findsNothing);
+      expect(find.text('Schließen'), findsOneWidget);
+      await tap(t, find.text('Schließen'));
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(await pending, isNull);
+      expect(queries, 1);
+      expect(service.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
     'one-tap start sends the edited order once without opening a preview',
     (t) async {
       await open(t, const [_first, _goal]);
@@ -149,6 +457,41 @@ void main() {
       expect(frames, isEmpty);
     },
   );
+
+  testWidgets('a restored rest must be replaced before routing or reversing', (
+    t,
+  ) async {
+    const rest = Place('Wiese Ost', LatLng(53.531, 10.06), restStop: true);
+    await open(t, const [
+      _first,
+      rest,
+    ], compare: (_, _) => throw StateError('unverified'));
+    expect(find.textContaining('Rastplatz im Routenplaner'), findsOneWidget);
+    expect(
+      t
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.swap_vert_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      t
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Starten'))
+          .onPressed,
+      isNull,
+    );
+    for (final label in [
+      'Rastplatz suchen',
+      'Tankstopp hinzufügen',
+      'Routen vergleichen',
+      'Abfahrt planen',
+    ]) {
+      final tile = find.widgetWithText(ListTile, label);
+      expect(t.widget<ListTile>(tile).onTap, isNull);
+    }
+    expect(service.requests, isEmpty);
+  });
 
   testWidgets(
     'reverse endpoints pins the former position while keeping all intermediate visits',

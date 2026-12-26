@@ -7,6 +7,7 @@ import 'package:priobike/drive/energy_page.dart';
 import 'package:priobike/drive/journey_planner.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/visit_weather.dart';
 
 const start = LatLng(53, 10);
 const stops = [
@@ -28,7 +29,24 @@ DriveRoute _route(List<LatLng> points) => DriveRoute.fromOsrm({
   ],
 });
 
+class _Local implements LocalDirections {
+  int reads = 0;
+  @override
+  Future<LocalPolicy> policy() async {
+    reads++;
+    return LocalPolicy.local;
+  }
+
+  @override
+  Future<List<Place>> search(String query, LatLng? near) async =>
+      throw StateError('unexpected');
+  @override
+  Future<Map<String, dynamic>> route(LatLng here, LatLng destination) async =>
+      throw StateError('unexpected');
+}
+
 class _Roads extends RouteService {
+  _Roads({super.offline});
   var calls = 0;
   @override
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
@@ -49,7 +67,9 @@ void main() {
   testWidgets('a route and estimates are separate, explicit and editable', (
     tester,
   ) async {
-    final roads = _Roads();
+    var consent = true;
+    final local = _Local();
+    final roads = _Roads(offline: local);
     final d = Drive(services: roads, places: PlaceLibrary.memory());
     addTearDown(d.dispose);
     final route = _route([start, for (final p in stops) p.point]);
@@ -68,7 +88,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: driveTheme(),
-        home: EnergyPage(d, plan, draft, revision: d.routing.revision),
+        home: EnergyPage(
+          d,
+          plan,
+          draft,
+          revision: d.routing.revision,
+          weather: VisitWeather(
+            observed: DateTime.now(),
+            allowed: () => consent,
+            windSpeedMps: 5,
+            windFromDeg: 25,
+          ),
+        ),
       ),
     );
     Future<void> tap(String label) async {
@@ -116,5 +147,25 @@ void main() {
     expect(find.textContaining('Wind unbekannt'), findsOneWidget);
     expect(roads.calls, 1);
     expect(d.route, isNull);
+    expect(d.offlineMode, isFalse);
+    final before = local.reads;
+    await tap('Geländehöhen abrufen');
+    await tap('Tour prüfen');
+    expect(roads.calls, 1);
+    expect(local.reads, greaterThan(before));
+    expect(find.textContaining('Höhen fehlen'), findsOneWidget);
+    await tap('Aktuellen Wind verwenden (max. 15 Min.)');
+    await tap('Tour prüfen');
+    expect(find.textContaining('Wind unbekannt'), findsNothing);
+    expect(find.textContaining('Niedrigster Vorrat der Tour'), findsOneWidget);
+    consent = false;
+    d.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Windmessung abgelaufen'), findsOneWidget);
+    expect(find.textContaining('Niedrigster Vorrat der Tour'), findsNothing);
+    d.setRoutePreferences(RoutePreferences.restore(4));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Fahrt geändert'), findsOneWidget);
+    expect(find.text('Tour prüfen'), findsNothing);
   });
 }

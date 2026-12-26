@@ -12,8 +12,8 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
- * Drawing roads before buildings hides road paint, but the same depth test can
- * leave half a street name. Reserve space at building edges in MapLibre's own
+ * Street names draw above the route and its warnings. Keep labels away from
+ * roof edges by reserving space in MapLibre's own
  * symbol collision index, so it can reject the whole word before drawing it.
  * The boxes follow the vector tile as the camera moves. No feature queries,
  * pixel readback, or shadow copy of the map is needed.

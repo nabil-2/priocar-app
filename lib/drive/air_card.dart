@@ -23,7 +23,7 @@ class _AirState extends State<AirCard> {
   String? error;
   Timer? timer;
   bool current() =>
-      mounted && widget.s.available && ModalRoute.isCurrentOf(context) == true;
+      mounted && widget.s.canPark && ModalRoute.isCurrentOf(context) == true;
   @override
   void dispose() {
     timer?.cancel();
@@ -51,6 +51,10 @@ class _AirState extends State<AirCard> {
     });
     timer?.cancel();
     try {
+      if (!await widget.s.online(active)) {
+        if (active()) error = 'Offline. Das Messnetz wurde nicht abgefragt.';
+        return;
+      }
       final sites = await widget.load(walk, current: active);
       if (!active()) return;
       results = sites;
@@ -68,6 +72,9 @@ class _AirState extends State<AirCard> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      const Text(
+        'Hamburg liefert die Messwerte ohne Übermittlung deines Wegs.',
+      ),
       OutlinedButton(
         onPressed: busy ? null : check,
         child: const Text('Luft am Fußweg prüfen'),
@@ -76,7 +83,7 @@ class _AirState extends State<AirCard> {
       if (error != null) Text(error!),
       if (results != null) ...[
         const Text(
-          'Freie und Hansestadt Hamburg · Luftmessnetz · dl-de/by-2-0. Abruf ohne Wegpunkte. Hamburger Ortszeit.',
+          'Freie und Hansestadt Hamburg · Luftmessnetz · dl-de/by-2-0. Hamburger Ortszeit.',
         ),
         if (results!.isEmpty) const Text('Keine Station bis 5 km vom Fußweg.'),
         for (final site in results!)

@@ -125,7 +125,7 @@ class AvatarFilmTest {
         val route = if (routePreview) listOf(
             RoadPoint(53.547478, 9.987456), centre, RoadPoint(53.547333, 9.988389)
         ) else emptyList()
-        return RoadFrame(camera, listOf(car), route, avatar = id)
+        return RoadFrame(camera, listOf(car), route, avatar = id, guidance = routePreview)
     }
 
     // Send real Android pointer packets directly to the presentation's

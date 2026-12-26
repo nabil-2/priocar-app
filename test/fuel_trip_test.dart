@@ -18,6 +18,33 @@ class _Roads extends RouteService {
   final requests = <List<Place>>[];
   bool offlineVia = false;
   void Function()? beforeViaReply;
+  final legs = <(LatLng, LatLng)>[];
+
+  @override
+  Future<List<DriveRoute>> alternatives(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
+    legs.add((here, destination));
+    DriveRoute option(bool slow) => DriveRoute.fromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'duration': slow ? 240 : 45,
+          'distance': slow ? 4500 : 3300,
+          'geometry': {
+            'coordinates': [
+              [here.longitude, here.latitude],
+              if (slow) [10.011, 53.01],
+              [destination.longitude, destination.latitude],
+            ],
+          },
+        },
+      ],
+    });
+    return [if (here != _station.point) option(true), option(false)];
+  }
 
   @override
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
@@ -107,6 +134,9 @@ void main() {
       final trip = await journey.check(_station, 1, () => true);
       expect(drive.route, same(initial.route));
       expect(drive.remainingStops, _stops);
+      expect(trip.plan.route.station, same(_station));
+      expect(trip.plan.route.stationMeters, trip.toStop);
+      expect(trip.toStop, trip.plan.route.offsetAtVertex(2));
       expect(await drive.startPlan(trip.plan, countStart: false), isNull);
       expect(drive.route, same(trip.plan.route));
       expect(drive.viaPoints, [_stops.first, _station, _stops[1]]);
@@ -116,7 +146,7 @@ void main() {
   );
 
   test(
-    'a new GPS fix invalidates a preview without reordering or dropping visits',
+    'leaving the detour invalidates the comparison without losing stops',
     () async {
       final initial = await drive.planTrip(_stops);
       expect(await drive.startPlan(initial), isNull);
@@ -127,8 +157,9 @@ void main() {
       );
       final first = await journey.check(_station, 0, () => true);
       expect(first.plan.stops.first, same(_station));
-      drive.here = const LatLng(53.001, 10);
-      expect(journey.canCheck, isFalse);
+      drive.here = const LatLng(53.003, 10);
+      expect(journey.canCheck, isTrue);
+      expect(journey.accepts(first), isFalse);
       expect(journey.canRefresh, isTrue);
       journey.refreshOrigin();
       expect(journey.canCheck, isTrue);
@@ -138,6 +169,53 @@ void main() {
       expect(drive.route, same(initial.route));
       expect(drive.remainingStops, _stops);
       expect(drive.destination, same(_stops.last));
+    },
+  );
+
+  test(
+    'a moving passenger can compare before the first outstanding visit',
+    () async {
+      expect(await drive.startPlan(await drive.planTrip(_stops)), isNull);
+      final journey = FuelJourney(
+        drive,
+        drive.remainingStops,
+        navigating: true,
+      );
+      roads.beforeViaReply = () {
+        drive.here = const LatLng(53.003, 10);
+      };
+      final checked = await journey.check(_station, 1, () => true);
+      expect(journey.accepts(checked), isTrue);
+      expect(checked.plan.origin, _start);
+      final second = await journey.check(_station, 1, () => true);
+      expect(second.plan.origin, drive.here);
+      expect(second.direct, isNot(same(checked.direct)));
+      drive.here = const LatLng(53.011, 10);
+      expect(journey.accepts(checked), isFalse);
+      drive.here = const LatLng(53.003, 10.002);
+      expect(journey.accepts(second), isFalse);
+    },
+  );
+
+  test(
+    'both itineraries respect route ranking including a single destination',
+    () async {
+      drive.routing.configure(stop: true);
+      final goal = _stops.last;
+      final journey = FuelJourney(drive, [goal], preview: true);
+      final trip = await journey.check(_station, 0, () => true);
+      expect(roads.requests, isEmpty);
+      expect(roads.legs, [
+        (_start, goal.point),
+        (_start, _station.point),
+        (_station.point, goal.point),
+      ]);
+      expect(trip.direct.seconds, 45);
+      expect(trip.plan.route.seconds, 90);
+      expect(trip.plan.route.station, same(_station));
+      expect(trip.plan.route.stationMeters, trip.toStop);
+      expect(trip.toStop, trip.plan.arrivals.first);
+      expect(trip.plan.route.points, [_start, _station.point, goal.point]);
     },
   );
 
@@ -159,6 +237,27 @@ void main() {
     },
   );
 
+  for (final preview in [false, true]) {
+    test(
+      'a short move cannot skip the new first station, preview=$preview',
+      () async {
+        const near = Place('Near', LatLng(53.00009, 10));
+        expect(await drive.startPlan(await drive.planTrip(_stops)), isNull);
+        final journey = FuelJourney(
+          drive,
+          drive.remainingStops,
+          navigating: !preview,
+          preview: preview,
+        );
+        final trip = await journey.check(near, 0, () => true);
+        expect(trip.toStop, closeTo(10, .5));
+        drive.here = const LatLng(53.00029, 10);
+        expect(journey.canCheck, isTrue);
+        expect(journey.accepts(trip), isFalse);
+        expect(drive.remainingStops, _stops);
+      },
+    );
+  }
   test('a late response cannot restore a stopped navigation session', () async {
     expect(await drive.startPlan(await drive.planTrip(_stops)), isNull);
     final journey = FuelJourney(drive, drive.remainingStops, navigating: true);

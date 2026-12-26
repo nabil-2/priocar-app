@@ -21,6 +21,14 @@ void main() {
     deadline: 30,
     stay: stay,
   );
+  test('a certain delay cannot win based on the impossible early case', () {
+    final late = offer(1, 7, delay: 5, risk: 1, stay: 13);
+    final possible = offer(100, 8, delay: 5, risk: .8, stay: 13);
+    expect(late.possible, isFalse);
+    expect(possible.possible, isTrue);
+    expect(comparisonBadges(late, [late, possible]), isEmpty);
+  });
+
   test('12 minutes and €2 break even at €10 per hour', () {
     final a = offer(300, 32), b = offer(500, 20);
     expect(switchValue(a, b), closeTo(10, .01));

@@ -5,7 +5,8 @@ import 'parking_choice.dart';
 import 'parking_time.dart';
 
 class DoorPage extends StatefulWidget {
-  const DoorPage(this.offer, this.target, {super.key});
+  const DoorPage(this.offer, this.target, {this.guard, super.key});
+  final ({Listenable changes, bool Function() valid})? guard;
   final ParkingChoice offer;
   final String target;
   @override
@@ -98,6 +99,7 @@ class _DoorState extends State<DoorPage> {
   }
 
   Future<void> _save() async {
+    if (!_valid) return;
     try {
       final d = day!, t = time!;
       final wall = DateTime.utc(d.year, d.month, d.day, t.hour, t.minute);
@@ -124,20 +126,49 @@ class _DoorState extends State<DoorPage> {
     }
   }
 
+  bool get _valid => mounted && widget.guard?.valid() != false;
+
+  // Pickers live in their own route and can outlast the page underneath.
+  // Keep the original guard even if the drive invalidates that page.
+  TransitionBuilder get _protected {
+    final guard = widget.guard;
+    return (_, child) => guard == null
+        ? child!
+        : ListenableBuilder(
+            listenable: guard.changes,
+            child: child,
+            builder: (context, content) => guard.valid()
+                ? content!
+                : AlertDialog(
+                    title: const Text('Bitte Planung neu öffnen'),
+                    content: const Text('Fahrt oder Angebot geändert.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Schließen'),
+                      ),
+                    ],
+                  ),
+          );
+  }
+
   Future<void> _when() async {
+    if (!_valid) return;
     final now = berlinWall(DateTime.now());
     final date = await showDatePicker(
       context: context,
+      builder: _protected,
       firstDate: DateTime(now.year - 4),
       lastDate: now,
       initialDate: now,
     );
-    if (date == null || !mounted) return;
+    if (date == null || !mounted || !_valid) return;
     final clock = await showTimePicker(
       context: context,
+      builder: _protected,
       initialTime: TimeOfDay.fromDateTime(now),
     );
-    if (clock != null && mounted) {
+    if (clock != null && _valid) {
       setState(() {
         day = date;
         time = clock;
@@ -190,7 +221,7 @@ class _DoorState extends State<DoorPage> {
               Text(
                 'Rückweg zum Ausgang · ${walkLabel(o.roads.back)}. Ausfahrt bis ${civilTime(o.leave)}.',
               ),
-              if (w.high + o.roads.back.minutes >= o.stay)
+              if (w.high + o.visitMinutes + o.roads.back.minutes >= o.stay)
                 const Text('Die Parkdauer kann für den Rückweg zu kurz sein.'),
             ],
             const Divider(),
@@ -201,23 +232,28 @@ class _DoorState extends State<DoorPage> {
                 onPressed: busy
                     ? null
                     : () async {
+                        if (!_valid) return;
+                        final protected = _protected;
                         final yes = await showDialog<bool>(
                           context: context,
-                          builder: (c) => AlertDialog(
-                            title: const Text('Alle Türzeiten löschen?'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(c, false),
-                                child: const Text('Abbrechen'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(c, true),
-                                child: const Text('Löschen'),
-                              ),
-                            ],
+                          builder: (c) => protected(
+                            c,
+                            AlertDialog(
+                              title: const Text('Alle Türzeiten löschen?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c, false),
+                                  child: const Text('Abbrechen'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c, true),
+                                  child: const Text('Löschen'),
+                                ),
+                              ],
+                            ),
                           ),
                         );
-                        if (yes == true && mounted) {
+                        if (yes == true && _valid) {
                           await _history(clear: true);
                         }
                       },

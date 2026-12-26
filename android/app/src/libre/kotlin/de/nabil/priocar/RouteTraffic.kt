@@ -51,12 +51,31 @@ class RouteTraffic private constructor(
         }
 
         // Haversine in radians. A constant Earth radius cancels for fractions.
-        private fun arc(a: RoadPoint, b: RoadPoint): Double {
+        internal fun arc(a: RoadPoint, b: RoadPoint): Double {
             val dy = sin(Math.toRadians(b.lat - a.lat) * .5)
             val dx = sin(Math.toRadians(b.lon - a.lon) * .5)
             val h = dy * dy + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * dx * dx
             return 2 * asin(sqrt(h.coerceIn(0.0, 1.0)))
         }
+    }
+
+    /** Return the colour at the bumper and every change inside the short
+     * transparent section. Distances are angular offsets from its start. */
+    internal fun changes(remaining: Int, head: RoadPoint, next: RoadPoint,
+                         cut: Double, span: Double): List<Pair<Double, Int?>> {
+        if (remaining !in 2..offsets.size || span <= 0.0) return emptyList()
+        val i = offsets.size - remaining
+        val begin = (offsets[i + 1] - arc(head, next)).coerceIn(offsets[i], offsets[i + 1]) + cut
+        val found = bands.binarySearch { it.end.compareTo(begin + EPSILON) }
+        var index = if (found < 0) -found - 1 else found + 1
+        val result = mutableListOf<Pair<Double, Int?>>()
+        var at = begin
+        while (index < bands.size && at < begin + span) {
+            val part = bands[index++]
+            result.add((at - begin) to part.level)
+            at = part.end
+        }
+        return result
     }
 
     /** The approach source receives just the first two points but needs the

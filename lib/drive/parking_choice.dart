@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_visit.dart';
+import 'municipal_data.dart';
 import 'parking_facility.dart';
 import 'parking_time.dart';
 
@@ -19,6 +20,7 @@ class ParkingChoice {
     required this.userPrice,
     this.calculated,
     this.station,
+    this.visitMinutes = 0,
     this.missingFree = false,
     this.holidayNormal = false,
   });
@@ -26,7 +28,7 @@ class ParkingChoice {
   final LatLng entry, exit;
   final LatLng? station;
   final DateTime checked, arrival;
-  final int stay;
+  final int stay, visitMinutes;
   final VisitRoads roads;
   final bool accessible, charger, missingFree, holidayNormal;
   final int? userPrice, calculated;
@@ -34,8 +36,79 @@ class ParkingChoice {
   bool get fits =>
       garage.open(arrival) != false &&
       garage.open(leave) != false &&
-      stay * 60 >= roads.there.seconds + roads.back.seconds;
+      stay >= visitMinutes + roads.there.minutes + roads.back.minutes;
+  bool usable(DateTime now) {
+    final shifted = now.add(arrival.difference(checked));
+    return freshReport(checked, now, 15) &&
+        garage.free(now) != 0 &&
+        fits &&
+        garage.open(shifted) != false &&
+        garage.open(shifted.add(Duration(minutes: stay))) != false;
+  }
+
+  // Parking duration is the ticket budget. Only the outbound leg belongs
+  // to the door ETA. If this later becomes an intermediate stop, its full
+  // duration includes the return and the original errand exactly once.
+  VisitChange change(
+    CityVisit s, {
+    required int parking,
+    required int outbound,
+    required int back,
+    required DateTime now,
+  }) {
+    final ordered = roads.plan.stops;
+    final previous = s.plan.stops;
+    final last = previous.length - 1;
+    if (!s.canPark ||
+        !usable(now) ||
+        roads.plan.origin != s.plan.origin ||
+        roads.plan.customOrigin != s.plan.customOrigin ||
+        roads.plan.preferences.bits != s.plan.preferences.bits ||
+        ordered.length != previous.length ||
+        ordered.last.point != entry ||
+        ordered.last.addressPoint != s.door(last) ||
+        !previous
+            .take(last)
+            .indexed
+            .every((e) => identical(e.$2, ordered[e.$1]))) {
+      throw const FormatException(
+        'Fahrt oder Angebot geändert. Bitte neu prüfen.',
+      );
+    }
+    final base = parkingPause(s);
+    if (parking < 0 ||
+        outbound < roads.there.minutes ||
+        back < roads.back.minutes ||
+        garage.parkRide &&
+            (station == null ||
+                outbound == roads.there.minutes ||
+                back == roads.back.minutes)) {
+      throw const FormatException(
+        'Beide Wege bis zur Tür einschließlich aller Anschlüsse eintragen.',
+      );
+    }
+    final total = parking + outbound + base + back;
+    if (total > stay) {
+      throw FormatException(
+        'Mit Besuch und Rückweg mindestens $total Min. Parkdauer einplanen.',
+      );
+    }
+    return (
+      plan: s.drive.restChecks.verify(roads.plan),
+      index: last,
+      minutes: total,
+      basePause: base,
+      parking: parking,
+      walking: outbound,
+    );
+  }
+
   int? get price => userPrice ?? calculated ?? garage.priceFor(arrival, stay);
+}
+
+int parkingPause(CityVisit session) {
+  final visit = session.draft.visits.last;
+  return visit.basePause ?? visit.minutes;
 }
 
 DateTime garageArrival(DateTime start, CityVisit s, double drivingSeconds) {

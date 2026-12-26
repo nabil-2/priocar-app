@@ -28,7 +28,7 @@ class _BikeState extends State<BikePage> {
   int wait = 0, fee = 0;
   double chance = 0;
   bool current() =>
-      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+      mounted && s.canPark && ModalRoute.isCurrentOf(context) == true;
   @override
   void initState() {
     super.initState();
@@ -59,6 +59,10 @@ class _BikeState extends State<BikePage> {
       permitted = false;
     });
     try {
+      if (!await s.online(current)) {
+        if (current()) error = 'Offline. Die Stationen wurden nicht abgefragt.';
+        return;
+      }
       final hubs = await bikeStations(o.exit, current: current);
       if (current()) all = hubs;
     } catch (_) {
@@ -89,6 +93,10 @@ class _BikeState extends State<BikePage> {
           (throw const FormatException(
             'Tarif beim Anbieter prüfen und eintragen.',
           ));
+      if (!await s.online(current)) {
+        if (current()) error = 'Offline. Die Wege wurden nicht angefragt.';
+        return;
+      }
       final value = await bikeChain(
         s.drive.services,
         o.exit,
@@ -163,7 +171,7 @@ class _BikeState extends State<BikePage> {
             Text('Zurück zum Auto zu Fuß · ${walkLabel(o.roads.back)}'),
             const StreetCredit(),
             const Text(
-              'Freie und Hansestadt Hamburg · StadtRAD und SensorThings · dl-de/by-2-0. Abruf der Stationen und eines gerundeten Gebiets am Ausgang. Meldungen höchstens fünf Minuten alt.',
+              'Freie und Hansestadt Hamburg · StadtRAD und SensorThings · dl-de/by-2-0. Für die Zahl der Räder erhält Hamburg ein gerundetes Suchgebiet am Ausgang. Meldungen höchstens fünf Minuten alt.',
             ),
             FilledButton(
               onPressed: busy ? null : search,
@@ -226,8 +234,9 @@ class _BikeState extends State<BikePage> {
                 Text(
                   'Direkt gehen · ${direct.minutes} Min. Ohne gesicherte Ausleihe zählt nur der Ersatzweg.',
                 ),
-              if (c.failed(wait) + o.roads.back.minutes > o.stay ||
-                  c.success + o.roads.back.minutes > o.stay)
+              if (c.failed(wait) + o.visitMinutes + o.roads.back.minutes >
+                      o.stay ||
+                  c.success + o.visitMinutes + o.roads.back.minutes > o.stay)
                 const Text('Die Parkdauer kann für den Rückweg zu kurz sein.'),
             ],
           ],

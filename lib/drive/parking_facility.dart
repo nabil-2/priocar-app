@@ -44,7 +44,12 @@ class ParkFacility {
       return null;
     }
     final wall = DateTime.tryParse('${text}Z');
-    return wall == null ? null : berlinInstant(wall);
+    if (wall == null ||
+        wall.toIso8601String().substring(0, 19) !=
+            text.replaceFirst(' ', 'T')) {
+      return null;
+    }
+    return berlinInstant(wall);
   }
 
   bool get closed => RegExp(

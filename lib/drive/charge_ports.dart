@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'municipal_data.dart';
@@ -10,9 +12,11 @@ class ChargePort {
     this.connector,
     this.status,
     this.observed,
-    this.meters,
-  );
+    this.meters, {
+    this.streamName,
+  });
   final int id;
+  final String? streamName;
   final Place place;
   final String connector, status;
   final DateTime? observed;
@@ -20,6 +24,7 @@ class ChargePort {
   bool free(DateTime now) =>
       status == 'AVAILABLE' && freshReport(observed, now, 5);
   bool get blocked => !const {'AVAILABLE', 'UNKNOWN'}.contains(status);
+  bool occupied(DateTime now) => blocked && freshReport(observed, now, 5);
   String availability(DateTime now) {
     if (free(now)) return 'Frei gemeldet';
     if (blocked) return 'Zuletzt belegt oder außer Betrieb';
@@ -31,6 +36,7 @@ Future<List<ChargePort>> chargePorts(
   LatLng point, {
   required bool Function() current,
   http.Client? client,
+  DateTime? receivedAt,
 }) async {
   const service = 'HH_STA_E-Ladestationen';
   final rows = await cityRows(
@@ -38,17 +44,29 @@ Future<List<ChargePort>> chargePorts(
     current: current,
     client: client,
   );
-  final result = <ChargePort>[], seen = <int>{};
+  final result = <ChargePort>[];
+  final received = receivedAt ?? DateTime.now();
+  // Identical repeats carry no extra evidence. Conflicting repeats can
+  // otherwise hide an occupied reading behind an earlier free one.
+  final unique = <int, Map?>{};
   for (final row in rows) {
+    final id = row['@iot.id'];
+    if (id is! int) continue;
+    if (!unique.containsKey(id)) {
+      unique[id] = row;
+    } else if (unique[id] != null &&
+        jsonEncode(unique[id]) != jsonEncode(row)) {
+      unique[id] = null;
+    }
+  }
+  for (final MapEntry(key: id, value: row) in unique.entries) {
+    if (row == null) continue;
     final location = sensorPoint(row);
     final props = row['properties'];
-    final id = row['@iot.id'];
     if (location == null ||
         props is! Map ||
         props['serviceName'] != service ||
-        props['layerName'] != 'Status_E-Ladepunkt' ||
-        id is! int ||
-        !seen.add(id)) {
+        props['layerName'] != 'Status_E-Ladepunkt') {
       continue;
     }
     final connector = cleanCityLabel(props['connectorType']);
@@ -61,14 +79,16 @@ Future<List<ChargePort>> chargePorts(
         ? obs.first as Map
         : const {};
     final state = cleanCityLabel(entry['result']);
+    final observed = measuredUtc(entry['phenomenonTime']);
     result.add(
       ChargePort(
         id,
         Place(title.isEmpty ? 'Ladepunkt $id' : title, location),
         connector,
         state.isEmpty ? 'UNKNOWN' : state,
-        measuredUtc(entry['phenomenonTime']),
+        observed?.isAfter(received) == true ? null : observed,
         gap,
+        streamName: cleanCityLabel(row['name']),
       ),
     );
   }

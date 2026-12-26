@@ -50,7 +50,7 @@ enum Chapter {
     ),
     _Entry(
       'Verkehr',
-      'Öffne „Kartenebenen → Verkehrslage“. Hamburg, Köln, Barcelona, Bordeaux und Nantes liefern offene Daten. Die Zahl der Abschnitte gilt für das abgerufene Gebiet. Die Uhrzeit nennt die jüngste Messung, in Köln den Abruf. Grün bedeutet fließenden Verkehr, Orange dichten, Rot zähen und Dunkelrot gestauten Verkehr. Ohne Messung bleibt die Straße farblos. Fehlen die Farben, prüfe den Hinweis im Ebenenmenü. Bei einer Störung wechselt PrioCar in Hamburg nach Möglichkeit zum zweiten städtischen Dienst. Ein eigener TomTom-Schlüssel ermöglicht weitere Regionen. Google Routes liefert Verkehr entlang berechneter Strecken.',
+      'Halte ein Symbol unter „Kartenebenen“ gedrückt, um seinen Namen zu lesen. Tippe auf die Ampel für „Verkehrslage“ und auf die Uhr für „Datenstand“. Hamburg, Köln, Barcelona, Bordeaux und Nantes liefern offene Daten. Die Zahl der Abschnitte gilt für das abgerufene Gebiet. Die Uhrzeit nennt die jüngste Messung, in Köln den Abruf. Grün bedeutet fließenden Verkehr, Orange dichten, Rot zähen und Dunkelrot gestauten Verkehr. Ohne Messung bleibt die Straße farblos. Fehlen die Farben, prüfe den Hinweis im Ebenenmenü. Bei einer Störung wechselt PrioCar in Hamburg nach Möglichkeit zum zweiten städtischen Dienst. Ein eigener TomTom-Schlüssel ermöglicht weitere Regionen. Google Routes liefert Verkehr entlang berechneter Strecken.',
     ),
     _Entry(
       'Verkehr auf der Route',
@@ -111,7 +111,7 @@ enum Chapter {
     ),
     _Entry(
       'Parken, tanken oder laden',
-      'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für Parken und Fußweg. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
+      'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für die Parkplatzsuche und den Fußweg je Richtung. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
     ),
     _Entry(
       'Tankstellen auf der Karte',
@@ -119,11 +119,11 @@ enum Chapter {
     ),
     _Entry(
       'Preise und Schlüssel',
-      'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Ein Strich bedeutet Preis unbekannt. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
+      'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Eine Zapfsäule auf der Karte oder ein Strich in der Liste steht für einen fehlenden Preis. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
     ),
     _Entry(
       'Rastplatz suchen',
-      'Wähle im Planer oder über ⋮ eine Autobahn, die gewünschte Fahrzeit und Ausstattung. Die Autobahn GmbH erhält nur die Autobahnnummer. Der Routendienst erhält die Fahrtpunkte. Gezeigt werden Anlagen mit Pkw-Stellplätzen rechts der Fahrtrichtung. „Zufahrt und Umweg prüfen“ berechnet die Route über die Anlage. Prüfe Richtung und Beschilderung. Belegung und freie Ladesäulen sind unbekannt.',
+      'Wähle im Planer oder über ⋮ eine Autobahn, die gewünschte Fahrzeit und Ausstattung. Die Autobahn GmbH erhält nur die Autobahnnummer. Der Routendienst erhält die Fahrtpunkte. Gezeigt werden Anlagen mit Pkw-Stellplätzen rechts der Fahrtrichtung. „Zufahrt und Umweg prüfen“ berechnet die Route über die Anlage. Prüfe Richtung und Beschilderung. Belegung und freie Ladesäulen sind unbekannt. Nach zehn Minuten verfällt die Suche. Entferne nach einem Neustart den Rastplatz aus dem Plan und suche ihn erneut. Google Maps erhält nur die Fahrtpunkte und wählt die Zufahrt selbst.',
     ),
     _Entry(
       'Hin- und Rückweg prüfen',
@@ -131,11 +131,15 @@ enum Chapter {
     ),
     _Entry(
       'Ladepause prüfen',
-      'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Nur Freimeldungen bis fünf Minuten erlauben die Übernahme. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
+      'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Als frei zählen nur Meldungen der letzten fünf Minuten. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
+    ),
+    _Entry(
+      'Laderegister Deutschland',
+      'Wähle im Routenplaner einen Besuch und öffne das Register. Die Standorte und Stecker kommen von der Bundesnetzagentur. „Ladepunkte offline ansehen“ funktioniert ohne Internet. Online kannst du die angenommene Zuteilung in die Ladepause übernehmen. Ist die Verfügbarkeit unbekannt, fragt PrioCar vor dem Einplanen noch einmal nach. Kläre Belegung und Strompreis beim Anbieter.',
     ),
     _Entry(
       'Parken am Ziel',
-      'Wähle in „Route ansehen“ die Parkdauer und optional die Fahrzeughöhe mit Dachbox. Bei „Zugänge und Kosten prüfen“ markierst du die tatsächliche Einfahrt und den Fußgängerausgang. Freie Plätze gelten nur zum Messzeitpunkt. Prüfe Tarif, Schilder und Öffnung auch für die Rückkehr. Erst „Einfahrt als Autoziel übernehmen“ ändert die Fahrt.',
+      'Wähle in „Route ansehen“ die Parkdauer und optional die Fahrzeughöhe mit Dachbox. Bei „Zugänge und Kosten prüfen“ markierst du die tatsächliche Einfahrt und den Fußgängerausgang. Freie Plätze gelten nur zum Messzeitpunkt. Prüfe Tarif, Schilder und Öffnung auch für die Rückkehr. Tippe auf „Einfahrt als Autoziel übernehmen“ und bestätige Suche, Hinweg und Rückweg. Erst „In die Planung übernehmen“ ändert die Anfahrt. Bei einem späteren Zwischenstopp zählt auch der Rückweg.',
     ),
     _Entry(
       'Ankunft an der Tür',
@@ -147,7 +151,7 @@ enum Chapter {
     ),
     _Entry(
       'Parkplätze vergleichen',
-      'Unter „Parken am Ziel“ nimmst du mindestens zwei geprüfte Orte auf. Gib Termin, Autokosten und Suchzeit je Ort ein. Bei P+R zählen beide Fahrkarten und alle Wege. Mit dem Verzögerungsrisiko schätzt du selbst, wie oft du den Termin erreichst. Die App zeigt bekannte Preise, Zeitgewinn und Rückweg.',
+      'Unter „Parken am Ziel“ nimmst du mindestens zwei geprüfte Orte auf. Gib Termin, Autokosten und Suchzeit je Ort ein. Bei P+R zählen die Fahrkarten und alle Wege. Trage vor der Übernahme die gesamte Zeit je Richtung ein, auch für Umstiege und Warten. Mit dem Verzögerungsrisiko schätzt du selbst, wie oft du den Termin erreichst. Die App zeigt bekannte Preise, Zeitgewinn und Rückweg.',
     ),
     _Entry(
       'Weiter mit StadtRAD',
@@ -272,6 +276,24 @@ enum Chapter {
       'Nach einer Fahrt ab 8 km/h und drei Sekunden Halt kann die getrennte Fahrzeugverbindung den Parkplatz vormerken. Der Zielverlauf muss aktiv sein.',
     ),
   ]),
+  displays(Icons.picture_in_picture_alt_rounded, 'Im Hintergrund', [
+    _Entry(
+      'Automatische Fahrtanzeige',
+      'Bei echtem GPS am Handy kann die Fahrtanzeige automatisch starten. Sie hält Standort und gewählte Datenquellen beim App-Wechsel aktiv. Tippe auf „Beenden“ in der Benachrichtigung, um sie für diese Sitzung zu stoppen. Wähle „Fahrt & Daten → Im Hintergrund“, um die Einstellungen zu ändern.',
+    ),
+    _Entry(
+      'Bild im Bild',
+      'Wechsle vom Handy zum Startbildschirm. Das verschiebbare Fenster zeigt Ampel und Blitzer. Während der Navigation ergänzt es Manöver, Entfernung und verfügbare Spuren. „Spurwahl“ kann eine frühere Kreuzung betreffen. Am Ziel und ohne frischen GPS-Empfang erscheinen keine alten Fahranweisungen.',
+    ),
+    _Entry(
+      'Statusleiste',
+      'Ab Android 16 fragt PrioCar im Hintergrund eine Live-Anzeige an. Das Blitzersymbol mit 240m bedeutet noch 240 Meter bis zum Blitzer. Android färbt das Symbol in der Statusleiste ein. Alternativ steht 🔴18s für 18 geschätzte Sekunden bis Grün. ≈ kennzeichnet unsichere Werte, – einen fehlenden Hinweis. Android bestimmt die Darstellung. Die Farbe vor Ort hat Vorrang.',
+    ),
+    _Entry(
+      'Kamera-Kapsel',
+      'Als Alternative kannst du beide Hinweise über anderen Apps sehen. Erlaube die Einblendung in Android. Der schmale Streifen liegt am Kameraloch oder darunter. Er liest weder Bedienung noch andere Apps aus. Bild im Bild bleibt unabhängig davon verfügbar.',
+    ),
+  ]),
   carDisplay(Icons.dvr_outlined, 'Android Auto', [
     _Entry(
       'Karte bedienen',
@@ -319,7 +341,7 @@ enum Chapter {
   cameras(Icons.camera_alt_outlined, 'Kameras', [
     _Entry(
       'Ohne Route',
-      'Tippe im Stand auf der Hauptkarte auf „Kartenebenen → Blitzer“. Derselbe Schalter ist unter „Fahrt & Daten → Kameras“ erreichbar. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
+      'Tippe im Stand in „Kartenebenen“ auf das rote Dreieck für „Blitzer“. Die Symbole liegen über der Route und unter Straßennamen. Die Uhr zeigt die Quelle und die Zahl der Standorte. Derselbe Schalter ist unter „Fahrt & Daten → Kameras“ erreichbar. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
     ),
     _Entry(
       'Blitzer auf der Hauptkarte',

@@ -45,23 +45,29 @@ class _ParkingPageState extends State<ParkingPage> {
   double? _height;
   String? _error;
   late final Timer _timer;
+  final _clock = ValueNotifier<int>(0);
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() {});
+    s.checkParking();
+    s.drive.addListener(s.checkParking);
+    _timer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      _clock.value = timer.tick;
+      setState(() {});
     });
   }
 
   @override
   void dispose() {
+    s.drive.removeListener(s.checkParking);
     _timer.cancel();
+    _clock.dispose();
     _numbers.dispose();
     super.dispose();
   }
 
   bool _current() =>
-      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+      mounted && s.canPark && ModalRoute.isCurrentOf(context) == true;
   void _clear() {
     setState(() {
       _all = null;
@@ -85,9 +91,9 @@ class _ParkingPageState extends State<ParkingPage> {
     setState(() => _error = null);
     final offer = await Navigator.push<ParkingChoice>(
       context,
-      MaterialPageRoute(builder: (_) => MeterPage(s, _stay)),
+      parkingRoute(s, MeterPage(s, _stay)),
     );
-    if (offer != null && _current()) {
+    if (offer != null && _current() && offer.usable(s.drive.now)) {
       setState(() {
         _offers.removeWhere(
           (g, _) => g is StreetMeter && g.data.id == offer.garage.data.id,
@@ -104,9 +110,6 @@ class _ParkingPageState extends State<ParkingPage> {
       _error = null;
       _all = null;
       _pr = parkRide;
-      _offers.removeWhere(
-        (g, _) => g is! StreetMeter && g.parkRide == parkRide,
-      );
       _busy = true;
     });
     try {
@@ -118,6 +121,10 @@ class _ParkingPageState extends State<ParkingPage> {
       if (parkRide && _stay > 1440) {
         throw const FormatException('P+R-Tageskarte höchstens 24 Stunden.');
       }
+      if (!await s.online(_current)) {
+        if (_current()) _error = 'Offline. Die Stadt wurde nicht abgefragt.';
+        return;
+      }
       final list = await widget.load(
         s.door(last),
         current: _current,
@@ -125,8 +132,11 @@ class _ParkingPageState extends State<ParkingPage> {
       );
       if (!_current()) return;
       for (final g in list) {
-        _reports.observe(g, DateTime.now());
+        _reports.observe(g, s.drive.now);
       }
+      _offers.removeWhere(
+        (g, _) => g is! StreetMeter && g.parkRide == parkRide,
+      );
       _all = list;
     } on FormatException catch (e) {
       _error = e.message;
@@ -141,15 +151,91 @@ class _ParkingPageState extends State<ParkingPage> {
     if (!_current() || _busy) return;
     final choice = await Navigator.push<ParkingChoice>(
       context,
-      MaterialPageRoute(builder: (_) => ParkingReview(s, g, _stay, _height)),
+      parkingRoute(s, ParkingReview(s, g, _stay, _height)),
     );
-    if (choice != null && _current()) setState(() => _offers[g] = choice);
+    if (choice != null && _current() && choice.usable(s.drive.now)) {
+      setState(() => _offers[g] = choice);
+    }
   }
 
+  bool _matches(ParkFacility g, DateTime now) {
+    final choice = _offers[g];
+    return !g.tooHigh(_height) &&
+        (!_fit || g.height != null) &&
+        (!_fresh || (g.free(now) ?? 0) > 0) &&
+        (!_plug || choice?.charger == true && choice!.usable(now)) &&
+        (!_accessible || choice?.accessible == true && choice!.usable(now));
+  }
+
+  bool _valid(ParkingChoice offer) {
+    if (!mounted) return false;
+    final now = s.drive.now;
+    return s.canPark &&
+        identical(_offers[offer.garage], offer) &&
+        offer.usable(now) &&
+        _matches(offer.garage, now);
+  }
+
+  Future<void> _use(ParkingChoice offer) async {
+    bool valid() => !_busy && _current() && _valid(offer);
+    if (!valid()) return;
+    final change = await showDialog<VisitChange>(
+      context: context,
+      builder: (_) => ListenableBuilder(
+        listenable: Listenable.merge([s.drive, _clock]),
+        child: _ParkingTimes(s, offer),
+        builder: (context, child) => _valid(offer)
+            ? child!
+            : AlertDialog(
+                content: const Text(parkingExpired),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Schließen'),
+                  ),
+                ],
+              ),
+      ),
+    );
+    if (change == null || !valid()) return;
+    if (!await s.online(valid) || !mounted || !valid()) {
+      if (_current()) {
+        setState(
+          () => _error = 'Angebot oder Fahrt geändert. Bitte neu prüfen.',
+        );
+      }
+      return;
+    }
+    Navigator.pop(context, change);
+  }
+
+  Route<void> _details(Widget child, List<ParkingChoice> offers) =>
+      parkingRoute(
+        s,
+        ListenableBuilder(
+          listenable: _clock,
+          child: child,
+          builder: (_, page) => offers.every(_valid)
+              ? page!
+              : Scaffold(
+                  appBar: AppBar(title: const Text('Parken am Ziel')),
+                  body: const SafeArea(
+                    child: Center(
+                      child: Text(
+                        'Angebot abgelaufen. Bitte Wege erneut prüfen.',
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      );
+
   Widget _card(ParkFacility g, DateTime now) {
-    final offer = _offers[g];
+    final selected = _offers[g];
+    final offer = selected != null && selected.usable(now) ? selected : null;
     final n = g.free(now);
     return Card(
+      key: ObjectKey(selected ?? g),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -187,7 +273,7 @@ class _ParkingPageState extends State<ParkingPage> {
                 OutlinedButton(
                   onPressed: () => Navigator.push<void>(
                     context,
-                    MaterialPageRoute(builder: (_) => BikePage(s, offer)),
+                    _details(BikePage(s, offer), [offer]),
                   ),
                   child: const Text("Weiter mit StadtRAD"),
                 ),
@@ -205,30 +291,23 @@ class _ParkingPageState extends State<ParkingPage> {
                 OutlinedButton(
                   onPressed: () => Navigator.push<void>(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => DoorPage(offer, s.plan.stops.last.name),
+                    _details(
+                      DoorPage(
+                        offer,
+                        s.plan.stops.last.name,
+                        guard: (
+                          changes: Listenable.merge([s.drive, _clock]),
+                          valid: () => mounted && _valid(offer),
+                        ),
+                      ),
+                      [offer],
                     ),
                   ),
                   child: const Text('Ankunft an der Tür'),
                 ),
               if (offer.fits)
                 FilledButton(
-                  onPressed:
-                      !freshReport(offer.checked, DateTime.now(), 15) ||
-                          n == 0 ||
-                          _busy
-                      ? null
-                      : () {
-                          if (!_current() ||
-                              !freshReport(offer.checked, DateTime.now(), 15)) {
-                            return;
-                          }
-                          Navigator.pop<VisitChange>(context, (
-                            plan: offer.roads.plan,
-                            index: last,
-                            minutes: s.draft.visits.last.minutes,
-                          ));
-                        },
+                  onPressed: _busy ? null : () => _use(offer),
                   child: Text(
                     g is StreetMeter
                         ? 'Straßenplatz als Autoziel übernehmen'
@@ -236,7 +315,11 @@ class _ParkingPageState extends State<ParkingPage> {
                   ),
                 ),
             ],
-            if (offer != null)
+            if (selected != null && offer == null)
+              const Text(
+                'Angebot abgelaufen oder nicht mehr passend. Bitte erneut prüfen.',
+              ),
+            if (selected != null)
               TextButton(
                 onPressed: () => setState(() => _offers.remove(g)),
                 child: const Text('Aus Auswahl entfernen'),
@@ -263,22 +346,13 @@ class _ParkingPageState extends State<ParkingPage> {
       child: ListenableBuilder(
         listenable: s.drive,
         builder: (context, _) {
-          if (!s.available) {
-            return const Text(
-              'Offline oder Fahrt geändert. Bitte Planung neu öffnen.',
-            );
+          if (!s.canPark) {
+            return const Center(child: Text(parkingExpired));
           }
-          final now = DateTime.now();
-          final shown = _all
-              ?.where(
-                (g) =>
-                    !g.tooHigh(_height) &&
-                    (!_fit || g.height != null) &&
-                    (!_fresh || (g.free(now) ?? 0) > 0) &&
-                    (!_plug || _offers[g]?.charger == true) &&
-                    (!_accessible || _offers[g]?.accessible == true),
-              )
-              .toList();
+          final now = s.drive.now;
+          final selected = _offers.keys.where((g) => _matches(g, now)).toList();
+          final currentOffers = _offers.values.where(_valid).toList();
+          final shown = _all?.where((g) => _matches(g, now)).toList();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -287,7 +361,7 @@ class _ParkingPageState extends State<ParkingPage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const Text(
-                'Dauer ab Einfahrt inklusive Fußwegen. Hamburger Anlagen im Umkreis von 4 km. Der städtische Abruf enthält keinen Zielpunkt.',
+                'Parkdauer ab Einfahrt einschließlich Besuch und Rückweg. Hamburg liefert Parkhäuser bis 4 km und P+R bis 35 km. Bei diesen Abrufen erhält die Stadt keinen Zielpunkt.',
               ),
               _numbers.field('Parkdauer in Minuten', _clear, enabled: !_busy),
               _numbers.field('Höhe mit Dachbox in m', _clear, enabled: !_busy),
@@ -319,35 +393,60 @@ class _ParkingPageState extends State<ParkingPage> {
               const Text(
                 'Ausstattungsfilter zählen nur selbst bestätigte Angaben. Eine Höhenangabe und freie Plätze ersetzen keine Prüfung vor Ort.',
               ),
-              FilledButton(
-                onPressed: _busy ? null : _search,
-                child: const Text('Parkhäuser suchen'),
-              ),
-              OutlinedButton(
-                onPressed: _busy ? null : _meters,
-                child: const Text('Parkscheinautomaten'),
-              ),
-              OutlinedButton(
-                onPressed: _busy ? null : () => _search(parkRide: true),
-                child: const Text('P+R suchen'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: _busy ? null : _search,
+                    child: const Text('Parkhäuser suchen'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _meters,
+                    child: const Text('Parkscheinautomaten'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _search(parkRide: true),
+                    child: const Text('P+R suchen'),
+                  ),
+                ],
               ),
               if (_offers.isNotEmpty) ...[
                 FilledButton(
-                  onPressed: _busy || _offers.length < 2
+                  onPressed: _busy || currentOffers.length < 2
                       ? null
                       : () => Navigator.push<void>(
                           context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ParkingCompare(_offers.values.toList()),
+                          _details(
+                            ParkingCompare(currentOffers),
+                            currentOffers,
                           ),
                         ),
-                  child: Text('Parkplätze vergleichen (${_offers.length})'),
+                  child: Text(
+                    'Parkplätze vergleichen (${currentOffers.length})',
+                  ),
                 ),
                 const Text(
                   'Eine neue Suche ersetzt ausgewählte Orte derselben Art. Geänderte Dauer oder Höhe leert die Auswahl.',
                 ),
-                for (final g in _offers.keys) _card(g, now),
+                if (_offers.keys.any(
+                  (g) =>
+                      g is! StreetMeter && (_all == null || g.parkRide != _pr),
+                ))
+                  const Text(
+                    'Freie und Hansestadt Hamburg · Parkhäuser und P+R · dl-de/by-2-0',
+                  ),
+                if (selected.length != _offers.length)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _fit = _fresh = _plug = _accessible = false;
+                          }),
+                    child: Text(
+                      '${_offers.length - selected.length} ausgeblendet · Filter zurücksetzen',
+                    ),
+                  ),
+                for (final g in selected) _card(g, now),
               ],
               if (_busy) const LinearProgressIndicator(),
               if (_error != null) Text(_error!),
@@ -393,7 +492,7 @@ class _ParkingReviewState extends State<ParkingReview> {
   String? _error;
   ParkingChoice? _choice;
   bool _current() =>
-      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+      mounted && s.canPark && ModalRoute.isCurrentOf(context) == true;
   @override
   void dispose() {
     _numbers.dispose();
@@ -409,8 +508,9 @@ class _ParkingReviewState extends State<ParkingReview> {
     if (_busy || !_current()) return;
     final picked = await Navigator.push<Place>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MapPointPicker(
+      parkingRoute(
+        s,
+        MapPointPicker(
           s.drive,
           (station
                   ? _station
@@ -433,6 +533,7 @@ class _ParkingReviewState extends State<ParkingReview> {
         } else {
           _exit = picked;
         }
+        _accessible = false;
         _confirmed = false;
         _clear();
       });
@@ -443,6 +544,7 @@ class _ParkingReviewState extends State<ParkingReview> {
     if (_busy ||
         !_current() ||
         !_confirmed ||
+        _entry == null ||
         g.parkRide && _station == null ||
         g.closed ||
         g.tooHigh(widget.height)) {
@@ -463,7 +565,7 @@ class _ParkingReviewState extends State<ParkingReview> {
         pedestrianTarget: _station?.point,
       );
       if (!_current()) return;
-      final now = DateTime.now();
+      final now = s.drive.now;
       final arrival = garageArrival(now, s, roads.plan.route.seconds!);
       _choice = ParkingChoice(
         garage: g,
@@ -474,6 +576,7 @@ class _ParkingReviewState extends State<ParkingReview> {
         arrival: arrival,
         stay: widget.stay,
         roads: roads,
+        visitMinutes: parkingPause(s),
         accessible: _accessible,
         charger: _charger,
         userPrice: manual,
@@ -572,7 +675,7 @@ class _ParkingReviewState extends State<ParkingReview> {
               ),
             ),
             const Text(
-              'Die Fahrtpunkte gehen zum Routendienst, Ausgang und Fußwegziel für beide Richtungen an FOSSGIS. Keine Reservierung.',
+              'Beim Prüfen erhält der Routendienst Start, Stopps und Einfahrt. FOSSGIS erhält Ausgang und Ziel oder Haltestelle für beide Fußwege. Keine Reservierung.',
             ),
             FilledButton(
               onPressed:
@@ -595,12 +698,22 @@ class _ParkingReviewState extends State<ParkingReview> {
                 '${euros(chosen.price)} · ${chosen.userPrice == null ? 'einfache Schätzung je begonnenem Block, Sonderregeln prüfen' : 'selbst bestätigt'}',
               ),
               if (!chosen.fits)
-                const Text('Öffnung oder Parkdauer passt nicht zu den Wegen.'),
+                const Text(
+                  'Öffnung oder Parkdauer passt nicht zu Besuch und Wegen.',
+                ),
               FilledButton(
                 onPressed: !chosen.fits
                     ? null
                     : () {
-                        if (_current()) Navigator.pop(context, chosen);
+                        if (!_current()) return;
+                        if (!chosen.usable(s.drive.now)) {
+                          setState(() {
+                            _clear();
+                            _error = 'Bitte Wege erneut prüfen.';
+                          });
+                          return;
+                        }
+                        Navigator.pop(context, chosen);
                       },
                 child: const Text('In die Auswahl aufnehmen'),
               ),
@@ -608,6 +721,101 @@ class _ParkingReviewState extends State<ParkingReview> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ParkingTimes extends StatefulWidget {
+  const _ParkingTimes(this.session, this.offer);
+  final CityVisit session;
+  final ParkingChoice offer;
+  @override
+  State<_ParkingTimes> createState() => _ParkingTimesState();
+}
+
+class _ParkingTimesState extends State<_ParkingTimes> {
+  final fields = CityNumbers();
+  static const parking = 'Suche und Ausstieg in Min.';
+  static const outbound = 'Hinweg zur Tür in Min.';
+  static const back = 'Rückweg zum Auto in Min.';
+  String? error;
+
+  @override
+  void dispose() {
+    fields.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final s = widget.session;
+    if (!s.canPark || ModalRoute.isCurrentOf(context) != true) return;
+    try {
+      final result = widget.offer.change(
+        s,
+        parking: fields.whole(parking, max: 4320),
+        outbound: fields.whole(outbound, max: 4320),
+        back: fields.whole(back, max: 4320),
+        now: s.drive.now,
+      );
+      Navigator.pop(context, result);
+    } on FormatException catch (e) {
+      setState(() => error = e.message);
+    } on RouteException catch (e) {
+      setState(() => error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offer = widget.offer;
+    final rail = offer.garage.parkRide;
+    final there = offer.roads.there.minutes,
+        returnWalk = offer.roads.back.minutes;
+    final draft = widget.session.draft;
+    final visit = draft.visits.last;
+    final pause = parkingPause(widget.session);
+    final previous = draft.extras;
+    void clear() => setState(() => error = null);
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Zeiten übernehmen'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${offer.garage.name} · ${offer.stay} Min. Parkdauer. Besuch $pause Min.',
+          ),
+          Text(
+            rail
+                ? 'Zur Haltestelle $there Min., zurück $returnWalk Min. Gib die gesamten Wege mit Fahrt, Umstieg und Wartezeit an.'
+                : 'Ab Ausgang $there Min. zur Tür, $returnWalk Min. zurück. Ergänze bei Bedarf die Wege im Gebäude.',
+          ),
+          fields.field(parking, clear, initial: '${previous.parking}'),
+          fields.field(
+            outbound,
+            clear,
+            initial: rail
+                ? null
+                : '${visit.basePause == null && previous.walking > there ? previous.walking : there}',
+          ),
+          fields.field(back, clear, initial: rail ? null : '$returnWalk'),
+          const Text(
+            'Für den Termin zählen Suche, Ausstieg und Hinweg. Als Zwischenstopp umfasst der Aufenthalt auch Besuch und Rückweg.',
+          ),
+          if (error != null) Text(error!),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: const Text('In die Planung übernehmen'),
+        ),
+      ],
     );
   }
 }

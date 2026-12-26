@@ -75,8 +75,8 @@ class _CompareState extends State<ParkingCompare> {
         if (g.parkRide &&
             (out <= 0 ||
                 back <= 0 ||
-                out < o.roads.there.minutes ||
-                back < o.roads.back.minutes ||
+                out <= o.roads.there.minutes ||
+                back <= o.roads.back.minutes ||
                 f.whole(rail[3]) <
                     o.roads.there.minutes + o.roads.back.minutes ||
                 f.whole(rail[3]) > out + back)) {
@@ -113,6 +113,7 @@ class _CompareState extends State<ParkingCompare> {
           risk: f.value(fields[3], max: 100) / 100,
           deadline: deadline,
           stay: o.stay,
+          visit: o.visitMinutes,
         );
       }
       start = now;
@@ -178,10 +179,11 @@ class _CompareState extends State<ParkingCompare> {
               Text(
                 'Rückweg ${v.back} Min. · für den Besuch bleiben ${v.spare} Min., verzögert ${v.spare - v.delay} Min.',
               ),
+              if (v.visit > 0) Text('Geplanter Besuch ${v.visit} Min.'),
               if (!v.possible)
                 const Text('Parkdauer reicht nicht. Keine Empfehlung.')
               else ...[
-                if (v.spare < v.delay)
+                if (v.spare - v.delay < v.visit)
                   const Text('Bei Verzögerung kann die Rückkehr zu spät sein.'),
                 if (time != null || penalty != null)
                   Text(

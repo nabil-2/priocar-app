@@ -28,7 +28,7 @@ class _MeterState extends State<MeterPage> {
   final n = CityNumbers();
   int get last => s.plan.stops.length - 1;
   bool current() =>
-      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+      mounted && s.canPark && ModalRoute.isCurrentOf(context) == true;
   bool busy = false, confirmed = false, free = false, normal = false;
   List<StreetMeter>? rows;
   StreetMeter? selected;
@@ -65,6 +65,10 @@ class _MeterState extends State<MeterPage> {
       rows = null;
     });
     try {
+      if (!await s.online(current)) {
+        if (current()) error = 'Offline. Die Stadt wurde nicht abgefragt.';
+        return;
+      }
       final found = await widget.load(s.door(last), current: current);
       if (current()) rows = found;
     } catch (_) {
@@ -78,8 +82,9 @@ class _MeterState extends State<MeterPage> {
     if (busy || !current()) return;
     final p = await Navigator.push<Place>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MapPointPicker(
+      parkingRoute(
+        s,
+        MapPointPicker(
           s.drive,
           Place(m.name, m.center),
           validate: (p) => nearbyDistance(p, m.center) > 150
@@ -107,7 +112,7 @@ class _MeterState extends State<MeterPage> {
       final entry = point!.point;
       final roads = await s.roads(last, Place(m.name, entry), entry, current);
       if (!current()) return;
-      final now = DateTime.now(), stay = widget.stay;
+      final now = s.drive.now, stay = widget.stay;
       final arrival = garageArrival(now, s, roads.plan.route.seconds!);
       final quote = m.fee(
         arrival,
@@ -133,6 +138,7 @@ class _MeterState extends State<MeterPage> {
         arrival: arrival,
         stay: stay,
         roads: roads,
+        visitMinutes: parkingPause(s),
         accessible: false,
         charger: false,
         userPrice: manual,
@@ -205,7 +211,7 @@ class _MeterState extends State<MeterPage> {
           (v) => confirmed = v,
         ),
         const Text(
-          'Die Fahrtpunkte gehen zum Routendienst, Stellplatz und Ziel für beide Fußwege an FOSSGIS.',
+          'Beim Prüfen erhält der Routendienst Start, Stopps und Stellplatz. FOSSGIS erhält Stellplatz und Ziel für beide Fußwege.',
         ),
         FilledButton(
           onPressed: busy || !confirmed || point == null
@@ -224,15 +230,23 @@ class _MeterState extends State<MeterPage> {
             '${euros(offer.price)} · ${offer.userPrice != null ? 'eigene Angabe' : 'anteilige Schätzung mit Mindestbetrag, Takt und Sondertarife prüfen'}',
           ),
           if (!offer.fits)
-            const Text('Beide Fußwege dauern länger als die Parkzeit.'),
+            const Text(
+              'Besuch und beide Fußwege dauern länger als die Parkzeit.',
+            ),
           ParkingTimer(offer.roads.back.minutes),
           FilledButton(
             onPressed: !offer.fits
                 ? null
                 : () {
-                    if (current()) {
-                      Navigator.pop(context, offer);
+                    if (!current()) return;
+                    if (!offer.usable(s.drive.now)) {
+                      setState(() {
+                        clear();
+                        error = 'Bitte Wege erneut prüfen.';
+                      });
+                      return;
                     }
+                    Navigator.pop(context, offer);
                   },
             child: const Text('Straßenplatz aufnehmen'),
           ),

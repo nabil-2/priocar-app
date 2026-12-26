@@ -12,6 +12,24 @@ ParkFacility site(Map<String, String> data) => ParkFacility(
 );
 
 void main() {
+  test('P+R rejects a calendar rollover instead of reviving old counts', () {
+    ParkFacility garage(String time) => ParkFacility(
+      CityFeature(
+        'demo',
+        {'aktualitaet_belegungsdaten': time},
+        {'punkt': center},
+      ),
+      center,
+      parkRide: true,
+    );
+    expect(garage('2026-02-31 12:14:04').observed, isNull);
+    expect(garage('2026-02-28 24:10:08').observed, isNull);
+    expect(
+      garage('2026-02-28 12:14:04').observed,
+      DateTime.utc(2026, 2, 28, 11, 14, 4),
+    );
+  });
+
   test('GML reads actual members and axis order even with a zero header', () {
     const text =
         '<w:FeatureCollection xmlns:w="urn:w" xmlns:g="urn:g" numberReturned="0"><w:member><parkhaeuser g:id="test"><name>A &amp; B</name><punkt><g:Point><g:pos>53.55 10</g:pos></g:Point></punkt></parkhaeuser></w:member></w:FeatureCollection>';

@@ -53,6 +53,43 @@ ParkingChoice sampleChoice() {
 }
 
 void main() {
+  testWidgets('a date picker cannot outlive the arrival offer', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    t.view.physicalSize = const Size(920, 1800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        home: ListenableBuilder(
+          listenable: active,
+          builder: (_, _) => active.value
+              ? DoorPage(
+                  sampleChoice(),
+                  'Hof',
+                  guard: (changes: active, valid: () => active.value),
+                )
+              : const Scaffold(body: Text('Fahrt geändert')),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Früheren Besuch bestätigen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Einfahrt in Hamburg wählen'));
+    await t.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    active.value = false;
+    await t.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsNothing);
+    expect(find.text('Bitte Planung neu öffnen'), findsOneWidget);
+    await t.tap(find.text('Schließen'));
+    await t.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
+    expect(find.text('Fahrt geändert'), findsOneWidget);
+  });
+
   testWidgets(
     'arrival includes previous pauses, crosses midnight and warns about return',
     (t) async {

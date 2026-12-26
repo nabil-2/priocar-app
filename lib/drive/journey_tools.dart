@@ -159,7 +159,7 @@ class _JourneyState extends State<_JourneyPage> {
           d.canCompare &&
               d.here != null &&
               _distance(widget.origin, d.here!) <= 35);
-  bool get _editable => !_busy && _valid && d.parked;
+  bool get _editable => !_busy && _valid && d.canEditWhileParked;
 
   @override
   void initState() {
@@ -453,14 +453,23 @@ class _JourneyState extends State<_JourneyPage> {
     });
   }
 
-  JourneyVisit _parkingGoal(Place lot) => JourneyVisit(
-    Place(
-      _goal.name,
-      lot.point,
-      originalName: _goal.originalName ?? _goal.name,
-      addressPoint: _address,
-    ),
-  );
+  JourneyVisit _parkingGoal(Place lot) {
+    final visit = _visits.last;
+    final pause = visit.basePause ?? visit.minutes;
+    final cost = _costs[lot] ?? _extras;
+    return JourneyVisit(
+      Place(
+        _goal.name,
+        lot.point,
+        originalName: _goal.originalName ?? _goal.name,
+        addressPoint: _address,
+      ),
+      locked: visit.locked,
+      basePause: pause,
+      minutes: pause + cost.parking + 2 * cost.walking,
+      sameWalkBack: true,
+    );
+  }
 
   int _lotMinutes(Place p) {
     final extra = _costs[p] ?? _extras;
@@ -791,11 +800,20 @@ class _JourneyState extends State<_JourneyPage> {
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
+    final cost = extras ?? _extras;
+    final original = widget.draft;
+    final result = List.of(visits);
+    if (result.isNotEmpty &&
+        original.visits.isNotEmpty &&
+        identical(result.last.identity, original.visits.last.identity) &&
+        cost != original.extras) {
+      result.last = result.last.adjustAccess(original.extras, cost);
+    }
     Navigator.pop(
       context,
       JourneyDraft(
-        visits,
-        extras: extras ?? _extras,
+        result,
+        extras: cost,
         deadline: _deadline,
         cautious: _cautious,
       ),
@@ -813,7 +831,7 @@ class _JourneyState extends State<_JourneyPage> {
       subtitle: const Text('Anfahrt, Parkplatzsuche und Fußweg'),
       children: [
         const Text(
-          'Zufahrt vorab prüfen. Keine Angaben zu Preisen oder freien Plätzen. Gehzeit und Parkplatzsuche selbst eintragen.',
+          'Zufahrt vorab prüfen. Hier schätzt du die Gehzeit je Richtung und die Suche selbst. Hamburger Tarife und Fußwege findest du unter „Route ansehen“ bei „Parken am Ziel“.',
         ),
         if (_lots.length < 8) ...[
           if (!_offline) ...[
@@ -954,7 +972,8 @@ class _JourneyState extends State<_JourneyPage> {
         builder: (context, _) => Column(
           children: [
             if (_busy) const LinearProgressIndicator(),
-            if (!d.parked) const Text('Zum Bearbeiten bitte anhalten.'),
+            if (!d.canEditWhileParked)
+              const Text('Zum Bearbeiten bitte anhalten.'),
             if (!_valid || _error != null)
               Semantics(
                 liveRegion: true,
@@ -978,7 +997,10 @@ class _JourneyState extends State<_JourneyPage> {
                   ..._appointments(),
                   if (_valid && _forecast != null) _times(_forecast!),
                   if (_visits.length > 1) ..._stops(),
-                  _parking(),
+                  if (!_goal.fuelStop &&
+                      !_goal.chargingStop &&
+                      !d.restChecks.contains(_goal))
+                    _parking(),
                   if (widget.editing)
                     OutlinedButton(
                       onPressed: !_editable ? null : () => _accept(_visits),
