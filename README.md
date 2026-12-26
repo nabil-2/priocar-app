@@ -384,3 +384,5 @@ Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im S
 [Positionsvergleich](docs/planner.md#positionsvergleich) prüft in der freiwilligen Diagnose Alter, Genauigkeit und Übereinstimmung der horizontalen Telefon- und Fahrzeugposition.
 
 [Beifahrer · Stopp vorschlagen](docs/planner.md#beifahrer) vergleicht bei verbundener Projektion zwei Wege am Telefon. Die Zielführung im Auto läuft bis zur bestätigten Übernahme weiter.
+
+[Parkdeck und Rückweg](docs/planner.md#parkdeck-und-rückweg) merkt auf Wunsch einen Punkt mit Notiz. Die örtliche Rückrichtung funktioniert ohne Fahrplan- und Routenabruf. Bei passenden Sensoren lässt sich die relative Ebene abschätzen.

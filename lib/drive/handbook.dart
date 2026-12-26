@@ -182,6 +182,10 @@ enum Chapter {
       'Bei verbundenem Android Auto können Mitfahrende am Telefon im Routenmenü einen Ort suchen oder auf der Karte wählen. Wähle die Stelle in der Reihenfolge und die Dauer des Aufenthalts. Vergleiche beide Wege und die Ankunftszeiten. Erst „Vorschlag übernehmen“ ändert die Fahrt. Bei einer Änderung erneut prüfen. Am Steuer das Handy liegen lassen.',
     ),
     _Entry(
+      'Parkdeck und Rückweg',
+      'In der leeren Suche kannst du einen Punkt vormerken und mit Beschilderung und Notiz im Verlauf speichern. Die Richtung zum gespeicherten Punkt wird lokal berechnet. Starte die optionale Messung im Stand vor der Einfahrt mit fest montiertem Telefon. Ohne passende Bewegung, Neigung und Druckänderung bleibt die Ebene offen. Nach dem Parken die Beschilderung prüfen.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
