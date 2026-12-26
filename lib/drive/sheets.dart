@@ -15,7 +15,7 @@ import 'camera_feed.dart';
 import 'coverage.dart';
 import 'garage_page.dart';
 import 'landmark_tour.dart';
-import 'map.dart' show MapPointPicker, RoadMap;
+import 'map.dart' show MapPointPicker;
 import 'places.dart';
 import 'reports_page.dart';
 import 'trip_page.dart';
@@ -409,6 +409,7 @@ class _SearchState extends State<SearchPage> {
                 results: results,
                 choose: choose,
                 manage: manage,
+                pick: _pickMapPoint,
                 assigning: assigning,
               ),
               if (query.isNotEmpty)

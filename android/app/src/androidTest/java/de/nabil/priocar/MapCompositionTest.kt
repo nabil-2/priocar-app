@@ -634,6 +634,35 @@ class MapCompositionTest {
         night.recycle()
     }
 
+    private fun verifySelection() {
+        val scene = RoadFrame(RoadCamera(p,17.2,0.0,0.0,false,false),emptyList(),emptyList())
+        frame("pick-start",scene).recycle()
+        main {
+            val point = checkNotNull(road.pickCentre())
+            assertEquals(p.lon,point.lon,.000001)
+            assertEquals(p.lat,point.lat,.000001)
+        }
+        // Padding, bearing, pitch and panning all separate the camera's
+        // geographic target from the pixel occupied by the fixed tip.
+        val next = p.copy(lat = p.lat-.015,lon = p.lon+.04)
+        main { road.viewport(android.graphics.Rect(121,46,915,456),deferPosition = true) }
+        frame("pick-adjusted",scene.copy(camera = RoadCamera(next,18.3,124.5,53.0,false,false))).recycle()
+        main {
+            val point = checkNotNull(road.pickCentre())
+            val screen = map.projection.toScreenLocation(LatLng(point.lat,point.lon))
+            assertEquals(surface.width*.5,screen.x.toDouble(),.8)
+            assertEquals(surface.height*.5,screen.y.toDouble(),.8)
+            assertTrue(abs(point.lon-next.lon)+abs(point.lat-next.lat) > .00001)
+            road.viewport(android.graphics.Rect(),deferPosition = true)
+        }
+        frame("pick-world",scene.copy(camera = RoadCamera(next,3.0,0.0,0.0,false,false))).recycle()
+        main {
+            val point = checkNotNull(road.pickCentre())
+            assertEquals(next.lon,point.lon,.001)
+            assertEquals(next.lat,point.lat,.001)
+        }
+    }
+
     private fun verifyEarth() {
         for (night in listOf(false, true)) {
             val world = frame(if (night) "night-earth" else "day-earth", RoadFrame(
@@ -773,6 +802,7 @@ class MapCompositionTest {
                 verifyOcclusion()
                 verifyRouteWidth()
             }
+            if (part == null || part == "selection") verifySelection()
             if (part == null || part == "earth") {
                 verifyEarth()
                 verifyLongRoute()

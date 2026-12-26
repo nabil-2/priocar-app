@@ -141,7 +141,10 @@ internal class RoadGestures(
         // Preserve the actual camera after a twist. A synthetic zoom(0)
         // here used to reapply north-up and the last GPS target together.
         val scale = zoomed && (many || quickScale || !dragged)
-        val exploring = rotated(before, after) || zoomed && after.zoom < 4.0
+        // A picker has no vehicle to follow. Even a pinch around a fixed
+        // focal point shifts its centre. Release the initial seed so that
+        // a layout change cannot replay it after the gesture.
+        val exploring = events.picking || rotated(before, after) || zoomed && after.zoom < 4.0
         if (exploring || dragged && !scale && !(many && (tilted || transformed))) {
             pan()
             events.gesture()

@@ -370,8 +370,22 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, 'Einfahrt merken');
       await tap(tester, 'Auf Karte markieren');
-      await post(road, 'choose', [53.5509, 10.0103]);
+      var centre = [53.55000000001, 10.01000000001];
+      messenger.setMockMethodCallHandler(
+        road,
+        (call) async => call.method == 'pickCentre' ? centre : null,
+      );
+      await post(road, 'loaded');
       await tester.pumpAndSettle();
+      await tap(tester, 'Punkt übernehmen');
+      expect(
+        find.text('Bitte einen anderen Punkt als die Adresse wählen.'),
+        findsOneWidget,
+      );
+      expect(find.text('Karte unter dem Pin verschieben'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      centre = [53.5509, 10.0103];
       await tap(tester, 'Punkt übernehmen');
       await tap(tester, 'Als Standard verwenden');
       await tap(tester, 'Speichern');

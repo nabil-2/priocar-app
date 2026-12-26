@@ -281,12 +281,14 @@ void main() {
     (t) async {
       await open(t, const [], gps: false);
       await tap(t, find.byTooltip('Startpunkt wählen'));
-      await tap(t, find.byTooltip('Auf Karte wählen'));
-      await platform.send('choose', [53.51, 10.0]);
+      await tap(t, find.text('Ort auf der Karte auswählen'));
+      await platform.send('loaded');
+      platform.centre = [53.51, 10.0];
       await t.pumpAndSettle();
       await tap(t, find.text('Punkt übernehmen'));
       await tap(t, find.byTooltip('Ziel wählen auf der Karte'));
-      await platform.send('choose', [53.53, 10.1]);
+      await platform.send('loaded');
+      platform.centre = [53.53, 10.1];
       await t.pumpAndSettle();
       await tap(t, find.text('Punkt übernehmen'));
       expect(find.text('Start · 53.51000, 10.00000'), findsOneWidget);
@@ -324,8 +326,11 @@ void main() {
   ) async {
     await open(t, const [_goal]);
     await tap(t, find.byTooltip('Zwischenstopp hinzufügen auf der Karte'));
-    expect(find.text('Punkt gedrückt halten'), findsOneWidget);
-    await platform.send('choose', [53.51, 10.0]);
+    expect(find.text('Karte unter dem Pin verschieben'), findsOneWidget);
+    await platform.send('loaded');
+    await platform.send('choose', [53.78, 10.3]);
+    expect(platform.picks, 0);
+    platform.centre = [53.51, 10.0];
     await t.pumpAndSettle();
     await tap(t, find.text('Punkt übernehmen'));
     expect(find.text('Kartenpunkt'), findsOneWidget);

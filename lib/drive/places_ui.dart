@@ -472,7 +472,14 @@ class _Shortcut extends StatelessWidget {
 }
 
 class _PlaceActions extends StatelessWidget {
-  const _PlaceActions(this.drive, this.assigning, this.choose, this.manage);
+  const _PlaceActions(
+    this.drive,
+    this.assigning,
+    this.choose,
+    this.manage,
+    this.pick,
+  );
+  final VoidCallback pick;
   final Drive drive;
   final bool assigning;
   final ValueChanged<Place> choose;
@@ -483,12 +490,18 @@ class _PlaceActions extends StatelessWidget {
     listenable: drive,
     builder: (context, _) {
       final canSave = drive.located && !drive.demo;
-      if (assigning && !canSave) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: GroupPanel(
           children: [
+            ListTile(
+              leading: Icon(Icons.map_outlined, color: context.accent),
+              title: const Text('Ort auf der Karte auswählen'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: pick,
+            ),
             if (!assigning) ...[
+              const Divider(indent: 52),
               ListTile(
                 leading: Icon(Icons.bookmarks_outlined, color: context.accent),
                 title: const Text('Gespeicherte Orte'),
@@ -504,7 +517,7 @@ class _PlaceActions extends StatelessWidget {
               ),
             ],
             if (canSave) ...[
-              if (!assigning) const Divider(indent: 52),
+              const Divider(indent: 52),
               ListTile(
                 leading: Icon(Icons.my_location, color: context.accent),
                 title: Text(
@@ -536,30 +549,31 @@ List<Widget> _placeSuggestions(
   required List<Place> results,
   required ValueChanged<Place> choose,
   required ValueChanged<bool> manage,
+  required VoidCallback pick,
   required bool assigning,
 }) {
   final library = drive.places;
-  // One ranked list, as in the car. Reserve shortcuts for the two pinned
-  // destinations. Never limit the list when assigning or filtering.
   final overview = query.isEmpty && !assigning;
-  final matches = library
-      .suggestions(query)
-      .where((entry) => !overview || entry.tag == PlaceTag.normal);
-  final local = [
-    for (final entry in overview ? matches.take(6) : matches)
+  final highlights = overview ? library.searchHighlights : null;
+  final matches = overview ? const <PlaceEntry>[] : library.suggestions(query);
+  List<_PlaceRow> rows(List<PlaceEntry> entries, [IconData? icon]) => [
+    for (final entry in entries)
       _PlaceRow(
         drive,
         entry.place,
         choose,
         entry: entry,
-        icon: entry.frequent
-            ? Icons.trending_up
-            : entry.visits > 0
-            ? Icons.history
-            : Icons.place_outlined,
+        icon:
+            icon ??
+            (entry.frequent
+                ? Icons.trending_up
+                : entry.visits > 0
+                ? Icons.history
+                : Icons.place_outlined),
         assigning: assigning,
       ),
   ];
+  final local = rows(matches);
   // Keep the user's own label and tap target when a second source finds
   // the same address. New suggestions are appended below these rows.
   final shown = {for (final row in local) row.entry!.original.point};
@@ -607,14 +621,28 @@ List<Widget> _placeSuggestions(
         },
       ),
     ],
-    if (query.isEmpty) _PlaceActions(drive, assigning, choose, manage),
+    if (query.isEmpty) _PlaceActions(drive, assigning, choose, manage, pick),
     if (library.failed)
       Text(
         library.loaded ? _writeError : _readError,
         style: TextStyle(color: context.gold),
       ),
+    if (highlights != null)
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (highlights.saved.isNotEmpty) ...[
+            const SectionLabel('Deine Favoriten'),
+            ..._placeRows(rows(highlights.saved, Icons.bookmark_rounded)),
+          ],
+          if (highlights.recent.isNotEmpty) ...[
+            const SectionLabel('Zuletzt verwendet'),
+            ..._placeRows(rows(highlights.recent, Icons.history)),
+          ],
+        ],
+      ),
     if (local.isNotEmpty) ...[
-      if (!overview) const SectionLabel('Auf diesem Gerät'),
+      const SectionLabel('Auf diesem Gerät'),
       ..._placeRows(local),
     ],
     if (additional.isNotEmpty) ...[

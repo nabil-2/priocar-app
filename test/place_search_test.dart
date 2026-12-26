@@ -116,6 +116,66 @@ void main() {
   );
 
   testWidgets(
+    'map action, three saved places by relevance and three other recent places',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(380, 1250));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      initialize();
+      for (final p in [_mall, _park, _office, _flat]) {
+        await library.save(p);
+      }
+      await library.record(_park);
+      for (var n = 0; n < 4; n++) {
+        await library.record(_mall);
+        await library.record(
+          Place('Besuch $n', LatLng(53.5 + n * .001, 10.02)),
+        );
+      }
+      await library.record(_flat);
+      final highlights = library.searchHighlights;
+      expect(highlights.saved.map((e) => e.original.point), [
+        _mall.point,
+        _flat.point,
+        _park.point,
+      ]);
+      expect(highlights.recent.map((e) => e.place.name), [
+        'Besuch 3',
+        'Besuch 2',
+        'Besuch 1',
+      ]);
+      await open(tester);
+      final labels = [
+        'Ort auf der Karte auswählen',
+        'Gespeicherte Orte',
+        'Verlauf',
+        _mall.name,
+        _flat.name,
+        _park.name,
+        'Besuch 3',
+        'Besuch 2',
+        'Besuch 1',
+      ];
+      var y = -1.0;
+      for (final name in labels) {
+        final item = find.text(name);
+        expect(item, findsOneWidget);
+        final next = tester.getCenter(item).dy;
+        expect(next, greaterThan(y), reason: name);
+        y = next;
+      }
+      expect(find.text('Besuch 0'), findsNothing);
+      expect(find.text(_office.name), findsNothing);
+      await tap(tester, find.text('Gespeicherte Orte'));
+      expect(find.text(_office.name), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Verlauf'));
+      expect(find.text('Besuch 0'), findsOneWidget);
+      expect(service.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
     'shortcuts, frequent, saved and recent stay unique and filter immediately',
     (tester) async {
       initialize();

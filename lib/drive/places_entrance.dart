@@ -29,13 +29,21 @@ class _EntranceEditor extends StatelessWidget {
 
   Future<void> mark(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    final selected = await Navigator.push<LatLng>(
+    final selected = await Navigator.push<Place>(
       context,
       MaterialPageRoute(
-        builder: (_) => _EntranceMap(drive, original, entrance?.point),
+        builder: (_) => MapPointPicker(
+          drive,
+          entrance == null ? original : Place('Einfahrt', entrance!.point),
+          validate: (point) =>
+              validEntrance(original, point) &&
+                  !sameMapPoint(point, original.addressPoint ?? original.point)
+              ? null
+              : 'Bitte einen anderen Punkt als die Adresse wählen.',
+        ),
       ),
     );
-    if (context.mounted) select(context, selected);
+    if (context.mounted) select(context, selected?.point);
   }
 
   @override
@@ -99,70 +107,6 @@ class _EntranceEditor extends StatelessWidget {
         ],
       );
     },
-  );
-}
-
-class _EntranceMap extends StatefulWidget {
-  const _EntranceMap(this.drive, this.address, this.entrance);
-  final Drive drive;
-  final Place address;
-  final LatLng? entrance;
-  @override
-  State<_EntranceMap> createState() => _EntranceMapState();
-}
-
-class _EntranceMapState extends State<_EntranceMap> {
-  late Place? pin = widget.entrance == null
-      ? null
-      : Place('Einfahrt', widget.entrance!);
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Einfahrt markieren')),
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: widget.drive,
-        builder: (context, _) => LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: RoadMap(widget.drive, (point) {
-                  setState(
-                    () => pin = validEntrance(widget.address, point.point)
-                        ? point
-                        : null,
-                  );
-                }, pending: pin ?? widget.address),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: box.maxHeight * .42),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        pin == null
-                            ? 'Markiert ist die Adresse. Einfahrt gedrückt halten.'
-                            : 'Einfahrt · ${_coordinates(pin!.point)}',
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: pin == null
-                            ? null
-                            : () => Navigator.pop(context, pin!.point),
-                        child: const Text('Punkt übernehmen'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
   );
 }
 

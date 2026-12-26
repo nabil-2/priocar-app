@@ -253,7 +253,8 @@ Future<bool> openGoogleMaps(
 }
 
 class MapPointPicker extends StatefulWidget {
-  const MapPointPicker(this.drive, this.seed, {super.key});
+  const MapPointPicker(this.drive, this.seed, {this.validate, super.key});
+  final String? Function(LatLng)? validate;
   final Drive drive;
   final Place? seed;
   @override
@@ -261,40 +262,82 @@ class MapPointPicker extends StatefulWidget {
 }
 
 class _MapPointPickerState extends State<MapPointPicker> {
-  Place? point;
+  // Freeze the starting location. A later GPS fix must not pull the map
+  // out from under the pin while the user is looking for a destination.
+  late final origin =
+      widget.seed ?? Place('Kartenpunkt', widget.drive.here ?? hamburg);
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Auf Karte wählen')),
-    body: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListenableBuilder(
-              listenable: widget.drive,
-              builder: (_, _) => RoadMap(
-                widget.drive,
-                (value) => setState(() => point = value),
-                pending: point ?? widget.seed,
+    body: ListenableBuilder(
+      listenable: widget.drive,
+      builder: (_, _) => RoadMap(
+        widget.drive,
+        (point) {
+          final error = widget.validate?.call(point.point);
+          if (error == null) {
+            Navigator.pop(context, point);
+          } else {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error)));
+          }
+        },
+        picking: true,
+        pending: origin,
+        toolbar: Material(
+          color: context.surface,
+          borderRadius: BorderRadius.circular(26),
+          elevation: 3,
+          child: const Row(
+            children: [
+              BackButton(),
+              Expanded(
+                child: Text(
+                  'Karte unter dem Pin verschieben',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
+              SizedBox(width: 14),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: FilledButton(
-              onPressed: point == null
-                  ? null
-                  : () => Navigator.pop(context, point),
-              child: Text(
-                point == null ? 'Punkt gedrückt halten' : 'Punkt übernehmen',
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );
+}
+
+/// The pointed end, rather than the centre of an icon's padded glyph, is
+/// exactly at the middle of the Android map. Touch events go to the map.
+class _SelectionPin extends CustomPainter {
+  const _SelectionPin();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tip = size.center(Offset.zero);
+    canvas.translate(tip.dx, tip.dy);
+    canvas.drawOval(
+      const Rect.fromLTWH(-9, -3, 18, 6),
+      Paint()..color = const Color(0x49041628),
+    );
+    final path = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(-3, -6, -16, -18, -16, -27)
+      ..arcToPoint(const Offset(16, -27), radius: const Radius.circular(16))
+      ..cubicTo(16, -18, 3, -6, 0, 0)
+      ..close();
+    canvas.drawShadow(path, const Color(0x8c051d37), 3, false);
+    canvas.drawPath(path, Paint()..color = Colors.white);
+    canvas.scale(.84, .89);
+    canvas.translate(0, -3);
+    canvas.drawPath(path, Paint()..color = const Color(0xffdf3148));
+    canvas.drawCircle(const Offset(0, -27), 6, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_SelectionPin oldDelegate) => false;
 }
 
 class RoadMap extends StatefulWidget {
@@ -302,10 +345,12 @@ class RoadMap extends StatefulWidget {
   final Drive drive;
   final ValueChanged<Place> choose;
   final Widget? toolbar, badge;
+  final bool picking;
   const RoadMap(
     this.drive,
     this.choose, {
     this.pending,
+    this.picking = false,
     this.toolbar,
     this.badge,
     super.key,
@@ -333,12 +378,13 @@ class _RoadMapState extends State<RoadMap> {
   bool? _night;
   double _status = 0;
   double get _top => widget.toolbar == null ? 0 : _status + 72;
-  static const double _bottom = 14;
+  double _bottom = 14;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final status = MediaQuery.paddingOf(context).top;
+    _bottom = widget.picking ? MediaQuery.paddingOf(context).bottom + 82 : 14;
     if (_status != status) {
       _status = status;
       if (scene.focused) _send();
@@ -508,6 +554,7 @@ class _RoadMapState extends State<RoadMap> {
             setState(scene.explore);
           }
         case 'choose':
+          if (widget.picking) return;
           if (scene.focused) {
             d.garage.dismiss();
             return;
@@ -559,6 +606,7 @@ class _RoadMapState extends State<RoadMap> {
             d,
             widget.pending,
             phone: true,
+            picking: widget.picking,
             focusTop: _top,
             focusBottom: _bottom,
           )
@@ -581,7 +629,65 @@ class _RoadMapState extends State<RoadMap> {
     }
   }
 
+  bool _confirming = false;
+
+  Future<void> _confirmPoint() async {
+    final map = _map;
+    if (map == null || !_ready || _failed || _confirming) return;
+    setState(() => _confirming = true);
+    try {
+      final result = await map
+          .invokeMethod<Object?>('pickCentre')
+          .timeout(const Duration(seconds: 3));
+      if (!mounted ||
+          map != _map ||
+          _failed ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      if (result case [
+        num lat,
+        num lon,
+      ] when lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        final point = LatLng(lat.toDouble(), lon.toDouble());
+        final seed = widget.pending?.point;
+        widget.choose(
+          Place(
+            'Kartenpunkt',
+            seed != null && sameMapPoint(seed, point) ? seed : point,
+          ),
+        );
+        return;
+      }
+    } on PlatformException {
+      // Preserve the explored map so the user can try again.
+    } on MissingPluginException {
+      _failure(map);
+      return;
+    } on TimeoutException {
+      // The platform may be busy drawing the first tiles.
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
+    if (!mounted || _map != map || ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Karte kurz anhalten und den Punkt erneut übernehmen.'),
+        ),
+      );
+  }
+
   void _center({bool toggle = false}) {
+    if (widget.picking) {
+      // Reset only this preview. A live drive behind it stays independent.
+      setState(scene.reset);
+      _send();
+      return;
+    }
     d.garage.dismiss();
     setState(
       () => scene.recenter(
@@ -640,7 +746,11 @@ class _RoadMapState extends State<RoadMap> {
     key: ValueKey(_revision),
     viewType: 'priocar/road',
     creationParamsCodec: const StandardMessageCodec(),
-    creationParams: {'night': context.night, 'watchBounds': true},
+    creationParams: {
+      'night': context.night,
+      'watchBounds': true,
+      if (widget.picking) 'picking': true,
+    },
     gestureRecognizers: {
       Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
     },
@@ -816,6 +926,12 @@ class _RoadMapState extends State<RoadMap> {
     builder: (context, bounds) {
       final status = _status;
       final floating = widget.toolbar != null;
+      // Keep the map and the tip centred on the physical view. Only the
+      // controls need to clear a landscape cutout or a navigation bar.
+      final insets = widget.picking
+          ? MediaQuery.paddingOf(context)
+          : EdgeInsets.zero;
+      final safeWidth = bounds.maxWidth - insets.horizontal;
       final top = _top;
       final bottom = _bottom;
       final space = bounds.maxHeight - top - bottom;
@@ -837,7 +953,7 @@ class _RoadMapState extends State<RoadMap> {
       final separateLayers =
           sideBySide &&
           toolCount > 1 &&
-          toolCount * 48 > usable - (bounds.maxWidth < 430 ? 16 : 0);
+          toolCount * 48 > usable - (safeWidth < 430 ? 16 : 0);
       final viewRows = ((usable - 16) / 48).floor().clamp(1, 3);
       final viewColumns = ((hasVehicle ? 3 : 2) / viewRows).ceil();
       final columns = sideBySide ? viewColumns + (separateLayers ? 2 : 1) : 1;
@@ -847,21 +963,17 @@ class _RoadMapState extends State<RoadMap> {
           : null;
       final currentSpeed = d.currentSpeedKmh;
       final pair = limit != null && currentSpeed != null;
-      final stackLimit = pair && space >= 121 && bounds.maxWidth < width + 152;
-      final speedFits = space >= 60 && bounds.maxWidth >= width + 98;
-      final bothFit = stackLimit || bounds.maxWidth >= width + 152;
+      final stackLimit = pair && space >= 121 && safeWidth < width + 152;
+      final speedFits = space >= 60 && safeWidth >= width + 98;
+      final bothFit = stackLimit || safeWidth >= width + 152;
       final left = speedFits
           ? (pair && !stackLimit && bothFit ? 138.0 : 80.0)
           : 6.0;
       final right = space >= 48 ? width + 20 : 6.0;
-      final crowded = bounds.maxWidth - left - right < 180;
+      final crowded = safeWidth - left - right < 180;
       final above =
-          crowded &&
-          space >= 82 &&
-          bounds.maxWidth - right >= 150 &&
-          !stackLimit;
-      final below =
-          !above && space >= 48 && bounds.maxWidth - left - right < 150;
+          crowded && space >= 82 && safeWidth - right >= 150 && !stackLimit;
+      final below = !above && space >= 48 && safeWidth - left - right < 150;
       final availableHeight = math.max(0.0, usable - (below ? 16 : 0));
       final lowerBand = columns > 2 || space < 96;
       if (scene.viewport(
@@ -879,6 +991,28 @@ class _RoadMapState extends State<RoadMap> {
         fit: StackFit.expand,
         children: [
           _mapSurface(),
+          if (widget.picking && !_failed) ...[
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  key: ValueKey('map-selection-pin'),
+                  painter: _SelectionPin(),
+                ),
+              ),
+            ),
+            Positioned(
+              left: insets.left + 16,
+              right: insets.right + 16,
+              bottom: MediaQuery.paddingOf(context).bottom + 14,
+              child: Center(
+                child: FilledButton.icon(
+                  onPressed: _ready && !_confirming ? _confirmPoint : null,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Punkt übernehmen'),
+                ),
+              ),
+            ),
+          ],
           if (floating) ...[
             Positioned(
               top: 0,
@@ -902,8 +1036,8 @@ class _RoadMapState extends State<RoadMap> {
             ),
             Positioned(
               top: status + 9,
-              left: 14,
-              right: 14,
+              left: insets.left + 14,
+              right: insets.right + 14,
               height: 54,
               child: widget.toolbar!,
             ),
@@ -912,8 +1046,8 @@ class _RoadMapState extends State<RoadMap> {
             Positioned(
               top: top,
               bottom: bottom,
-              left: 18,
-              right: 68,
+              left: insets.left + 18,
+              right: insets.right + 68,
               child: IgnorePointer(
                 child: Center(
                   child: Material(
@@ -943,18 +1077,18 @@ class _RoadMapState extends State<RoadMap> {
             Positioned(
               top: top + (widget.badge == null ? 0 : 56),
               bottom: bottom,
-              left: 12,
-              right: 12,
+              left: insets.left + 12,
+              right: insets.right + 12,
               child: Center(child: _failureActions()),
             )
           else if (space >= 48) ...[
             Positioned(
-              right: 14,
-              bottom: below ? 30 : bottom,
+              right: insets.right + 14,
+              bottom: below ? bottom + 16 : bottom,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: availableHeight,
-                  maxWidth: math.max(0, bounds.maxWidth - 28),
+                  maxWidth: math.max(0, safeWidth - 28),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -969,7 +1103,8 @@ class _RoadMapState extends State<RoadMap> {
                 ),
               ),
             ),
-            if (speedFits &&
+            if (!widget.picking &&
+                speedFits &&
                 d.located &&
                 d.estimatedPosition == null &&
                 !d.reversing)
@@ -991,13 +1126,16 @@ class _RoadMapState extends State<RoadMap> {
           if (_ready)
             Positioned(
               key: ValueKey(_map),
-              left: above || below ? 6 : left,
-              right: below ? 6 : right,
-              bottom: above
-                  ? 78
-                  : below
-                  ? 2
-                  : 5,
+              left: insets.left + (above || below ? 6 : left),
+              right: insets.right + (below ? 6 : right),
+              bottom:
+                  bottom -
+                  14 +
+                  (above
+                      ? 78
+                      : below
+                      ? 2
+                      : 5),
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
