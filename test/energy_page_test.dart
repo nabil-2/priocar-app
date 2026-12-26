@@ -28,7 +28,24 @@ DriveRoute _route(List<LatLng> points) => DriveRoute.fromOsrm({
   ],
 });
 
+class _Local implements LocalDirections {
+  int reads = 0;
+  @override
+  Future<LocalPolicy> policy() async {
+    reads++;
+    return LocalPolicy.local;
+  }
+
+  @override
+  Future<List<Place>> search(String query, LatLng? near) async =>
+      throw StateError('unexpected');
+  @override
+  Future<Map<String, dynamic>> route(LatLng here, LatLng destination) async =>
+      throw StateError('unexpected');
+}
+
 class _Roads extends RouteService {
+  _Roads({super.offline});
   var calls = 0;
   @override
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
@@ -49,7 +66,8 @@ void main() {
   testWidgets('a route and estimates are separate, explicit and editable', (
     tester,
   ) async {
-    final roads = _Roads();
+    final local = _Local();
+    final roads = _Roads(offline: local);
     final d = Drive(services: roads, places: PlaceLibrary.memory());
     addTearDown(d.dispose);
     final route = _route([start, for (final p in stops) p.point]);
@@ -116,5 +134,16 @@ void main() {
     expect(find.textContaining('Wind unbekannt'), findsOneWidget);
     expect(roads.calls, 1);
     expect(d.route, isNull);
+    expect(d.offlineMode, isFalse);
+    final before = local.reads;
+    await tap('Geländehöhen abrufen');
+    await tap('Tour prüfen');
+    expect(roads.calls, 1);
+    expect(local.reads, greaterThan(before));
+    expect(find.textContaining('Höhen fehlen'), findsOneWidget);
+    d.setRoutePreferences(RoutePreferences.restore(4));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Fahrt geändert'), findsOneWidget);
+    expect(find.text('Tour prüfen'), findsNothing);
   });
 }

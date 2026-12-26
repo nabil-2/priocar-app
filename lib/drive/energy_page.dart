@@ -66,11 +66,23 @@ class _EnergyPageState extends State<EnergyPage> {
   String? _error;
   List<String> _result = [];
   DriveRoute? _back;
+  List<double?>? _heightCache;
+  Future<bool> _mayDownload() async {
+    if (!_current() || !_terrain || d.offlineMode) return false;
+    final local = d.services.offline;
+    if (local != null && await local.policy() == LocalPolicy.local) {
+      return false;
+    }
+    return _current() && _terrain && !d.offlineMode;
+  }
+
   bool _routed = false;
   late final _offline = d.offlineMode;
   late final _activeRoute = d.route;
   bool get _valid =>
       !d.demo &&
+      !plan.demo &&
+      (!d.offlineMode || plan.route.offline) &&
       d.routing.revision == widget.revision &&
       d.routePreferences.bits == plan.preferences.bits &&
       d.offlineMode == _offline &&
@@ -167,14 +179,21 @@ class _EnergyPageState extends State<EnergyPage> {
         final home = back == null
             ? null
             : EnergyPath(back, [back.totalMeters], [0]);
+        out.validateTiming();
+        home?.validateTiming();
         final heights = _terrain && !_offline
-            ? await terrainHeights(
-                [...out.points, if (home != null) ...home.points],
-                current: _current,
-                returnStart: out.points.length,
-              )
+            ? _heightCache ??
+                  await terrainHeights(
+                    [...out.points, if (home != null) ...home.points],
+                    current: _current,
+                    networkAllowed: _mayDownload,
+                    returnStart: out.points.length,
+                  )
             : null;
         if (!_current()) return;
+        if (heights != null && heights.any((v) => v != null)) {
+          _heightCache = heights;
+        }
         final car = EnergyVehicle(
           electric: _ev,
           diesel: _mode == _Mode.diesel,
@@ -184,16 +203,16 @@ class _EnergyPageState extends State<EnergyPage> {
           auxiliaryKw: _numbers['aux']!,
           batteryC: _numbers['temp'],
         );
-        final cases = tourScenarios(
+        final cases = await estimateTour(
           car,
-          out.steps(
-            heights?.sublist(0, out.points.length),
-            poweredStops: _powered,
-          ),
-          home?.steps(heights?.sublist(out.points.length)) ?? [],
+          out,
+          home,
+          heights,
+          poweredStops: _powered,
           windSpeedMps: _numbers['wind'],
           windFromDeg: _numbers['from'],
         );
+        if (!_current()) return;
         final center = cases[1];
         final low = cases.map((s) => s.minimum).reduce(math.min);
         final returns = cases.map((s) => s.remaining);
@@ -256,182 +275,190 @@ class _EnergyPageState extends State<EnergyPage> {
     body: SafeArea(
       child: ListenableBuilder(
         listenable: d,
-        builder: (context, _) => Visibility(
-          visible: _valid,
-          maintainState: true,
-          replacement: const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Fahrt geändert. Bitte Planung neu öffnen.'),
-          ),
-          child: Form(
-            key: _form,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Bis ${plan.stops.last.name} und zurück zum Start',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Alle geplanten Stopps liegen auf dem Hinweg. Der Rückweg führt direkt zum Start. Ohne Anfahrt, Nachtanken oder Nachladen.',
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
+        builder: (context, _) => Stack(
+          children: [
+            if (!_valid)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Fahrt geändert. Bitte Planung neu öffnen.'),
+              ),
+            Visibility(
+              visible: _valid,
+              maintainState: true,
+              child: Form(
+                key: _form,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final m in _Mode.values)
-                        ChoiceChip(
-                          label: Text(m.label),
-                          selected: _mode == m,
-                          onSelected: _busy
-                              ? null
-                              : (_) => setState(() {
-                                  _mode = m;
-                                  _powered = false;
-                                  _reset();
-                                }),
-                        ),
-                    ],
-                  ),
-                  _field(
-                    'left',
-                    _range
-                        ? 'Verfügbare Reichweite in km'
-                        : 'Aktueller Vorrat in $_unit',
-                    _range ? 20000 : 1000,
-                    initial: _range && _vehicleRange != null
-                        ? (_vehicleRange / 1000).floor().toString()
-                        : null,
-                  ),
-                  if (_range && _vehicleRange != null)
-                    const Text(
-                      'Vorschlag vom Fahrzeug beim Öffnen. Bitte prüfen.',
-                    ),
-                  _field(
-                    'reserve',
-                    'Gewünschte Reserve in $_unit',
-                    _range ? 20000 : 1000,
-                  ),
-                  if (!_range) ...[
-                    _field(
-                      'capacity',
-                      _ev
-                          ? 'Nutzbare Akkukapazität in kWh'
-                          : 'Tankvolumen in l',
-                      1000,
-                      min: 1,
-                    ),
-                    _field(
-                      'mass',
-                      'Gesamtmasse mit Ladung in kg',
-                      7000,
-                      min: 300,
-                    ),
-                    _field('aux', 'Nebenverbrauch in kW', 25),
-                    if (_ev)
-                      _field(
-                        'temp',
-                        'Akkutemperatur in °C (optional)',
-                        70,
-                        min: -50,
-                        optional: true,
+                      Text(
+                        'Bis ${plan.stops.last.name} und zurück zum Start',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                    _field(
-                      'wind',
-                      'Wind in m/s (optional)',
-                      60,
-                      optional: true,
-                      initial: widget.windSpeedMps?.toString(),
-                    ),
-                    _field(
-                      'from',
-                      'Wind aus Richtung in ° (0 = Nord)',
-                      360,
-                      optional: true,
-                      initial: widget.windFromDeg?.toString(),
-                    ),
-                    if (widget.draft.visits
-                        .take(plan.stops.length - 1)
-                        .any((v) => v.minutes > 0))
-                      CheckboxListTile(
-                        value: _powered,
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() {
-                                _powered = v!;
-                                _reset();
-                              }),
-                        title: Text(
-                          _ev
-                              ? 'Nebenverbrauch auch bei Zwischenhalten'
-                              : 'Leerlauf und Nebenverbrauch bei Zwischenhalten',
-                        ),
-                      ),
-                    if (!_offline)
-                      CheckboxListTile(
-                        value: _terrain,
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() {
-                                _terrain = v!;
-                                _reset();
-                              }),
-                        title: const Text('Geländehöhen abrufen'),
-                        subtitle: const Text(
-                          'Mapzen Terrain Tiles auf AWS. AWS sieht die IP-Adresse und angefragte Gebiete, keine Punktliste. Höhenbezug je Quelle unterschiedlich. Brücken und Tunnel können abweichen.',
-                        ),
-                      ),
-                    const Text(
-                      'Modell für Pkw mit mittleren Abschnittstempi und geplanten Halten. Drei Szenarien verändern Roll- und Luftwiderstand gemeinsam um ±10 %. Wind gilt für die gesamte Fahrt.',
-                    ),
-                    if (!_ev)
+                      const SizedBox(height: 8),
                       const Text(
-                        'Bei eingeschaltetem Motor im Stand zusätzlich 0,7 l/h.',
+                        'Alle geplanten Stopps liegen auf dem Hinweg. Der Rückweg führt direkt zum Start. Ohne Anfahrt, Nachtanken oder Nachladen.',
                       ),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(
-                    _offline
-                        ? 'Rückweg wird auf dem Gerät berechnet.'
-                        : 'Beim Prüfen erhält ${plan.preferences.router} Ziel und Start für den Rückweg. Fahrzeugwerte bleiben hier.',
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _busy ? null : _calculate,
-                    child: const Text('Tour prüfen'),
-                  ),
-                  if (_busy) const LinearProgressIndicator(),
-                  if (_error case final message?)
-                    Text(message, style: TextStyle(color: context.gold)),
-                  if (_result.isNotEmpty)
-                    Semantics(
-                      key: _output,
-                      liveRegion: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
                         children: [
-                          for (final (i, label) in _result.indexed)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Text(
-                                label,
-                                style: i == 0
-                                    ? Theme.of(context).textTheme.titleMedium
-                                    : null,
-                              ),
+                          for (final m in _Mode.values)
+                            ChoiceChip(
+                              label: Text(m.label),
+                              selected: _mode == m,
+                              onSelected: _busy
+                                  ? null
+                                  : (_) => setState(() {
+                                      _mode = m;
+                                      _powered = false;
+                                      _reset();
+                                    }),
                             ),
                         ],
                       ),
-                    ),
-                ],
+                      _field(
+                        'left',
+                        _range
+                            ? 'Verfügbare Reichweite in km'
+                            : 'Aktueller Vorrat in $_unit',
+                        _range ? 20000 : 1000,
+                        initial: _range && _vehicleRange != null
+                            ? (_vehicleRange / 1000).floor().toString()
+                            : null,
+                      ),
+                      if (_range && _vehicleRange != null)
+                        const Text(
+                          'Vorschlag vom Fahrzeug beim Öffnen. Bitte prüfen.',
+                        ),
+                      _field(
+                        'reserve',
+                        'Gewünschte Reserve in $_unit',
+                        _range ? 20000 : 1000,
+                      ),
+                      if (!_range) ...[
+                        _field(
+                          'capacity',
+                          _ev
+                              ? 'Nutzbare Akkukapazität in kWh'
+                              : 'Tankvolumen in l',
+                          1000,
+                          min: 1,
+                        ),
+                        _field(
+                          'mass',
+                          'Gesamtmasse mit Ladung in kg',
+                          7000,
+                          min: 300,
+                        ),
+                        _field('aux', 'Nebenverbrauch in kW', 25),
+                        if (_ev)
+                          _field(
+                            'temp',
+                            'Akkutemperatur in °C (optional)',
+                            70,
+                            min: -50,
+                            optional: true,
+                          ),
+                        _field(
+                          'wind',
+                          'Wind in m/s (optional)',
+                          60,
+                          optional: true,
+                          initial: widget.windSpeedMps?.toString(),
+                        ),
+                        _field(
+                          'from',
+                          'Wind aus Richtung in ° (0 = Nord)',
+                          360,
+                          optional: true,
+                          initial: widget.windFromDeg?.toString(),
+                        ),
+                        if (widget.draft.visits
+                            .take(plan.stops.length - 1)
+                            .any((v) => v.minutes > 0))
+                          CheckboxListTile(
+                            value: _powered,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: _busy
+                                ? null
+                                : (v) => setState(() {
+                                    _powered = v!;
+                                    _reset();
+                                  }),
+                            title: Text(
+                              _ev
+                                  ? 'Nebenverbrauch auch bei Zwischenhalten'
+                                  : 'Leerlauf und Nebenverbrauch bei Zwischenhalten',
+                            ),
+                          ),
+                        if (!_offline)
+                          CheckboxListTile(
+                            value: _terrain,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: _busy
+                                ? null
+                                : (v) => setState(() {
+                                    _terrain = v!;
+                                    if (!_terrain) _heightCache = null;
+                                    _reset();
+                                  }),
+                            title: const Text('Geländehöhen abrufen'),
+                            subtitle: const Text(
+                              'Mapzen Terrain Tiles auf AWS. AWS sieht die IP-Adresse und angefragte Gebiete, keine Punktliste. Höhenbezug je Quelle unterschiedlich. Brücken und Tunnel können abweichen.',
+                            ),
+                          ),
+                        const Text(
+                          'Modell für Pkw mit mittleren Abschnittstempi und geplanten Halten. Drei Szenarien verändern Roll- und Luftwiderstand gemeinsam um ±10 %. Wind gilt für die gesamte Fahrt.',
+                        ),
+                        if (!_ev)
+                          const Text(
+                            'Bei eingeschaltetem Motor im Stand zusätzlich 0,7 l/h.',
+                          ),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(
+                        _offline
+                            ? 'Rückweg wird auf dem Gerät berechnet.'
+                            : 'Beim Prüfen erhält ${plan.preferences.router} Ziel und Start für den Rückweg. Fahrzeugwerte bleiben hier.',
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: _busy ? null : _calculate,
+                        child: const Text('Tour prüfen'),
+                      ),
+                      if (_busy) const LinearProgressIndicator(),
+                      if (_error case final message?)
+                        Text(message, style: TextStyle(color: context.gold)),
+                      if (_result.isNotEmpty)
+                        Semantics(
+                          key: _output,
+                          liveRegion: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final (i, label) in _result.indexed)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Text(
+                                    label,
+                                    style: i == 0
+                                        ? Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium
+                                        : null,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     ),

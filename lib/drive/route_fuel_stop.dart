@@ -126,6 +126,7 @@ class _FuelState extends State<_FuelPage> {
       d,
       stops: [widget.goal],
       preview: true,
+      rangeReviewActive: () => _allowed && d.vehicleElectric != true,
     );
     final trip = choice?.trip;
     if (mounted &&

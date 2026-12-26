@@ -20,6 +20,7 @@ Für den separaten Test ab Android 13 (API 33) muss der Testemulator wach und en
 ```bash
 tools/auto_test/run.sh --trip
 tools/auto_test/run.sh --trip --shade
+tools/auto_test/run.sh --windows
 ```
 
 `TripCheck` öffnet die sichtbare PrioCar-Aktivität und startet darüber den echten Standortdienst. Dieser muss den Mediendienst selbst starten. Die Instrumentierung übergibt synthetische Fahrdaten über `TripService.publish` an `PanelHub`. Sie benötigt weder einen zweiten Medienplayer noch Android Auto.
@@ -30,3 +31,11 @@ tools/auto_test/run.sh --trip --shade
 - Nach erneutem Start lässt der Test die Daten veralten. Die Anzeige muss nach rund 2,2 Sekunden ohne Aktualisierung geleert werden. Der Test betätigt „Beenden“ einmal aus der normalen Fahrtanzeige und einmal direkt aus der Medienkarte. Danach müssen beide IDs verschwunden sein.
 
 Mit `--shade` öffnet ADB zusätzlich die Android-Benachrichtigungsleiste und speichert fünf Bildschirmfotos im Laufverzeichnis als `shade-basic.png`, `shade-estimate.png` für die längste unsichere Prognose, `shade-media.png`, `shade-paused.png` und `shade-expired.png`. Die Fotos enthalten den gesamten Emulatorbildschirm, gegebenenfalls auch fremde Benachrichtigungen. Der Test schiebt PrioCar in den Hintergrund und prüft bei jedem Schritt über die Bedienungshilfen, ob Android den erwarteten Titel in der Systemoberfläche tatsächlich anzeigt. Die Bildschirmfotos dienen zusätzlich der Sichtprüfung. Das Protokoll `status.log` enthält bei Erfolg `PRIOCAR_TRIP_PASSED`.
+
+### Fenster und Statusleiste
+
+Für `--windows` braucht das leere PrioSolo-Testgerät Android 16 oder neuer, Bild im Bild und für die Sichtprobe der optionalen Kapsel die manuell erteilte Freigabe „Über anderen Apps einblenden“. Der Test erteilt keine Overlay-Freigabe. Halte den Startbildschirm frei von persönlichen Daten. Alle sechs Aufnahmen enthalten den gesamten Emulatorbildschirm.
+
+Der Test schaltet für `--trip` und `--windows` die Standortdienste des Emulators vorübergehend aus und stellt ihren vorherigen Zustand beim Verlassen wieder her. Dadurch stammen die Hinweise ausschließlich aus dem Test. Bei `--windows` wechselt das Gerät auf den Startbildschirm, erhält eine neue Abbiegeanweisung mit Spuren und zeigt nacheinander beide Kurztexte, die optionale Kapsel, den Ablauf der Daten und die Rückkehr zur App. Danach deaktiviert der Test Bild im Bild und prüft die Statusanzeige separat. Bei erlaubten Live-Benachrichtigungen kontrolliert er den Kurztext, die private Sichtbarkeit, die maximale Gültigkeit und die technischen Voraussetzungen. Ob Android die Anzeige tatsächlich hervorhebt, steht gesondert im Protokoll.
+
+Prüfe den automatischen Start zusätzlich außerhalb der Instrumentierung mit aktiviertem Standort und einem simulierten GPS-Punkt im Hamburger Stadtpark. Öffne PrioCar ohne verbundene Projektion. Wechsle zuerst aus der freien Fahrt, dann während einer Route zum Planetarium auf den Startbildschirm. Prüfe, dass das Fenster in beiden Fällen erscheint und die Navigation nach dem Öffnen erhalten bleibt. Nach „Beenden“ darf die nächste Position den Dienst nicht erneut starten.

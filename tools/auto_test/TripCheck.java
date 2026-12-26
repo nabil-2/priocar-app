@@ -36,6 +36,7 @@ public final class TripCheck extends Instrumentation {
     private static final String SHORT_GREEN = "Rot in 14 s · min. 23 km/h";
     private static final String SHORT_CAMERA = "Blitzer · 240 m";
     private boolean shade;
+    private boolean windows;
     private Context app;
     private volatile Activity activity;
 
@@ -53,6 +54,7 @@ public final class TripCheck extends Instrumentation {
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
         shade = args != null && "true".equals(args.getString("shade"));
+        windows = args != null && "true".equals(args.getString("windows"));
         start();
     }
 
@@ -331,11 +333,131 @@ public final class TripCheck extends Instrumentation {
         report("Beenden cleared 9510 and 9512");
     }
 
+    private void liveFrame(Map<String,Object> frame, long ms) throws Exception {
+        long end = SystemClock.uptimeMillis() + ms;
+        do {
+            feed(frame);
+            SystemClock.sleep(350);
+        } while (SystemClock.uptimeMillis() < end);
+    }
+
+    private Notification status() {
+        for (StatusBarNotification n : manager.getActiveNotifications()) {
+            if (n.getId() == 9513) return n.getNotification();
+        }
+        return null;
+    }
+
+    private void expectIndicator(String expected) {
+        long end = SystemClock.uptimeMillis() + 1600;
+        do {
+            Notification current = status();
+            if (expected == null || !manager.canPostPromotedNotifications()) {
+                if (current == null) return;
+            } else if (current != null && expected.equals(current.getShortCriticalText())) {
+                check(current.hasPromotableCharacteristics(), "Notification cannot be promoted");
+                check(current.getTimeoutAfter() > 0 && current.getTimeoutAfter() <= 3000,
+                    "Unbounded stale indicator after process death");
+                check(current.visibility == VISIBILITY_PRIVATE, "Status notification exposed on lock screen");
+                check(current.extras.getBoolean("android.requestPromotedOngoing"), "No promotion requested");
+                check(!text(current.publicVersion,EXTRA_TITLE).contains(expected), "Private chip in public version");
+                report("Promotable " + expected + " promoted=" + ((current.flags & FLAG_PROMOTED_ONGOING) != 0));
+                return;
+            }
+            SystemClock.sleep(70);
+        } while (SystemClock.uptimeMillis()<end);
+        throw new AssertionError("Unexpected promoted-notification state for " + expected);
+    }
+
+    // Optional Android 16 AVD sequence. The host presses HOME and takes
+    // captures at each @DRIVE signal. Leave the system GPS provider off so
+    // that these synthetic frames are the only producer during the test.
+    private void windows() throws Exception {
+        startTrip();
+        Map<String,Object> frame = new HashMap<>();
+        frame.put("fix", true);
+        frame.put("signal", "red");
+        frame.put("seconds", 18);
+        frame.put("bound", "max");
+        frame.put("kmh", 32);
+        frame.put("metres", 240);
+        frame.put("street", "Amsinckstraße");
+        frame.put("direction", 45.0);
+        frame.put("picture", true);
+        frame.put("indicator", "status");
+        frame.put("value", "camera");
+        liveFrame(frame, 3800);
+        expectIndicator(null);
+        report("Live updates allowed=" + manager.canPostPromotedNotifications());
+        report("@DRIVE leave");
+        long deadline = SystemClock.uptimeMillis() + 14000;
+        do {
+            liveFrame(frame, 700);
+        } while (!main(() -> activity.isInPictureInPictureMode()) &&
+            SystemClock.uptimeMillis() < deadline);
+        check(main(() -> activity.isInPictureInPictureMode()), "Expected system picture-in-picture after Home");
+        liveFrame(frame, 2400);
+        expectIndicator("📷240m");
+        report("@DRIVE home");
+        liveFrame(frame, 5000);
+        Map<String,Object> nav = new HashMap<>();
+        nav.put("turn", 180.0);
+        nav.put("cue", "Rechts abbiegen · Neuer Wall");
+        nav.put("type","turn");
+        nav.put("modifier","right");
+        nav.put("laneMeters",180.0);
+        nav.put("lanes", java.util.Arrays.asList(
+            java.util.Arrays.asList(-1,"left"), java.util.Arrays.asList(-1,"straight"),
+            java.util.Arrays.asList(1,"straight","right"), java.util.Arrays.asList(0,"right")));
+        frame.put("turnInfo",nav);
+        frame.put("value","signal");
+        frame.put("metres",130);
+        frame.put("signal","green");
+        frame.put("bound","min");
+        frame.put("seconds",14);
+        liveFrame(frame, 1800);
+        expectIndicator("🟢14s");
+        report("@DRIVE turn");
+        liveFrame(frame, 5000);
+        frame.put("indicator","capsule");
+        liveFrame(frame, 1000);
+        expectIndicator(null);
+        report("@DRIVE capsule");
+        liveFrame(frame, 5000);
+        frame.put("indicator","off");
+        liveFrame(frame, 1300);
+        check(main(() -> activity.isInPictureInPictureMode()), "Indicator disabled picture-in-picture");
+        expectIndicator(null);
+        SystemClock.sleep(3100);
+        report("@DRIVE expired");
+        SystemClock.sleep(2300);
+        report("@DRIVE resume");
+        liveFrame(frame, 4900);
+        check(!main(() -> activity.isInPictureInPictureMode()), "Activity did not resume");
+        frame.put("indicator","status");
+        frame.put("picture",false);
+        frame.put("value","camera");
+        liveFrame(frame,1400);
+        expectIndicator(null);
+        report("@DRIVE leave");
+        liveFrame(frame,5000);
+        check(!main(() -> activity.isInPictureInPictureMode()), "Picture appeared despite explicit opt-out");
+        expectIndicator("📷130m");
+        report("@DRIVE status");
+        liveFrame(frame,6500);
+        expectIndicator("📷130m");
+        main(() -> disable.invoke(trip, app));
+        SystemClock.sleep(1500);
+        expectIndicator(null);
+        check(notice() == null, "Trip notification survived stop");
+        report("Independent picture and live status cycle complete");
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         boolean ok = false;
         try {
-            checks();
+            if (windows) windows(); else checks();
             ok = true;
             result.putString("stream", "\nPRIOCAR_TRIP_PASSED\n");
         } catch (Throwable t) {

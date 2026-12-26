@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
@@ -22,13 +23,13 @@ Future<DriveRoute?> roadHome(
   // different carriageway, or be reached on foot from a remote entrance.
   final start = plan.route.points.last;
   final goal = plan.route.points.first;
-  if (_distance(start, goal) < 1) return null;
+  if (_distance(start, goal) <= .5) return null;
   final result = await service.itinerary(start, [
     Place('Start', goal),
   ], active: current);
   if (!current()) throw const RouteException('Fahrt geändert.');
-  if (_distance(start, result.route.points.first) > 5 ||
-      _distance(goal, result.route.points.last) > 5) {
+  if (_distance(start, result.route.points.first) > .5 ||
+      _distance(goal, result.route.points.last) > .5) {
     throw const RouteException(
       'Die Straßen des Hin- und Rückwegs schließen nicht aneinander an.',
     );
@@ -67,34 +68,83 @@ class EnergyPath {
   final _stops = <int, double>{};
   late final points = List<LatLng>.unmodifiable(_at.map(route.positionAt));
 
-  List<EnergyStep> steps(List<double?>? heights, {bool poweredStops = false}) {
-    if (heights != null && heights.length != points.length) {
-      throw const RouteException('Unvollständiges Höhenprofil.');
+  // Keep the actual road bearings within each smoothed terrain interval.
+  // A single chord across a loop can have an entirely unrelated direction.
+  late final _directions = _courses();
+  List<List<({double meters, double bearingDeg})>> _courses() {
+    final all = <List<({double meters, double bearingDeg})>>[];
+    var segment = 1;
+    for (var i = 1; i < _at.length; i++) {
+      final parts = <({double meters, double bearingDeg})>[];
+      while (segment < route.points.length) {
+        final next = route.offsetAtVertex(segment);
+        final from = math.max(_at[i - 1], route.offsetAtVertex(segment - 1));
+        final len = math.min(_at[i], next) - from;
+        if (len > 0) {
+          final heading = _distance.bearing(
+            route.points[segment - 1],
+            route.points[segment],
+          );
+          parts.add((meters: len, bearingDeg: (heading + 360) % 360));
+        }
+        if (next >= _at[i]) break;
+        segment++;
+      }
+      all.add(List.unmodifiable(parts));
     }
-    final result = <EnergyStep>[];
+    return all;
+  }
+
+  late final List<double> _durations = _timing();
+  void validateTiming() {
+    if (_durations.length != _at.length - 1) {
+      throw const RouteException('Keine durchgehende Fahrzeit.');
+    }
+  }
+
+  List<double> _timing() {
+    final result = <double>[];
     for (var i = 1; i < _at.length; i++) {
       final from = route.secondsAt(_at[i - 1]), to = route.secondsAt(_at[i]);
       final meters = _at[i] - _at[i - 1];
       if (from == null ||
           to == null ||
-          to <= from ||
-          meters / (to - from) > 75 ||
+          !(to > from) ||
+          meters / (to - from) >= 75 ||
           meters / (to - from) < .25) {
         throw const RouteException('Keine durchgehende plausible Fahrzeit.');
       }
-      final a = heights?[i - 1], b = heights?[i];
-      final rise =
-          a != null &&
-              b != null &&
-              (b - a).abs() <= meters * .18 &&
-              meters >= 50
-          ? b - a
+      result.add(to - from);
+    }
+    return result;
+  }
+
+  List<EnergyStep> steps(List<double?>? heights, {bool poweredStops = false}) {
+    if (heights != null && heights.length != points.length) {
+      throw const RouteException('Unvollständiges Höhenprofil.');
+    }
+    final result = <EnergyStep>[];
+    bool supported(int i) {
+      if (heights == null || i < 1 || i >= heights.length) return false;
+      final a = heights[i - 1], b = heights[i];
+      final length = _at[i] - _at[i - 1];
+      return a != null &&
+          b != null &&
+          length >= 50 &&
+          (b - a).abs() <= length * .18;
+    }
+
+    for (var i = 1; i < _at.length; i++) {
+      final meters = _at[i] - _at[i - 1];
+      final rise = supported(i) && (supported(i - 1) || supported(i + 1))
+          ? heights![i]! - heights[i - 1]!
           : null;
       result.add(
         EnergyStep(
           meters: meters,
-          seconds: to - from,
+          seconds: _durations[i - 1],
           bearingDeg: (_distance.bearing(points[i - 1], points[i]) + 360) % 360,
+          courses: _directions[i - 1],
           riseMeters: rise,
           stop: _stops.containsKey(i),
           stopSeconds: poweredStops ? _stops[i] ?? 0 : 0,
@@ -103,6 +153,34 @@ class EnergyPath {
     }
     return result;
   }
+}
+
+/// Keep long routes off the UI thread. Only route geometry, sample values
+/// and model inputs cross this boundary, never the UI, services or keys.
+Future<List<EnergyEstimate>> estimateTour(
+  EnergyVehicle car,
+  EnergyPath out,
+  EnergyPath? home,
+  List<double?>? heights, {
+  bool poweredStops = false,
+  double? windSpeedMps,
+  double? windFromDeg,
+}) async {
+  List<EnergyEstimate> run() => tourScenarios(
+    car,
+    out.steps(
+      heights?.sublist(0, out.points.length),
+      poweredStops: poweredStops,
+    ),
+    home?.steps(heights?.sublist(out.points.length)) ?? [],
+    windSpeedMps: windSpeedMps,
+    windFromDeg: windFromDeg,
+  );
+  if (out.route.points.length + (home?.route.points.length ?? 0) > 120 ||
+      out._at.length + (home?._at.length ?? 0) > 32) {
+    return Isolate.run(run, debugName: 'Reichweite');
+  }
+  return run();
 }
 
 /// One common resistance assumption per round trip. A headwind in one

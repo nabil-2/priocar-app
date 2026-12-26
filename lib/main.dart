@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,7 +34,7 @@ Future<void> main() async {
       // The same engine can be attached to a new phone window after a
       // car-only session. Apply the system mode to each attached window.
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-      drive.active(true);
+      drive.phoneAttached();
       runApp(PrioCar(drive, key: UniqueKey()));
     } else {
       drive.phoneDetached();
@@ -100,7 +101,81 @@ class _PrioCarState extends State<PrioCar> {
     darkTheme: driveTheme(Brightness.dark),
     themeMode: _vehicleDark ? ThemeMode.dark : ThemeMode.system,
     themeAnimationDuration: Duration.zero,
+    builder: _phoneWindow,
     home: Dashboard(widget.drive),
+  );
+}
+
+// Android can resize the activity before it reports PiP. The native glance
+// covers the phone UI, but Flutter must still lay out its platform views.
+// In particular, a maneuver banner and route controls can otherwise leave
+// the map with zero height. Keep the same Navigator and map across resizes.
+Widget _phoneWindow(BuildContext context, Widget? child) {
+  final media = MediaQuery.of(context);
+  final size = media.size;
+  final usable = media.padding.deflateSize(size);
+  // In a narrow window the instructions, lanes and both warning rows
+  // share the vertical axis with the map. A wide window has a side panel.
+  final side = DriveLayout.sideBySide(BoxConstraints.tight(usable));
+  final minHeight = side ? 300.0 : 390.0;
+  final scale = math.max(
+    320 / math.max(1, usable.width),
+    minHeight / math.max(1, usable.height),
+  );
+  final small = scale > 1;
+  final layout = small
+      ? Size(
+          (size.width * scale).clamp(
+            320 + media.padding.horizontal,
+            960 + media.padding.horizontal,
+          ),
+          (size.height * scale).clamp(
+            minHeight + media.padding.vertical,
+            960 + media.padding.vertical,
+          ),
+        )
+      : size;
+  final window = small ? _scaledInsets(media, layout) : media;
+  return FittedBox(
+    fit: BoxFit.contain,
+    child: SizedBox.fromSize(
+      size: layout,
+      child: MediaQuery(data: window, child: child!),
+    ),
+  );
+}
+
+// Convert the whole system UI into the same local coordinates. Very long
+// windows can have space outside the centered child. Only the overlap counts.
+MediaQueryData _scaledInsets(MediaQueryData media, Size layout) {
+  final scale = math.min(
+    media.size.width / layout.width,
+    media.size.height / layout.height,
+  );
+  final dx = (media.size.width - layout.width * scale) * .5;
+  final dy = (media.size.height - layout.height * scale) * .5;
+  // During an empty transition the platform can briefly retain the insets
+  // of the old surface. Do not let them consume the entire new surface.
+  EdgeInsets convert(EdgeInsets system) {
+    if (scale <= 0) return EdgeInsets.zero;
+    return EdgeInsets.fromLTRB(
+      ((system.left - dx) / scale).clamp(0, layout.width),
+      ((system.top - dy) / scale).clamp(0, layout.height),
+      ((system.right - dx) / scale).clamp(0, layout.width),
+      ((system.bottom - dy) / scale).clamp(0, layout.height),
+    );
+  }
+
+  final padding = convert(media.padding);
+  final fits =
+      padding.horizontal <= layout.width - 275 &&
+      padding.vertical <= layout.height - 285;
+  return media.copyWith(
+    size: layout,
+    padding: fits ? padding : EdgeInsets.zero,
+    viewPadding: convert(media.viewPadding),
+    viewInsets: convert(media.viewInsets),
+    systemGestureInsets: convert(media.systemGestureInsets),
   );
 }
 

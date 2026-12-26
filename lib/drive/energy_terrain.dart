@@ -21,6 +21,7 @@ typedef _Sample = ({int index, int x, int y});
 Future<List<double?>> terrainHeights(
   List<LatLng> samples, {
   required bool Function() current,
+  Future<bool> Function()? networkAllowed,
   http.Client? client,
   int? returnStart,
 }) async {
@@ -87,6 +88,15 @@ Future<List<double?>> terrainHeights(
     // One GET per coarse tile, in tile order rather than direction of travel.
     final ids = groups.keys.toList()..sort();
     for (final id in ids) {
+      if (networkAllowed != null) {
+        try {
+          if (!await networkAllowed().timeout(const Duration(seconds: 2))) {
+            break;
+          }
+        } catch (_) {
+          break;
+        }
+      }
       if (!current() || stop || remaining <= 0 || clock.elapsed >= _deadline) {
         break;
       }
@@ -211,13 +221,17 @@ List<double?> _profile(List<LatLng> points, List<double?> raw) {
       raw[i - 1] = raw[i] = null;
     }
   }
-  final result = List<double?>.of(raw);
+  final result = List<double?>.filled(raw.length, null);
   for (var i = 1; i + 1 < raw.length; i++) {
     final a = raw[i - 1], b = raw[i], c = raw[i + 1];
     if (a == null || b == null || c == null) continue;
     if (distance(points[i - 1], points[i]) <= 500 &&
         distance(points[i], points[i + 1]) <= 500) {
       result[i] = (a + 2 * b + c) / 4;
+      // Only carry an endpoint into the profile when a contiguous
+      // three-sample window supports it. Keep the two directions separate.
+      result[i - 1] ??= a;
+      result[i + 1] ??= c;
     }
   }
   return result;

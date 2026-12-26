@@ -72,7 +72,7 @@ void main() {
         for (final x in [540, 541])
           'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/10/$x/330.png',
       ]);
-      expect(result, [null, -1.5, 0, 1.5, null, 7, null]);
+      expect(result, [null, -1.5, 0, 1.5, null, null, null]);
     },
   );
 
@@ -85,40 +85,66 @@ void main() {
         26: 20,
         29: 400,
         32: 20,
+        110: 22,
         112: 23,
         113: 13,
         114: 24,
+        116: 24,
       });
       final result = await terrainHeights(
         [
-          for (final x in [20, 23, 26, 29, 32, 113]) sample(x),
+          for (final x in [20, 23, 26, 29, 32, 110, 113, 116]) sample(x),
         ],
         current: () => true,
         client: MockClient((_) async => http.Response.bytes(png, 200)),
       );
-      expect(result, [20, 22, 20, null, 20, null]);
+      expect(result, [20, 22, 20, null, null, null, null, null]);
 
-      final slope = await raster({112: 9, 113: 13, 114: 17});
+      final slope = await raster({110: 7, 112: 9, 113: 13, 114: 17, 116: 19});
       expect(
         await terrainHeights(
-          [sample(113)],
+          [sample(110), sample(113), sample(116)],
           current: () => true,
           client: MockClient((_) async => http.Response.bytes(slope, 200)),
         ),
-        [13],
+        [7, 13, 19],
       );
     },
   );
 
-  test('the two sides of the turnaround are smoothed separately', () async {
+  test('isolated pairs on opposite sides cannot corroborate a slope', () async {
     final png = await raster({20: 0, 23: 40, 26: 40});
     final heights = await terrainHeights(
-      [for (final x in [20,23,23,26]) sample(x)],
+      [
+        for (final x in [20, 23, 23, 26]) sample(x),
+      ],
       current: () => true,
       returnStart: 2,
       client: MockClient((_) async => http.Response.bytes(png, 200)),
     );
-    expect(heights, [0,40,40,40]);
+    expect(heights, [null, null, null, null]);
+  });
+
+  test('a policy switch or failed policy read blocks the next tile', () async {
+    for (final fails in [false, true]) {
+      var checks = 0, requests = 0;
+      final values = await terrainHeights(
+        [sample(22), sample(22, tile: 541), sample(22, tile: 542)],
+        current: () => true,
+        networkAllowed: () async {
+          if (++checks == 1) return true;
+          if (fails) throw StateError('policy unavailable');
+          return false;
+        },
+        client: MockClient((_) async {
+          requests++;
+          return http.Response('', 404);
+        }),
+      );
+      expect(values, everyElement(isNull));
+      expect(requests, 1);
+      expect(checks, 2);
+    }
   });
 
   test(
@@ -146,7 +172,17 @@ void main() {
   test(
     'redirects, bad images and over-budget streams do not supply a height',
     () async {
-      final oversized = await raster({20: 8});
+      final valid = await raster({20: 8, 23: 10, 26: 12});
+      final points = [sample(20), sample(23), sample(26)];
+      expect(
+        await terrainHeights(
+          points,
+          current: () => true,
+          client: MockClient((_) async => http.Response.bytes(valid, 200)),
+        ),
+        [8, 10, 12],
+      );
+      final oversized = Uint8List.fromList(valid);
       ByteData.sublistView(oversized).setUint32(16, 20000);
       for (final response in [
         http.StreamedResponse(
@@ -160,11 +196,11 @@ void main() {
       ]) {
         expect(
           await terrainHeights(
-            [sample(20)],
+            points,
             current: () => true,
             client: MockClient.streaming((_, _) async => response),
           ),
-          [null],
+          [null, null, null],
         );
       }
     },
@@ -174,9 +210,15 @@ void main() {
     'cancellation discards all partial results and prevents further downloads',
     () async {
       var calls = 0;
-      final png = await raster({20: 8});
+      final png = await raster({20: 8, 23: 10, 26: 12});
       final result = await terrainHeights(
-        [sample(20), sample(20, tile: 541), sample(20, tile: 542)],
+        [
+          sample(20),
+          sample(23),
+          sample(26),
+          sample(20, tile: 541),
+          sample(20, tile: 542),
+        ],
         current: () => calls < 2,
         client: MockClient((_) async {
           calls++;
@@ -184,7 +226,7 @@ void main() {
         }),
       );
       expect(calls, 2);
-      expect(result, [null, null, null]);
+      expect(result, [null, null, null, null, null]);
     },
   );
 }

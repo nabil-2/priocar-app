@@ -4,11 +4,14 @@ extension RouteSelection on DriveRoute {
   /// A vehicle can move between opening the comparison and choosing a line.
   /// Only accept a nearby matching segment on the initial part, never a
   /// later lap or a segment after an outstanding visit. Don't move the cursor.
-  bool passes(LatLng here) {
+  bool passes(LatLng here, {double? beforeMeters}) {
     if (!_valid(here)) return false;
     final width = 111320 * math.cos(here.latitudeInRad);
     final firstStop = _steps.where((s) => s.type == 'notification').firstOrNull;
-    final until = math.min(2000.0, firstStop?.at ?? totalMeters);
+    final until = math.min(
+      math.min(2000.0, firstStop?.at ?? totalMeters),
+      beforeMeters ?? totalMeters,
+    );
     for (var i = 0; i + 1 < points.length && _offsets[i] < until; i++) {
       final a = points[i], b = points[i + 1];
       final x = _wrap(here.longitude - a.longitude) * width;
