@@ -284,3 +284,11 @@ Die typische Rate folgt aus dem mittleren Abstand im Sinn des Medians. P95 gibt 
 Mit **Neues Profil** speicherst du unter einem Kurznamen Gesamthöhe inklusive Aufbau, Antrieb, Reserve, Stecker, Verbrauch bei 50 und 120 km/h sowie die bevorzugte Darstellung. Prüfe eigene Werte in Litern oder bei Elektroautos in kWh. Die Verbrauchsangaben sind persönliche Referenzpunkte. Die Reichweitenrechnung behält ihre separat zu prüfenden Eingaben. **Auswählen** aktiviert nach Bestätigung die Darstellung. **Parken am Ziel → Höhe aus Profil prüfen** übernimmt ausschließlich die bestätigte Höhe. Aus dem 3D-Modell lässt sich keine reale Höhe ableiten.
 
 Eine Änderung am Dachaufbau erfordert eine neue Bestätigung. **Ohne Profil fahren** hebt die Zuordnung auf. Du kannst einzelne Einträge löschen. Die Kartendarstellung bleibt separat erhalten. Die App speichert höchstens 24 Profile auf diesem Gerät und fragt weder Kennzeichen noch Fahrgestellnummer ab.
+
+### Kilometer vergleichen
+
+Öffne vor der Fahrt **Fahrzeugdaten → Fahrzeugdaten prüfen**. Bei verbundenem Android Auto kannst du im Stand den Kilometerstand anfragen und nach tatsächlicher Freigabe den **Kilometervergleich einschalten**. Die Erfassung endet beim Ausschalten oder beim Trennen der Projektion. Ein Host kann trotz Freigabe schweigen. Beim [Android-Auto-Kilometerstand](https://developer.android.com/reference/androidx/car/app/hardware/info/Mileage) unterscheiden sich die Zählerschritte je Fahrzeug.
+
+Im Rückblick unter **Fahrtdetails** findest du den beobachteten Anteil der Fahrzeit und den längsten durchgängigen Abschnitt mit mindestens zwei brauchbaren Zählerständen. Die App integriert die Geschwindigkeit im selben Zeitfenster und vergleicht bei durchgängiger Routenführung die Kartenstrecke. Sie schneidet die Teilintervalle an den Messzeiten ab. Bei Messlücken, erkanntem Rückwärtsgang oder einem Zählerwechsel beginnt ein neuer Abschnitt.
+
+Der Vergleich nimmt einen möglichen Zählerschritt von einem Kilometer an. Für kurze Strecken bleibt das Ergebnis offen. Die Rundungsgrenze gilt unter dieser Annahme. Der Rückblick speichert nur Summen, Zeitanteile und Zählwerte für Unterbrechungen. Beim Löschen des Rückblicks verschwinden auch diese Angaben.

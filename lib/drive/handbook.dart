@@ -170,6 +170,10 @@ enum Chapter {
       'Öffne unter „Fahrzeug“ das Profilsymbol. Hersteller, Modell und Baujahr lassen sich freiwillig über Android Auto abgleichen. Du bestätigst das Profil im Stand. Ändert sich der Aufbau, bearbeite das Profil und wähle es erneut. Unter „Parken am Ziel“ kannst du die gespeicherte Höhe prüfen.',
     ),
     _Entry(
+      'Kilometer vergleichen',
+      'Unter „Fahrzeugdaten prüfen“ kannst du im Stand den Kilometervergleich für die aktuelle Android-Auto-Verbindung aktivieren. In „Fahrtdetails“ stehen Zeitabdeckung, Messfenster und Abweichung. Bei Zählerwechseln, Lücken oder Rückwärtsfahrt beginnt ein neuer Abschnitt.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart' show LatLng, DistanceHaversine;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auto_panel.dart';
+import 'distance_audit.dart';
 import 'forecast.dart';
 import 'initial_learning.dart';
 import 'lanes.dart';
@@ -170,6 +171,7 @@ class TripReport {
     RouteProgress? progress,
     LatLng? here,
     Approach? approach,
+    bool reversing,
   ) {
     if (_lastFix != null) {
       final gap = now.difference(_lastFix!);
@@ -197,6 +199,14 @@ class TripReport {
       motion._observe(now, kmh, accuracy);
     } else if (!duplicate) {
       motion._observe(now, kmh, accuracy);
+    }
+    if (!duplicate) {
+      motion.audit.fix(
+        now,
+        kmh,
+        remaining: progress?.offRoute == false ? progress?.meters : null,
+        reversing: reversing,
+      );
     }
     if (live != liveNow) changedMode = true;
     if (progress?.offRoute == true) detour = true;
@@ -671,6 +681,7 @@ class TripReports extends ChangeNotifier {
     bool phone = true,
     bool auto = false,
     bool stopGo = false,
+    bool reversing = false,
     int cap = 30,
     DateTime? arrival,
     DateTime? phoneChange,
@@ -706,6 +717,7 @@ class TripReports extends ChangeNotifier {
       progress,
       here,
       approach,
+      reversing,
     );
     if (!moving && (trip.departure != null || load != trip.automaticTraffic)) {
       _notify();
@@ -758,6 +770,7 @@ class TripReports extends ChangeNotifier {
 
   void interrupt() {
     _notes?.interrupt();
+    current?.motion.audit.cut(gap: true);
     current?._near = null;
     current?._atStop = null;
     current?._atRest = null;
@@ -775,6 +788,7 @@ class TripReports extends ChangeNotifier {
         now.difference(lastFix) > const Duration(seconds: 30)) {
       trip.interrupted = true;
     }
+    trip.motion.audit.cut();
     trip.ended = now;
     trip.arrived = arrived;
     if (trip.departure != null) {

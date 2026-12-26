@@ -73,6 +73,7 @@ class TripDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = trip;
     final motion = t.motion;
+    final audit = motion.audit;
     final stats = t.stats;
     final earlier = reports.compareWithPast(t);
     final covered = motion.observedMs,
@@ -149,6 +150,39 @@ class TripDetails extends StatelessWidget {
                         if (t.interrupted) 'Messung unterbrochen',
                       ].join(' · '),
                     ),
+                  if (!t.legacy && all > 0) ...[
+                    _Note(
+                      'Tempo erfasst für ${(100 * covered / all).clamp(0, 100).round()} % der Fahrt. Messlücken werden nicht aufgefüllt.',
+                    ),
+                    if (audit.available) ...[
+                      _Note(
+                        'Gemeinsames Messfenster · ${_duration(audit.span ~/ 1000)} · Tempo ${_distance(audit.integrated)} · Zähler ${_distance(audit.odometer)}',
+                      ),
+                      if (audit.mapMeters case final distance?)
+                        _Note(
+                          'Kartenstrecke im selben Fenster · ${_distance(distance)}',
+                        ),
+                      if (!audit.resolved)
+                        const _Note(
+                          'Für die angenommene Zählerauflösung zu kurz. Kein belastbarer Metervergleich.',
+                        )
+                      else
+                        _Note(
+                          'Differenz Zähler zu Tempo ${audit.residual.round()} m. Angenommene Rundungsgrenze ±${audit.quantum.round()} m.',
+                        ),
+                      if (audit.deviates)
+                        const _Note(
+                          'Größere Abweichung. Kartenverlauf, Tempoquelle und Messlücken prüfen.',
+                        ),
+                    ] else
+                      const _Note(
+                        'Kein durchgehender Vergleich mit zwei Kilometerständen.',
+                      ),
+                    if (audit.gaps + audit.reverse + audit.resets > 0)
+                      _Note(
+                        'Unterbrechungen ${audit.gaps} · Rückwärtsmessungen ${audit.reverse} · Zählerwechsel oder Sprünge ${audit.resets}',
+                      ),
+                  ],
                   if (t.plannedMeters case final distance?)
                     _Note('Geplante Strecke · ${_distance(distance)}'),
                   if (t.id == null && !t.compare)

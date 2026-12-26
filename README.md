@@ -378,3 +378,5 @@ Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 too
 Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im Stand die tatsächlich gewährten Berechtigungen und erfasst Signalabstände und Latenzen für höchstens 60 Sekunden.
 
 [Lokale Fahrzeugprofile](docs/planner.md#fahrzeugprofile) verbinden eigene Fahrzeugangaben mit einer bestätigten Kartendarstellung. Android Auto kann beim Zuordnen helfen.
+
+[Kilometer vergleichen](docs/planner.md#kilometer-vergleichen) verbindet die Fahrtdetails mit einem freiwilligen Vergleich von Kilometerstand, Tempo und Kartenstrecke.

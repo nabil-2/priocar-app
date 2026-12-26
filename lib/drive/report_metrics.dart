@@ -4,6 +4,7 @@ part of 'reports.dart';
 /// signal switches. The speed profile also accounts for time without a fix.
 class TripMotion {
   TripMotion();
+  DistanceAudit audit = DistanceAudit();
 
   int fixes = 0, gaps = 0, stops = 0;
   double meters = 0, peak = 0, accuracySum = 0;
@@ -21,6 +22,7 @@ class TripMotion {
   double? get movingKmh => movingMs == 0 ? null : meters * 3600 / movingMs;
 
   void breakSeries() {
+    audit.cut(gap: true);
     _time = null;
     _stopped = 0;
   }
@@ -63,6 +65,11 @@ class TripMotion {
   }
 
   Map<String, Object> _encode() => {
+    if (audit.available ||
+        audit.resets > 0 ||
+        audit.reverse > 0 ||
+        audit.gaps > 0)
+      'audit': audit.encoded,
     'fixes': fixes,
     'gaps': gaps,
     'stops': stops,
@@ -74,6 +81,7 @@ class TripMotion {
   };
 
   TripMotion._read(Map<String, dynamic> data) {
+    audit = DistanceAudit.read(data['audit']);
     fixes = data['fixes'] as int;
     gaps = data['gaps'] as int;
     stops = data['stops'] as int;

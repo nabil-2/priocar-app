@@ -157,6 +157,7 @@ class Drive extends ChangeNotifier {
       approach: approach,
       history: current,
       kmh: kmh,
+      reversing: reversing,
       accuracy: accuracy,
       cap: effectiveCap,
       live: live,
@@ -1127,6 +1128,20 @@ class Drive extends ChangeNotifier {
       switch (call.method) {
         case 'tripStopped':
           stopTrip(native: true);
+        case 'vehicleMileage':
+          if (!demo && _active) {
+            final audit = reports.current?.motion.audit;
+            if (call.arguments case {'time': final int t, 'km': final num km}) {
+              if (t > 0 && t < 8640000000000000) {
+                audit?.reading(
+                  DateTime.fromMillisecondsSinceEpoch(t),
+                  km.toDouble(),
+                );
+              }
+            } else {
+              audit?.cut(gap: true);
+            }
+          }
         case 'vehicleIndicators':
         case 'vehicleYaw':
         case 'vehicleLinked':
