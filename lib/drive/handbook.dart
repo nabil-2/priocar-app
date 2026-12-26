@@ -166,6 +166,10 @@ enum Chapter {
       'Öffne im Stand „Fahrzeugdaten“ und „Fahrzeugdaten prüfen“. Bestätige den Stillstand und starte die 60 Sekunden. Android Auto benötigt einen verbundenen Host und je nach Quelle eine Freigabe. Fehlende Messungen, Wiederholungen und verzögerte Meldungen werden getrennt angezeigt. Lösche den Bericht nach Bedarf.',
     ),
     _Entry(
+      'Fahrzeugprofile',
+      'Öffne unter „Fahrzeug“ das Profilsymbol. Hersteller, Modell und Baujahr lassen sich freiwillig über Android Auto abgleichen. Du bestätigst das Profil im Stand. Ändert sich der Aufbau, bearbeite das Profil und wähle es erneut. Unter „Parken am Ziel“ kannst du die gespeicherte Höhe prüfen.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

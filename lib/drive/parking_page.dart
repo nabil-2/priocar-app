@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
+import 'car_profiles.dart';
 import 'city_visit.dart';
 import 'door_page.dart';
 import 'rail_page.dart';
@@ -70,6 +71,43 @@ class _ParkingPageState extends State<ParkingPage> {
       _accessible = _plug = false;
       _error = null;
     });
+  }
+
+  Future<void> _profileHeight() async {
+    try {
+      final p = (await ProfileBook.load()).chosen;
+      if (!_current() || _busy) return;
+      if (p == null) {
+        setState(() => _error = 'Bitte unter Fahrzeug ein Profil auswählen.');
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(p.alias),
+          content: Text(
+            'Stimmt die Höhe mit dem heutigen Aufbau von ${p.height} m überein?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Höhe übernehmen'),
+            ),
+          ],
+        ),
+      );
+      if (ok == true && _current()) {
+        _numbers.input('Höhe mit Dachbox in m').text = p.height.toString();
+        _clear();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Profil nicht lesbar.');
+    }
   }
 
   Future<void> _meters() async {
@@ -300,6 +338,10 @@ class _ParkingPageState extends State<ParkingPage> {
               ),
               _numbers.field('Parkdauer in Minuten', _clear, enabled: !_busy),
               _numbers.field('Höhe mit Dachbox in m', _clear, enabled: !_busy),
+              TextButton(
+                onPressed: _busy ? null : _profileHeight,
+                child: const Text('Höhe aus Profil prüfen'),
+              ),
               Wrap(
                 spacing: 6,
                 children: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'design.dart';
+import 'car_profiles_page.dart';
 import 'drive.dart';
 
 class GaragePage extends StatefulWidget {
@@ -21,7 +22,19 @@ class _GaragePageState extends State<GaragePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Fahrzeug')),
+    appBar: AppBar(
+      title: const Text('Fahrzeug'),
+      actions: [
+        IconButton(
+          tooltip: 'Fahrzeugprofile',
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => CarProfilesPage(widget.drive)),
+          ),
+        ),
+      ],
+    ),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: widget.drive,

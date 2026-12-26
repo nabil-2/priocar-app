@@ -276,3 +276,11 @@ Gib pro Zeile Abfahrt, Ankunft, Anzahl der Umstiege und Linie an. Die Beispielze
 **60 Sekunden messen** prüft GPS, Beschleunigung, Drehrate, Licht und Luftdruck am Telefon sowie erreichbare Android-Auto-Kanäle. Der Test endet selbstständig, beim Verlassen der Seite oder bei Trennung der Telefonansicht. Die App speichert keine Standortspur. **Messung löschen** verwirft den Bericht im Arbeitsspeicher. Bediene das Telefon nur im Stand.
 
 Die typische Rate folgt aus dem mittleren Abstand im Sinn des Medians. P95 gibt den Wert an, den mindestens 95 Prozent der Stichprobe nicht überschreiten. Latenz misst den Abstand zwischen Messung und Empfang auf derselben monotonen Uhr. Doppelte und ältere Zeitstempel werden aussortiert. Alter und Pausen über zwei Sekunden dienen als Hinweis. Bei unveränderten Daten kann eine Quelle lange schweigen. Ein fehlender Wert beweist keinen Sensorausfall.
+
+### Fahrzeugprofile
+
+Öffne im Stand vor Fahrtbeginn **Fahrzeug → Fahrzeugprofile** über das Profilsymbol. **Modell von Android Auto prüfen** fragt beim verbundenen Host nur Hersteller, Modell und Baujahr ab. Der Vorschlag verwendet verfügbare Merkmale. Hersteller und Modell zählen als gemeinsame Modellangabe. Widersprüche schließen einen Vorschlag aus. Bei zwei gleichen Fahrzeugen, einem Mietwagen oder fehlenden Daten wählst du selbst. Ein Modellvorschlag wechselt kein Profil.
+
+Mit **Neues Profil** speicherst du unter einem Kurznamen Gesamthöhe inklusive Aufbau, Antrieb, Reserve, Stecker, Verbrauch bei 50 und 120 km/h sowie die bevorzugte Darstellung. Prüfe eigene Werte in Litern oder bei Elektroautos in kWh. Die Verbrauchsangaben sind persönliche Referenzpunkte. Die Reichweitenrechnung behält ihre separat zu prüfenden Eingaben. **Auswählen** aktiviert nach Bestätigung die Darstellung. **Parken am Ziel → Höhe aus Profil prüfen** übernimmt ausschließlich die bestätigte Höhe. Aus dem 3D-Modell lässt sich keine reale Höhe ableiten.
+
+Eine Änderung am Dachaufbau erfordert eine neue Bestätigung. **Ohne Profil fahren** hebt die Zuordnung auf. Du kannst einzelne Einträge löschen. Die Kartendarstellung bleibt separat erhalten. Die App speichert höchstens 24 Profile auf diesem Gerät und fragt weder Kennzeichen noch Fahrgestellnummer ab.
