@@ -390,3 +390,5 @@ Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im S
 [Luft am Zielweg](docs/planner.md#luft-am-zielweg) ordnet einem selbst markierten Fußweg bundesweit nahe Stationen des Umweltbundesamts zu.
 
 [Eine frühere Einfahrtszeit prüfen](docs/planner.md#einfahrtszeit-aus-parkdeck) erleichtert die freiwillige Bestätigung eines abgeschlossenen Besuchs.
+
+[Der Parkplatzvergleich mit Bahn](docs/planner.md#bahnfahrten-im-parkplatzvergleich) übernimmt auf Wunsch einen geprüften Fahrplan und berücksichtigt den nächsten erreichbaren Anschluss in beiden Richtungen.

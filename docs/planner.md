@@ -334,3 +334,9 @@ Quelle ist das Umweltbundesamt mit den Messnetzen der Länder und des Bundes, [D
 ### Einfahrtszeit aus Parkdeck
 
 Öffne **Ankunft an der Tür** und **Früheren Besuch bestätigen**. **Zeit aus Parkdeck prüfen** ist verfügbar, wenn eine als Einfahrt vorgemerkte Position höchstens 75 m von diesem Eingang entfernt ist, eine gemeldete Genauigkeit bis 35 m hat und höchstens sieben Tage zurückliegt. Prüfe, ob es dieselbe Anlage war, und bestätige Datum und tatsächliche Einfahrtszeit. Erst **Abgeschlossenen Besuch speichern** übernimmt die eigenen Zeitangaben in die getrennte Türstatistik. Position, Ebenenbezeichnung und Notiz verbleiben im Parkplatzspeicher.
+
+### Bahnfahrten im Parkplatzvergleich
+
+Wähle nach **Anschlüsse prüfen** die Schaltfläche **Fahrplan für Parkplatzvergleich merken**. Die Auswahl bleibt nur bei dieser geprüften Anlage im geöffneten Planer erhalten. Im Vergleich zählen die eingegebenen Fahrt- und Ticketkosten, Aufenthaltsdauer, Zugänge, Risikowerte und die verfügbaren Hin- und Rückfahrten. **Eigene Bahnzeiten verwenden** wechselt zur manuellen Eingabe.
+
+Bei **Auswahl bewerten** prüft die App den Fahrplan für die gemeinsame Abfahrt neu. Es zählt die früheste erreichbare Ankunft mit einer zulässigen Rückfahrt innerhalb der zuvor geprüften Parkzeit. Im Verzögerungsszenario können sich beide Züge ändern. Die Zeitkosten gewichten auch die unterschiedlichen Rückwege. Fehlt eine passende Rückfahrt oder ist die Meldung zu alt, prüfe P+R erneut. Bei einer erneuten Prüfung können auch spätere Verbindungen berücksichtigt werden, die beim ersten Abruf außerhalb der Parkzeit lagen.

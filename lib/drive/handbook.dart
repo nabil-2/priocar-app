@@ -194,6 +194,10 @@ enum Chapter {
       'Bei „Ankunft an der Tür“ kannst du für einen abgeschlossenen Besuch eine nahe Einfahrt der letzten sieben Tage aus „Parkdeck und Rückweg“ prüfen. Bestätige Anlage, Datum und Uhrzeit. Der Messbeginn ist nur eine Hilfe für die Eingabe.',
     ),
     _Entry(
+      'Bahnfahrten im Parkplatzvergleich',
+      'Nach „Anschlüsse prüfen“ kannst du den Fahrplan für den Vergleich merken. Bei gemeinsamer Abfahrt prüft die App Hin- und Rückfahrt mit und ohne deine Verzögerung erneut. Veraltete Fahrten musst du neu prüfen. Eigene Zeiten sind weiterhin möglich.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
