@@ -126,7 +126,7 @@ class RailJourney {
   final int access, finish, returnWalk, exitWalk, visit, price;
   final bool stepFree, closure;
   final List<RailConnection> outbound, inbound;
-  List<RailOption> options(int delay) {
+  List<RailOption> options(int delay, {DateTime? arrival}) {
     if (closure ||
         delay < 0 ||
         access < 0 ||
@@ -137,18 +137,23 @@ class RailJourney {
         price < 0) {
       return [];
     }
-    final ready = gate.add(Duration(minutes: access + delay));
+    final ready = (arrival ?? gate).add(Duration(minutes: access + delay));
     final candidates = <RailOption>[];
     final valid = inbound.where((r) => r.qualifies(stepFree)).toList()
-      ..sort((a, b) => a.depart.compareTo(b.depart));
+      ..sort((a, b) {
+        final time = a.arrive.compareTo(b.arrive);
+        if (time != 0) return time;
+        final changes = a.changes.compareTo(b.changes);
+        return changes == 0 ? a.depart.compareTo(b.depart) : changes;
+      });
     for (final train in outbound) {
       if (!train.qualifies(stepFree) || train.depart.isBefore(ready)) {
         continue;
       }
       final door = train.arrive.add(Duration(minutes: finish));
       final returnAt = door.add(Duration(minutes: visit + returnWalk));
-      // For a fixed departure, a later return with no fewer changes cannot
-      // improve any criterion. Keep the first feasible one at each frontier.
+      // A later train can overtake a local service. Consider the earliest
+      // feasible exit first, then retain alternatives with fewer changes.
       var fewest = 1 << 20;
       for (final back in valid) {
         if (back.depart.isBefore(returnAt)) continue;

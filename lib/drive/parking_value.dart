@@ -15,14 +15,18 @@ class ParkingValue {
     required this.risk,
     required this.deadline,
     required this.stay,
+    this.lateBack,
+    this.fixedVisit,
   });
   final int? parking;
   final int car, ticket, drive, search, outbound, back, delay, deadline, stay;
   final double risk;
+  final int? lateBack, fixedVisit;
+  double get expectedBack => back + risk * ((lateBack ?? back) - back);
   int? get money => parking == null ? null : parking! + car + ticket;
   int get normal => drive + search + outbound;
   int get late => normal + delay;
-  int get spare => stay - search - outbound - back;
+  int get spare => fixedVisit ?? (stay - search - outbound - back);
   bool get possible => spare >= 0;
   double get expected => normal + risk * delay;
   double get onTime =>
@@ -32,13 +36,16 @@ class ParkingValue {
       risk * math.max(0, late - deadline);
   int? weighted(double time, double penalty) => money == null
       ? null
-      : (money! + 100 * (time * (expected + back) + penalty * overdue) / 60)
+      : (money! +
+                100 *
+                    (time * (expected + expectedBack) + penalty * overdue) /
+                    60)
             .round();
 }
 
 double? switchValue(ParkingValue a, ParkingValue b) {
   if (a.money == null || b.money == null) return null;
-  final minutes = (a.expected + a.back) - (b.expected + b.back);
+  final minutes = (a.expected + a.expectedBack) - (b.expected + b.expectedBack);
   if (minutes.abs() < .001) return null;
   final value = (b.money! - a.money!) * .6 / minutes;
   return value > 0 ? value : null;
