@@ -6,6 +6,7 @@ import 'municipal_data.dart';
 /// Each layer fixes both its host and expected record type. GML 3.2 uses
 /// latitude then longitude for the EPSG URN, unlike GeoJSON.
 enum CityLayer {
+  air('HH_WFS_Luftmessnetz', 'app:luftmessnetz_messwerte', 80),
   bikes('HH_WFS_Stadtrad', 'de.hh.up:stadtrad_stationen', 600),
   meters('HH_WFS_Parkscheinautomaten', 'de.hh.up:parkscheinautomaten', 400),
   garages('wfs_parkhaeuser', 'de.hh.up:parkhaeuser', 300),
