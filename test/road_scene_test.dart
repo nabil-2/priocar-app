@@ -604,6 +604,24 @@ void main() {
     },
   );
 
+  test('phone switches guidance paint without resending the same tail', () {
+    d.fix(_mid);
+    d.navigateToGoal();
+    scene.frame(d, null, phone: true);
+    scene.showOverview(RouteOverview.remaining);
+    final fitted = scene.frame(d, null, phone: true)!;
+    expect(fitted['routeOverview'], true);
+    expect(fitted.containsKey('tail'), isFalse);
+    scene.recenter();
+    final resumed = scene.frame(d, null, phone: true)!;
+    expect(resumed['routeOverview'], false);
+    expect(resumed.containsKey('tail'), isFalse);
+    scene.showOverview(RouteOverview.remaining);
+    expect(scene.frame(d, null, phone: true)!['routeOverview'], true);
+    scene.reset();
+    expect(scene.frame(d, null, phone: true)!['routeOverview'], false);
+  });
+
   test(
     'remaining view refits for progress, reroutes and insets without GPS jitter',
     () {

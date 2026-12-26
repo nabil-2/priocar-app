@@ -118,6 +118,7 @@ class RoadScene {
   VehiclePaint? _paint;
   bool? _focus;
   bool _slowOrbit = false;
+  bool _sentOverview = false;
   double? _speedMps, _streetAccuracy, _streetCourse;
   DateTime? _speedFix;
   int? _vehicleLights, _vehicleDoors;
@@ -147,6 +148,7 @@ class RoadScene {
     _paint = null;
     _focus = null;
     _slowOrbit = false;
+    _sentOverview = false;
     _speedMps = null;
     _streetAccuracy = null;
     _streetCourse = null;
@@ -543,6 +545,13 @@ class RoadScene {
       row['path'] = geometry;
       _route = route;
       _progress = null;
+    }
+    // A fitted remaining-route view and active guidance use the same path.
+    // Send mode changes even when the head has not advanced by one fix.
+    final inOverview = phone && _overview != null;
+    if (phone && (first || _sentOverview != inOverview)) {
+      row['routeOverview'] = inOverview;
+      _sentOverview = inOverview;
     }
     final tail = (
       length: full ? -1 : remaining?.length ?? -1,

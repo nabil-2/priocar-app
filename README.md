@@ -165,6 +165,8 @@ Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW
 
 Seit Version 2.19.0 hat jedes der zehn Modelle **sechs Lackierungen**. Unter **Fahrt & Daten → Fahrzeug** kannst du Modell und Lackierung auch bei laufender Navigation wechseln. PrioCar merkt sich die Auswahl für jedes Auto auf diesem Gerät. Sie gilt auch für die animierte Nahansicht und für Android Auto. [Alle Farben ansehen](docs/vehicles.md#lackierungen)
 
+Bei der Zielführung mit einem [3D-Auto](docs/vehicles.md#größe-auf-der-karte) beginnt die Routenfarbe sanft vor der Motorhaube. Unter dem Auto siehst du den Straßenbelag.
+
 Nachts leuchten die Scheinwerfer die Fahrbahn aus. Beim Fahren und im Rundblick folgt der simulierte Fernlichtkegel der Ausrichtung des Autos und trifft auf nahe Gebäudefassaden. Seit Version 2.21.0 leuchten die [Bremslichter](docs/vehicles.md#bremslicht) beim Verzögern auch ohne Verbindung zum Auto auf. PrioCar nutzt dafür das Fahrzeugtempo oder GPS. Meldet das Auto den Zustand der Bremslichter, übernimmt das Modell ihn direkt.
 
 Seit Version 2.17.0 gibt es den [VW Golf 6 R](docs/vehicles.md#vw-golf-6-r) als Dreitürer mit blauer Standardlackierung, silbernen Talladega-Felgen und mittigem Doppelendrohr.

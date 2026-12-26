@@ -593,6 +593,52 @@ class MapCompositionTest {
         centred(moved)
     }
 
+    // Compare the rendered road against the same view with no guidance.
+    // Water gives a uniform background for the colour projection. Do not
+    // assume a particular frozen map palette or RGB blending space.
+    private fun verifyRouteFade() {
+        val zoom = 20.0
+        val ppm = VehicleCamera.pixelsPerMetre(p.lat, zoom, surface.resources.displayMetrics.density)
+        val path = listOf(p.copy(lat = p.lat - .0003), p, p.copy(lat = p.lat + .001))
+        val scene = input(0.0).copy(camera = RoadCamera(p, zoom, .0, .0, false, false))
+        for (night in listOf(false, true)) {
+            val name = if (night) "night" else "day"
+            val background = frame("empty-$name", scene, night, tiles = true)
+            val shot = frame("fade-$name", scene.copy(route = path, guidance = true), night)
+            var front = 0.0
+            main { front = checkNotNull(road.avatar.bumperMetres(zoom)) }
+            val fade = checkNotNull(RouteFade.create(path, p, front, null))
+            fun delta(at: Double): DoubleArray {
+                val y = shot.height / 2 - (at * ppm).roundToInt()
+                val out = DoubleArray(3)
+                for (dx in -2..2) {
+                    val x = shot.width / 2 + dx
+                    val a = background.getPixel(x,y)
+                    val b = shot.getPixel(x,y)
+                    out[0] += Color.red(b) - Color.red(a)
+                    out[1] += Color.green(b) - Color.green(a)
+                    out[2] += Color.blue(b) - Color.blue(a)
+                }
+                return out
+            }
+            val full = delta(fade.cut + fade.length * 1.15)
+            val length = full.sumOf { it * it }
+            assertTrue("No guidance line in $name", length > 250 * 250)
+            fun contribution(at: Double): Double {
+                val difference = delta(at)
+                return full.indices.sumOf { full[it] * difference[it] } / length
+            }
+            assertEquals("Asphalt behind vehicle in $name", .0, contribution(-front * 1.35), .06)
+            val samples = (0..4).map { contribution(fade.cut + .25 * it * fade.length) }
+            assertTrue("Low opacity at bumper in $name $samples", samples.first() < .1)
+            assertTrue("Full colour in $name $samples", samples.last() > .88)
+            assertTrue("Smooth transition in $name $samples",
+                samples.zipWithNext().all { (a,b) -> b - a in .022.. .62 })
+            shot.recycle()
+            background.recycle()
+        }
+    }
+
     private fun verifyRouteWidth() {
         // A straight line on the lake, perpendicular to a scan through the
         // camera centre. Pitch changes the apparent length, not this width.
@@ -925,6 +971,7 @@ class MapCompositionTest {
                 verifyOcclusion()
                 verifyRouteWidth()
             }
+            if (allCars || part == "fade") verifyRouteFade()
             if (part == null || part == "selection") verifySelection()
             if (part == null || part == "access") verifyAccess()
             if (part == null || part == "dock") verifyPhoneDock()

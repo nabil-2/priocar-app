@@ -92,6 +92,41 @@ class RoadStyleTest {
         }
     }
 
+    @Test fun onlyTheStartOfGuidanceNeedsLineProgress() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val base = assets.open("road-style.json").bufferedReader().use { it.readText() }
+        for (input in listOf(base, nightStyle(base), TerrainStyle.apply(base, true), SatelliteStyle.apply(base, true))) {
+            val style = JSONObject(input)
+            val sources = style.getJSONObject("sources")
+            assertTrue(sources.getJSONObject("rising").getBoolean("lineMetrics"))
+            for (name in listOf("approach", "rest")) {
+                assertFalse(sources.getJSONObject(name).optBoolean("lineMetrics"))
+            }
+            val list = style.getJSONArray("layers")
+            val layers = (0 until list.length()).map(list::getJSONObject).associateBy { it.getString("id") }
+            val order = layers.keys.toList()
+            for (prefix in listOf("", "pavement-")) for (suffix in listOf("", "-border")) {
+                val name = prefix + "rise" + suffix
+                val layer = layers.getValue(name)
+                val regular = layers.getValue(prefix + "next" + suffix)
+                assertEquals("rising", layer.getString("source"))
+                val paint = layer.getJSONObject("paint")
+                val reference = regular.getJSONObject("paint")
+                assertTrue(paint.getJSONArray("line-gradient").toString().contains("line-progress"))
+                for (key in listOf("line-width", "line-gap-width", "line-opacity")) {
+                    // Both ramp casings are hollow so two translucent
+                    // strokes cannot compound at the centre of the lane.
+                    val widths = if (suffix == "-border" && key != "line-opacity")
+                        layers.getValue("next-border").getJSONObject("paint") else reference
+                    assertEquals("$name $key", widths.opt(key)?.toString(), paint.opt(key)?.toString())
+                }
+                assertFalse(paint.has("line-dasharray"))
+                assertEquals(prefix.isEmpty(), order.indexOf(name) > order.indexOf("buildings"))
+                assertTrue(order.indexOf(name) < order.indexOf("road-names"))
+            }
+        }
+    }
+
     @Test fun roadPaintStaysOnTheGroundAndLabelsRemainAboveDirections() {
         val order = layers.keys.toList()
         val buildings = layers.getValue("buildings")
