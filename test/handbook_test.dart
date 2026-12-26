@@ -27,6 +27,24 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('wiper help explains the weather simulation and parked state', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(theme: driveTheme(Brightness.light), home: const Handbook()),
+    );
+    await t.enterText(find.byType(TextField), 'Scheibenwischer');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Karte & Ansicht'));
+    await t.pumpAndSettle();
+    final paragraph = find.textContaining('Frontwischer');
+    await t.scrollUntilVisible(paragraph, 160);
+    final text = t.widget<Text>(paragraph).data!;
+    expect(text, contains('Bewegung reduzieren'));
+    expect(text, contains('steuert keine Fahrzeugfunktion'));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a keyword opens the matching chapter and readable calculation', (
     t,
   ) async {

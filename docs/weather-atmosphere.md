@@ -40,6 +40,18 @@ Folgefunktionen lesen `RoadFrame.weather?.kindAt(nowMillis)`, `rateAt(nowMillis)
 
 Die Partikel nutzen die monotone Gerätezeit. Zellwechsel blenden über 1,6 Sekunden über. Im Tunnel verschwinden Partikel direkt. Die längste Bildseite ist auf 512 Pixel begrenzt, im Sparbetrieb oder bei Wärmestufe 1 auf 368, bei Stufe 2 auf 288. Bewegte Bilder werden frühestens nach 45 beziehungsweise 80 ms erneuert. Bei Stufe 2 bleibt das Wetter statisch. Eine ruhende Szene ohne Kamerabewegung wartet auf eine Änderung oder das nächste Ablaufdatum.
 
+## Scheibenwischer am 3D-Auto
+
+Wähle ein 3D-Auto, öffne im Stand die Nahansicht und drehe die Kamera schräg vor die Frontscheibe. Auf dem Handy und in Android Auto bewegen sich die beiden Frontwischer bei Regen, Schneeregen, Schnee, Graupel und Hagel. Sie zeigen eine Simulation mit den bereits verfügbaren DWD-Daten. Die App fragt dafür keine weiteren Daten ab und steuert keine Fahrzeugfunktion. Ein ruhender Wischer ist kein Beleg für eine trockene Straße.
+
+Die Niederschlagsart und die Intensität bestimmen, wie schnell die Wischer über die Scheibe laufen und wie lange sie unten warten. Schneeregen löst bei gleicher Rate früher Dauerwischen aus als Schnee. Fehlt nur die Intensität, gilt ein langer Intervallbetrieb. Eine gemessene Nullrate, Trockenheit, fehlende oder abgelaufene Niederschlagsart und erkannte Tunnel oder Überdeckungen führen zurück in die Parkstellung. Beim Löschen der Daten, mit **Bewegung reduzieren**, bei abgeschalteten Android-Animationen und unter hoher Wärmelast ruhen die Wischer sofort.
+
+`WeatherAtmosphere.weather` enthält auch die lokal erkannte Überdeckung. `NativeRoad` übergibt das Ergebnis je Anzeige über `RoadAvatar.place` an `AvatarView`. `WiperMotion` prüft die Gültigkeit gegen UTC und nutzt für die Bewegung die monotone Gerätezeit. Ein Hin- und Rückweg dauert je nach Stufe 0,84 bis 1,44 Sekunden. Die Pause reicht bis 5,5 Sekunden. Ein Wechsel der Geschwindigkeit greift nach dem laufenden Wischzug. Der Sparbetrieb und Wärmestufe 1 verringern die Zahl der Zwischenbilder bei unveränderter Wischdauer.
+
+Unter 144 Pixeln Fahrzeugdurchmesser ohne Lichtkegel wird keine Wischerbewegung angefordert. Während der Intervalle schläft die Animation bis zum nächsten Wischzug. Bei ausgeblendeter oder pausierter Anzeige entfallen die Rückrufe. `AvatarPose.wiperPhase` reicht von 0 am Scheibenfuß bis 1 am oberen Umkehrpunkt. Der gemeinsame OpenGL-Renderer zeichnet die undurchsichtigen Teile vor dem Glas mit Tiefentest. Pro Renderkontext verwendet er einen einzigen zusätzlichen Vertexpuffer, auch beim Fahrzeugwechsel. Bei unveränderter Stellung entfällt das erneute Hochladen.
+
+Die [Wischerberechnung](../tools/garage/wipers.py) liest die fertigen Scheiben aus den Fahrzeugnetzen. Nach Änderungen an diesen Netzen in der App-Wurzel `python3 -B tools/garage/wipers.py` ausführen und mit `python3 -B tools/garage/check_wipers.py` prüfen. Die gemeinsame Geometrie liegt in `garage/wipers.wit`, die Bewegungsdaten je Modell in `garage/<id>.wip`. Fehlen die Daten eines Modells oder sind sie beschädigt, bleibt das Auto ohne Wischer sichtbar.
+
 ## Licht auf 3D-Gebäuden
 
 Bei aktiven 3D-Gebäuden ab Kartenzoom 13 folgt das Licht dem gleichen GPS-Sonnenstand wie der Himmel. Die beleuchtete Fassadenseite bleibt beim Drehen der Karte ortsfest. In der Dämmerung werden warme Töne sichtbar. Bewölkung mildert Kontraste und Glanz. Niederschlag verändert die Farbwerte leicht. Die Darstellung enthält keine Aussage über Schnee auf einem bestimmten Dach. Die Auswahl von hellem oder dunklem Design bleibt unabhängig. Die Beleuchtung braucht keine weiteren Abrufe.
@@ -62,6 +74,12 @@ Pro Ansicht veröffentlicht `FlagFrames.daylight` das vollständige Array in ein
 2. **Freie Fahrt** ohne Route öffnen, die Zustimmung zunächst abbrechen und dann erteilen. Zeitstempel im Wetterabschnitt prüfen. App schließen, Projektion trennen und die ausbleibende Übertragung kontrollieren. Nach einem Neustart innerhalb von fünf Minuten darf kein zweiter automatischer Abruf entstehen.
 3. **Gerätetests** mit `WeatherModelTest` und `WeatherCanvasTest` durchführen. Synthetische Niederschläge in Aufnahmen als Simulation kennzeichnen. Regenlinien, Schneeflocken, Mischform, Graupel und beide Hagelgrößen bei wechselnder Neigung prüfen. Namen, Fahrspurhinweise, Route, Ampeln und Bremsinformationen müssen frei bleiben.
 4. **Übergänge** am Elbtunnel, beim Verlust des GPS-Signals und bei abgelaufenem Radar kontrollieren. Nach dem Wechsel von Standardkarte auf Satellit oder Gelände, nach Pause und nach Neuanbindung von Android Auto darf jeweils nur eine Wetterebene erscheinen. Leistungsmodus, reduzierte Bewegung, Android-Animationen und Wärmestufen getrennt prüfen.
+
+### Scheibenwischer in Lite und Full
+
+1. `WiperMotionTest`, `WipersTest`, `AvatarViewTest` und `RoadAvatarTest` ausführen. Für den Sichtvergleich `de.nabil.priocar.AvatarFilmTest` mit `-e wiperPreview true -e car golf6r` aufrufen. Der Test verwendet die Hamburg-Karte und simuliert Regen mit 10 mm/h. Den automatischen Wetterabruf dafür ausgeschaltet lassen. Aufnahmen als Simulation kennzeichnen.
+2. Unter `cache/wiper-preview/golf6r-day-portrait/` zeigen `000.jpg` bis `004.jpg` dieselbe Ansicht in Schritten von 250 ms. Die beiden Wischer beginnen unten, erreichen im dritten Bild den oberen Umkehrpunkt und stehen im fünften wieder unten. Zweites und viertes Bild sollen die gleiche Stellung der Arme zeigen. Auf doppelte Blätter, sichtbare Lücken zur Scheibe und Überdeckung durch die A-Säulen achten. Mit `-e film night -e landscape true` und anderen Modell-IDs wiederholen.
+3. Im Stand auf beiden Anzeigen bei fester Kamera den Wechsel zwischen Intervall und Dauerwischen prüfen. Bei Überdeckung, Datenverlust, Pause und Rückkehr in die Übersicht darf kein Wischer in der Scheibenmitte stehen bleiben. Danach Nahansicht, Modellwechsel, deaktivierte Animationen, Türen und Beleuchtung prüfen.
 
 ### Gebäude in Lite und Full
 

@@ -21,6 +21,10 @@ enum Chapter {
       'Unter Grafik & GPS berechnet PrioCar den Sonnenstand für den GPS-Ort. Verschieben der Karte ändert den Ort des Wetters nicht. Das Design bleibt wie eingestellt. Bei 3D-Gebäuden siehst du morgens und abends wärmeres Licht. Wolken mildern die Kontraste. Regen und Schnee verändern die Farben leicht. Daraus lässt sich keine Schneedecke ablesen. DWD-Daten kannst du einmal in den Routendetails oder nach Bestätigung automatisch auch bei freier Fahrt laden. Automatisch bis 2,125 MiB je fünf Minuten, auch mobil. Fehlende oder alte Werte bedeuten kein verlässliches Trockenzeichen. Bewegung reduzieren hält die Darstellung ruhig. Zum Löschen den Abruf dort ausschalten.',
     ),
     _Entry(
+      'Scheibenwischer am 3D-Auto',
+      'Wähle ein 3D-Auto und sieh es dir im Stand von schräg vorn an. Bei Regen, Schneeregen, Schnee, Graupel oder Hagel zeigt die Karte auf dem Handy und in Android Auto bewegliche Frontwischer. Art und Stärke des Niederschlags bestimmen das Tempo. Fehlt nur die Stärke, wischen sie in langen Abständen. Bei kleinem Kartensymbol, in erkannten Tunneln, ohne aktuelle Wetterdaten oder mit „Bewegung reduzieren“ ruhen sie. Die Animation verwendet die vorhandenen Wetterdaten und steuert keine Fahrzeugfunktion.',
+    ),
+    _Entry(
       'Ebenen',
       'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. EOX und der Hamburger LGV liefern Satelliten- und Luftbilder. Mapzen liefert Höhendaten über AWS.',
     ),
