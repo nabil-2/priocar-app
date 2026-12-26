@@ -795,6 +795,7 @@ class TrafficRouting {
         !_d.readyForRoute ||
         progress == null ||
         _d.working ||
+        _d.approachingRoad ||
         progress.atDestination ||
         _d.accuracy > 20 ||
         _d.accuracy <= 0) {
@@ -826,7 +827,7 @@ class TrafficRouting {
         _lastRecovery = now;
         _misses = 0;
         _firstMiss = null;
-        unawaited(_d.rerouteStops(fromCar: !_d.visible));
+        unawaited(_d.rerouteStops(fromCar: !_d.visible && _d.projecting));
       }
       return;
     }

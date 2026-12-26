@@ -58,20 +58,23 @@ class _Gps extends GeolocatorPlatform {
 
 class _Routes extends RouteService {
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
-      DriveRoute.fromOsrm({
-        'code': 'Ok',
-        'routes': [
-          {
-            'geometry': {
-              'coordinates': [
-                [10, 53.50],
-                [10, 53.502],
-              ],
-            },
-          },
-        ],
-      });
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async => DriveRoute.fromOsrm({
+    'code': 'Ok',
+    'routes': [
+      {
+        'geometry': {
+          'coordinates': [
+            [10, 53.50],
+            [10, 53.502],
+          ],
+        },
+      },
+    ],
+  });
 }
 
 class _Drive extends Drive {

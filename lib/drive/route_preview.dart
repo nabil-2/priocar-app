@@ -351,7 +351,13 @@ class _RoutePreviewState extends State<RoutePreview> {
       frame['routeSource'] = _source ?? '';
     }
     if (initial || lines) {
-      frame['path'] = _line(widget.routes[widget.selected]);
+      final selected = widget.routes[widget.selected];
+      frame['path'] = _line(selected);
+      // A replacement path clears previous access links on the native side.
+      final access = selected
+          .access(widget.origin, widget.stops.lastOrNull?.point)
+          .wire;
+      if (access.isNotEmpty) frame['access'] = access;
       frame['alternatives'] = [
         for (final (i, route) in widget.routes.indexed)
           if (i != widget.selected) _line(route),

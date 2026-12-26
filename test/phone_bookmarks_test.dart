@@ -11,7 +11,11 @@ class _Routes extends RouteService {
   int requests = 0;
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     requests++;
     return DriveRoute.fromOsrm({
       'code': 'Ok',

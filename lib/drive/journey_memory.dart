@@ -26,7 +26,7 @@ class _JourneyPoint {
       final via = <Place>[];
       if (raw.containsKey('via')) {
         final rows = raw['via'];
-        if (rows is! List || rows.length > 8) return null;
+        if (rows is! List || rows.length > 9) return null;
         for (final row in rows) {
           if (row is! Map || row.containsKey('via')) return null;
           final p = parse({...row, 'at': stamp}, now);
@@ -73,7 +73,7 @@ extension JourneyMemory on PlaceLibrary {
     List<Place> via = const [],
     bool onlyIfCurrent = false,
   }) {
-    if (via.length > 8 || via.any((p) => !PlaceLibrary._valid(p))) {
+    if (via.length > 9 || via.any((p) => !PlaceLibrary._valid(p))) {
       return Future.value(false);
     }
     final stops = List<Place>.unmodifiable(via);

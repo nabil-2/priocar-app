@@ -14,6 +14,7 @@ import 'place_rank.dart';
 part 'turn_lanes.dart';
 part 'route_preferences.dart';
 part 'route_itinerary.dart';
+part 'road_access.dart';
 part 'route_choices.dart';
 part 'road_limits.dart';
 
@@ -100,18 +101,24 @@ class _Pacer {
   final _clock = Stopwatch();
   Future<void> _tail = Future.value();
 
-  Future<void> wait([bool Function()? active]) => _tail = _tail.then((_) async {
-    if (active?.call() == false) return;
-    if (_clock.isRunning) {
-      final ms = 1050 - _clock.elapsedMilliseconds;
-      if (ms > 0) await Future<void>.delayed(Duration(milliseconds: ms));
-    }
-    // An abandoned prefix must not consume the next slot.
-    if (active?.call() == false) return;
-    _clock
-      ..reset()
-      ..start();
-  });
+  Future<void> wait([bool Function()? active]) {
+    final request = _tail.then((_) async {
+      if (active?.call() == false) return;
+      if (_clock.isRunning) {
+        final ms = 1050 - _clock.elapsedMilliseconds;
+        if (ms > 0) await Future<void>.delayed(Duration(milliseconds: ms));
+      }
+      // An abandoned prefix must not consume the next slot.
+      if (active?.call() == false) return;
+      _clock
+        ..reset()
+        ..start();
+    });
+    // Fail the individual caller if its lifecycle predicate throws. A later
+    // request must still be able to acquire the next slot.
+    _tail = request.catchError((Object _) {});
+    return request;
+  }
 }
 
 enum LocalPolicy { none, fallback, local }
@@ -170,6 +177,8 @@ class RouteService {
         if (usable == null || usable(data)) return data;
       } on _UseLocal {
         // The user switched to local mode while waiting for the rate limit.
+      } on _RoutingChanged {
+        rethrow;
       } on RouteException {
         if (!fallback) rethrow;
       } on TimeoutException {
@@ -226,6 +235,16 @@ class RouteService {
       );
     }
     if (response.statusCode == 400 && pacer == _routing) {
+      try {
+        final error = jsonDecode(utf8.decode(response.bodyBytes));
+        if (error is Map<String, dynamic> &&
+            (const {'NoRoute', 'NoSegment'}.contains(error['code']) ||
+                const {170, 171, 442}.contains(error['error_code']))) {
+          return {...error, 'rejected': true};
+        }
+      } on FormatException {
+        // Keep server diagnostics and any embedded coordinates private.
+      }
       throw const RouteException('Keine Autoroute gefunden.');
     }
     if (response.statusCode != 200) {
@@ -433,17 +452,21 @@ class RouteService {
     return List.unmodifiable(results.values);
   }
 
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async =>
-      (await _directions(here, destination)).single;
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async => (await _directions(here, destination, active: active)).single;
 
   /// Stops are visited in order, including the final destination. Each
   /// arrival is a cumulative offset on the same line used by progress().
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
     LatLng here,
-    List<Place> stops,
-  ) async {
+    List<Place> stops, {
+    bool Function()? active,
+  }) async {
     _checkOpen();
-    if (stops.isEmpty || stops.length > 9 || !_valid(here)) {
+    if (stops.isEmpty || stops.length > 10 || !_valid(here)) {
       throw const RouteException('Ungültiger Start oder ungültige Stopps.');
     }
     final goals = List<Place>.of(stops);
@@ -454,7 +477,7 @@ class RouteService {
       }
     }
     if (goals.length == 1) {
-      final route = await directions(here, goals.single.point);
+      final route = await directions(here, goals.single.point, active: active);
       return (
         route: route,
         arrivals: List<double>.unmodifiable([route.totalMeters]),
@@ -464,7 +487,13 @@ class RouteService {
     final uri = _roadUri(points);
     return _resolve<_Itinerary>(
       (budget) async {
-        final response = await _get(uri, _routing, budget);
+        final response = await _roadRequest(
+          uri,
+          points,
+          budget,
+          options,
+          active: active,
+        );
         _checkOpen();
         return _onlineItinerary(response, here, goals, options);
       },
@@ -472,8 +501,12 @@ class RouteService {
         final legs = <DriveRoute>[];
         var from = here;
         for (final goal in goals) {
+          // Local legs share a frozen profile. The navigation owner may
+          // still cancel an obsolete trip between any two engine calls.
+          if (active?.call() == false) throw const _RoutingChanged();
           final data = await _localRoute(store, from, goal.point, options);
           _checkOpen();
+          if (active?.call() == false) throw const _RoutingChanged();
           final leg = DriveRoute.fromOsrm({...data, 'offline': true});
           _checkEndpoints(
             leg,
@@ -499,12 +532,14 @@ class RouteService {
     Place station,
     LatLng destination, {
     required bool electric,
+    bool Function()? active,
   }) async {
     final points = [here, station.point, destination];
     if (!points.every(_valid)) throw const RouteException('Ungültiger Stopp.');
     final uri = _roadUri(points);
+    final options = preferences;
     final data = await _resolve(
-      (budget) => _get(uri, _routing, budget),
+      (budget) => _roadRequest(uri, points, budget, options, active: active),
       (_) async =>
           throw const RouteException('Eine Route mit Stopp benötigt Internet.'),
     );
@@ -545,9 +580,8 @@ class RouteService {
       final route = DriveRoute.fromOsrm(data);
       final steps = route._steps;
       final split = steps.indexWhere((s) => s.at > 0 && s.type == 'depart');
-      if (split < 0 ||
-          distance(route.points.first, here) > 120 ||
-          distance(route.points.last, destination) > 150) {
+      _checkEndpoints(route, here, destination);
+      if (split < 0) {
         throw invalid;
       }
       final step = steps[split];
@@ -571,8 +605,11 @@ class RouteService {
     throw invalid;
   }
 
-  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) =>
-      _directions(here, destination, alternatives: true);
+  Future<List<DriveRoute>> alternatives(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) => _directions(here, destination, alternatives: true, active: active);
 
   List<DriveRoute> _choices(
     Map<String, dynamic> results,
@@ -587,6 +624,7 @@ class RouteService {
             'code': 'Ok',
             'routes': [row],
             'offline': results['offline'] == true,
+            'waypoints': results['waypoints'],
           });
           _checkEndpoints(route, here, destination);
           if (!choices.any((prior) => prior.samePath(route))) {
@@ -623,6 +661,8 @@ class RouteService {
     LatLng here,
     LatLng destination, {
     bool alternatives = false,
+    LatLng? firstStop,
+    bool Function()? active,
   }) async {
     if (_closed) throw StateError('RouteService disposed');
     if (!_valid(here) || !_valid(destination)) {
@@ -631,6 +671,9 @@ class RouteService {
     final options = preferences;
     final uri = _roadUri([here, destination], alternatives: alternatives);
     List<DriveRoute> decode(Map<String, dynamic> data, {required bool local}) {
+      if (firstStop != null && _alreadyAtEntrance(data, here, destination)) {
+        return const [];
+      }
       final result = {...data, 'offline': local};
       if (!alternatives && !options.shortest) {
         final route = DriveRoute.fromOsrm(result);
@@ -651,11 +694,40 @@ class RouteService {
     }
 
     return _resolve<List<DriveRoute>>(
-      (budget) async => decode(await _get(uri, _routing, budget), local: false),
-      (store) async => decode(
-        await _localRoute(store, here, destination, options),
-        local: true,
+      (budget) async => decode(
+        await _roadRequest(
+          uri,
+          [here, destination],
+          budget,
+          options,
+          alternatives: alternatives,
+          active: active,
+        ),
+        local: false,
       ),
+      (store) async {
+        bool current() => !_closed && active?.call() != false;
+        if (!current()) throw const _RoutingChanged();
+        final Map<String, dynamic> data;
+        try {
+          data = await _localRoute(store, here, destination, options);
+        } on RouteException {
+          if (firstStop != null &&
+              await _sameLocalEntrance(
+                store,
+                here,
+                destination,
+                firstStop,
+                options,
+                current,
+              )) {
+            return const [];
+          }
+          rethrow;
+        }
+        if (!current()) throw const _RoutingChanged();
+        return decode(data, local: true);
+      },
     );
   }
 
@@ -708,7 +780,10 @@ class RouteProgress {
 
   /// On short last legs the arrival radius can include a turn or a stop.
   bool get atDestination =>
-      !offRoute && meters < 20 && (type == 'arrive' || turnMeters >= meters);
+      !offRoute &&
+      type != 'approach' &&
+      meters < 20 &&
+      (type == 'arrive' || turnMeters >= meters);
 }
 
 typedef _Step = ({
@@ -849,6 +924,7 @@ class DriveRoute {
   final List<RoadCrossing> classCrossings;
   final double? seconds;
   final List<({double at, double seconds})> _profile;
+  LatLng? _matchedStart, _matchedEnd;
   Place? _station;
   double? _stationMeters;
   Place? get station => _station;
@@ -1095,15 +1171,17 @@ class DriveRoute {
       times.add((at: offsets.last, seconds: totalTime));
     }
     return DriveRoute._(
-      List.unmodifiable(points),
-      offsets,
-      steps,
-      totalTime,
-      times,
-      response['offline'] == true,
-      lanePoints,
-      List.unmodifiable(crossings),
-    );
+        List.unmodifiable(points),
+        offsets,
+        steps,
+        totalTime,
+        times,
+        response['offline'] == true,
+        lanePoints,
+        List.unmodifiable(crossings),
+      )
+      .._matchedStart = _roadPoint(response, last: false)
+      .._matchedEnd = _roadPoint(response, last: true);
   }
 
   RouteProgress progress(LatLng here, {double? course}) {

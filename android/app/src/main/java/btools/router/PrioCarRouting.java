@@ -99,6 +99,10 @@ public final class PrioCarRouting {
         route.put("legs", Collections.singletonList(Collections.singletonMap("steps", steps)));
         Map<String, Object> response = new HashMap<>();
         response.put("code", "Ok");
+        // The returned track starts and ends at the actual car network.
+        response.put("waypoints", Arrays.asList(
+                Collections.singletonMap("location", coordinates.get(0)),
+                Collections.singletonMap("location", coordinates.get(last))));
         response.put("routes", Collections.singletonList(route));
         return response;
     }

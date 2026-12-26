@@ -19,9 +19,13 @@ void _checkEndpoints(
   // Only allow rounding noise at a join. Never invent a connecting segment
   // between parallel roads, opposite carriageways or disjoint offline areas.
   if (!start.isFinite ||
-      start > (first ? 120 : .5) ||
+      (first
+          ? !_trustedEnd(route._matchedStart, route.points.first, start, 120)
+          : start > .5) ||
       !end.isFinite ||
-      end > (last ? 150 : 100) ||
+      (last
+          ? !_trustedEnd(route._matchedEnd, route.points.last, end, 150)
+          : end > 100) ||
       !first && _roadDistance(from, route.points[1]) < .01) {
     throw _disconnected;
   }
@@ -48,7 +52,12 @@ _Itinerary _onlineItinerary(
     _Itinerary? best;
     for (final row in routes.whereType<Map>().take(3)) {
       try {
-        final candidate = _parseItinerary(row, here, stops);
+        final candidate = _parseItinerary(
+          row,
+          here,
+          stops,
+          response['waypoints'],
+        );
         if (!options.shortest) return candidate;
         if (best == null ||
             candidate.route.totalMeters < best.route.totalMeters) {
@@ -63,12 +72,18 @@ _Itinerary _onlineItinerary(
   throw _disconnected;
 }
 
-_Itinerary _parseItinerary(Map row, LatLng here, List<Place> stops) {
+_Itinerary _parseItinerary(
+  Map row,
+  LatLng here,
+  List<Place> stops,
+  Object? waypoints,
+) {
   final legs = row['legs'];
   if (legs is! List || legs.length != stops.length) throw _disconnected;
   final route = DriveRoute.fromOsrm({
     'code': 'Ok',
     'routes': [row],
+    'waypoints': waypoints,
   });
   _checkEndpoints(route, here, stops.last.point);
 

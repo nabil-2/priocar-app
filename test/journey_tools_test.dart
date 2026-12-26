@@ -46,8 +46,9 @@ class _Routes extends RouteService {
   @override
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
     LatLng here,
-    List<Place> stops,
-  ) async {
+    List<Place> stops, {
+    bool Function()? active,
+  }) async {
     requests.add(stops);
     final route = DriveRoute.fromOsrm({
       'code': 'Ok',

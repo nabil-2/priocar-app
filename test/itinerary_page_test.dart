@@ -27,8 +27,9 @@ class _Service extends RouteService {
   @override
   Future<({DriveRoute route, List<double> arrivals})> itinerary(
     LatLng here,
-    List<Place> stops,
-  ) async {
+    List<Place> stops, {
+    bool Function()? active,
+  }) async {
     requests.add(stops);
     await wait?.future;
     if (fail) throw const RouteException('Keine durchgehende Route.');
@@ -404,6 +405,21 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets('a restored approach keeps all nine original visits', (t) async {
+    final stops = List.generate(
+      10,
+      (i) => Place('Besuch $i', LatLng(53.501 + i * .001, 10)),
+    );
+    await open(t, stops);
+    await t.scrollUntilVisible(find.textContaining('Die Anfahrt'), 250);
+    expect(find.text('Ziel anhängen'), findsNothing);
+    await tap(t, find.text('Route ansehen'));
+    expect(service.requests.single, stops);
+    await tap(t, find.text('Starten'));
+    expect(accepted!.stops, stops);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets(
     'late camera pins and source changes preserve the viewport and stop icons',

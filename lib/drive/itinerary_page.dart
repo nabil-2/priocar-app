@@ -43,6 +43,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
   PlannedTrip? _plan;
   Place? _origin;
 
+  // A resumed trip can include a separate driving leg to the chosen
+  // origin plus the original nine visits. Preserve all of them.
+  int get _capacity => _origin == null ? 10 : 9;
+
   Future<void> _selectOrigin() async {
     if (_busy) return;
     final result = await Navigator.push<Place>(
@@ -136,7 +140,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
 
   Future<void> _compare() async {
     final compare = widget.onCompare;
-    if (compare == null || _busy || _visits.isEmpty || _visits.length > 9) {
+    if (compare == null ||
+        _busy ||
+        _visits.isEmpty ||
+        _visits.length > _capacity) {
       return;
     }
     setState(() {
@@ -163,7 +170,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
   }
 
   Future<void> _preview() async {
-    if (_busy || _visits.isEmpty || _visits.length > 9) return;
+    if (_busy || _visits.isEmpty || _visits.length > _capacity) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -368,11 +375,19 @@ class _ItineraryPageState extends State<ItineraryPage> {
                       _visits.isEmpty ? 'Ziel wählen' : 'Ziel anhängen',
                       _visits.length,
                     ),
-                  ] else
+                  ] else if (_visits.length > 9)
+                    ListTile(
+                      title: Text(
+                        _origin == null
+                            ? 'Die Anfahrt zum gewählten Start ist als Stopp enthalten.'
+                            : 'Für eine weitere Anfahrt einen Stopp entfernen oder den aktuellen Standort als Start wählen.',
+                      ),
+                    )
+                  else
                     const ListTile(
                       title: Text('Maximal 9 Ziele einschließlich Endziel.'),
                     ),
-                  if (_visits.isNotEmpty && _visits.length <= 9)
+                  if (_visits.isNotEmpty && _visits.length <= _capacity)
                     ListenableBuilder(
                       listenable: d,
                       builder: (context, _) => ListTile(
@@ -424,7 +439,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                     onPressed:
                         _busy ||
                             _visits.isEmpty ||
-                            _visits.length > 9 ||
+                            _visits.length > _capacity ||
                             (!d.readyForRoute && _origin == null) ||
                             d.working
                         ? null
@@ -443,7 +458,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                 if (_origin == null &&
                     widget.onCompare != null &&
                     _visits.isNotEmpty &&
-                    _visits.length <= 9)
+                    _visits.length <= _capacity)
                   ListenableBuilder(
                     listenable: d,
                     builder: (context, _) => TextButton.icon(
@@ -498,6 +513,7 @@ class _Preview extends StatelessWidget {
     listenable: drive,
     builder: (context, _) {
       final valid = drive.canStartPlan(plan);
+      final approach = valid && drive.needsApproach(plan);
       final now = drive.now.toLocal();
       final traffic = drive.routing.info(plan.route);
       final legs =
@@ -513,7 +529,11 @@ class _Preview extends StatelessWidget {
         customOrigin: plan.customOrigin,
         draft: draft,
         stops: plan.stops,
-        startLabel: valid ? 'Starten' : 'Zurück zur Planung',
+        startLabel: !valid
+            ? 'Zurück zur Planung'
+            : approach
+            ? 'Mit Anfahrt starten'
+            : 'Starten',
         onStart: () => Navigator.pop(context, valid),
         compact: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,7 +552,9 @@ class _Preview extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  plan.stops.length > 1
+                  approach
+                      ? 'Geplante Strecke ohne Anfahrt'
+                      : plan.stops.length > 1
                       ? '1. ${plan.stops.first.name} · ${_legLabel(plan, legs, 0)}'
                       : plan.customOrigin && !valid
                       ? 'Vorschau ab gewähltem Start'
@@ -548,9 +570,13 @@ class _Preview extends StatelessWidget {
           ],
         ),
         details: [
+          if (approach)
+            const Text(
+              'Die Zeit und die Strecke gelten ab dem gewählten Start. Beim Starten berechnet PrioCar die Anfahrt von deinem Standort. Alle Stopps bleiben erhalten.',
+            ),
           if (plan.customOrigin && !valid)
             const Text(
-              'Vorschau ab gewähltem Start. Starte die Navigation vor Ort.',
+              'Vorschau ab gewähltem Start. Zum Starten ist ein aktueller Standort nötig.',
             ),
           if (times != null &&
               (times.ready.difference(now) > times.driving ||

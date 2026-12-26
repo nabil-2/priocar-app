@@ -18,7 +18,7 @@ Future<void> showJourneyTools(
   bool customOrigin = false,
   JourneyDraft? draft,
 }) async {
-  if (stops.isEmpty || stops.length > 9) return;
+  if (stops.isEmpty || stops.length > 10) return;
   await Navigator.push<JourneyDraft>(
     context,
     MaterialPageRoute(

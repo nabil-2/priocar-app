@@ -205,40 +205,53 @@ Future<List<JourneyVisit>?> proposeVisitOrder(
   return proposed;
 }
 
-/// Candidate generation for routing without Google. Minimize the straight
-/// line distance through at most eight flexible points. Compare actual routes
-/// before offering a change, since roads can make the ordering worse.
+/// Exact shortest order in the distance matrix of one flexible group.
+/// A restored drive to a manual origin can have nine intermediate points.
+/// Cache each suffix by its starting index and bit mask (Held–Karp).
+/// Only actual driving times may justify offering the proposed order.
 List<int>? localVisitOrder(List<LatLng> points) {
   const distance = DistanceHaversine(roundResult: false);
   final count = points.length - 2;
-  if (count < 2 || count > 8) return null;
+  if (count < 2 || count > 9) return null;
   final costs = [
     for (final p in points) [for (final q in points) distance(p, q)],
   ];
-  var best = double.infinity;
-  List<int>? order;
-  final path = <int>[];
-  void visit(int previous, int remaining, double length) {
+  final limit = 1 << count;
+  final cost = List<double>.filled((count + 1) * limit, double.nan);
+  final next = List<int>.filled(cost.length, -1);
+
+  double solve(int from, int remaining) {
     if (remaining == 0) {
-      final last = costs[previous].last;
-      if (last >= 1 && length + last < best) {
-        best = length + last;
-        order = List.of(path);
-      }
-      return;
+      final last = costs[from].last;
+      return last >= 1 ? last : double.infinity;
     }
+    final key = from * limit + remaining;
+    if (!cost[key].isNaN) return cost[key];
+    var best = double.infinity;
     for (var i = 0; i < count; i++) {
       final bit = 1 << i;
       if (remaining & bit == 0) continue;
-      final step = costs[previous][i + 1];
-      if (step < 1 || length + step >= best) continue;
-      path.add(i);
-      visit(i + 1, remaining ^ bit, length + step);
-      path.removeLast();
+      final step = costs[from][i + 1];
+      if (step < 1) continue;
+      final candidate = step + solve(i + 1, remaining ^ bit);
+      if (candidate < best) {
+        best = candidate;
+        next[key] = i;
+      }
     }
+    return cost[key] = best;
   }
 
-  visit(0, (1 << count) - 1, 0);
+  var remaining = limit - 1;
+  if (!solve(0, remaining).isFinite) return null;
+  final order = <int>[];
+  var from = 0;
+  while (remaining != 0) {
+    final i = next[from * limit + remaining];
+    order.add(i);
+    remaining ^= 1 << i;
+    from = i + 1;
+  }
   return order;
 }
 

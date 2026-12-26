@@ -70,6 +70,7 @@ class _FuelState extends State<_FuelPage> {
   bool get _offline => d.offlineMode || _route?.offline == true;
   double? get _range => d.vehicleRangeMeters;
   bool get _allowed {
+    if (!mounted) return false;
     final range = _range;
     return _valid &&
         !_offline &&
@@ -105,6 +106,7 @@ class _FuelState extends State<_FuelPage> {
       final result = await d.services.directions(
         widget.origin,
         widget.goal.point,
+        active: () => _valid,
       );
       if (_valid) _use(result);
     } catch (e) {
@@ -157,6 +159,7 @@ class _FuelState extends State<_FuelPage> {
       station,
       widget.goal.point,
       electric: _electric!,
+      active: () => _canRank,
     );
   }
 

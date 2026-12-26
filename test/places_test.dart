@@ -17,7 +17,11 @@ class _Routes extends RouteService {
   bool fail = false;
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     if (wait != null) await wait!.future;
     if (fail) throw const RouteException('Offline');
     return DriveRoute.fromOsrm({

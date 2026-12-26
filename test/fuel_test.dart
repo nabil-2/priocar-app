@@ -80,7 +80,11 @@ class _Service extends RouteService {
   }
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     previews++;
     return direct;
   }
@@ -91,6 +95,7 @@ class _Service extends RouteService {
     Place station,
     LatLng destination, {
     required bool electric,
+    bool Function()? active,
   }) async {
     checks++;
     expect(station, stop);

@@ -125,6 +125,7 @@ class NativeRoad(
     private val icons = RoadIcons(context)
     private val light = RoadLight(context, icons)
     private val signal = SignalLayer(host, icons, ::placeOverlays)
+    private var accessLayer: RoadAccessLayer? = null
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var flagFrames: FlagFrames? = null
@@ -373,6 +374,7 @@ class NativeRoad(
         flagFrames = null
         cameraSymbols = null
         cameraDots = null
+        accessLayer = null
         cameraBob.update(false)
         cameraLocations = emptyList()
         contours?.close()
@@ -434,6 +436,7 @@ class NativeRoad(
                         ), "road-names")
                 }
             }
+            accessLayer = RoadAccessLayer(loaded, night)
             cameraSymbols = symbols("camera-pins", true).apply {
                 setProperties(iconTranslateAnchor("viewport"))
                 setIconTranslateTransition(TransitionOptions(0, 0))
@@ -679,6 +682,7 @@ class NativeRoad(
             roofs?.close()
             roofs = null
         }
+        map?.let { accessLayer?.update(frame.access, it.cameraPosition.zoom) }
         updateAlternatives(style, frame.alternatives)
         val path = frame.route
         start.update(style, path.take(2), frame.routeTraffic, path.size)
@@ -757,6 +761,7 @@ class NativeRoad(
         // Screen-space overlays use a planar SDK projection. Don't float
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
+        accessLayer?.update(latest?.access.orEmpty(), current.zoom)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {

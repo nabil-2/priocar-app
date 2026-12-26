@@ -20,6 +20,35 @@ class ProjectionCameraTest {
 
     private fun ProjectionCamera.frame(fix: RoadCamera = next) = camera(fix, 560f, 304f)
 
+    @Test fun changingOnlyTheAccessLinksUpdatesBothOverviewBoundsButNotTheRoute() {
+        val controls = ProjectionCamera()
+        val a = RoadPoint(53.5, 10.0)
+        val b = RoadPoint(53.5005, 10.0)
+        val c = RoadPoint(53.501, 10.0)
+        val destination = c.copy(lon = 10.009)
+        val start = a.copy(lon = 9.994)
+        val full = listOf(a, b, c)
+        val tail = listOf(b, c)
+        controls.routes(full, tail)
+        controls.cycle()
+        val initial = controls.frame()
+        val end = listOf(destination, c)
+        controls.routes(full, tail, listOf(listOf(start, a), end))
+        val expanded = controls.frame()
+        assertSame(full, controls.route)
+        assertEquals(10.0015, expanded.target.lon, 1e-8)
+        assertTrue(expanded.zoom < initial.zoom)
+        controls.cycle()
+        controls.routes(full, tail, listOf(end))
+        val remaining = controls.frame()
+        assertSame(tail, controls.route)
+        assertEquals(10.0045, remaining.target.lon, 1e-8)
+        controls.routes(full, tail, listOf(listOf(c.copy(lon = 10.006), c)))
+        assertEquals(10.003, controls.frame().target.lon, 1e-8)
+        controls.routes(full, tail)
+        assertEquals(10.0, controls.frame().target.lon, 1e-8)
+    }
+
     @Test fun postedLimitUsesKmhAndRejectsBadOrMismatchedValues() {
         fun limit(kmh: Any?, mph: Any? = null) =
             ProjectionLimit.read(mapOf("roadLimitKmh" to kmh, "roadLimitMph" to mph))

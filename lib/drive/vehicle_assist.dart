@@ -194,6 +194,7 @@ class _VehicleAssist {
     _lastDraw = null;
     final path = d.progress, speed = d._vehicleReading, direction = d.heading;
     if (path != null &&
+        !d.approachingRoad &&
         speed != null &&
         direction != null &&
         !d.reversing &&
@@ -216,6 +217,7 @@ class _VehicleAssist {
     }
     if (!d.demo &&
         path != null &&
+        !d.approachingRoad &&
         !path.offRoute &&
         path.meters <= 15 &&
         d.accuracy <= 12 &&
