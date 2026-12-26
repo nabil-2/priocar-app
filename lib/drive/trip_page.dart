@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'vehicle_notices.dart';
+import 'vehicle_probe_page.dart';
 
 class TripPage extends StatefulWidget {
   const TripPage(this.drive, {super.key});
@@ -400,6 +401,13 @@ class _TripPageState extends State<TripPage> with WidgetsBindingObserver {
           indicator == null &&
           range == null)
         Text('Keine Fahrzeugdaten verfügbar.', style: label),
+      OutlinedButton(
+        onPressed: () => Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => VehicleProbePage(d)),
+        ),
+        child: const Text('Fahrzeugdaten prüfen'),
+      ),
     ];
   }
 

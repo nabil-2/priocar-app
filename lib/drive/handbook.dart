@@ -162,6 +162,10 @@ enum Chapter {
       'Öffne „P+R mit Anschluss“ bei einer ausgewählten Anlage. Markiere die Haltestelle am Ziel. Prüfe in der HVV-Auskunft alle Verbindungen und übertrage passende Hin- und Rückfahrten. Die App prüft die nächste erreichbare Fahrt, den Rückweg und eine mögliche Verspätung. Keine automatische Echtzeitabfrage.',
     ),
     _Entry(
+      'Fahrzeugdaten prüfen',
+      'Öffne im Stand „Fahrzeugdaten“ und „Fahrzeugdaten prüfen“. Bestätige den Stillstand und starte die 60 Sekunden. Android Auto benötigt einen verbundenen Host und je nach Quelle eine Freigabe. Fehlende Messungen, Wiederholungen und verzögerte Meldungen werden getrennt angezeigt. Lösche den Bericht nach Bedarf.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

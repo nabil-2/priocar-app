@@ -374,3 +374,5 @@ Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 too
 [Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.
 
 [P+R mit Anschluss](docs/planner.md#pr-mit-anschluss) prüft eigene Fahrplandaten aus der HVV-Auskunft, verspätete Ankunft am Bahnsteig und Rückkehr zum Auto.
+
+Die freiwillige [Fahrzeugdiagnose](docs/planner.md#fahrzeugdiagnose) prüft im Stand die tatsächlich gewährten Berechtigungen und erfasst Signalabstände und Latenzen für höchstens 60 Sekunden.

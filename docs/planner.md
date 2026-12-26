@@ -268,3 +268,11 @@ Wähle bei einer geprüften P+R-Anlage **P+R mit Anschluss**. Wähle für beide 
 Gib pro Zeile Abfahrt, Ankunft, Anzahl der Umstiege und Linie an. Die Beispielzeile `23:47 24:10 0 S1` bedeutet Ankunft am nächsten Tag um 00:10 Uhr. Die Hamburger Uhrzeit bezieht sich auf das angezeigte Datum. Gib Suchzeit, Puffer, Aufenthaltsdauer, mögliche Verzögerung, deren Wahrscheinlichkeit und die Kosten ein. Bei vorhandener Fahrkarte kannst du null Euro angeben.
 
 **Anschlüsse prüfen** zeigt für deine Szenarien die Chance auf den ersten Zug und die nächste passende Verbindung bei Verzögerung. Es zählen nur Wege mit Rückkehr innerhalb der Parkdauer. In der Auswahl bleiben Verbindungen, die bei Ankunft, Preis, Wegen und Umstiegen keine andere vollständig übertrifft. Die tatsächliche Auslastung und die letzte Rückfahrt vor Reisebeginn erneut prüfen.
+
+### Fahrzeugdiagnose
+
+Öffne im Stand **Fahrzeugdaten → Fahrzeugdaten prüfen**. Verbinde für die zusätzlichen Kanäle Android Auto. Bestätige den Stillstand. **Kilometerstand beim Host anfragen** ist freiwillig. Eine Freigabe erscheint erst, wenn Android sie tatsächlich meldet. Der [Car Hardware API](https://developer.android.com/training/cars/apps/library/car-hardware-api) fehlen je nach Host einzelne Funktionen. Android Automotive und vorhandene separate Empfänger stehen als eigene Quellen in der Übersicht.
+
+**60 Sekunden messen** prüft GPS, Beschleunigung, Drehrate, Licht und Luftdruck am Telefon sowie erreichbare Android-Auto-Kanäle. Der Test endet selbstständig, beim Verlassen der Seite oder bei Trennung der Telefonansicht. Die App speichert keine Standortspur. **Messung löschen** verwirft den Bericht im Arbeitsspeicher. Bediene das Telefon nur im Stand.
+
+Die typische Rate folgt aus dem mittleren Abstand im Sinn des Medians. P95 gibt den Wert an, den mindestens 95 Prozent der Stichprobe nicht überschreiten. Latenz misst den Abstand zwischen Messung und Empfang auf derselben monotonen Uhr. Doppelte und ältere Zeitstempel werden aussortiert. Alter und Pausen über zwei Sekunden dienen als Hinweis. Bei unveränderten Daten kann eine Quelle lange schweigen. Ein fehlender Wert beweist keinen Sensorausfall.
