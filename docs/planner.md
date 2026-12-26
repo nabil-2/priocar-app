@@ -292,3 +292,11 @@ Eine Änderung am Dachaufbau erfordert eine neue Bestätigung. **Ohne Profil fah
 Im Rückblick unter **Fahrtdetails** findest du den beobachteten Anteil der Fahrzeit und den längsten durchgängigen Abschnitt mit mindestens zwei brauchbaren Zählerständen. Die App integriert die Geschwindigkeit im selben Zeitfenster und vergleicht bei durchgängiger Routenführung die Kartenstrecke. Sie schneidet die Teilintervalle an den Messzeiten ab. Bei Messlücken, erkanntem Rückwärtsgang oder einem Zählerwechsel beginnt ein neuer Abschnitt.
 
 Der Vergleich nimmt einen möglichen Zählerschritt von einem Kilometer an. Für kurze Strecken bleibt das Ergebnis offen. Die Rundungsgrenze gilt unter dieser Annahme. Der Rückblick speichert nur Summen, Zeitanteile und Zählwerte für Unterbrechungen. Beim Löschen des Rückblicks verschwinden auch diese Angaben.
+
+### Positionsvergleich
+
+Öffne im Stand **Fahrzeugdaten prüfen**. Bei freigegebenem genauem Standort und verbundenem Android Auto können zusätzlich zu GPS auch Fahrzeugpositionen eintreffen. Trage den maximalen horizontalen Abstand zwischen Telefon und Fahrzeugantenne nur ein, wenn er bekannt ist. Ohne diese Angabe bleiben die Positionen getrennt. Starte die freiwillige 60-Sekunden-Messung.
+
+Die Diagnose zeigt Alter und horizontale Genauigkeit je Quelle zum Messzeitpunkt. Meldungen über zwei Sekunden und Paare mit mehr als einer halben Sekunde Zeitversatz werden nicht kombiniert. Bei einem Ausfall bleibt die jeweils andere Quelle sichtbar. Ein Abstand unter einem halben Meter gilt vorsichtshalber als mögliche Doppelmeldung. Größere Widersprüche bleiben getrennt. Bei passenden Messungen zeigt die App einen konservativen Vergleich mit gleich gewichteter Kovarianzschnittmethode. Sie berücksichtigt die Unsicherheit aus Antennenabstand und möglicher Bewegung zwischen den Zeitstempeln. Gleiche Genauigkeiten halbieren die Unsicherheit nicht.
+
+Das Verfahren vergleicht nur die horizontale Ebene. Die Höhenbezüge können verschieden sein. Für den Bericht verlassen nur Abstände, Unsicherheiten und Zählwerte das Messfenster. Die App speichert keine Standortspur und ändert weder Straßenzuordnung noch Zielführung.

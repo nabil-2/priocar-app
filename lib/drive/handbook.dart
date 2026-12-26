@@ -174,6 +174,10 @@ enum Chapter {
       'Unter „Fahrzeugdaten prüfen“ kannst du im Stand den Kilometervergleich für die aktuelle Android-Auto-Verbindung aktivieren. In „Fahrtdetails“ stehen Zeitabdeckung, Messfenster und Abweichung. Bei Zählerwechseln, Lücken oder Rückwärtsfahrt beginnt ein neuer Abschnitt.',
     ),
     _Entry(
+      'Positionsvergleich',
+      'Unter „Fahrzeugdaten prüfen“ vergleichst du im Stand die horizontalen Messungen von Telefon und Android Auto. Falls bekannt, gib den maximalen Abstand der Antennen an. Zeitversatz, Alter, Doppelmeldungen und Widersprüche bleiben sichtbar. Die Zielführung bleibt unverändert.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
