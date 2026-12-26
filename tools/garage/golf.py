@@ -211,15 +211,6 @@ class Golf(TouringBody):
             carbon,
             piano,
         )
-        for i in [0, 1]:
-            tube(
-                [
-                    add(skin(1.295 + 0.003 * j, -0.77 + i * 0.795 + 0.052 * j), (0, 0.009, -0.005))
-                    for j in range(14)
-                ],
-                0.009,
-                black,
-            )
 
         # A tapered roof extension with painted end plates and a shadowed return.
         def lip(u, t):

@@ -415,19 +415,7 @@ class TouringBody(Body):
                 tube(points, 0.022, carbon, 8)
                 for j in [3, 14, 24]:
                     box(add(points[j], (0, -0.027, 0)), (0.043, 0.047, 0.09), black, 0.015)
-        # Screen wipers and a swept antenna.
-        for i in [0, 1]:
-            tube(
-                [
-                    add(
-                        rail(start + 0.08 + 0.004 * j, -0.768 + 0.786 * i + 0.052 * j),
-                        (0, 0.012, -0.005),
-                    )
-                    for j in range(14)
-                ],
-                0.009,
-                seal,
-            )
+        # Swept antenna.
         z = back - 0.156
         y = h(z) - (0 if self.amg else 0.02)
         fin = [

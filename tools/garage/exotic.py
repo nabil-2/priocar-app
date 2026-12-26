@@ -133,12 +133,6 @@ def spider():
     for s in sides:
         tube([screen(s, t) for t in series(0, 1, 13)], 0.036, rosso, 9)
         tube([screen(s * 0.944, t) for t in series(0, 1, 13)], 0.014, seal, 6)
-        tube(
-            [add(screen(s * u, 0.07 - 0.045 * u), (0, 0.009, 0)) for u in series(0.06, 0.91, 12)],
-            0.009,
-            black,
-            5,
-        )
         c.mirror(s, 1.804, 0.819, 1.01, rosso)
         c.deck(s, [(0.584, 0.13), (0.578, 0.242), (0.61, 0.765), (0.757, 1.224), (0.907, 1.475)])
         c.deck(s, [(0.522, 0.168), (0.479, 0.387), (0.516, 0.755), (0.593, 1.113)], rosso, 0.008)
