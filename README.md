@@ -366,3 +366,5 @@ Die Kataloge sind im Repository enthalten. Zum Aktualisieren dienen `python3 too
 [Ankunft an der Tür](docs/planner.md#ankunft-an-der-tür) ergänzt die Autofahrt um Suche, Ausstieg und Fußweg. Frühere Besuche kannst du freiwillig bestätigen und auf dem Gerät löschen.
 
 [Hamburger Parkscheinautomaten](docs/planner.md#parkscheinautomaten) zeigen Tarifzeiten und Höchstdauer. Die optionale Erinnerung öffnet die Android-Uhr und zieht den Fußweg zum Auto ab.
+
+[Parkplätze vergleichen](docs/planner.md#parkplätze-vergleichen) stellt Straßenrand, Parkhaus und P+R gegenüber. Eigene Angaben zu Kosten, Termin und Verzögerungen bleiben auf der Vergleichsseite.

@@ -234,3 +234,13 @@ Die Minutenschätzung verwendet nur die Überschneidung mit den Gebührenzeiten 
 **Erinnerung zum Rückweg** öffnet die Android-Uhr. Gib die tatsächliche Restzeit auf dem Ticket in abgerundeten Minuten und einen Puffer ein. Gehzeit und Puffer werden abgezogen. Nur die verbleibenden Sekunden und „Rückweg zum Auto“ gehen an die Uhr. Kontrolliere dort Start, Dauer und Ton. Bei fehlender Uhr oder knapper Zeit selbst handeln. Die App löst keine Zahlung aus.
 
 Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Parkscheinautomaten Hamburg](https://suche.transparenz.hamburg.de/dataset/parkscheinautomaten-hamburg13), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Parkplätze vergleichen
+
+Öffne **Parken am Ziel**. Wähle eine einheitliche Parkdauer. Prüfe mindestens zwei Orte über **Parkhäuser suchen**, **Parkscheinautomaten** oder **P+R suchen** und nimm sie in die Auswahl auf. Eine erneute Anlagensuche ersetzt die Auswahl derselben Art. Ändern sich Dauer oder Fahrzeughöhe, prüfe alle Orte erneut. Die Freimeldung gilt nur zum Messzeitpunkt. Bei P+R gilt die [Tageskarte](https://www.pr.hamburg/preise/tageskarten/) für die Weiterfahrt im HVV und höchstens 24 Stunden. Markiere am P+R-Platz auch die Haltestelle für die Fußwege. Die Kosten der Bahn kommen zur Parkgebühr hinzu.
+
+**Parkplätze vergleichen** rechnet ab einer gemeinsamen Abfahrt. Prüfe Öffnung und eigene Preisangaben für diesen Zeitpunkt. Gib den Termin in Minuten, die gesamten Fahrtkosten mit dem Auto sowie Suche und Ausstieg an. Bei P+R zählen die vollständigen Wege einschließlich Zugang, Umstieg und Wartezeit für beide Richtungen. Nur bei vorhandener Fahrkarte dürfen deren Zusatzkosten null sein. Achte auf die Zeit, die vor der Rückfahrt für den Besuch bleibt.
+
+Trage je Ort gemeinsam auftretende Zusatzminuten und ihre angenommene Wahrscheinlichkeit ein. Die App berechnet aus beiden Szenarien die mittlere Ankunft, die Terminchance und die erwartete Verspätung. Ohne Gewichtung zeigt sie günstige, schnelle und zuverlässige Möglichkeiten getrennt. Unbekannte Preise bleiben offen. Der freiwillige Zeitwert gilt für Anreise und Rückweg bis zum Auto. Der Verspätungszuschlag gilt nur für die zu spät verbrachten Minuten. Bei zwei vergleichbaren Preisen zeigt die App, ab welchem Zeitwert sich der teurere Weg rechnet.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Park+Ride-Anlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/park-ride-anlagen-hamburg32), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).

@@ -146,6 +146,10 @@ enum Chapter {
       'Gib unter „Parken am Ziel“ die Dauer ein. „Automaten suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Prüfe Straßenseite, Schilder und Höchstdauer. Markiere den Stellplatz für beide Fußwege. „Erinnerung zum Rückweg“ zieht Gehzeit und Puffer von der tatsächlichen Restzeit ab. Timer in der Android-Uhr prüfen. Keine Zahlung.',
     ),
     _Entry(
+      'Parkplätze vergleichen',
+      'Unter „Parken am Ziel“ nimmst du mindestens zwei geprüfte Orte auf. Gib Termin, Autokosten und Suchzeit je Ort ein. Bei P+R zählen beide Fahrkarten und alle Wege. Mit dem Verzögerungsrisiko schätzt du selbst, wie oft du den Termin erreichst. Die App zeigt bekannte Preise, Zeitgewinn und Rückweg.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

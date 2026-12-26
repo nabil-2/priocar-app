@@ -11,6 +11,7 @@ import 'map.dart' show MapPointPicker;
 import 'municipal_data.dart';
 import 'parking_choice.dart';
 import 'parking_time.dart';
+import 'parking_compare.dart';
 import 'route.dart';
 
 class ParkingPage extends StatefulWidget {
@@ -94,12 +95,16 @@ class _ParkingPageState extends State<ParkingPage> {
     }
   }
 
-  Future<void> _search() async {
+  bool _pr = false;
+  Future<void> _search({bool parkRide = false}) async {
     if (_busy || !_current()) return;
     setState(() {
       _error = null;
       _all = null;
-      _offers.removeWhere((g, _) => g is! StreetMeter);
+      _pr = parkRide;
+      _offers.removeWhere(
+        (g, _) => g is! StreetMeter && g.parkRide == parkRide,
+      );
       _busy = true;
     });
     try {
@@ -108,10 +113,13 @@ class _ParkingPageState extends State<ParkingPage> {
       if (_stay <= 0 || (_height ?? 2) < 1) {
         throw const FormatException('Dauer und Fahrzeughöhe prüfen.');
       }
+      if (parkRide && _stay > 1440) {
+        throw const FormatException('P+R-Tageskarte höchstens 24 Stunden.');
+      }
       final list = await widget.load(
         s.door(last),
         current: _current,
-        parkRide: false,
+        parkRide: parkRide,
       );
       if (!_current()) return;
       for (final g in list) {
@@ -167,6 +175,10 @@ class _ParkingPageState extends State<ParkingPage> {
             Text(g.hours.isEmpty ? 'Öffnungszeiten unbekannt' : g.hours),
             Text(g.price.isEmpty ? 'Tarif unbekannt' : g.price),
             if (offer != null) ...[
+              if (g.parkRide)
+                const Text(
+                  'Fußwege ab Ausgang bis zur markierten Haltestelle und zurück. HVV-Anschluss selbst prüfen.',
+                ),
               VisitSummary(offer.roads),
               if (g is StreetMeter) ...[
                 Text(
@@ -178,15 +190,16 @@ class _ParkingPageState extends State<ParkingPage> {
               Text(
                 '${euros(offer.price)} · ${offer.userPrice != null ? 'eigene Angabe' : 'einfache Tarifschätzung'}',
               ),
-              OutlinedButton(
-                onPressed: () => Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DoorPage(offer, s.plan.stops.last.name),
+              if (!g.parkRide)
+                OutlinedButton(
+                  onPressed: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DoorPage(offer, s.plan.stops.last.name),
+                    ),
                   ),
+                  child: const Text('Ankunft an der Tür'),
                 ),
-                child: const Text('Ankunft an der Tür'),
-              ),
               if (offer.fits)
                 FilledButton(
                   onPressed:
@@ -212,16 +225,16 @@ class _ParkingPageState extends State<ParkingPage> {
                   ),
                 ),
             ],
-            if (g is StreetMeter)
+            if (offer != null)
               TextButton(
                 onPressed: () => setState(() => _offers.remove(g)),
                 child: const Text('Aus Auswahl entfernen'),
-              )
-            else if (g.closed)
+              ),
+            if (g.closed)
               const Text('Anlage geschlossen')
             else if (n == 0)
               const Text('Voll gemeldet')
-            else
+            else if (g is! StreetMeter)
               OutlinedButton(
                 onPressed: _busy ? null : () => _review(g),
                 child: const Text('Zugänge und Kosten prüfen'),
@@ -303,17 +316,38 @@ class _ParkingPageState extends State<ParkingPage> {
                 onPressed: _busy ? null : _meters,
                 child: const Text('Parkscheinautomaten'),
               ),
-              for (final meter in _offers.keys.whereType<StreetMeter>())
-                _card(meter, now),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _search(parkRide: true),
+                child: const Text('P+R suchen'),
+              ),
+              if (_offers.isNotEmpty) ...[
+                FilledButton(
+                  onPressed: _busy || _offers.length < 2
+                      ? null
+                      : () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ParkingCompare(_offers.values.toList()),
+                          ),
+                        ),
+                  child: Text('Parkplätze vergleichen (${_offers.length})'),
+                ),
+                const Text(
+                  'Eine neue Suche ersetzt ausgewählte Orte derselben Art. Geänderte Dauer oder Höhe leert die Auswahl.',
+                ),
+                for (final g in _offers.keys) _card(g, now),
+              ],
               if (_busy) const LinearProgressIndicator(),
               if (_error != null) Text(_error!),
               if (shown != null) ...[
-                const Text(
-                  'Freie und Hansestadt Hamburg · Parkhäuser · dl-de/by-2-0. Belegung höchstens 15 Minuten alt. Uhrzeiten in Hamburg, Messzeiten in UTC.',
+                Text(
+                  'Freie und Hansestadt Hamburg · ${_pr ? 'P+R' : 'Parkhäuser'} · dl-de/by-2-0. Belegung höchstens 15 Minuten alt. Uhrzeiten in Hamburg, Messzeiten in UTC.',
                 ),
                 if (shown.isEmpty)
                   const Text('Keine passenden Anlagen. Filter prüfen.'),
-                for (final g in shown) _card(g, now),
+                for (final g in shown)
+                  if (!_offers.containsKey(g)) _card(g, now),
               ],
             ],
           );
@@ -343,7 +377,7 @@ class _ParkingReviewState extends State<ParkingReview> {
   CityVisit get s => widget.session;
   ParkFacility get g => widget.garage;
   bool _busy = false, _confirmed = false, _charger = false, _accessible = false;
-  Place? _entry, _exit;
+  Place? _entry, _exit, _station;
   final _numbers = CityNumbers();
   String? _error;
   ParkingChoice? _choice;
@@ -360,15 +394,20 @@ class _ParkingReviewState extends State<ParkingReview> {
     _error = null;
   }
 
-  Future<void> _select(bool car) async {
+  Future<void> _select(bool car, {bool station = false}) async {
     if (_busy || !_current()) return;
     final picked = await Navigator.push<Place>(
       context,
       MaterialPageRoute(
         builder: (_) => MapPointPicker(
           s.drive,
-          (car ? _entry : _exit) ?? Place(g.name, g.center),
-          validate: (p) => nearbyDistance(g.center, p) > 500
+          (station
+                  ? _station
+                  : car
+                  ? _entry
+                  : _exit) ??
+              Place(g.name, g.center),
+          validate: (p) => nearbyDistance(g.center, p) > (station ? 1500 : 500)
               ? 'Bitte einen Zugang der gewählten Anlage markieren.'
               : null,
         ),
@@ -376,7 +415,9 @@ class _ParkingReviewState extends State<ParkingReview> {
     );
     if (picked != null && _current()) {
       setState(() {
-        if (car) {
+        if (station) {
+          _station = picked;
+        } else if (car) {
           _entry = picked;
         } else {
           _exit = picked;
@@ -391,6 +432,7 @@ class _ParkingReviewState extends State<ParkingReview> {
     if (_busy ||
         !_current() ||
         !_confirmed ||
+        g.parkRide && _station == null ||
         g.closed ||
         g.tooHigh(widget.height)) {
       return;
@@ -407,12 +449,14 @@ class _ParkingReviewState extends State<ParkingReview> {
         Place(g.name, entry),
         exit,
         _current,
+        pedestrianTarget: _station?.point,
       );
       if (!_current()) return;
       final now = DateTime.now();
       final arrival = garageArrival(now, s, roads.plan.route.seconds!);
       _choice = ParkingChoice(
         garage: g,
+        station: _station?.point,
         entry: entry,
         exit: exit,
         checked: now,
@@ -446,7 +490,21 @@ class _ParkingReviewState extends State<ParkingReview> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Standort · ${g.data['strasse']} ${g.data['hausnr']}'),
+            if (g.parkRide) ...[
+              Text('P+R · ${g.data['adresse']} · ${g.data['linie']}'),
+              const Text(
+                'Tageskarte nur bei anschließender HVV-Fahrt und bis 24 Stunden. Zugänge, Bedingungen, Fahrkarte und Rückfahrt selbst prüfen. Markiere den Einstieg für die Fußwege.',
+              ),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _select(false, station: true),
+                child: Text(
+                  _station == null
+                      ? 'Haltestelle markieren'
+                      : 'Haltestelle · ${_coordinates(_station!.point)}',
+                ),
+              ),
+            ] else
+              Text('Standort · ${g.data['strasse']} ${g.data['hausnr']}'),
             Text(
               'Einfahrt laut Quelle · ${g.entrance.isEmpty ? 'unbekannt' : g.entrance}',
             ),
@@ -496,20 +554,30 @@ class _ParkingReviewState extends State<ParkingReview> {
                       _clear();
                       _confirmed = v!;
                     }),
-              title: const Text(
-                'Zugänge, Höhe sowie Ein- und Ausfahrtzeiten geprüft',
+              title: Text(
+                g.parkRide
+                    ? 'HVV-Fahrt, Rückfahrt, Zugänge, Höhe und Öffnung geprüft'
+                    : 'Zugänge, Höhe sowie Ein- und Ausfahrtzeiten geprüft',
               ),
             ),
             const Text(
-              'Die Fahrtpunkte gehen zum Routendienst, Ausgang und Ziel für beide Fußwege an FOSSGIS. Keine Reservierung.',
+              'Die Fahrtpunkte gehen zum Routendienst, Ausgang und Fußwegziel für beide Richtungen an FOSSGIS. Keine Reservierung.',
             ),
             FilledButton(
-              onPressed: _busy || !_confirmed || _entry == null ? null : _check,
+              onPressed:
+                  _busy ||
+                      !_confirmed ||
+                      _entry == null ||
+                      g.parkRide && _station == null
+                  ? null
+                  : _check,
               child: const Text('Straßen und Wege prüfen'),
             ),
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             if (chosen != null) ...[
+              if (g.parkRide)
+                const Text('Jeweils zwischen Ausgang und markierter Station.'),
               VisitSummary(chosen.roads),
               Text(parkingTimes(g, chosen.arrival, widget.stay)),
               Text(
