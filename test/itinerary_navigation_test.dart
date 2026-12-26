@@ -41,7 +41,7 @@ class _Gps extends GeolocatorPlatform {
 class _Roads implements LocalDirections {
   final goals = <LatLng>[];
   LatLng? sharedGate;
-  LatLng? rejectedGate, snappedOrigin;
+  LatLng? rejectedGate, snappedOrigin, snappedEnd;
   Completer<void>? wait;
   bool fail = false;
 
@@ -80,6 +80,7 @@ class _Roads implements LocalDirections {
       };
     }
     final start = snappedOrigin ?? here;
+    final end = snappedEnd ?? destination;
     return {
       'code': 'Ok',
       if (snappedOrigin != null)
@@ -96,7 +97,7 @@ class _Roads implements LocalDirections {
           'geometry': {
             'coordinates': [
               [start.longitude, start.latitude],
-              [destination.longitude, destination.latitude],
+              [end.longitude, end.latitude],
             ],
           },
           'duration': 20,
@@ -404,6 +405,30 @@ void main() {
       ]);
     },
   );
+
+  test('a mismatched approach cannot replace a checked detour', () async {
+    final active = await begin();
+    const gate = LatLng(53.5, 10.015);
+    final planned = await d.planTrip(_stops, from: gate);
+    final checked = PlannedTrip(
+      route: planned.route,
+      arrivals: planned.arrivals,
+      stops: planned.stops,
+      origin: gate,
+      preferences: planned.preferences,
+      customOrigin: true,
+      preserveGeometry: true,
+    );
+    roads.goals.clear();
+    roads.snappedEnd = const LatLng(53.5, 10.0151);
+    expect(await d.startPlan(checked), contains('geprüften Route'));
+    expect(roads.goals, [gate]);
+    expect(d.route, same(active.route));
+    expect(d.remainingStops, _stops);
+    roads.snappedEnd = null;
+    expect(await d.startPlan(checked), isNull);
+    expect(d.route!.points, [_start, ...checked.route.points]);
+  });
 
   test('a failed approach cannot destroy the running route', () async {
     final active = await begin();

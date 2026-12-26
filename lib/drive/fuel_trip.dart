@@ -52,7 +52,7 @@ class FuelJourney {
   bool get needsRoute => navigating || preview;
   final DriveRoute? _route;
   final int _visited, _revision, _options;
-  DriveRoute? _direct;
+  ({DriveRoute route, List<double> arrivals})? _direct;
 
   bool get current =>
       !drive.demo &&
@@ -92,11 +92,31 @@ class FuelJourney {
     _direct = null;
   }
 
+  /// Use the same road, ordered visits and origin when looking for breaks.
+  Future<({DriveRoute route, List<double> arrivals})> baseline(
+    bool Function() active,
+  ) async {
+    final start = origin;
+    bool valid() => active() && canCheck && start == origin;
+    const stale = RouteException(
+      'Standort oder Route geändert. Bitte neu planen.',
+    );
+    if (!valid() || start == null || stops.isEmpty) throw stale;
+    final result =
+        _direct ?? await drive.services.itinerary(start, stops, active: valid);
+    if (!valid()) throw stale;
+    if (!result.route.offline && result.route.seconds != null) {
+      _direct = result;
+    }
+    return result;
+  }
+
   Future<FuelTrip> check(
     Place station,
     int index,
-    bool Function() active,
-  ) async {
+    bool Function() active, {
+    bool preserveGeometry = false,
+  }) async {
     final snapshot = origin;
     bool valid() => active() && canCheck && snapshot == origin;
     const stale = RouteException(
@@ -106,11 +126,8 @@ class FuelJourney {
       throw stale;
     }
     final start = origin!;
-    final direct =
-        _direct ??
-        (await drive.services.itinerary(start, stops, active: valid)).route;
+    final direct = (await baseline(valid)).route;
     if (!valid()) throw stale;
-    _direct = direct;
     final ordered = List<Place>.of(stops)..insert(index, station);
     // Range review returns just a DriveRoute to the original caller.
     // Preserve its station marker so navigation can recreate the visit.
@@ -144,6 +161,7 @@ class FuelJourney {
         stops: List.unmodifiable(ordered),
         origin: start,
         customOrigin: custom,
+        preserveGeometry: preserveGeometry,
         preferences: drive.routePreferences,
       ),
       index,

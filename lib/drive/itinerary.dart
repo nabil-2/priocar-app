@@ -11,6 +11,7 @@ class PlannedTrip {
     required this.preferences,
     this.demo = false,
     this.customOrigin = false,
+    this.preserveGeometry = false,
   });
   final DriveRoute route;
   final List<double> arrivals;
@@ -18,6 +19,8 @@ class PlannedTrip {
   final LatLng origin;
   final RoutePreferences preferences;
   final bool demo, customOrigin;
+  // A verified detour is valid only on the exact route that was checked.
+  final bool preserveGeometry;
 }
 
 class _StopProgress {

@@ -2141,6 +2141,10 @@ class Drive extends ChangeNotifier {
           final combined = selected.route.withApproach(lead, stop, goal);
           final visits = List<Place>.unmodifiable([stop, ...selected.stops]);
           if (combined == null) {
+            if (selected.preserveGeometry) {
+              return 'Anfahrt passt nicht zur geprüften Route. '
+                  'Bitte ab aktuellem Standort neu prüfen.';
+            }
             via = visits;
           } else {
             plan = PlannedTrip(
