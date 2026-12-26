@@ -374,6 +374,57 @@ class MapCompositionTest {
         await("day style") { map.style?.isFullyLoaded == true && map.style?.getLayer("live-signal") != null }
     }
 
+    private fun verifyPhoneDock() {
+        // An approaching light may be off-screen after an extreme manual
+        // zoom. Partial docking would leave it behind the top/right rail.
+        val pin = RoadPin("light",p.copy(lon=p.lon+.02,lat=p.lat+.02),"green",3,0.0)
+        val follow = input(0.0).copy(pins=listOf(driver,pin))
+        frame("dock-follow", follow).recycle()
+        val group = road.view as ViewGroup
+        val dp = surface.resources.displayMetrics.density
+        for ((index, frame) in listOf(
+            follow.copy(approachingStop=true, focusTop=84f,focusBottom=18f,focusRight=48f),
+            follow.copy(focus=true, focusTop=24f,focusBottom=38f,focusRight=48f),
+            follow.copy(focus=true, focusTop=24f,focusBottom=38f,focusLeft=48f),
+        ).withIndex()) {
+            main { road.render(frame) }
+            val after = SystemClock.elapsedRealtime() + 1500
+            await("docked lamp $index") {
+                map.triggerRepaint()
+                val lamp = (0 until group.childCount).map(group::getChildAt)
+                    .filterIsInstance<FocusSignal>().singleOrNull()
+                SystemClock.elapsedRealtime() >= after && road.avatar.docked && lamp?.isShown == true &&
+                    lamp.width * lamp.scaleX > 24f * dp
+            }
+            main {
+                val lamp = (0 until group.childCount).map(group::getChildAt)
+                    .filterIsInstance<FocusSignal>().single()
+                val x = lamp.x + lamp.width * .5f
+                val y = lamp.y + lamp.height * .5f
+                val edge = x + lamp.width * lamp.scaleX * .5f
+                val upper = y - lamp.height * lamp.scaleY * .5f
+                val right = group.width - frame.focusRight * dp
+                val lower = upper + lamp.height * lamp.scaleY
+                assertTrue("lamp $index edge $edge > $right", edge <= right)
+                assertTrue("lamp $index top $upper", upper >= frame.focusTop * dp)
+                assertTrue("lamp $index bottom $lower",
+                    lower <= frame.focusTop * dp + lamp.height * lamp.scaleY * 1.11f + 1f)
+                assertTrue("lamp $index did not reach the safe edge", edge >= right - 19f * dp)
+            }
+        }
+        // The channel retains the last inset values on a focus-only delta.
+        frame("dock-return", follow.copy(focusLeft=48f,focusTop=24f,focusBottom=38f), settle=1800).recycle()
+        await("phone signal restored") {
+            !road.avatar.active && (0 until group.childCount).map(group::getChildAt)
+                .filterIsInstance<FocusSignal>().none { it.isShown }
+        }
+        main {
+            val padding = map.cameraPosition.padding
+            assertTrue("restored camera kept the focus insets",
+                padding == null || padding.size == 4 && padding.all { kotlin.math.abs(it) < .5 })
+        }
+    }
+
     private fun verifyPan() {
         val street = listOf(p.copy(lat = p.lat - .0006), p.copy(lat = p.lat + .0006))
         val lateral = input(-.00018).copy(route = street)
@@ -876,6 +927,7 @@ class MapCompositionTest {
             }
             if (part == null || part == "selection") verifySelection()
             if (part == null || part == "access") verifyAccess()
+            if (part == null || part == "dock") verifyPhoneDock()
             if (part == null || part == "earth") {
                 verifyEarth()
                 verifyLongRoute()

@@ -44,6 +44,7 @@ class RoadScene {
     height: 480.0,
     top: 0.0,
     bottom: 0.0,
+    left: 10.0,
     right: 0.0,
   );
   bool viewport(
@@ -51,13 +52,15 @@ class RoadScene {
     double height,
     double top,
     double bottom,
-    double right,
-  ) {
+    double right, {
+    double left = 10,
+  }) {
     final next = (
       width: width,
       height: height,
       top: top,
       bottom: bottom,
+      left: left,
       right: right,
     );
     if (_viewport == next) return false;
@@ -119,7 +122,8 @@ class RoadScene {
   DateTime? _speedFix;
   int? _vehicleLights, _vehicleDoors;
   bool? _approachingStop;
-  (double, double)? _insets;
+  (double, double, double, double)? _insets;
+  bool get docked => focused || _approachingStop == true;
   bool get focused => _focus == true;
   Place? _pin;
   DriveRoute? _route;
@@ -223,6 +227,8 @@ class RoadScene {
     bool picking = false,
     double focusTop = 0,
     double focusBottom = 0,
+    double focusLeft = 0,
+    double focusRight = 0,
   }) {
     final first = _demo == null;
     final changedMode = first || _demo != d.demo;
@@ -368,12 +374,13 @@ class RoadScene {
     }
     final focus =
         centered && (phone ? d.garage.focused : d.garage.projectedFocus);
-    if (phone &&
-        focus &&
-        (_focus != true || _insets != (focusTop, focusBottom))) {
-      _insets = (focusTop, focusBottom);
+    final clearances = (focusTop, focusBottom, focusLeft, focusRight);
+    if (phone && (focus || approaching) && _insets != clearances) {
+      _insets = clearances;
       row['focusTop'] = focusTop;
       row['focusBottom'] = focusBottom;
+      row['focusLeft'] = focusLeft;
+      row['focusRight'] = focusRight;
     }
     final slow = focus && d.garage.slowOrbit;
     if (_slowOrbit != slow || first && focus) {
@@ -447,7 +454,7 @@ class RoadScene {
       final radius = math.max(
         28.0,
         math.min(
-          size.width / 2 - size.right - 12,
+          size.width / 2 - math.max(size.left, size.right) - 12,
           size.height / 2 - math.max(size.top, size.bottom) - 12,
         ),
       );
@@ -487,7 +494,7 @@ class RoadScene {
           top: size.top,
           bottom: size.bottom,
           right: size.right,
-          left: 10,
+          left: size.left,
         );
         next = (
           point: fit.point,

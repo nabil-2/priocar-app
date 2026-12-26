@@ -17,6 +17,7 @@ part 'lane_strip.dart';
 class DriveLayout extends StatelessWidget {
   const DriveLayout({
     this.wide,
+    this.hasPanel = true,
     required this.navigating,
     required this.map,
     required this.header,
@@ -25,6 +26,7 @@ class DriveLayout extends StatelessWidget {
   });
 
   final bool? wide;
+  final bool hasPanel;
   final bool navigating;
   final Widget map, header;
   final Widget Function(bool wide) panel;
@@ -35,10 +37,12 @@ class DriveLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, box) {
-      final wide = this.wide ?? sideBySide(box);
+      final safe = MediaQuery.paddingOf(context);
+      final size = safe.deflateSize(box.biggest);
+      final wide = this.wide ?? sideBySide(BoxConstraints.tight(size));
       final top = navigating
           ? MediaQuery.withClampedTextScaling(
-              maxScaleFactor: (box.maxHeight / 340).clamp(1.0, 2.0),
+              maxScaleFactor: (size.height / 340).clamp(1.0, 2.0),
               child: header,
             )
           : header;
@@ -49,33 +53,48 @@ class DriveLayout extends StatelessWidget {
         direction: wide ? Axis.horizontal : Axis.vertical,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!wide) top,
-          Expanded(key: const ValueKey('drive-map'), child: map),
+          if (!wide) SafeArea(top: false, bottom: false, child: top),
+          // Keep the map surface flush with the display. Only consume insets
+          // already occupied by a sibling panel or the maneuver banner.
+          Expanded(
+            key: const ValueKey('drive-map'),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: !wide && navigating,
+              removeBottom: !wide && hasPanel,
+              removeRight: wide,
+              child: map,
+            ),
+          ),
           if (wide)
             SizedBox(
-              width: (box.maxWidth * .42).clamp(252.0, 420.0),
-              child: Column(
-                children: [
-                  top,
-                  Expanded(child: panel(true)),
-                ],
+              width: (size.width * .42).clamp(252.0, 420.0) + safe.right,
+              child: SafeArea(
+                left: false,
+                child: Column(
+                  children: [
+                    top,
+                    Expanded(child: panel(true)),
+                  ],
+                ),
               ),
             )
-          else
+          else if (hasPanel)
             ConstrainedBox(
               constraints: BoxConstraints(
                 // Short screens need room for two lines of signal data above
                 // the fixed route controls, especially with larger text.
                 maxHeight:
-                    box.maxHeight *
-                    switch (box.maxHeight) {
-                      _ when !navigating => .54,
-                      < 340 => .54,
-                      < 700 => .43,
-                      _ => .34,
-                    },
+                    safe.bottom +
+                    size.height *
+                        switch (size.height) {
+                          _ when !navigating => .54,
+                          < 340 => .54,
+                          < 700 => .43,
+                          _ => .34,
+                        },
               ),
-              child: panel(false),
+              child: SafeArea(top: false, child: panel(false)),
             ),
         ],
       );

@@ -81,6 +81,7 @@ class _RoutePreviewState extends State<RoutePreview> {
       widget.drive.routing.info(widget.routes[widget.selected])?.source;
   int _revision = 0;
   Size? _size;
+  EdgeInsets _insets = EdgeInsets.zero;
   double _panelWidth = 0, _collapsed = 0;
   double get _headerBottom => widget.from == null ? 66 : 86;
 
@@ -340,9 +341,10 @@ class _RoutePreviewState extends State<RoutePreview> {
         ]),
         width: size.width,
         height: size.height,
-        top: _headerBottom,
-        left: _panelWidth,
-        bottom: _panelWidth > 0 ? 36 : _collapsed + 36,
+        top: _headerBottom + _insets.top,
+        left: _panelWidth + _insets.left,
+        right: _insets.right,
+        bottom: _insets.bottom + (_panelWidth > 0 ? 36 : _collapsed + 36),
       );
       frame['camera'] = <Object>[
         view.point.latitude,
@@ -686,63 +688,71 @@ class _RoutePreviewState extends State<RoutePreview> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, box) {
-          if (box.maxHeight < 120 || box.maxWidth < 100) {
-            return const SizedBox.shrink();
+    body: LayoutBuilder(
+      builder: (context, bounds) {
+        final safe = MediaQuery.paddingOf(context);
+        final box = BoxConstraints.tight(safe.deflateSize(bounds.biggest));
+        if (box.maxHeight < 120 || box.maxWidth < 100) {
+          return const SizedBox.shrink();
+        }
+        _panelWidth = box.maxWidth >= 630 && box.maxWidth > box.maxHeight
+            ? (box.maxWidth * .42).clamp(300, 410)
+            : 0;
+        _collapsed = (box.maxHeight * .72).clamp(0, 156);
+        if (_size != bounds.biggest || _insets != safe) {
+          _size = bounds.biggest;
+          _insets = safe;
+          if (_map != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _render(fit: true),
+            );
           }
-          _panelWidth = box.maxWidth >= 630 && box.maxWidth > box.maxHeight
-              ? (box.maxWidth * .42).clamp(300, 410)
-              : 0;
-          _collapsed = (box.maxHeight * .72).clamp(0, 156);
-          if (_size != box.biggest) {
-            _size = box.biggest;
-            if (_map != null) {
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => _render(fit: true),
-              );
-            }
-          }
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              _surface(),
-              Positioned(top: 10, left: 12, right: 12, child: _header()),
-              Positioned(
-                top: _headerBottom - 2,
-                left: 12,
-                right: 12,
-                child: IgnorePointer(child: _status()),
-              ),
-              if (_ready)
-                Positioned(
-                  bottom: _panelWidth > 0 ? 0 : _collapsed,
-                  left: _panelWidth + 6,
-                  right: 6,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: MapAttribution(
-                      key: ValueKey(_credit),
-                      label: _credit,
-                      persistent:
-                          _source != null ||
-                          widget.drive.showTraffic && widget.drive.tomTom,
-                      keepInfoButton: true,
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            _surface(),
+            SafeArea(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(top: 10, left: 12, right: 12, child: _header()),
+                  Positioned(
+                    top: _headerBottom - 2,
+                    left: 12,
+                    right: 12,
+                    child: IgnorePointer(child: _status()),
+                  ),
+                  if (_ready)
+                    Positioned(
+                      bottom: _panelWidth > 0 ? 0 : _collapsed,
+                      left: _panelWidth + 6,
+                      right: 6,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: MapAttribution(
+                          key: ValueKey(_credit),
+                          label: _credit,
+                          persistent:
+                              _source != null ||
+                              widget.drive.showTraffic && widget.drive.tomTom,
+                          keepInfoButton: true,
+                        ),
+                      ),
+                    ),
+                  Align(
+                    alignment: Alignment.bottomLeft,
+                    child: SizedBox(
+                      width: _panelWidth > 0 ? _panelWidth : double.infinity,
+                      child: _card(box.maxHeight),
                     ),
                   ),
-                ),
-              Align(
-                alignment: Alignment.bottomLeft,
-                child: SizedBox(
-                  width: _panelWidth > 0 ? _panelWidth : double.infinity,
-                  child: _card(box.maxHeight),
-                ),
+                ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

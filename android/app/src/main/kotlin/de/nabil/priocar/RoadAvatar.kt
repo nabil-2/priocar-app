@@ -129,6 +129,8 @@ internal class RoadAvatar(
     private var dismissed = false
     private var top = 0f
     private var bottom = 0f
+    private var left = 0f
+    private var right = 0f
     private var start: MapAim? = null
     private var initial: MapAim? = null
     private val closing get() = mode == Mode.FOLLOW
@@ -156,7 +158,10 @@ internal class RoadAvatar(
     val selected get() = id != "arrow" && driver != null
     // Once docked, the map coordinate can be far outside the viewport.
     // Avoid projecting it on every SDK callback and every animation frame.
-    val docked get() = enabled && amount * 1.5f >= 1f && signal?.visibility == View.VISIBLE
+    // The automatic approach only moves the car partway into focus.
+    // Its phone signal must still make it all the way to the safe dock.
+    private val lampFraction get() = if (projected) amount * 1.5f else amount / .52f
+    val docked get() = enabled && lampFraction >= 1f && signal?.visibility == View.VISIBLE
 
     init {
         host.addOnAttachStateChangeListener(this)
@@ -180,7 +185,7 @@ internal class RoadAvatar(
             !selected) return false
         if (!dx.isFinite() || !dy.isFinite() || (dx == 0f && dy == 0f)) return false
         val angle = manual ?: snapshot()?.let { OrbitAngle(it.bearing, it.tilt) } ?: return false
-        val width = (host.width - safeLeft() - safeRight()).toFloat().coerceIn(96f * dp, 520f * dp)
+        val width = (host.width - insetLeft() - insetRight()).toFloat().coerceIn(96f * dp, 520f * dp)
         val height = (host.height - insetTop() - insetBottom()).coerceIn(96f * dp, 440f * dp)
         manual = angle.drag(dx, dy, width, height)
         ready()
@@ -211,6 +216,8 @@ internal class RoadAvatar(
         if (!selected) hideModel()
         top = frame.focusTop * dp
         bottom = frame.focusBottom * dp
+        left = if (projected) 0f else frame.focusLeft * dp
+        right = if (projected) 0f else frame.focusRight * dp
         val speed = if (selected) frame.speedMps else 0.0
         val now = time()
         val wasRolling = wheels.rolling(now)
@@ -371,7 +378,7 @@ internal class RoadAvatar(
                 MapAim(car.point, if (approaching) min(zoom - 1.04, 21.3) else zoom,
                     (bearing + 360.0) % 360, pitch,
                     insetTop() + if (approaching) safeHeight() * .19 else 2 * rise,
-                    insetBottom().toDouble(), safeLeft().toDouble(), safeRight().toDouble())
+                    insetBottom().toDouble(), insetLeft().toDouble(), insetRight().toDouble())
             }
         }
         val finished = closing && t >= 1.0
@@ -400,13 +407,16 @@ internal class RoadAvatar(
     }
 
     private fun safe() = !viewport.isEmpty && viewport.right <= host.width && viewport.bottom <= host.height
+    private fun side(value: Float) = value.coerceIn(0f, host.width * .45f).roundToInt()
     private fun safeLeft() = if (safe()) viewport.left else 0
     private fun safeRight() = if (safe()) host.width - viewport.right else 0
+    private fun insetLeft() = safeLeft() + side(left)
+    private fun insetRight() = safeRight() + side(right)
     private fun safeTop() = if (safe()) viewport.top else 0
     private fun safeBottom() = if (safe()) host.height - viewport.bottom else 0
     private fun safeHeight() = host.height - safeTop() - safeBottom()
     private fun usable(): Float {
-        val width = host.width - safeLeft() - safeRight()
+        val width = host.width - insetLeft() - insetRight()
         val height = host.height - insetTop() - insetBottom()
         // Keep a real stretch of pavement around the model on wide car
         // displays. The map renderer has a finite maximum stroke width.
@@ -492,9 +502,9 @@ internal class RoadAvatar(
             signal = it
             host.addView(it, FrameLayout.LayoutParams((54 * dp).roundToInt(), (96 * dp).roundToInt()))
         }
-        val t = (amount * 1.5f).coerceAtMost(1f)
+        val t = lampFraction.coerceAtMost(1f)
         if (!keepDock) {
-            dockX = host.width - safeRight() - size * .43f
+            dockX = host.width - insetRight() - size * .43f
             dockY = insetTop() + size * .61f
             dockSize = size
         }

@@ -2,9 +2,112 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:priobike/drive/drive.dart';
+import 'package:priobike/drive/maneuver.dart';
 import 'package:priobike/main.dart' show PrioCar;
 
 void main() {
+  testWidgets(
+    'map fills the window, only controls avoid cutouts and the home handle',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (size, padding, wide, navigation) in [
+        (
+          const Size(375, 816),
+          const EdgeInsets.only(top: 36, bottom: 24),
+          false,
+          false,
+        ),
+        (
+          const Size(816, 375),
+          const EdgeInsets.fromLTRB(48, 24, 0, 24),
+          false,
+          false,
+        ),
+        (
+          const Size(816, 375),
+          const EdgeInsets.fromLTRB(0, 24, 48, 22),
+          true,
+          true,
+        ),
+        (
+          const Size(816, 375),
+          const EdgeInsets.fromLTRB(48, 28, 0, 24),
+          true,
+          true,
+        ),
+        (
+          const Size(816, 375),
+          const EdgeInsets.fromLTRB(48, 24, 48, 0),
+          true,
+          true,
+        ),
+        (
+          const Size(360, 680),
+          const EdgeInsets.only(top: 28, bottom: 48),
+          false,
+          true,
+        ),
+      ]) {
+        tester.view.physicalSize = size;
+        final surface = GlobalKey(),
+            control = GlobalKey(),
+            buttons = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                padding: padding,
+                viewPadding: padding,
+              ),
+              child: Scaffold(
+                body: DriveLayout(
+                  wide: wide,
+                  navigating: navigation,
+                  hasPanel: navigation,
+                  header: navigation
+                      ? const SafeArea(
+                          bottom: false,
+                          child: SizedBox(height: 72),
+                        )
+                      : const SizedBox.shrink(),
+                  map: ColoredBox(
+                    key: surface,
+                    color: Colors.green,
+                    child: SafeArea(child: SizedBox.expand(key: control)),
+                  ),
+                  panel: (_) => SizedBox(
+                    key: buttons,
+                    height: 80,
+                    width: double.infinity,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final map = tester.getRect(find.byKey(surface));
+        final safe = padding.deflateRect(Offset.zero & size);
+        expect(map.left, 0);
+        if (!navigation) expect(map, Offset.zero & size);
+        if (wide) {
+          expect(map.bottom, size.height);
+          expect(map.top, 0);
+        }
+        if (!wide) expect(map.right, size.width);
+        final content = tester.getRect(find.byKey(control));
+        expect(content, safe.intersect(map));
+        if (navigation) {
+          final actions = tester.getRect(find.byKey(buttons));
+          expect(actions, safe.intersect(actions));
+          expect(actions.overlaps(map), isFalse);
+        }
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets(
     'opening and closing a destination keeps the same landscape map',
     (tester) async {
@@ -16,6 +119,13 @@ void main() {
       final drive = Drive();
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(800, 480);
+      tester.view.padding = const FakeViewPadding(
+        left: 42,
+        top: 24,
+        bottom: 22,
+        right: 12,
+      );
+      tester.view.viewPadding = tester.view.padding;
       addTearDown(() {
         tester.view.reset();
         drive.dispose();
@@ -55,6 +165,13 @@ void main() {
       final surface = find.byType(AndroidView);
       final original = tester.state(surface);
       final width = tester.getSize(surface).width;
+      expect(width, 800);
+      expect(tester.getTopLeft(surface), Offset.zero);
+      expect(tester.getTopLeft(find.text('Ziel suchen')).dx, greaterThan(42));
+      expect(
+        tester.getBottomRight(find.byTooltip('Kartenebenen')).dx,
+        lessThan(788),
+      );
       await tester.tap(find.byTooltip('Nordansicht'));
       await tester.pumpAndSettle();
 
@@ -71,12 +188,33 @@ void main() {
       final zoom = (cameras.last[2] as double) + .75;
       await send('zoom', .75);
       expect(cameras.last[2], closeTo(zoom, 1e-8));
+      tester.view.padding = const FakeViewPadding(
+        left: 12,
+        top: 24,
+        bottom: 22,
+        right: 42,
+      );
+      tester.view.viewPadding = tester.view.padding;
+      await tester.pumpAndSettle();
+      expect(tester.state(surface), same(original));
+      expect(tester.getSize(surface).width, width);
+      expect(cameras.last[2], closeTo(zoom, 1e-8));
+      expect(
+        tester.getBottomRight(find.byTooltip('Kartenebenen')).dx,
+        lessThan(758),
+      );
       for (final point in [
         [53.55, 10.01],
         [53.54, 10.02],
       ]) {
         await send('choose', point);
         expect(tester.getSize(surface).width, lessThan(width));
+        expect(tester.getTopLeft(surface), Offset.zero);
+        expect(tester.getSize(surface).height, 480);
+        expect(
+          tester.getTopRight(find.byTooltip('Verwerfen')).dx,
+          lessThanOrEqualTo(788),
+        );
         expect(tester.state(surface), same(original));
         expect(cameras.last.take(2), point);
         expect(cameras.last.last, isTrue);
