@@ -380,6 +380,39 @@ void main() {
   );
 
   testWidgets(
+    'a road veto never changes the GPS fix, instructions or routing cursor',
+    (t) async {
+      const channel = MethodChannel('priocar/street_evidence');
+      bool? verdict;
+      messenger.setMockMethodCallHandler(channel, (call) async => verdict);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await start(t);
+      await fix(t, 0, speed: 10, heading: true);
+      await d.navigate(_goal);
+      final original = d.route;
+      final revision = original!.laneRevision;
+      final cue = d.progress!.instruction;
+      verdict = false;
+      await fix(t, 1, lat: 53.50009, speed: 10, heading: true);
+      await t.pump();
+      expect(d.streetUncertain, isTrue);
+      expect(d.route, same(original));
+      expect(d.here!.latitude, 53.50009);
+      expect(d.progress!.instruction, cue);
+      expect(original.laneRevision, greaterThan(revision));
+      final left = d.progress!.meters;
+      verdict = null;
+      await fix(t, 2, lat: 53.50018, speed: 10, heading: true);
+      expect(d.streetUncertain, isTrue);
+      await fix(t, 3, lat: 53.50027, speed: 10, heading: true);
+      await t.pump();
+      expect(d.streetUncertain, isFalse);
+      expect(d.progress!.meters, lessThan(left));
+      d.dispose();
+    },
+  );
+
+  testWidgets(
     'dead reckoning changes only the rendered map, never GPS or live traffic',
     (t) async {
       await start(t);

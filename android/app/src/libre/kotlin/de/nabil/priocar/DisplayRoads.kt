@@ -48,7 +48,7 @@ internal class DisplayRoads {
         return raw.copy(pins = raw.pins.map { if (it === pin) it.copy(point = point) else it })
     }
 
-    private fun collect(map: MapLibreMap, box: RectF): List<StreetMatch.Street> {
+    internal fun collect(map: MapLibreMap, box: RectF): List<StreetMatch.Street> {
         val roads = mutableListOf<StreetMatch.Street>()
         var budget = 1100
         for (f in map.queryRenderedFeatures(box, "street","local")) {

@@ -41,6 +41,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     }
 
     private val offline = OfflineBridge(app, messenger)
+    private val streetEvidence = StreetEvidenceChannel(messenger)
     private val thermal = ThermalProbe(app, messenger)
     private val learning = LearningBridge(app, messenger)
     private val trips = TripBridge(app, messenger)
@@ -191,6 +192,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
             if (finishing == null && !connected && device.phone == null && current === this) {
                 current = null
                 device.close()
+                streetEvidence.close()
                 offline.close()
                 thermal.close()
                 learning.close()

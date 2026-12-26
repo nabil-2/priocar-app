@@ -41,6 +41,7 @@ import 'route_eta.dart';
 import 'routes_api.dart';
 import 'traffic_match.dart';
 import 'signal_monitor.dart';
+import 'street_evidence.dart';
 import 'signal_push.dart';
 import 'signals.dart';
 
@@ -130,6 +131,8 @@ class Drive extends ChangeNotifier with DriveWeather {
       ? 'Ampeldaten fehlen'
       : catalog == null
       ? 'Ampelkatalog wird geladen …'
+      : streetUncertain
+      ? 'Fahrbahn nicht eindeutig'
       : !hasLocalSignal
       ? 'Keine Live-Ampeln in der Nähe'
       : heading == null
@@ -1102,6 +1105,38 @@ class Drive extends ChangeNotifier with DriveWeather {
   }
 
   final motion = ApproachMotion();
+  final _evidence = StreetEvidence();
+  bool get streetUncertain => !demo && !_evidence.clear;
+  void _confirmStreet(Position fix) {
+    final currentRoute = route, point = here!, path = progress;
+    final planned = path != null && !path.offRoute && !approachingRoad
+        ? path.remaining.firstOrNull
+        : null;
+    unawaited(
+      _evidence.fix(
+        point: point,
+        at: fix.timestamp,
+        accuracy: accuracy,
+        speed: (currentSpeedKmh ?? 0) / 3.6,
+        heading: heading,
+        planned: planned,
+        lanes: live ? _catalog?.lanes ?? const [] : const [],
+        changed: () {
+          if (_disposed ||
+              !_active ||
+              !identical(currentRoute, route) ||
+              demo ||
+              _fix != fix.timestamp ||
+              !_freshFix(now)) {
+            return;
+          }
+          currentRoute?.setLaneUncertainty(streetUncertain);
+          _match(reusePosition: true);
+        },
+      ),
+    );
+  }
+
   ApproachState get approachState => approach != null && routing.queueNearSignal
       ? const ApproachState(queued: true)
       : motion.read(
@@ -1261,6 +1296,10 @@ class Drive extends ChangeNotifier with DriveWeather {
       if (!located) {
         if (_fix != null) _loseFix('GPS-Signal fehlt');
         return;
+      }
+      if (!demo && !_freshFix(now)) {
+        _evidence.gap();
+        route?.setLaneUncertainty(true);
       }
       _refresh();
       reports.expireIdle(at: now);
@@ -1481,6 +1520,8 @@ class Drive extends ChangeNotifier with DriveWeather {
   }
 
   void _loseFix(String reason) {
+    if (_fix != null) _evidence.gap();
+    route?.setLaneUncertainty(streetUncertain);
     routing.lostFix();
     _brakeLights.reset();
     _vehicle.interruption();
@@ -1939,14 +1980,17 @@ class Drive extends ChangeNotifier with DriveWeather {
     }
   }
 
-  void _match({Position? fix}) {
+  void _match({Position? fix, bool reusePosition = false}) {
     if (_canMatch && _active && !reversing) {
-      progress = _matchRoad(here!);
-      if (!approachingRoad) _advanceStops();
+      if (!reusePosition) progress = _matchRoad(here!);
+      if (fix != null && !demo) _confirmStreet(fix);
+      route?.setLaneUncertainty(streetUncertain);
+      if (!reusePosition && !approachingRoad) _advanceStops();
       if (fix != null) _updateLimits();
       final path = _matchedPath;
       final next =
           live &&
+              !streetUncertain &&
               heading != null &&
               accuracy <= 18 &&
               !approachingRoad &&
@@ -2416,6 +2460,7 @@ class Drive extends ChangeNotifier with DriveWeather {
     services.networkAttempt = null;
     thermal.dispose();
     networkDiary.dispose();
+    _evidence.reset();
     reports.removeListener(_syncMotionSamples);
     _motionFeed.sync(null);
     routing.reset();

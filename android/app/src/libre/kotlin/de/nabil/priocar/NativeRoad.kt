@@ -168,6 +168,12 @@ class NativeRoad(
     private val viewport = Rect()
     private var latest: RoadFrame? = null
     private val streets = DisplayRoads()
+    private val evidence = StreetEvidence(streets)
+    internal fun streetEvidence(row: DoubleArray): Boolean? {
+        val road = map ?: return null
+        if (paused || destroyed || worldView || !host.isAttachedToWindow) return null
+        return evidence.check(road, host.resources.displayMetrics.density, host.width, host.height, row)
+    }
     private val streetFollow = StreetFollow()
     private var freeDrive: RoadFrame? = null
     private val retryStreet = Runnable {
@@ -844,6 +850,7 @@ class NativeRoad(
     override fun start() = surface.onStart()
     override fun resume() {
         paused = false
+        StreetEvidenceChannel.visible(this, true)
         surface.onResume()
         avatar.resume()
         refreshFlags()
@@ -855,6 +862,8 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        StreetEvidenceChannel.visible(this, false)
+        evidence.clear()
         frameStart = 0L
         refreshFlags()
         cameraBob.update(false)
@@ -874,6 +883,8 @@ class NativeRoad(
         host.removeCallbacks(retryStreet)
         freeDrive = null
         destroyed = true
+        StreetEvidenceChannel.visible(this, false)
+        evidence.clear()
         surface.removeOnWillStartRenderingFrameListener(frameBegin)
         surface.removeOnDidFinishRenderingFrameListener(frameEnd)
         tourFrames?.let { surface.removeOnDidFinishRenderingFrameListener(it) }

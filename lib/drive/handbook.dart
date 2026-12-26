@@ -308,6 +308,10 @@ enum Chapter {
       'Unter „Grafik & GPS“ siehst du die Bildzeiten für Handy und Projektion getrennt. Lastspitzen erscheinen neben P95. Die Wärmeanzeige hängt von den unterstützten Android-Sensoren ab. Bei anhaltend teuren Bildern, Speicherdruck oder Wärme erneuert PrioCar Reflexe, Fahnen und Dachfarben seltener. Zusätzliche Streckenpakete können warten. Nach stabiler Erholung kehren die Details schrittweise zurück. Navigation, Prognosen und Fahrzeugmodelle bleiben erhalten. Der Leistungsmodus bleibt deine eigene Wahl.',
     ),
     _Entry(
+      'Fahrbahn nicht eindeutig',
+      'Bei nahe beieinanderliegenden Fahrbahnen, einem Positionssprung oder einer Messlücke können Spurhinweise und Ampelprognosen aussetzen. Die App prüft den Straßenverlauf mit den lokal angezeigten Kartendaten und den bekannten Zufahrten. Erst zusammenpassende Messungen geben die Hinweise wieder frei. GPS-Position und Route bleiben unverändert.',
+    ),
+    _Entry(
       'Wie ruhig war die Fahrt?',
       'Unter „Fahrtrückblick → Auf diesem Gerät → Speicherung & Löschen“ kannst du die Messung für diese Sitzung aktivieren. Befestige das Handy vor der Fahrt. Während die App sichtbar ist, erkennt sie die Vorwärtsachse anhand mehrerer gerader Geschwindigkeitsänderungen. Das kann einige Zeit dauern. Bewegungssensoren liefern Beschleunigung und Drehung. Der Ruck beschreibt, wie rasch sich die Beschleunigung ändert. Gezählt werden stärkere Bremsphasen und vertikale Stöße. Aussetzer, lose Halterung oder zu wenig Daten verhindern eine verlässliche Auswertung. Der Rückblick enthält keine Benotung und speichert keine einzelnen Sensorwerte.',
     ),
