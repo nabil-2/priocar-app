@@ -122,6 +122,10 @@ enum Chapter {
       'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Ein Strich bedeutet Preis unbekannt. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
     ),
     _Entry(
+      'Rastplatz suchen',
+      'Wähle im Planer oder über ⋮ eine Autobahn, die gewünschte Fahrzeit und Ausstattung. Die Autobahn GmbH erhält nur die Autobahnnummer. Der Routendienst erhält die Fahrtpunkte. Gezeigt werden Anlagen mit Pkw-Stellplätzen rechts der Fahrtrichtung. „Zufahrt und Umweg prüfen“ berechnet die Route über die Anlage. Prüfe Richtung und Beschilderung. Belegung und freie Ladesäulen sind unbekannt.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

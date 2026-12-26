@@ -110,6 +110,16 @@ Die Pins zeigen Euro pro Liter. Ein Strich steht für einen fehlenden Preis. Bei
 
 Preise und Stationsangaben für Deutschland stammen von [Tankerkönig](https://creativecommons.tankerkoenig.de/) über die MTS-K unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). PrioCar formatiert die Angaben und berechnet Entfernungen und Kosten selbst.
 
+### Rast an der Autobahn
+
+Wähle **Rastplatz suchen** im Planer oder während der Navigation unter **⋮**. Gib die Autobahn ein, etwa A7, und wähle die gewünschte Fahrzeit bis zur Pause. Mit den Filtern kannst du beispielsweise eine Toilette, einen Spielplatz oder einen gemeldeten Ladepunkt verlangen. Der Abruf startet erst mit **Rastplätze suchen**.
+
+Die Autobahn GmbH erhält nur die Autobahnnummer. Der [Stellplatzdienst](https://verkehr.autobahn.de/o/autobahn/A7/services/parking_lorry) richtet sich an Lkw. PrioCar benötigt eine ausdrücklich positive Zahl von Pkw-Stellplätzen. Der [Ladedienst](https://verkehr.autobahn.de/o/autobahn/A7/services/electric_charging_station) ergänzt Standorte in höchstens 250 m Entfernung, wenn Name und Anlagenseite passen. Die Angaben beschreiben Infrastruktur. Freie Plätze, Betriebszustand und passende Stecker sind unbekannt. Fehlt der Ladedienst, bleibt die Suche ohne Ladefilter möglich.
+
+Die Liste berücksichtigt nur Streckenabschnitte, für die der Routendienst die gewählte Autobahn nennt. Sie ordnet Anlagen rechts der Strecke nach der gewünschten Fahrzeit ohne Aufenthalte. **Zufahrt und Umweg prüfen** vergleicht zwei vollständige Straßenrouten ab demselben Start. Der Routendienst erhält Start, Stopps, Ziel und bei der Prüfung die Anlage. Vor der Übernahme müssen die Abfahrt, ein Punkt an der Anlage und die Rückkehr zur Strecke in Fahrtrichtung im berechneten Weg erkennbar sein. Bei unklarer Geometrie, etwa an einem Kreuz, können geeignete Anlagen fehlen. Der gewählte Umweg begrenzt die Übernahme. Prüfe die Richtung und beachte die Schilder vor Ort.
+
+Bei laufender Fahrt muss die Anlage auch noch an der gewählten Strecke vor dir liegen. Für den Umweg rechnet PrioCar ab dem Standort neu. Der übrige Streckenverlauf kann sich dadurch ändern. Der Planer übernimmt die geprüfte Route. Bei einer Änderung im Planer prüft PrioCar die Zu- und Abfahrt erneut. Wenn sie vom geprüften Weg abweichen, entferne den Stopp und suche ihn auf der neuen Strecke erneut. Passt die Anfahrt zu einem selbst gewählten Start nicht an die geprüfte Strecke, plane ab dem aktuellen Standort.
+
 ## Routen vergleichen
 
 Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.
