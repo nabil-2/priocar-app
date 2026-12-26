@@ -429,6 +429,7 @@ class PlaceLibrary extends ChangeNotifier {
             _journey = _Journey(
               unfinished: _JourneyPoint.parse(root['unfinished'], now),
               parking: _JourneyPoint.parse(root['parking'], now),
+              label: DeckLabel.parse(root['deckLabel']),
             );
           }
           _entries = entries;
@@ -467,6 +468,7 @@ class PlaceLibrary extends ChangeNotifier {
           if (nextJourney.unfinished case final goal?)
             'unfinished': goal.json(),
           if (nextJourney.parking case final park?) 'parking': park.json(),
+          if (nextJourney.label case final label?) 'deckLabel': label.json(),
           'enabled': state,
           'items': next.map((e) => e._json()).toList(),
         });

@@ -248,7 +248,7 @@ class _VehicleAssist {
       _still = null;
       if (d._speedKnown && !d.reversing && d.kmh >= 8 && d.accuracy <= 12) {
         if (!_moved && d.places.lastParking != null) {
-          unawaited(d.places.parkAt(null));
+          unawaited(d.places.parkAt(null, departure: true));
         }
         _moved = true;
       }
@@ -267,7 +267,12 @@ class _VehicleAssist {
         fix.difference(since) >= const Duration(seconds: 3) &&
         _rest != null &&
         CameraIndex.distance(_rest!, d.here!) <= 6) {
-      unawaited(d.places.parkAt(d.here));
+      final saved = d.places.parkedAt;
+      final manual =
+          d.places.parkingNote != null &&
+          saved != null &&
+          d.now.difference(saved) < const Duration(minutes: 15);
+      if (!manual) unawaited(d.places.parkAt(d.here));
     }
     disconnectMotion();
   }
