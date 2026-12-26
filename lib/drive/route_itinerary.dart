@@ -31,12 +31,13 @@ void _checkEndpoints(
   }
 }
 
-_Step _stopNotice(double at, Place stop, String street) {
+_Step _stopNotice(double at, Place stop, String street, String ref) {
   final name = stop.name.split(',').first.trim();
   final kind = stop.fuelStop ? 'Tankstopp' : 'Zwischenstopp';
   return (
     at: at,
     street: street,
+    ref: ref,
     instruction: name.isEmpty ? kind : '$kind · $name',
     type: 'notification',
     modifier: '',
@@ -240,7 +241,12 @@ _Itinerary _parseItinerary(
         final miss = _roadDistance(route.points[endVertex], stops[i].point);
         if (!miss.isFinite || miss > 100) throw _disconnected;
         final split = starts[i + 1];
-        steps[split] = _stopNotice(at, stops[i], steps[split].street);
+        steps[split] = _stopNotice(
+          at,
+          stops[i],
+          steps[split].street,
+          steps[split].ref,
+        );
       }
       arrivals.add(at);
       vertex = endVertex;
@@ -272,13 +278,21 @@ _Itinerary _joinItinerary(List<DriveRoute> legs, List<Place> stops) {
     if (i > 0) {
       final first = leg._steps.firstOrNull;
       final street = first != null && first.at == 0 ? first.street : '';
-      steps.add(_stopNotice(meters, stops[i - 1], street));
+      steps.add(
+        _stopNotice(
+          meters,
+          stops[i - 1],
+          street,
+          first != null && first.at == 0 ? first.ref : '',
+        ),
+      );
     }
     for (final step in leg._steps) {
       if (i > 0 && step.at == 0 && step.type == 'depart') continue;
       steps.add((
         at: meters + step.at,
         street: step.street,
+        ref: step.ref,
         instruction: step.instruction,
         type: step.type,
         modifier: step.modifier,

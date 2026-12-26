@@ -26,11 +26,15 @@ class Place {
     this.addressPoint,
     this.offline = false,
     this.fuelStop = false,
+    this.restStop = false,
   });
   final bool offline;
 
   /// A deliberate fuelling visit, scoped to this trip and its recalculations.
   final bool fuelStop;
+
+  /// Requires the original verified access path, even after an app restart.
+  final bool restStop;
   Place asFuelStop() => fuelStop
       ? this
       : Place(
@@ -40,6 +44,7 @@ class Place {
           addressPoint: addressPoint,
           offline: offline,
           fuelStop: true,
+          restStop: restStop,
         );
   final String name;
   final LatLng point;
@@ -615,6 +620,7 @@ class RouteService {
       steps[split] = (
         at: step.at,
         street: step.street,
+        ref: step.ref,
         instruction: '$kind · ${station.name.split(',').first}',
         type: 'notification',
         modifier: '',
@@ -810,6 +816,7 @@ class RouteProgress {
 typedef _Step = ({
   double at,
   String street,
+  String ref,
   String instruction,
   String type,
   String modifier,
@@ -969,7 +976,12 @@ class DriveRoute {
       (s) => s.at == at && s.type == 'notification',
     );
     if (index >= 0) {
-      _steps[index] = _stopNotice(at, place.asFuelStop(), _steps[index].street);
+      _steps[index] = _stopNotice(
+        at,
+        place.asFuelStop(),
+        _steps[index].street,
+        _steps[index].ref,
+      );
     }
   }
 
@@ -1050,6 +1062,13 @@ class DriveRoute {
   List<List<Object>> get projectionSteps => [
     for (final step in _steps)
       [step.at, step.instruction, step.street, step.type, step.modifier],
+  ];
+
+  /// Road numbers are independent of spoken street names. They survive
+  /// waypoint notifications and joining legs without altering the car wire.
+  List<({double at, String road})> get roadReferences => [
+    for (final step in _steps)
+      (at: step.at, road: step.ref.isEmpty ? step.street : step.ref),
   ];
 
   List<List<Object>> get projectionLanes => [
@@ -1179,6 +1198,7 @@ class DriveRoute {
         steps.add((
           at: offsets[i],
           street: street,
+          ref: _text(step['ref']),
           instruction: _instruction(maneuver, street),
           type: _text(maneuver['type']),
           modifier: _text(maneuver['modifier']),

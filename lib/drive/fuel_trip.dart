@@ -142,12 +142,33 @@ class FuelJourney {
     return (route: best.route, arrivals: best.arrivals);
   }
 
+  /// Use the same road, ordered visits and origin when looking for breaks.
+  Future<({DriveRoute route, List<double> arrivals})> baseline(
+    bool Function() active, {
+    bool refresh = false,
+  }) async {
+    final start = origin;
+    bool valid() => active() && canCheck && start == origin;
+    const stale = RouteException(
+      'Standort oder Route geändert. Bitte neu planen.',
+    );
+    if (!valid() || start == null || stops.isEmpty) throw stale;
+    if (refresh) _direct = null;
+    final result = _direct ?? await _ordered(start, stops, valid);
+    if (!valid()) throw stale;
+    if (!result.route.offline && result.route.seconds != null) {
+      _direct = result;
+    }
+    return result;
+  }
+
   Future<FuelTrip> check(
     Place station,
     int index,
-    bool Function() active,
-  ) async {
-    if (navigating && canRefresh && active() && drive.here != origin) {
+    bool Function() active, {
+    bool rest = false,
+  }) async {
+    if (!rest && navigating && canRefresh && active() && drive.here != origin) {
       refreshOrigin();
     }
     final snapshot = origin;
@@ -159,15 +180,17 @@ class FuelJourney {
       throw stale;
     }
     final start = origin!;
-    final direct = _direct ?? await _ordered(start, stops, valid);
+    final direct = await baseline(valid);
     if (!valid()) throw stale;
-    _direct = direct;
     final ordered = List<Place>.of(stops)..insert(index, station);
     // Range review returns just a DriveRoute to the original caller.
     // Preserve its station marker so navigation can recreate the visit.
     final ({DriveRoute route, List<double> arrivals}) via;
     double? rangeMeters;
-    if (preview && stops.length == 1 && !drive.routing.preferAlternatives) {
+    if (!rest &&
+        preview &&
+        stops.length == 1 &&
+        !drive.routing.preferAlternatives) {
       final result = await drive.services.viaStation(
         start,
         station,
@@ -193,7 +216,7 @@ class FuelJourney {
         'Routendienst gewechselt. Umweg erneut prüfen.',
       );
     }
-    if ((preview || navigating) && via.route.station == null) {
+    if (!rest && (preview || navigating) && via.route.station == null) {
       via.route.noteFuelStop(station, via.arrivals[index]);
     }
     final result = FuelTrip(
@@ -203,6 +226,7 @@ class FuelJourney {
         stops: List.unmodifiable(ordered),
         origin: start,
         customOrigin: custom,
+        preserveGeometry: rest,
         preferences: drive.routePreferences,
       ),
       index,

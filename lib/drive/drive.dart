@@ -25,6 +25,7 @@ import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
 import 'road_crossings.dart';
+import 'rest_access.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -383,6 +384,7 @@ class Drive extends ChangeNotifier {
   DateTime? _fix;
   double? _routeCourse;
   int _epoch = 0, _routes = 0, _warnings = 0;
+  final restChecks = RestChecks();
   final _choices = Expando<PlannedTrip>();
   int _routeId = 0;
   bool _routingFromCar = false;
@@ -720,6 +722,9 @@ class Drive extends ChangeNotifier {
     bool traffic = true,
     bool Function()? current,
   }) async {
+    if (stops.any(restChecks.unverified)) {
+      throw const RouteException(RestChecks.renew);
+    }
     if ((from == null && !readyForRoute) || working) {
       throw const RouteException('Zuerst Standort aktivieren.');
     }
@@ -2174,6 +2179,10 @@ class Drive extends ChangeNotifier {
     bool followOnRoad = false,
     Future<DriveRoute?> Function(LatLng, DriveRoute)? review,
   }) async {
+    if (restChecks.unverified(goal) ||
+        (via ?? plan?.stops)?.any(restChecks.unverified) == true) {
+      return RestChecks.renew;
+    }
     if (!readyForRoute) {
       return 'Zuerst Standort aktivieren';
     }
@@ -2216,6 +2225,10 @@ class Drive extends ChangeNotifier {
           final combined = selected.route.withApproach(lead, stop, goal);
           final visits = List<Place>.unmodifiable([stop, ...selected.stops]);
           if (combined == null) {
+            if (selected.preserveGeometry) {
+              return 'Anfahrt passt nicht zur geprüften Route. '
+                  'Bitte ab aktuellem Standort neu prüfen.';
+            }
             via = visits;
           } else {
             plan = PlannedTrip(
@@ -2252,6 +2265,7 @@ class Drive extends ChangeNotifier {
           demo: demo,
         );
       }
+      if (plan != null) plan = restChecks.verify(plan);
       final directRequest = plan == null && chosen == null;
       final compare =
           directRequest && !simulation && await routing.compareOnStart(origin);

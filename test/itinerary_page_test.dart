@@ -150,6 +150,41 @@ void main() {
     },
   );
 
+  testWidgets('a restored rest must be replaced before routing or reversing', (
+    t,
+  ) async {
+    const rest = Place('Wiese Ost', LatLng(53.531, 10.06), restStop: true);
+    await open(t, const [
+      _first,
+      rest,
+    ], compare: (_, _) => throw StateError('unverified'));
+    expect(find.textContaining('Rastplatz im Routenplaner'), findsOneWidget);
+    expect(
+      t
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.swap_vert_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      t
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Starten'))
+          .onPressed,
+      isNull,
+    );
+    for (final label in [
+      'Rastplatz suchen',
+      'Tankstopp hinzufügen',
+      'Routen vergleichen',
+      'Abfahrt planen',
+    ]) {
+      final tile = find.widgetWithText(ListTile, label);
+      expect(t.widget<ListTile>(tile).onTap, isNull);
+    }
+    expect(service.requests, isEmpty);
+  });
+
   testWidgets(
     'reverse endpoints pins the former position while keeping all intermediate visits',
     (t) async {

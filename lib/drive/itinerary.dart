@@ -11,6 +11,7 @@ class PlannedTrip {
     required this.preferences,
     this.demo = false,
     this.customOrigin = false,
+    this.preserveGeometry = false,
   });
   final DriveRoute route;
   final List<double> arrivals;
@@ -18,6 +19,8 @@ class PlannedTrip {
   final LatLng origin;
   final RoutePreferences preferences;
   final bool demo, customOrigin;
+  // A verified detour is valid only on the exact route that was checked.
+  final bool preserveGeometry;
 }
 
 class _StopProgress {
@@ -43,6 +46,50 @@ class _StopProgress {
       index++;
     }
     return before != index;
+  }
+}
+
+/// Retained for this drive, including detours and recalculations. Edits can
+/// move a stop onto the carriageway even when the coordinates are unchanged.
+class RestChecks {
+  final _passes = Expando<RestPass>();
+  static const renew = 'Rastplatz im Routenplaner entfernen und erneut suchen.';
+  bool unverified(Place place) => place.restStop && _passes[place] == null;
+  bool contains(Place place) => place.restStop || _passes[place] != null;
+
+  void remember(PlannedTrip plan, int index, RestPass pass) {
+    if (!pass.matches(plan.route, plan.arrivals[index])) {
+      throw const RouteException(renew);
+    }
+    _passes[plan.stops[index]] = pass;
+  }
+
+  PlannedTrip verify(PlannedTrip plan) {
+    var checked = false;
+    for (var i = 0; i < plan.stops.length; i++) {
+      final stop = plan.stops[i];
+      if (unverified(stop)) throw const RouteException(renew);
+      final pass = _passes[stop];
+      if (pass == null) continue;
+      if (i >= plan.arrivals.length ||
+          !pass.matches(plan.route, plan.arrivals[i])) {
+        throw RouteException(
+          'Zufahrt zu „${stop.name}“ geändert. Bitte Stopp entfernen und Rastplatz erneut suchen.',
+        );
+      }
+      checked = true;
+    }
+    if (!checked || plan.preserveGeometry) return plan;
+    return PlannedTrip(
+      route: plan.route,
+      arrivals: plan.arrivals,
+      stops: plan.stops,
+      origin: plan.origin,
+      preferences: plan.preferences,
+      customOrigin: plan.customOrigin,
+      demo: plan.demo,
+      preserveGeometry: true,
+    );
   }
 }
 

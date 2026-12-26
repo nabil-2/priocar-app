@@ -263,6 +263,7 @@ class _Projection {
               ...drive.places.unfinishedVia,
             goal,
           ];
+    if (stops.any(drive.restChecks.unverified)) return RestChecks.renew;
     if (call.method == 'routeOptions') {
       _cancelOffers();
       final ticket = _offerEpoch;
