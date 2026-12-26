@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
 import 'city_visit.dart';
+import 'door_page.dart';
 import 'parking_facility.dart';
 import 'map.dart' show MapPointPicker;
 import 'municipal_data.dart';
@@ -130,6 +131,15 @@ class _ParkingPageState extends State<ParkingPage> {
               Text(parkingTimes(g, offer.arrival, _stay)),
               Text(
                 '${euros(offer.price)} · ${offer.userPrice != null ? 'eigene Angabe' : 'einfache Tarifschätzung'}',
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DoorPage(offer, s.plan.stops.last.name),
+                  ),
+                ),
+                child: const Text('Ankunft an der Tür'),
               ),
               if (offer.fits)
                 FilledButton(
