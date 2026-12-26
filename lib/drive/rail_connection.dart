@@ -147,10 +147,14 @@ class RailJourney {
       }
       final door = train.arrive.add(Duration(minutes: finish));
       final returnAt = door.add(Duration(minutes: visit + returnWalk));
+      // For a fixed departure, a later return with no fewer changes cannot
+      // improve any criterion. Keep the first feasible one at each frontier.
+      var fewest = 1 << 20;
       for (final back in valid) {
         if (back.depart.isBefore(returnAt)) continue;
         final exit = back.arrive.add(Duration(minutes: exitWalk));
-        if (exit.isAfter(until)) continue;
+        if (exit.isAfter(until) || back.changes >= fewest) continue;
+        fewest = back.changes;
         candidates.add(
           RailOption(
             train,
