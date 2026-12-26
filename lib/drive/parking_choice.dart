@@ -17,20 +17,23 @@ class ParkingChoice {
     required this.accessible,
     required this.charger,
     required this.userPrice,
+    this.calculated,
+    this.missingFree = false,
+    this.holidayNormal = false,
   });
   final ParkFacility garage;
   final LatLng entry, exit;
   final DateTime checked, arrival;
   final int stay;
   final VisitRoads roads;
-  final bool accessible, charger;
-  final int? userPrice;
+  final bool accessible, charger, missingFree, holidayNormal;
+  final int? userPrice, calculated;
   DateTime get leave => arrival.add(Duration(minutes: stay));
   bool get fits =>
       garage.open(arrival) != false &&
       garage.open(leave) != false &&
       stay * 60 >= roads.there.seconds + roads.back.seconds;
-  int? get price => userPrice ?? garage.priceFor(arrival, stay);
+  int? get price => userPrice ?? calculated ?? garage.priceFor(arrival, stay);
 }
 
 DateTime garageArrival(DateTime start, CityVisit s, double drivingSeconds) {
