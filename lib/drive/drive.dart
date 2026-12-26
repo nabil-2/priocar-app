@@ -456,7 +456,8 @@ class Drive extends ChangeNotifier {
   // Activating a source is a parked operation. Losing the measurement
   // after movement does not count as a stop. Turning off is always available.
   bool _cameraSetupNeedsStop = false;
-  bool get canConfigureCameras => parked && !_cameraSetupNeedsStop;
+  bool get canEditWhileParked => parked && !_cameraSetupNeedsStop;
+  bool get canConfigureCameras => canEditWhileParked;
 
   // Local lookups follow the map, never the other way round. No GPS fix
   // or request to a remote service is required to show fixed sites.
@@ -2319,7 +2320,7 @@ class Drive extends ChangeNotifier {
       }
       // A direct re-route or a low-range replacement may have bypassed
       // the itinerary check. Verify the actual last road point as well.
-      restChecks.checkChargingAccess(goal, result, result.totalMeters);
+      restChecks.checkVisitAccess(goal, result, result.totalMeters);
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.
       progress = null;

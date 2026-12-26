@@ -580,7 +580,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     // A resumed charger belongs to the itinerary. Its original door is
     // independent of a saved place's preferred driveway.
     if (identical(goal, d.resumeGoal) &&
-        (goal.chargingStop || d.places.unfinishedVia.isNotEmpty)) {
+        (goal.checkedEntrance || d.places.unfinishedVia.isNotEmpty)) {
       await plan([...d.places.unfinishedVia, goal]);
     } else {
       choose(goal);

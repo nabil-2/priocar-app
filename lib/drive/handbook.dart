@@ -111,7 +111,7 @@ enum Chapter {
     ),
     _Entry(
       'Parken, tanken oder laden',
-      'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für Parken und Fußweg. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
+      'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für die Parkplatzsuche und den Fußweg je Richtung. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
     ),
     _Entry(
       'Tankstellen auf der Karte',
@@ -136,6 +136,30 @@ enum Chapter {
     _Entry(
       'Laderegister Deutschland',
       'Wähle im Routenplaner einen Besuch und öffne das Register. Die Standorte und Stecker kommen von der Bundesnetzagentur. „Ladepunkte offline ansehen“ funktioniert ohne Internet. Online kannst du die angenommene Zuteilung in die Ladepause übernehmen. Ist die Verfügbarkeit unbekannt, fragt PrioCar vor dem Einplanen noch einmal nach. Kläre Belegung und Strompreis beim Anbieter.',
+    ),
+    _Entry(
+      'Parken am Ziel',
+      'Wähle in „Route ansehen“ die Parkdauer und optional die Fahrzeughöhe mit Dachbox. Bei „Zugänge und Kosten prüfen“ markierst du die tatsächliche Einfahrt und den Fußgängerausgang. Freie Plätze gelten nur zum Messzeitpunkt. Prüfe Tarif, Schilder und Öffnung auch für die Rückkehr. Tippe auf „Einfahrt als Autoziel übernehmen“ und bestätige Suche, Hinweg und Rückweg. Erst „In die Planung übernehmen“ ändert die Anfahrt. Bei einem späteren Zwischenstopp zählt auch der Rückweg.',
+    ),
+    _Entry(
+      'Ankunft an der Tür',
+      'Öffne bei einem ausgewählten Parkhaus „Ankunft an der Tür“. Schätze Suche, Ausstieg und zusätzliche Minuten für volle Tage. Der Weg zum ursprünglichen Ziel bleibt erhalten. Du kannst frühere Besuche freiwillig auf dem Gerät bestätigen und über „Türzeiten löschen“ entfernen.',
+    ),
+    _Entry(
+      'Parkscheinautomaten',
+      'Gib unter „Parken am Ziel“ die Dauer ein. „Automaten suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Prüfe Straßenseite, Schilder und Höchstdauer. Markiere den Stellplatz für beide Fußwege. „Erinnerung zum Rückweg“ zieht Gehzeit und Puffer von der tatsächlichen Restzeit ab. Timer in der Android-Uhr prüfen. Keine Zahlung.',
+    ),
+    _Entry(
+      'Parkplätze vergleichen',
+      'Unter „Parken am Ziel“ nimmst du mindestens zwei geprüfte Orte auf. Gib Termin, Autokosten und Suchzeit je Ort ein. Bei P+R zählen die Fahrkarten und alle Wege. Trage vor der Übernahme die gesamte Zeit je Richtung ein, auch für Umstiege und Warten. Mit dem Verzögerungsrisiko schätzt du selbst, wie oft du den Termin erreichst. Die App zeigt bekannte Preise, Zeitgewinn und Rückweg.',
+    ),
+    _Entry(
+      'Weiter mit StadtRAD',
+      'Öffne einen geprüften Straßenplatz oder ein Parkhaus und wähle „Weiter mit StadtRAD“. Prüfe Ausleihe, Rückgabe und Tarif. Bei Ausfall rechnet die App mit Weg zur Station, Wartezeit und Fußweg zur Tür. Für die Rückkehr zum Auto ist der Fußweg vorgesehen.',
+    ),
+    _Entry(
+      'Luft am Fußweg',
+      'Unter „Parken am Ziel“ wählst du bei einem aufgenommenen Ort „Luft am Fußweg prüfen“. Die Angaben beschreiben die Umgebung der Messstation. Prüfe Typ, Zeit und Abstand. Der Index erlaubt keinen Vergleich einzelner Seitenstraßen.',
     ),
     _Entry(
       'Routenberechnung',

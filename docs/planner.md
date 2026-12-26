@@ -83,7 +83,7 @@ Trage bei den Zwischenstopps den erwarteten **Aufenthalt** ein. PrioCar addiert 
 
 ### Parken, tanken oder laden
 
-* Öffne **Parken am Ziel**. **Parkplätze suchen** fragt mit einem gerundeten Zielpunkt bei Photon nach und zeigt bis zu acht Orte im Umkreis von zwei Kilometern. Mit **Auf Karte wählen** setzt du einen Punkt selbst. Trage die erwarteten Minuten für Parken und Fußweg je Ort ein.
+* Öffne **Abfahrt planen → Parken am Ziel** für eigene Schätzungen. **Parkplätze suchen** fragt mit einem gerundeten Zielpunkt bei Photon nach und zeigt bis zu acht Orte im Umkreis von zwei Kilometern. Mit **Auf Karte wählen** setzt du einen Punkt selbst. Trage die erwarteten Minuten für Parken und den Fußweg je Richtung ein. Für Hamburger Tarife und getrennt berechnete Wege nutze [Parken am Ziel in der Routenvorschau](#parken-am-ziel).
 * **Gesamtzeit vergleichen** prüft die direkte Fahrt und bis zu vier vollständige Fahrten mit allen Zwischenstopps. Bei mehr Treffern kann die Google-Routenmatrix die letzte Etappe vorab vergleichen. Dabei zählt jedes Ziel einzeln. Ohne Matrix dienen eigene Punkte und die Nähe zum Ziel zur Vorauswahl. Ein Beispiel mit sechs Matrixzielen und fünf Routen kostet elf [Geräteeinheiten](navigation.md#verbrauch-und-kosten).
 * Über **Als Einfahrt übernehmen** änderst du in der Planung den Anfahrtspunkt für diese Fahrt. Die ursprüngliche Adresse und die übrigen Stopps bleiben erhalten. Die angegebene Entfernung vom Stellplatz zur Adresse ist die Luftlinie.
 * Bei [knapper Reichweite](vehicle-inputs.md) kannst du Tankstellen oder Ladepunkte an der Strecke suchen und die Gesamtzeit mit deiner eigenen Warte-, Tank- oder Ladedauer vergleichen. Mit einem Tipp auf die Station prüfst du die Straßenverbindung und die Reichweite bis zum Stopp.
@@ -167,11 +167,29 @@ Wähle unter **Route ansehen** den Eintrag **Ladepause prüfen** und dann den Be
 3. **Wege berechnen** sendet die Fahrtpunkte mit Ladeort an den Routendienst. FOSSGIS erhält den Fußweg zwischen Ladeort und ursprünglichem Besuch in beiden Richtungen. Prüfe den markierten Zugang. Die Leistungs-, Weg- und Preisfilter vergleichen deine geprüften Angebote. Nach 15 Minuten musst du die Eingaben erneuern.
 4. **Zum Laden dort parken** ersetzt nach deiner Wahl die Anfahrt zum Besuch durch die Fahrt zum Ladeort. Die ursprüngliche Adresse bleibt als Ziel des Fußwegs erhalten. Die übrigen Besuche behalten ihre Reihenfolge. Die App prüft die Zufahrt auch bei einer geänderten Route. Zum Anschluss darf die Straßenroute höchstens 35 Meter Abstand haben. Bearbeiten kannst du die Ladepause im Stand. Keine Reservierung oder Zahlung. Vor Ort gelten Beschilderung, Belegung und Vertrag.
 
-Wenn der Verlauf eingeschaltet ist, merkt sich die angefangene Fahrt für einen Ladestopp auch die ursprüngliche Zielkoordinate. So kann PrioCar den Fußweg nach dem Neustart wieder prüfen. Deine Rechenwerte, Preise und Verfügbarkeitsmeldungen werden dabei nicht gespeichert. Für den Reichweitenhinweis zählt ein geplanter Ladevorgang erst, wenn das Auto eine aktualisierte Reichweite meldet.
+Wenn der Verlauf eingeschaltet ist, merkt sich die angefangene Fahrt für einen Lade- oder geprüften Parkstopp auch die ursprüngliche Zielkoordinate. So kann PrioCar den Fußweg nach dem Neustart wieder prüfen. Deine Rechenwerte, Preise und Verfügbarkeitsmeldungen werden dabei nicht gespeichert. Für den Reichweitenhinweis zählt ein geplanter Ladevorgang erst, wenn das Auto eine aktualisierte Reichweite meldet.
 
 Das Rechenbeispiel begrenzt die Leistung auf das Minimum aus Anschluss, Fahrzeug und verfügbarem Anteil. Der angenommene Wirkungsgrad beträgt 90 %. Ab 80 % Ladestand sinkt die Fahrzeugleistung im Modell linear auf 25 % des Ausgangswerts. Die Pause umfasst Warte- und Rüstzeit. Die Fußwege verlängern den Besuch. Währenddessen bleibt das Auto angeschlossen. Wenn es länger lädt, zählt nur die verbleibende Zeit nach der Rückkehr als zusätzliche Wartezeit. Für die Blockiergebühr zählt die ganze Anschlussdauer. Zur geplanten Pause kommen der Umweg, beide Fußwege und die gegebenenfalls nötige Restzeit hinzu. Beim letzten Ziel berücksichtigt die Ankunft an der Tür nur Wartezeit, Rüstzeit und den Hinweg zu Fuß. Der Rückweg zum Auto zählt dort erst, wenn der Besuch ein Zwischenstopp wird. Überprüfe den tatsächlichen Verlauf am Fahrzeug.
 
 Daten aus [Elektro Ladestandorte Hamburg](https://suche.transparenz.hamburg.de/dataset/elektro-ladestandorte-hamburg40) der Freien und Hansestadt Hamburg unter [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0), ausgewählt und formatiert von PrioCar. Wege über [FOSSGIS und OSRM](https://routing.openstreetmap.de/about.html) mit [OpenStreetMap-Daten](https://www.openstreetmap.org/copyright).
+
+### Parken am Ziel
+
+Bei einer neuen Routenberechnung prüft PrioCar die Zufahrt zum gewählten Parkhaus oder Straßenplatz erneut. Sie muss bis auf 35 Meter an die zuvor geprüfte Einfahrt heranführen, damit die anschließenden Fußwege passen. Für gewöhnliche Ziele sowie Startpunkte abseits der Straße gilt diese Bedingung nicht. Wenn du den Ausgang änderst, musst du die Barrierefreiheit für den neuen Weg erneut bestätigen.
+
+Öffne im Stand **Route ansehen → Details → Parken am Ziel**. Der Onlinevergleich steht bei einem gewöhnlichen Besuch am Ende der Fahrt zur Verfügung. Ein geplanter Tank-, Lade- oder Raststopp bleibt erhalten. Nach Bewegung, einer geänderten Fahrt oder einem Wechsel in den Offlinebetrieb öffne die Planung erneut. Gib die Parkdauer ab Einfahrt einschließlich Suche, Besuch und beider Wege ein. Mit der Höhe einschließlich Dachbox schließt du zu niedrige Anlagen aus. **Nur bekannte Höhe** entfernt auch unbekannte Durchfahrtshöhen. Die Beschilderung vor Ort entscheidet.
+
+**Parkhäuser suchen** lädt das Hamburger Anlagenverzeichnis ohne deinen Zielpunkt. In der Liste stehen die Standorte im Umkreis von vier Kilometern. Einfahrtshinweis, Öffnungszeiten und Preistext stammen aus dem Verzeichnis. Nur widerspruchsfreie Meldungen bis 15 Minuten Alter zählen als aktuelle Belegung. Nach mehreren manuellen Abrufen nennt die App bei mindestens vier verschiedenen Messungen den Anteil mit freien Plätzen aus den letzten zwei Stunden dieses Besuchs der Seite. Das ist keine Vorhersage. Ein freier Platz sagt nichts über Ladesäulen oder Sonderplätze aus.
+
+Unter **Zugänge und Kosten prüfen** markierst du auf der Karte die tatsächliche Einfahrt und gegebenenfalls einen abweichenden Fußgängerausgang. Prüfe Höhe, Zugang und Öffnung selbst. Die Filter für Barrierefreiheit und Ladepunkte berücksichtigen nur deine Bestätigungen. Mit **Straßen und Wege prüfen** gehen die geänderten Fahrziele zum Routendienst und beide Fußwege zwischen Ausgang und Ziel zu FOSSGIS. Die App prüft die Öffnung für die geschätzte Einfahrt und die geplante Ausfahrt getrennt.
+
+Die einfache Schätzung gilt für erkannte Halbstunden- oder Stundenpreise je begonnenem Block, gegebenenfalls bis zum Tagesmaximum. Bei Feiertagen, Tageswechsel, unklaren Texten oder Sonderregeln prüfe den Vertrag und gib bei Bedarf den bestätigten Gesamtpreis für diesen Besuch ein. **In die Auswahl aufnehmen** bringt dich mit dem Ergebnis zurück zur Liste. Die Wegprüfung gilt 15 Minuten. Danach prüfe die Wege erneut.
+
+Wähle **Einfahrt als Autoziel übernehmen** oder **Straßenplatz als Autoziel übernehmen**. Kontrolliere die Zeiten für Suche und Ausstieg sowie für Hin- und Rückweg. Ergänze bei Bedarf den Weg im Gebäude. Bei P+R trage für jede Richtung die gesamte Zeit einschließlich Fußwegen, Warten und Fahrt bis zur Tür oder zurück zum Auto ein. Die App berechnet bei P+R nur die Fußwege zwischen Ausgang und markierter Haltestelle.
+
+Erst **In die Planung übernehmen** ändert die Anfahrt. Die ursprüngliche Adresse bleibt das Ziel des Hinwegs. Die Ankunft am Termin enthält Suche, Ausstieg und Hinweg. Wird der Besuch später zum Zwischenstopp, zählen zusätzlich die ursprüngliche Aufenthaltsdauer und der Rückweg. Bei einer erneuten Parkplatzwahl ersetzt die neue Wegzeit die bisherige. Die Parkdauer begrenzt die verfügbare Zeit. Sie wird der Fahrt nicht noch einmal zugeschlagen. Der Vergleich, die Türschätzung und die StadtRAD-Berechnung dienen zur Orientierung. Übertrage ihre Zeiten bei Bedarf selbst.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Parkhäuser Hamburg](https://suche.transparenz.hamburg.de/dataset/parkhaeuser-hamburg17), [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0).
 
 ## Routen vergleichen
 
@@ -216,3 +234,45 @@ Das rot umrandete Schild zeigt bei freier Fahrt und während der Navigation das 
 * Für die [Zuordnung zur Straße](../lib/drive/road_limits.dart) gleicht PrioCar die GPS-Position auf dem Gerät mit OpenStreetMap ab. Die gemeldete Unsicherheit darf höchstens 16 m betragen. Wenn vorhanden, fließt auch die Fahrtrichtung ein. Bei unklarer Zuordnung oder erkannten bedingten Limits entfällt das Schild. Baustellen und wechselnde Beschränkungen können in den Daten fehlen.
 * Unter **Fahrt & Daten → Grafik & GPS → Tempolimits** kannst du den anfangs aktiven Abruf abschalten. Valhalla bei FOSSGIS erhält auf **0,001°** gerundete Punkte der Umgebung und gegebenenfalls vorausliegender Straßen. Daraus lassen sich Standort und Richtung abschätzen. Diese Abfrage enthält weder gemessenes Tempo noch Zielnamen. Die Daten bleiben bis zu 15 Minuten im Arbeitsspeicher. Offline entfallen neue Abfragen.
 * Das **eigene Tempo** stammt bevorzugt aus einer aktuellen, ausreichend genauen GPS-Messung, ersatzweise aus einer frischen [Fahrzeugmessung](vehicle-inputs.md#tempoquelle). Ohne Messung bleibt es unbekannt.
+
+### Ankunft an der Tür
+
+Öffne **Ankunft an der Tür** bei einer aufgenommenen Anlage. Der Fahrtbeginn ist der Zeitpunkt der Wegprüfung. Fahrzeit und frühere Pausen bringen dich zur Einfahrt. Trage die Suche und den Weg bis zum Ausgang in Minuten ein. Berücksichtige Zugänge zwischen Karte und Gebäude. Der Fußweg ab Ausgang führt zum ursprünglichen Ziel, auch wenn es im Innenhof liegt. Gib zusätzlich alle Verzögerungen eines vollen Tages zusammen ein. Vergleiche die Spanne mit deiner Terminzeit und plane den Rückweg ein.
+
+Unter **Früheren Besuch bestätigen** kannst du für denselben Weg die tatsächliche Einfahrt in Hamburger Ortszeit und die drei Dauern eintragen. Das Gerät behält bis zu 160 bestätigte Besuche. Es speichert Anlagenkennung, Wochentag, Sechsstundenblock, Weglängenklasse in 250-Meter-Schritten und die drei Zeiten. **Türzeiten löschen** entfernt alle Einträge. Das Modell gewichtet ganze Besuche anhand von Weglänge, Anlage und Zeit. Einzelne Meldungen verändern die Mitte zunächst wenig. Die Spanne umfasst beide eigenen Szenarien und die gewichteten 10- und 90-Prozent-Werte der Gesamtdauern. Sie ist keine pünktliche Ankunftsgarantie.
+
+### Parkscheinautomaten
+
+Öffne **Parken am Ziel**, trage die Dauer ein und tippe auf **Parkscheinautomaten → Automaten suchen**. Ein gerundetes Suchgebiet geht an Hamburg. Die App zeigt aktive Geräte bis 750 m vom Ziel. Filtere nach Straße oder Nummer. Prüfe Standort, Straßenseite, Schilder, Bewohnerregeln und Höchstdauer. Benachbarte Geräte derselben Straße können unterschiedliche Angaben haben. Der Automat zeigt keine Belegung. Markiere den tatsächlichen Stellplatz und prüfe beide Fußwege.
+
+Die Minutenschätzung verwendet nur die Überschneidung mit den Gebührenzeiten und berücksichtigt den Mindestbetrag. Überschneidungen zählen einmal. Bestätige fehlende Tageszeiten nur bei ausdrücklich gebührenfreien Tagen. Feiertagsregeln, Sondertarife und Abrechnungstakt am Schild prüfen. Bei unklaren Angaben kannst du den bestätigten Gesamtpreis eintragen. Zu lange Besuche lassen sich nicht übernehmen.
+
+**Erinnerung zum Rückweg** öffnet die Android-Uhr. Gib die tatsächliche Restzeit auf dem Ticket in abgerundeten Minuten und einen Puffer ein. Gehzeit und Puffer werden abgezogen. Nur die verbleibenden Sekunden und „Rückweg zum Auto“ gehen an die Uhr. Kontrolliere dort Start, Dauer und Ton. Bei fehlender Uhr oder knapper Zeit selbst handeln. Die App löst keine Zahlung aus.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Parkscheinautomaten Hamburg](https://suche.transparenz.hamburg.de/dataset/parkscheinautomaten-hamburg13), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Parkplätze vergleichen
+
+Öffne **Parken am Ziel**. Wähle eine einheitliche Parkdauer. Prüfe mindestens zwei Orte über **Parkhäuser suchen**, **Parkscheinautomaten** oder **P+R suchen** und nimm sie in die Auswahl auf. Eine erneute Anlagensuche ersetzt die Auswahl derselben Art. Ändern sich Dauer oder Fahrzeughöhe, prüfe alle Orte erneut. Die Freimeldung gilt nur zum Messzeitpunkt. Hamburg liefert die P+R-Standorte ohne Zielkoordinaten. Die App berücksichtigt Anlagen bis 35 km Luftlinie. Bei P+R gilt die [Tageskarte](https://www.pr.hamburg/preise/tageskarten/) für die Weiterfahrt im HVV und höchstens 24 Stunden. Markiere am P+R-Platz auch die Haltestelle für die Fußwege. Die Kosten der Bahn kommen zur Parkgebühr hinzu.
+
+**Parkplätze vergleichen** rechnet ab einer gemeinsamen Abfahrt. Prüfe Öffnung und eigene Preisangaben für diesen Zeitpunkt. Gib den Termin in Minuten, die gesamten Fahrtkosten mit dem Auto sowie Suche und Ausstieg an. Bei P+R zählen die vollständigen Wege einschließlich Zugang, Umstieg und Wartezeit für beide Richtungen. Nur bei vorhandener Fahrkarte dürfen deren Zusatzkosten null sein. Achte auf die Zeit, die vor der Rückfahrt für den Besuch bleibt.
+
+Trage je Ort gemeinsam auftretende Zusatzminuten und ihre angenommene Wahrscheinlichkeit ein. Die App berechnet aus beiden Szenarien die mittlere Ankunft, die Terminchance und die erwartete Verspätung. Ohne Gewichtung zeigt sie günstige, schnelle und zuverlässige Möglichkeiten getrennt. Unbekannte Preise bleiben offen. Der freiwillige Zeitwert gilt für Anreise und Rückweg bis zum Auto. Der Verspätungszuschlag gilt nur für die zu spät verbrachten Minuten. Bei zwei vergleichbaren Preisen zeigt die App, ab welchem Zeitwert sich der teurere Weg rechnet.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Park+Ride-Anlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/park-ride-anlagen-hamburg32), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Weiter mit StadtRAD
+
+Wähle bei einem aufgenommenen Parkhaus oder Straßenplatz **Weiter mit StadtRAD → Stationen und Räder abrufen**. Für die Verfügbarkeit geht ein gerundetes Suchgebiet am Ausgang an Hamburg. Die App verknüpft Meldungen bis fünf Minuten mit einer eindeutig zugeordneten Station innerhalb von 20 Metern. Bei fehlender oder doppelter Zuordnung bleibt der Bestand unklar. Eine heutige Freimeldung ist keine Reservierung.
+
+Wähle eine Ausleihe und eine andere Rückgabestation bis jeweils einen Kilometer von Ausgang und Tür. Prüfe die [Rückgaberegeln](https://stadtrad.hamburg.de/de/fragen-und-antworten) beim Anbieter. Lastenpedelecs sind an die Heimatstation gebunden. Die Einwegfahrt gilt für normale Räder. Berücksichtige Wetter, Betriebszeiten, Rückgabe und die Chance auf ein Rad bei deiner Ankunft. Gib den bestätigten Preis ein, bei abgedeckter Fahrt null Euro. FOSSGIS erhält die Wegepunkte für Fußwege und Radfahrt. Der Ersatzweg enthält den Umweg zur Ausleihe und die Wartezeit. Für die Rückkehr zum Auto bleibt der geroutete Fußweg sichtbar.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [StadtRAD-Stationen Hamburg und SensorThings](https://suche.transparenz.hamburg.de/dataset/stadtrad-stationen-hamburg39), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Luft am Fußweg
+
+Tippe bei einem geprüften Ort auf **Luft am Fußweg prüfen**. Bei P+R gilt die Anzeige für den Zugang zur Haltestelle. Hamburg erhält keine Wegpunkte. Die App sucht lokal die drei nächsten Messstationen bis fünf Kilometer vom Weg und zeigt Stationstyp, kürzesten Abstand zum Weg, Hamburger Messzeit und Alter. Fehlende Werte und Messungen über zwei Stunden bleiben ohne aktuellen Index.
+
+Der [Luftqualitätsindex](https://hamburg.luftmessnetz.de/lqi) beschreibt stündliche Stufen von 1 bis 5. Er lässt sich weder in eine persönliche Dosis umrechnen noch über Wegminuten aufsummieren. Bei dieser Stationsdichte ist keine Empfehlung für einzelne Seitenstraßen möglich.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Hamburger Luftmessnetz](https://suche.transparenz.hamburg.de/dataset/hamburger-luftmessnetz-halm29), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).

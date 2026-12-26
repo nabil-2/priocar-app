@@ -29,6 +29,7 @@ class Place {
     this.fuelStop = false,
     this.restStop = false,
     this.chargingStop = false,
+    this.parkingStop = false,
   });
   final bool offline;
 
@@ -40,6 +41,11 @@ class Place {
 
   /// A checked charging entrance must stay within reach after a reroute.
   final bool chargingStop;
+
+  /// A verified walking route starts at this particular car park or meter.
+  /// Ordinary destinations and manually entered access estimates stay flexible.
+  final bool parkingStop;
+  bool get checkedEntrance => chargingStop || parkingStop;
   Place asFuelStop() => fuelStop
       ? this
       : Place(
@@ -51,6 +57,7 @@ class Place {
           fuelStop: true,
           restStop: restStop,
           chargingStop: chargingStop,
+          parkingStop: parkingStop,
         );
   final String name;
   final LatLng point;

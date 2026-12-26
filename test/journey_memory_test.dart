@@ -41,6 +41,27 @@ void main() {
         expect(stop.addressPoint, p.addressPoint);
         expect(stop.point, p.point);
       }
+      const gate = Place(
+        'Ein Termin',
+        LatLng(53.551, 9.9924),
+        originalName: 'Eingang',
+        addressPoint: LatLng(53.552, 9.993),
+        parkingStop: true,
+      );
+      expect(await recovered.unfinished(gate, via: [gate, p]), isTrue);
+      expect(state, isNot(contains('Ein Termin')));
+      final resumed = await library();
+      for (final stop in [
+        resumed.unfinishedDestination!,
+        resumed.unfinishedVia.first,
+      ]) {
+        expect(stop.parkingStop, isTrue);
+        expect(stop.chargingStop, isFalse);
+        expect(stop.name, 'Eingang');
+        expect(stop.addressPoint, gate.addressPoint);
+        expect(stop.point, gate.point);
+      }
+      expect(resumed.unfinishedVia.last.chargingStop, isTrue);
     },
   );
 

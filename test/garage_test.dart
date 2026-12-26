@@ -195,12 +195,16 @@ void main() {
 
   testWidgets('a vehicle speed without GPS also gates camera setup', (t) async {
     await start(t);
+    expect(d.canEditWhileParked, isTrue);
     await vehicle(5);
     expect(d.canConfigureCameras, isFalse);
+    expect(d.canEditWhileParked, isFalse);
     await vehicle(null);
     expect(d.canConfigureCameras, isFalse);
+    expect(d.canEditWhileParked, isFalse);
     await vehicle(0);
     expect(d.canConfigureCameras, isTrue);
+    expect(d.canEditWhileParked, isTrue);
     d.dispose();
   });
 

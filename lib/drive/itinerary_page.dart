@@ -333,7 +333,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
             i >= _visits.length ||
             change.plan.stops.length != _visits.length ||
             !identical(plan, _plan) ||
-            !d.parked) {
+            !d.canEditWhileParked) {
           throw const RouteException('Besuch geändert. Bitte neu planen.');
         }
         final old = _visits[i];
@@ -416,6 +416,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                 (_plan?.preserveGeometry != true || !_canPreview(_plan!)))
               'Zufahrt wird erneut geprüft',
             if (visit.place.chargingStop) 'Ladestopp',
+            if (visit.place.parkingStop) 'Parkstopp',
             if (!last && visit.locked) 'fix',
             if (!last && visit.minutes > 0) '${visit.minutes} Min.',
             if (visit.place.addressPoint != null)

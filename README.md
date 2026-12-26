@@ -157,6 +157,18 @@ In **Route ansehen** kannst du [Hin- und Rückweg prüfen](docs/planner.md#hin--
 
 Über [Ladepause prüfen](docs/planner.md#ladepause-prüfen) findest du [Ladepunkte in Deutschland](docs/charging-register.md) auch ohne Internet. Nennleistungen und Steckertypen stammen von der Bundesnetzagentur. Für eine Live-Abfrage erhält Hamburg das gerundete Suchgebiet. Wenn du Wege berechnen lässt, prüfen die Routendienste Fahr- und Fußwege. Die tatsächlich nutzbare Leistung und den Tarif trägst du selbst ein.
 
+Über [Parken am Ziel](docs/planner.md#parken-am-ziel) prüfst du Hamburger Parkhäuser nach Höhe, Preis und Öffnung. Die Stadt erhält bei der Verzeichnisabfrage keinen Zielpunkt. Der Routendienst erhält die Fahrtpunkte bei der Wegprüfung. Einfahrt und Fußgängerausgang lassen sich getrennt markieren. Prüfe vor der Übernahme die Zeiten für Suche, Hinweg und Rückweg. Die Adresse bleibt als Ziel des Fußwegs erhalten.
+
+[Ankunft an der Tür](docs/planner.md#ankunft-an-der-tür) ergänzt die Autofahrt um Suche, Ausstieg und Fußweg. Frühere Besuche kannst du freiwillig bestätigen und auf dem Gerät löschen.
+
+[Hamburger Parkscheinautomaten](docs/planner.md#parkscheinautomaten) zeigen Tarifzeiten und Höchstdauer. Die optionale Erinnerung öffnet die Android-Uhr und zieht den Fußweg zum Auto ab.
+
+[Parkplätze vergleichen](docs/planner.md#parkplätze-vergleichen) stellt Straßenrand, Parkhaus und P+R gegenüber. Eigene Angaben zu Kosten, Termin und Verzögerungen bleiben auf der Vergleichsseite.
+
+[Weiter mit StadtRAD](docs/planner.md#weiter-mit-stadtrad) zeigt ab dem Parkplatz die Radfahrt und den Ersatzweg, falls das letzte Rad vergriffen ist.
+
+[Luft am Fußweg](docs/planner.md#luft-am-fußweg) zeigt den Hamburger Stationsindex mit Ortszeit und Abstand zum gerouteten Weg.
+
 Über **Rastplatz suchen** im Planer oder im Menü der Navigation findest du [Pausen an deutschen Autobahnen](docs/planner.md#rast-an-der-autobahn). Wähle die gewünschte Fahrzeit, Ausstattung und den zulässigen Umweg. Prüfe vor dem Einfügen die berechnete Zufahrt. Die Zahl der Pkw-Stellplätze beschreibt die Größe der Anlage. Die Belegung ist unbekannt.
 
 Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.

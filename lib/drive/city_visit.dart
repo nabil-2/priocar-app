@@ -35,7 +35,7 @@ class CityVisit {
   final DriveRoute? _active;
   final int _visited;
   bool get canBrowse =>
-      drive.parked &&
+      drive.canEditWhileParked &&
       !drive.demo &&
       !plan.demo &&
       plan.stops.isNotEmpty &&
@@ -60,6 +60,23 @@ class CityVisit {
       !plan.stops[index].fuelStop &&
       !drive.restChecks.contains(plan.stops[index]);
 
+  // The driver can start moving and stop again between two rendered frames.
+  // Observe every drive notification while the parking sheet is on the stack.
+  bool _parkingEnded = false;
+  bool get canPark =>
+      !_parkingEnded &&
+      available &&
+      !drive.working &&
+      canReplace(plan.stops.length - 1) &&
+      !plan.stops.last.chargingStop &&
+      plan.stops.indexed.every(
+        (e) => identical(e.$2, draft.visits[e.$1].place),
+      );
+
+  void checkParking() {
+    if (!canPark) _parkingEnded = true;
+  }
+
   Future<bool> online(bool Function() active) async {
     if (!active() || !available) return false;
     final store = drive.services.offline;
@@ -80,8 +97,9 @@ class CityVisit {
     int index,
     Place entry,
     LatLng exit,
-    bool Function() active,
-  ) async {
+    bool Function() active, {
+    LatLng? pedestrianTarget,
+  }) async {
     bool valid() => active() && available;
     const failure = RouteException(
       'Keine durchgehende Route mit Fahrzeit. Bitte Fahrt prüfen.',
@@ -90,6 +108,7 @@ class CityVisit {
         plan.route.offline ||
         plan.route.seconds == null ||
         !canReplace(index) ||
+        plan.stops[index].chargingStop && !entry.chargingStop ||
         !await online(active)) {
       throw failure;
     }
@@ -101,6 +120,7 @@ class CityVisit {
       originalName: visit.originalName ?? visit.name,
       addressPoint: door(index),
       chargingStop: entry.chargingStop,
+      parkingStop: !entry.chargingStop,
     );
     final via = await drive.orderedVisitRoute(plan.origin, ordered, valid);
     final after = via.route.seconds;
@@ -128,14 +148,15 @@ class CityVisit {
         preserveGeometry: true,
       ),
     );
+    if (!await online(active)) throw failure;
     final there = await drive.services.streetPath(
       exit,
-      door(index),
+      pedestrianTarget ?? door(index),
       current: valid,
     );
-    if (!valid()) throw failure;
+    if (!await online(active)) throw failure;
     final back = await drive.services.streetPath(
-      door(index),
+      pedestrianTarget ?? door(index),
       exit,
       current: valid,
     );

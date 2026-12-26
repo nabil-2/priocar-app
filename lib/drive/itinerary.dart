@@ -64,14 +64,16 @@ class RestChecks {
     _passes[plan.stops[index]] = pass;
   }
 
-  void checkChargingAccess(Place stop, DriveRoute route, double arrival) {
-    if (!stop.chargingStop) return;
+  void checkVisitAccess(Place stop, DriveRoute route, double arrival) {
+    if (!stop.checkedEntrance) return;
     if (!arrival.isFinite ||
         arrival < 0 ||
         arrival > route.totalMeters + .5 ||
         !(CameraIndex.distance(stop.point, route.positionAt(arrival)) <= 35)) {
-      throw const RouteException(
-        'Zufahrt zum Ladepunkt geändert. Bitte erneut prüfen.',
+      throw RouteException(
+        stop.parkingStop
+            ? 'Parkzufahrt geändert. Bitte Einfahrt und Fußweg erneut prüfen.'
+            : 'Zufahrt zum Ladepunkt geändert. Bitte erneut prüfen.',
       );
     }
   }
@@ -80,8 +82,8 @@ class RestChecks {
     var checked = false;
     for (var i = 0; i < plan.stops.length; i++) {
       final stop = plan.stops[i];
-      if (stop.chargingStop) {
-        checkChargingAccess(
+      if (stop.checkedEntrance) {
+        checkVisitAccess(
           stop,
           plan.route,
           i < plan.arrivals.length ? plan.arrivals[i] : double.nan,

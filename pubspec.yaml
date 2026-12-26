@@ -15,6 +15,7 @@ dependencies:
   geolocator: ^14.0.2
   shared_preferences: ^2.5.3
   url_launcher: ^6.3.2
+  xml: ^6.6.1
 
 dev_dependencies:
   flutter_test:

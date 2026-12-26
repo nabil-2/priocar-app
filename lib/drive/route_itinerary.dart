@@ -37,6 +37,8 @@ _Step _stopNotice(double at, Place stop, String street, String ref) {
       ? 'Tankstopp'
       : stop.chargingStop
       ? 'Ladestopp'
+      : stop.parkingStop
+      ? 'Parkstopp'
       : 'Zwischenstopp';
   return (
     at: at,

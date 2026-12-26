@@ -76,7 +76,7 @@ void main() {
         throwsA(isA<RouteException>()),
       );
       expect(
-        () => d.restChecks.checkChargingAccess(
+        () => d.restChecks.checkVisitAccess(
           next,
           fresh.route,
           fresh.arrivals.first,
@@ -84,7 +84,7 @@ void main() {
         throwsA(isA<RouteException>()),
       );
       expect(
-        () => d.restChecks.checkChargingAccess(next, fresh.route, double.nan),
+        () => d.restChecks.checkVisitAccess(next, fresh.route, double.nan),
         throwsA(isA<RouteException>()),
       );
       CityVisit session(PlannedTrip p) => CityVisit(
