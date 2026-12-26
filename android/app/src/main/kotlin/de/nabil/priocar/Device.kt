@@ -24,6 +24,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         set(value) {
             if (field != null && field !== value) {
                 routes.cancel()
+                probe.stop()
                 cancelManeuver()
             }
             field = value
@@ -42,6 +43,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "priocar/device")
 
     internal val vehicle = VehicleInputs(app, channel)
+    private val probe = VehicleProbe(app, messenger, { phone?.hasWindowFocus() == true }, vehicle::status)
 
     init {
         reader.execute { removeRetiredCredential(app) }
@@ -266,6 +268,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
 
     fun close() {
         cancelManeuver()
+        probe.close()
         vehicle.close()
         routes.close()
         chime.close()

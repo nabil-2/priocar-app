@@ -26,7 +26,11 @@ internal class AndroidAutoSpeed(
     private val electricOutput: (Boolean?) -> Unit = { VehicleInputs.autoElectric(it) }
 ) {
     constructor(car: CarContext) : this(ProjectedHost(car),
-        { value, at -> VehicleInputs.autoSpeed(value, at) }, SystemClock::elapsedRealtime)
+        { value, at -> VehicleInputs.autoSpeed(value, at) }, SystemClock::elapsedRealtime) {
+        probe = AutoProbe(car)
+    }
+
+    private var probe: AutoProbe? = null
 
     internal interface Host {
         val energyAllowed: Boolean get() = false
@@ -138,6 +142,7 @@ internal class AndroidAutoSpeed(
                     detach()
                     return
                 }
+                probe?.speed(data.rawSpeedMetersPerSecond)
                 accept(data.rawSpeedMetersPerSecond)
             }
         }
@@ -162,6 +167,7 @@ internal class AndroidAutoSpeed(
                     return
                 }
                 val raw = data.rangeRemainingMeters
+                probe?.range(raw)
                 val metres = raw.value?.toDouble()?.takeIf { raw.status == CarValue.STATUS_SUCCESS }
                 rangeOutput(metres, raw.timestampMillis)
             }
@@ -229,6 +235,8 @@ internal class AndroidAutoSpeed(
     fun close() {
         if (closed) return
         closed = true
+        probe?.close()
+        probe = null
         detachEnergy()
         detach()
     }
