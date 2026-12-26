@@ -765,8 +765,10 @@ class RouteProgress {
     this.modifier = '',
     this.remainingSeconds,
     this.turnSeconds,
-    this.guidance,
-  });
+    LaneGuidance? guidance,
+    this.laneSource,
+    this.laneOffset,
+  }) : _guidance = guidance;
 
   final List<LatLng> remaining;
   final bool offRoute;
@@ -776,7 +778,12 @@ class RouteProgress {
   final String street;
   final String type, modifier;
   final double? remainingSeconds, turnSeconds;
-  final LaneGuidance? guidance;
+  final LaneGuidance? _guidance;
+  final DriveRoute? laneSource;
+  final double? laneOffset;
+  // A municipal inventory can arrive after this GPS fix.
+  LaneGuidance? get guidance =>
+      laneSource?._restricted.contains(laneOffset) == true ? null : _guidance;
 
   /// On short last legs the arrival radius can include a turn or a stop.
   bool get atDestination =>
@@ -1009,12 +1016,24 @@ class DriveRoute {
       [step.at, step.instruction, step.street, step.type, step.modifier],
   ];
 
+  Set<double> _restricted = {};
+  int laneRevision = 0;
+  void restrictLaneGuidance(bool Function(double) blocked) {
+    final next = {for (final p in _lanePoints) if (blocked(p.at)) p.at};
+    if (next.length == _restricted.length && next.containsAll(_restricted)) {
+      return;
+    }
+    _restricted = next;
+    laneRevision++;
+  }
+
   List<List<Object>> get projectionLanes => [
     for (final point in _lanePoints)
-      [
-        point.at,
-        [for (final lane in point.lanes) lane.wire],
-      ],
+      if (!_restricted.contains(point.at))
+        [
+          point.at,
+          [for (final lane in point.lanes) lane.wire],
+        ],
   ];
 
   /// Parse the first alternative of an OSRM route with a full GeoJSON overview.
@@ -1307,6 +1326,8 @@ class DriveRoute {
       remainingSeconds: remainingTime(meters),
       turnSeconds: remainingTime(turnMeters),
       guidance: guidance,
+      laneSource: guidance == null ? null : this,
+      laneOffset: guidance == null ? null : _lanePoints[_laneCursor].at,
     );
   }
 }
