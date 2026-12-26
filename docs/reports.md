@@ -25,7 +25,7 @@ Die Fahrtdetails zeigen, was sich tatsächlich bestimmen lässt. Dazu gehören A
 Die Auswertung vergleicht den erwarteten Zeitpunkt mit dem später gemeldeten Schaltzeitpunkt. Für die nächste Grünphase zählt der Grünbeginn. Bei Grün bewertet die App den Gelbbeginn und den Countdown bis Rot getrennt. Bei gleichzeitiger Anzeige desselben Wechsels auf Handy und Auto hat die Zeitprognose am Handy Vorrang.
 
 * Je Wechsel und Vorlauf von höchstens 10 s, über 10 bis 30 s und über 30 s zählt höchstens eine Schätzung. Die Zahl der Schätzungen kann deshalb größer sein als die Zahl der Kreuzungen.
-* **auf 4 s genau** schließt vier Sekunden Abweichung ein. **Ø Abweichung** ist der Mittelwert der Fehlerbeträge. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
+* **auf 4 s genau** schließt vier Sekunden Abweichung ein. **Mittlere Abweichung** ist der Mittelwert der Fehlerbeträge. Ein reines Grünfenster ohne vorhergesagten Wechselzeitpunkt zählt nicht als Punktprognose.
 * **Ohne Prognose** bedeutet, dass ein Wechsel bestätigt wurde, aber keine Zeitprognose vorlag. **Ohne spätere Bestätigung** bedeutet, dass der tatsächliche Wechsel offenblieb. Nach dem Wechsel der Zufahrt kann PrioCar bei weiter aktiver Fahrt noch bis zu drei Mal innerhalb von 35 Sekunden den bisherigen Hamburger Datenstrom abrufen. Eine unterbrochene Schaltfolge bleibt offen.
 * Die Ankunft bei gleichbleibendem Tempo ist ein Rechenbeispiel. Die App prüft, ob die erwartete Ankunft ab Grünbeginn und vor Gelbbeginn lag. Sie misst damit keine tatsächliche Überfahrt.
 
@@ -45,7 +45,7 @@ PrioCar begrenzt weder das Alter noch die Anzahl der Fahrten. Voraussetzung ist 
 
 Die Angaben gehören zur gerade gestarteten Route. Im Stand siehst du **Fahrtrückblick · optionale Angaben** oder öffnest **⋮ → Angaben bei Abfahrt**. Prüfe Start und Ziel. Bei Bedarf kannst du den Verkehr selbst einschätzen. Sobald du losfährst, ist die Eingabe geschlossen.
 
-PrioCar verwendet automatisch die zur Route passenden Verkehrsdaten und wertet langsame Abschnitte, Stau und die Abweichung von der Referenzzeit aus. Dafür löst der Rückblick keine zusätzliche Online-Anfrage aus. Fehlen Daten, kann bei guter Messabdeckung die tatsächliche Dauer im Vergleich zum Plan einen groben Hinweis geben. Ampeln und andere Halte können den Unterschied ebenfalls erklären. Deshalb zeigt die App die Herkunft der Einschätzung an und lässt die Verkehrslage bei unzureichenden Daten offen.
+PrioCar verwendet automatisch die zur Route passenden Verkehrsdaten und wertet langsame Abschnitte, Stau und die Abweichung von der Referenzzeit aus. Dafür löst der Rückblick keine zusätzliche Online-Anfrage aus. Fehlen Daten, kann bei guter Messabdeckung die tatsächliche Dauer im Vergleich zum Plan einen groben Hinweis geben. Ampeln und andere Halte können den Unterschied ebenfalls erklären. Deshalb zeigt die App die Herkunft der Einschätzung an und lässt die Verkehrslage bei unzureichenden Daten offen. Ein erst aus der Dauer abgeleiteter Hinweis beeinflusst die Auswahl ähnlicher Vergleichsfahrten nicht.
 
 ## Google-Fahrzeit mit Verkehr
 
@@ -55,11 +55,11 @@ Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) ka
 
 ### Bisheriger Einzelabruf
 
-Ein vor dem Update gespeicherter Schlüssel für den Einzelabruf (lokal v1) erlaubt weiterhin nur den ausdrücklich bestätigten Vergleich. Für automatische Anfragen musst du **Routes API einrichten** öffnen und die neue Verwendung bestätigen. Das gilt auch für die Einrichtung aus dem Fahrtrückblick. Mit **Aktivieren** ersetzt du den bisherigen Schlüssel.
+Ein vor dem Update gespeicherter Schlüssel für den Einzelabruf (lokal v1) erlaubt weiterhin nur den ausdrücklich bestätigten Vergleich. Für automatische Anfragen musst du **Routes API einrichten** öffnen und die neue Verwendung bestätigen. Die Einrichtung findest du auch ohne aktive Route unter **Fahrt & Daten → Verkehr & Routes API**. Mit **Aktivieren** ersetzt du den bisherigen Schlüssel.
 
 1. Starte eine direkte Route ohne Zwischen-, Tank- oder Ladestopp. Öffne im Stand **⋮ → Angaben bei Abfahrt**. Für den Einzelabruf muss die erste Vergleichszeit noch fehlen und die GPS-Position zum Start passen.
 2. Wähle **Google-Fahrzeit mit Verkehr → Einmal abrufen**. Google erhält den genauen Start und das Ziel. Das kann [Kosten](https://developers.google.com/maps/documentation/routes/usage-and-billing) verursachen. Die App fragt nur Dauer und Entfernung ab.
-3. Über **Routes-Schlüssel löschen** entfernst du den alten Schlüssel vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
+3. Über **Fahrt & Daten → Verkehr & Routes API → Routes-Schlüssel löschen** entfernst du den alten Schlüssel auch ohne Standortfreigabe vom Gerät. In Google Cloud bleibt er gültig, bis du ihn dort sperrst.
 
 Google kann für den Einzelabruf einen anderen Weg wählen. Die [App](../lib/drive/routes_comparison.dart) verwirft diesen Vergleich bei stark abweichender Streckenlänge, veraltetem Standort oder nach der Abfahrt. Das gilt auch bei mehr als 15 m Abstand zur angefragten Startposition oder mehr als zwölf Sekunden Wartezeit. Auch bei ähnlicher Länge können sich die Wege unterscheiden. Der Einzelabruf ändert die Navigation nicht.
 

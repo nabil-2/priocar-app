@@ -1070,6 +1070,11 @@ class _DataSources extends StatelessWidget {
             'Google Maps Routes API · Abrechnung und Kontingente',
             'https://developers.google.com/maps/documentation/routes/usage-and-billing',
           ),
+          TextButton(
+            onPressed: () =>
+                showLicensePage(context: context, applicationName: 'PrioCar'),
+            child: const Text('Softwarelizenzen'),
+          ),
           const SectionLabel('Datenquellen'),
           const _Link(
             'Google Maps · Nutzungsbedingungen',
@@ -1145,11 +1150,6 @@ class _DataSources extends StatelessWidget {
           const _Link(
             'Datenlizenz Deutschland – Namensnennung 2.0',
             'https://www.govdata.de/dl-de/by-2-0',
-          ),
-          TextButton(
-            onPressed: () =>
-                showLicensePage(context: context, applicationName: 'PrioCar'),
-            child: const Text('Softwarelizenzen'),
           ),
         ],
       ),

@@ -93,7 +93,7 @@ Die Aufnahme vom 23. Dezember 2026 zeigt die frühere Anbieterauswahl. Die Einst
 
 Für deine persönliche Nutzung auf der Standardkarte (MapLibre) und in Android Auto kannst du einen eigenen Schlüssel für die **TomTom Traffic API** hinterlegen. Prüfe vorab die [Abdeckung von Traffic Flow](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/v1/product-information/market-coverage) und die [Preise und Freikontingente](https://docs.tomtom.com/pricing). Je nach Tarif und Zahl der abgerufenen Kartenkacheln können bei TomTom Kosten entstehen.
 
-1. Öffne am Handy **Fahrt & Daten → Grafik & GPS → Verkehrsdaten → TomTom einrichten**.
+1. Öffne am Handy **Fahrt & Daten → Grafik & GPS → Verkehrsdaten**. Unter dem Schalter steht die aktuell ausgewählte Quelle. Für die offenen Hamburger Daten kannst du es dabei belassen. Für einen eigenen Schlüssel tippe auf **TomTom einrichten**.
 2. Füge deinen TomTom-Schlüssel ein und tippe auf **Speichern und aktivieren**. Damit schaltest du auch die Verkehrslage ein.
 3. Öffne die gewünschte Gegend auf der Standardkarte. TomTom prüft den Schlüssel bei der ersten Kartenanfrage. Die Verkehrsfarben kommen jetzt auch in den fünf genannten Städten von TomTom. Sie zeigen, wie schnell der Verkehr im Vergleich zur freien Fahrt auf diesem Abschnitt fließt.
 

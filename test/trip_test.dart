@@ -131,6 +131,17 @@ void main() {
         await tap('Standort & Dienste');
         expect(find.textContaining('GPS-Spuren'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Softwarelizenzen'), 250);
+        await tester.pumpAndSettle();
+        expect(find.text('Softwarelizenzen').hitTestable(), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.textContaining('Datenlizenz Deutschland – Namensnennung 2.0'),
+          250,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Datenlizenz Deutschland – Namensnennung 2.0'),
+          findsOneWidget,
+        );
         await back();
         await tester.pumpWidget(const SizedBox.shrink());
       },
