@@ -581,7 +581,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                 controller: scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 itemCount:
-                    2 +
+                    3 +
                     widget.details.length +
                     (_steps.isEmpty ? 0 : _steps.length + 1),
                 itemBuilder: (context, index) {
@@ -635,10 +635,15 @@ class _RoutePreviewState extends State<RoutePreview> {
                       ),
                     );
                   }
-                  if (index == 1) {
+                  if (index == 1) return _traffic();
+                  // Keep the itinerary above the optional data sections, even
+                  // when all regional inventories are available.
+                  if (index <= widget.details.length + 1) {
+                    return widget.details[index - 2];
+                  }
+                  if (index == widget.details.length + 2) {
                     return Column(
                       children: [
-                        _traffic(),
                         GapPreview(
                           widget.drive,
                           widget.routes[widget.selected],
@@ -676,11 +681,7 @@ class _RoutePreviewState extends State<RoutePreview> {
                       ],
                     );
                   }
-                  index--;
-                  if (index <= widget.details.length) {
-                    return widget.details[index - 1];
-                  }
-                  final turn = index - widget.details.length - 2;
+                  final turn = index - widget.details.length - 4;
                   return turn < 0
                       ? ListTile(
                           title: Text(

@@ -45,7 +45,11 @@ void main() {
         ),
       );
       expect(drive.warnings, isFalse);
-      await tester.tap(find.text('Verkehrskameras in Hamburg'));
+      final cameraTile = find.text('Verkehrskameras in Hamburg');
+      await tester.ensureVisible(cameraTile);
+      await tester.pumpAndSettle();
+      expect(cameraTile.hitTestable(), findsOneWidget);
+      await tester.tap(cameraTile);
       await tester.pumpAndSettle();
       expect(find.text('Jetzt abrufen'), findsOneWidget);
       drive.routing.setMunicipal(false);
