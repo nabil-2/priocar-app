@@ -52,7 +52,8 @@ data class RoadFrame @JvmOverloads constructor(
     val routeSource: String? = null,
     val cameraDots: String? = null,
     val streetAccuracy: Double = 0.0, val streetCourse: Double? = null,
-    val access: List<List<RoadPoint>> = emptyList()
+    val access: List<List<RoadPoint>> = emptyList(),
+    val focusLeft: Float = 0f, val focusRight: Float = 0f
 )
 
 interface RoadEvents {
@@ -357,6 +358,8 @@ internal class RoadFrames {
     private var slowOrbit = false
     private var focusTop = 0f
     private var focusBottom = 0f
+    private var focusLeft = 0f
+    private var focusRight = 0f
     private var speedMps = 0.0
     private var streetAccuracy = 0.0
     private var streetCourse: Double? = null
@@ -471,6 +474,8 @@ internal class RoadFrames {
         fun inset(key: String) = (data[key] as? Number)?.toFloat()?.takeIf { it.isFinite() && it >= 0f }
         inset("focusTop")?.let { focusTop = it }
         inset("focusBottom")?.let { focusBottom = it }
+        inset("focusLeft")?.let { focusLeft = it }
+        inset("focusRight")?.let { focusRight = it }
         if ("streetAccuracy" in data) {
             streetAccuracy = (data["streetAccuracy"] as? Number)?.toDouble()
                 ?.takeIf { it in .1..30.0 } ?: 0.0
@@ -498,7 +503,7 @@ internal class RoadFrames {
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
             tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
             cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse,
-            access = access)
+            access = access, focusLeft = focusLeft, focusRight = focusRight)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {

@@ -10,6 +10,8 @@ Die Fahransichten zeigen Version 2.22.0, die Zielvorschau Version 2.22.1 auf ein
 
 ## Neu in 2.35.0
 
+Im [Querformat](docs/design.md#bildschirmränder) reicht die Karte bis neben die Frontkamera. Der Android-Gestenbalken kann über der Karte liegen. Die Bedienelemente bleiben außerhalb der Systembereiche.
+
 Im [Routenplaner](docs/planner.md) kannst du direkt auf **Starten** tippen oder zuerst **Route ansehen** wählen. Über die Pfeile tauschst du Start und Ziel. Bei einem Start abseits der Straße zeigt die Karte einen gepunkteten Bogen bis zum Straßenanschluss.
 
 Beim [Zoomen und Drehen](docs/navigation.md#zoom-und-routenübersicht) wächst das Fahrzeug mit der Karte. Die Ampel bleibt an der Haltelinie. Der Weg leuchtet auf der Straße blau und scheint durch Gebäude hindurch. In der 360°-Ansicht bleibt seine Breite an die Straße angepasst. Standardkarte und Gelände nutzen dieselben Straßenfarben.

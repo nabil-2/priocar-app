@@ -56,6 +56,23 @@ class RoadAvatarTest {
         "avatar" to "rs6", "focus" to true, "focusTop" to 88, "focusBottom" to 14.5
     )
 
+    @Test fun handheldSignalInsetsChangeSidesWithoutMovingTheCarViewport() {
+        val phone = RoadFrames()
+        val car = RoadFrames()
+        val initial = phone.decode(packet + mapOf("focusLeft" to 48.0))
+        assertEquals(48f, initial.focusLeft, .01f)
+        val turned = phone.decode(mapOf("focusLeft" to 0, "focusRight" to 52.0))
+        assertEquals(0f,turned.focusLeft,.01f)
+        assertEquals(52f,turned.focusRight,.01f)
+        assertEquals(88f,turned.focusTop,.01f)
+        val approach = phone.decode(mapOf("focus" to false, "approachingStop" to true,
+            "focusRight" to Double.NaN, "focusTop" to 94.0))
+        assertTrue(approach.approachingStop)
+        assertEquals(52f,approach.focusRight,.01f)
+        assertEquals(94f,approach.focusTop,.01f)
+        assertEquals(0f,car.decode(packet).focusRight,.01f)
+    }
+
     @Test fun cameraAndWheelsUseEachVsyncOnceAndCatchUpAfterADroppedFrame() {
         val timer = AvatarTiming()
         val start = 1_234_567_890_123L

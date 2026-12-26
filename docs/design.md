@@ -2,6 +2,12 @@
 
 Unter **Fahrt & Daten → Fahrzeug** kannst du statt des blauen Pfeils ein [3D-Modell auswählen, die Lackierung ändern und die Nahansicht konfigurieren](vehicles.md). Auf dem Handy und auf Android-Radios mit direkt installierter App bleiben die Einstellungen auch bei Bewegung bedienbar. **Als Fahrer nimm Änderungen vor der Fahrt oder bei sicher abgestelltem Fahrzeug vor.** In [Android Auto](android-auto.md) gelten die Vorgaben des Fahrzeugs und des Systems.
 
+## Bildschirmränder
+
+Die Karte und die Routenvorschau nutzen im Querformat auch den Platz neben der Frontkamera. Bei Gestennavigation kann die Karte hinter dem schmalen Android-Balken am unteren Rand weiterlaufen. Eine manuell gewählte Zoomstufe bleibt beim Drehen in der Fahransicht erhalten. Geschwindigkeitsanzeige, Kartentasten, Quellenhinweise und Routenaktionen halten Abstand von Kamera und Systemtasten.
+
+Mit den drei Android-Navigationstasten kann das System eine kontrastierende Fläche hinter den Tasten einblenden. Ob und wie groß ein Rand sichtbar bleibt, hängt auch von den Displayeinstellungen des Geräts ab.
+
 ## Kartenmarkierungen
 
 ![Rote Zielmarke, Standort, Fahrtrichtung, feste und mobile Kameras und fünf Ampelzustände auf hellem und dunklem Grund](screens/markers.png)

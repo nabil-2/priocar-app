@@ -30,6 +30,9 @@ Future<void> main() async {
     if (showing == present) return;
     showing = present;
     if (present) {
+      // The same engine can be attached to a new phone window after a
+      // car-only session. Apply the system mode to each attached window.
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
       drive.active(true);
       runApp(PrioCar(drive, key: UniqueKey()));
     } else {
@@ -526,7 +529,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget summary(bool demoOnMap) {
+  Widget? summary(bool demoOnMap) {
     final selection = _selected;
     final canDrive = d.located;
     final approach = d.approach;
@@ -542,9 +545,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         approach == null &&
         !showWarnings;
     if (quiet && !d.working) {
-      return d.demo && !demoOnMap
-          ? SimulationBar(onGps: gps)
-          : const SizedBox.shrink();
+      return d.demo && !demoOnMap ? SimulationBar(onGps: gps) : null;
     }
     return SingleChildScrollView(
       primary: false,
@@ -663,8 +664,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               onSearch: search,
               onSettings: settings,
             );
+            final panel = goal == null ? summary(demoOnMap) : null;
             final layout = DriveLayout(
               wide: sidePanel,
+              hasPanel: goal != null || panel != null,
               navigating: goal != null,
               map: RoadMap(
                 d,
@@ -695,7 +698,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       child: SizedBox(height: 52, child: bar),
                     ),
               panel: (wide) => goal == null
-                  ? summary(demoOnMap)
+                  ? panel ?? const SizedBox.shrink()
                   : NavigationSummary(
                       d,
                       wide: wide,
@@ -723,12 +726,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                           : SystemUiOverlayStyle.dark)
                       .copyWith(
                         statusBarColor: Colors.transparent,
-                        systemNavigationBarColor: context.panel,
+                        systemNavigationBarColor: Colors.transparent,
+                        systemNavigationBarDividerColor: Colors.transparent,
                         systemNavigationBarIconBrightness: context.night
                             ? Brightness.light
                             : Brightness.dark,
                       ),
-              child: SafeArea(top: wide, child: layout),
+              child: layout,
             );
           },
         ),

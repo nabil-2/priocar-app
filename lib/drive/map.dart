@@ -378,17 +378,24 @@ class _RoadMapState extends State<RoadMap> {
   int _revision = 0;
   bool? _night;
   double _status = 0;
-  double get _top => widget.toolbar == null ? 0 : _status + 72;
+  double _left = 0, _right = 0;
+  double get _top => _status + (widget.toolbar == null ? 0 : 72);
   double _bottom = 14;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final status = MediaQuery.paddingOf(context).top;
-    _bottom = widget.picking ? MediaQuery.paddingOf(context).bottom + 82 : 14;
-    if (_status != status) {
-      _status = status;
-      if (scene.focused) _send();
+    final safe = MediaQuery.paddingOf(context);
+    final bottom = safe.bottom + (widget.picking ? 82 : 14);
+    if (_status != safe.top ||
+        _bottom != bottom ||
+        _left != safe.left ||
+        _right != safe.right) {
+      _status = safe.top;
+      _bottom = bottom;
+      _left = safe.left;
+      _right = safe.right;
+      if (scene.docked) _send();
     }
     final night = context.night;
     if (_night == night) return;
@@ -610,6 +617,8 @@ class _RoadMapState extends State<RoadMap> {
             picking: widget.picking,
             focusTop: _top,
             focusBottom: _bottom,
+            focusLeft: _left,
+            focusRight: _right,
           )
         : scene.suspend();
     if (change != null) await _render(map, change);
@@ -929,9 +938,7 @@ class _RoadMapState extends State<RoadMap> {
       final floating = widget.toolbar != null;
       // Keep the map and the tip centred on the physical view. Only the
       // controls need to clear a landscape cutout or a navigation bar.
-      final insets = widget.picking
-          ? MediaQuery.paddingOf(context)
-          : EdgeInsets.zero;
+      final insets = MediaQuery.paddingOf(context);
       final safeWidth = bounds.maxWidth - insets.horizontal;
       final top = _top;
       final bottom = _bottom;
@@ -948,7 +955,15 @@ class _RoadMapState extends State<RoadMap> {
       final hasVehicle = widget.pending == null && d.garage.canPreview;
       final tallest =
           (2 + (overviewButton ? 2 : 0) + (hasVehicle ? 3 : 2)) * 48.0 + 8;
-      final forLamp = scene.focused ? math.min(96.0, space * .35) : 0.0;
+      // RoadAvatar.light docks the centre .61 heights below the top.
+      // Keep the entire lens, plus a small gap, clear of the controls.
+      final lampHeight = math.min(
+        math.min(96.0, space * .35),
+        (space - 48) * .85,
+      );
+      final forLamp = scene.docked && lampHeight >= 22
+          ? lampHeight * 1.11 + 4
+          : 0.0;
       final usable = space - forLamp;
       final sideBySide = space < tallest + (hasVehicle ? 96 : 6);
       final separateLayers =
@@ -982,7 +997,8 @@ class _RoadMapState extends State<RoadMap> {
         bounds.maxHeight,
         top + 8,
         bottom + (lowerBand ? math.min(usable * .45, 80) : 26),
-        lowerBand ? 66 : width + 18,
+        insets.right + (lowerBand ? 66 : width + 18),
+        left: insets.left + 10,
       )) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _send();
@@ -1014,12 +1030,12 @@ class _RoadMapState extends State<RoadMap> {
               ),
             ),
           ],
-          if (floating) ...[
+          if (floating || status > 0)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              height: status + 42,
+              height: status + (floating ? 42 : 10),
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -1035,6 +1051,7 @@ class _RoadMapState extends State<RoadMap> {
                 ),
               ),
             ),
+          if (floating)
             Positioned(
               top: status + 9,
               left: insets.left + 14,
@@ -1042,7 +1059,6 @@ class _RoadMapState extends State<RoadMap> {
               height: 54,
               child: widget.toolbar!,
             ),
-          ],
           if (_waitingForTiles && !_failed && space >= 110)
             Positioned(
               top: top,
@@ -1071,7 +1087,7 @@ class _RoadMapState extends State<RoadMap> {
           if (widget.badge != null)
             Positioned(
               top: top + (floating ? 1 : 10),
-              left: 14,
+              left: insets.left + 14,
               child: widget.badge!,
             ),
           if (_failed)
@@ -1110,7 +1126,7 @@ class _RoadMapState extends State<RoadMap> {
                 d.estimatedPosition == null &&
                 !d.reversing)
               Positioned(
-                left: 14,
+                left: insets.left + 14,
                 bottom: bottom,
                 child: Flex(
                   mainAxisSize: MainAxisSize.min,

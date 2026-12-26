@@ -41,6 +41,10 @@ enum Chapter {
       'Zoome auf der Standardkarte ganz heraus. Die Erdkugel zeigt Aufnahmen von NASA Earth Observatory. Blue Marble stammt von 2004, Black Marble mit Nachtlichtern von 2016. Beim Hineinzoomen zeigen Lichtpunkte Städte, Straßen und beleuchtete Fenster. Die Beleuchtung ist eine Annäherung.',
     ),
     _Entry(
+      'Querformat und Gestenleiste',
+      'Die Karte reicht neben die Frontkamera und unter die Android-Gestenleiste. Schaltflächen bleiben daneben erreichbar. Bei der Navigation mit drei Tasten kann Android die Leiste farbig hinterlegen.',
+    ),
+    _Entry(
       'Route hinter Gebäuden',
       'Die blaue Linie liegt auf der Straße. Hinter einem 3D-Gebäude scheint sie durch die Fassade hindurch. Sie bleibt auch während der 360°-Ansicht etwa so breit wie ein gezeichneter Fahrstreifen.',
     ),

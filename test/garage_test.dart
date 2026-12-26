@@ -1099,8 +1099,21 @@ void main() {
       expect(scene.frame(d, null, phone: true), {
         'focusTop': 0,
         'focusBottom': 0,
+        'focusLeft': 0,
+        'focusRight': 0,
+      });
+      expect(
+        scene.frame(d, null, phone: true, focusLeft: 48)!['focusLeft'],
+        48,
+      );
+      expect(scene.frame(d, null, phone: true, focusRight: 48), {
+        'focusTop': 0,
+        'focusBottom': 0,
+        'focusLeft': 0,
+        'focusRight': 48,
       });
       final host = RoadScene().frame(d, null)!;
+      expect(host.containsKey('focusRight'), isFalse);
       expect(host['avatar'], 'lc70');
       expect(host['focus'], false);
       expect(scene.frame(d, _goal, phone: true)!['focus'], false);
@@ -1157,8 +1170,26 @@ void main() {
       final scene = RoadScene();
       scene.frame(d, null, phone: true);
       await fix(t, 3, speed: 1.4, lat: 53.501927);
-      final entering = scene.frame(d, null, phone: true)!;
+      final entering = scene.frame(
+        d,
+        null,
+        phone: true,
+        focusRight: 48,
+        focusTop: 86,
+      )!;
       expect(entering['approachingStop'], isTrue);
+      expect(entering['focusRight'], 48);
+      expect(entering['focusTop'], 86);
+      expect(scene.docked, isTrue);
+      final flipped = scene.frame(
+        d,
+        null,
+        phone: true,
+        focusLeft: 48,
+        focusTop: 86,
+      )!;
+      expect(flipped['focusRight'], 0);
+      expect(flipped['focusLeft'], 48);
       expect(entering['speedMps'], closeTo(1.4, .001));
       expect(d.garage.focused, isFalse);
       expect(
