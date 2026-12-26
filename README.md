@@ -211,6 +211,8 @@ Auf dem Handy startet die Navigation in **3D**. Sobald die Fahrtrichtung bekannt
 
 Mit **2D** wechselst du beim Folgen zur [Nordansicht](docs/screens/nav-north.png), mit **3D** zurück. Verschiebe oder drehe die Karte zum Erkunden. Das Fadenkreuz folgt wieder deinem Standort. Die Kompassnadel richtet den Ausschnitt nach Norden aus. Über das Ebenensymbol änderst du die [Kartenansicht](docs/map-layers.md) auch während der Navigation.
 
+Wenn eine Adresse neben der Straße liegt, zeigen [gepunktete Bögen](docs/planner.md#von-der-haustür-zur-straße) die Verbindung zur Autoroute. Ein Ring markiert den Anschluss. Der Bogen ist eine Orientierungshilfe ohne Auskunft über begehbare Wege. Mit **Mit Anfahrt starten** erreichst du auch einen weiter entfernten, selbst gewählten Start.
+
 Die beiden Tasten **Gesamte Route** und **Restliche Route** zeigen die Strecke ab dem Start oder ab dem aktuellen Fortschritt. Der Navigationspfeil führt zur Fahransicht zurück. In PrioCar Navi auf Android Auto wechselst du mit der Routentaste durch die drei Ansichten.
 
 **In Google Maps starten** übergibt das ausgewählte Ziel an Google Maps. Bei laufender Route findest du den Befehl unter **⋮**. Google Maps berechnet seine eigene Route. Für Ampeldaten im Hintergrund tippe in der Zielvorschau auf den Pfeil neben **In Google Maps starten** und wähle [Fahrtanzeige vor Maps starten](docs/commute.md#fahrtanzeige-vor-maps-starten). [Details zu den Karten und zur Einrichtung](docs/navigation.md)

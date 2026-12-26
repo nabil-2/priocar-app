@@ -83,7 +83,7 @@ enum Chapter {
   planning(Icons.alt_route_rounded, 'Routen & Stopps', [
     _Entry(
       'Startpunkt',
-      'Tippe im Planer auf die erste Zeile für den aktuellen Standort, einen anderen Ort oder einen Kartenpunkt. Für einen gewählten Startpunkt ist die Vorschau überall möglich. Die Navigation kannst du im Umkreis von 35 m starten.',
+      'Tippe im Planer auf die erste Zeile für den aktuellen Standort, einen anderen Ort oder einen Kartenpunkt. Für die Vorschau reicht ein gewählter Start. Bei einem weiter entfernten Start kannst du mit „Mit Anfahrt starten“ zuerst dorthin fahren. Punktbögen zeigen den Abstand zwischen gewähltem Ort und Straße. Sie stellen keinen geprüften Fußweg dar.',
     ),
     _Entry(
       'Reihenfolge',

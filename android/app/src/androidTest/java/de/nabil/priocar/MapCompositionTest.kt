@@ -56,6 +56,7 @@ class MapCompositionTest {
     private lateinit var surface: MapView
     private lateinit var map: MapLibreMap
     private val events = object : RoadEvents {
+        override val watchBounds = InstrumentationRegistry.getArguments().getString("part") == "access"
         override fun gesture() = Unit
         override fun choose(lat: Double, lon: Double) = Unit
         override fun failure() { failed.set(true) }
@@ -634,6 +635,77 @@ class MapCompositionTest {
         night.recycle()
     }
 
+    private fun verifyAccess() {
+        val a = p.copy(lat = p.lat+.00024,lon = p.lon-.00079)
+        val b = p.copy(lon = p.lon-.00030)
+        val c = p.copy(lon = p.lon+.00030)
+        val d = p.copy(lat = p.lat-.00024,lon = p.lon+.00079)
+        val links = listOf(listOf(a,b),listOf(d,c))
+        val data = RoadFrame(RoadCamera(p,18.3,0.0,0.0,false,false),
+            listOf(driver.copy(point=a,rotation=90.0),RoadPin("goal",d,"goal",4,0.0)),
+            listOf(b,c),access = links)
+        fun count(id: String) = map.queryRenderedFeatures(RectF(0f,0f,
+            surface.width.toFloat(),surface.height.toFloat()),id).size
+        for (night in listOf(false,true)) {
+            val label = if (night) "night" else "day"
+            val view = data.copy(camera = checkNotNull(data.camera).copy(
+                bearing=if (night) 23.0 else 0.0,tilt=if (night) 40.0 else 0.0))
+            main {
+                road.appearance(night)
+                road.render(view)
+            }
+            await("$label road endpoints") {
+                map.triggerRepaint()
+                map.style?.isFullyLoaded == true && count("access-dots") >= 18 && count("access-rings") >= 2
+            }
+            val image = capture("access-$label",480)
+            val color = if (night) 0xD7E1EC else 0x45576C
+            val centres = mutableListOf<PointF>()
+            val sockets = mutableListOf<PointF>()
+            main {
+                val zoom = (map.cameraPosition.zoom*4).roundToInt()*.25
+                for (arc in links) {
+                    sockets.add(map.projection.toScreenLocation(
+                        LatLng(arc.last().lat,arc.last().lon)))
+                    val dots = RoadAccessLayer.samples(arc.first(),arc.last(),zoom)
+                    for (dot in dots.drop(2).dropLast(2)) centres.add(
+                        map.projection.toScreenLocation(LatLng(dot.lat,dot.lon)))
+                }
+            }
+            val visible = centres.count { q ->
+                val x = q.x.roundToInt()
+                val y = q.y.roundToInt()
+                (x-3..x+3).any { i ->
+                    (y-3..y+3).any { j ->
+                        if (i !in 0 until image.width || j !in 0 until image.height) false
+                        else {
+                            val pixel = image.getPixel(i,j)
+                            abs(Color.red(pixel)-Color.red(color)) < 14 &&
+                                abs(Color.green(pixel)-Color.green(color)) < 14 &&
+                                abs(Color.blue(pixel)-Color.blue(color)) < 14
+                        }
+                    }
+                }
+            }
+            assertTrue("$label access dots $visible/${centres.size}",
+                centres.size >= 8 && visible >= .80*centres.size)
+            for (q in sockets) {
+                val pixel = image.getPixel(q.x.roundToInt(),q.y.roundToInt())
+                val expected = if (night) 0x182639 else 0xFFFFFF
+                assertTrue("$label road join covered at $q by ${Integer.toHexString(pixel)}",
+                    abs(Color.red(pixel)-Color.red(expected)) < 14 &&
+                        abs(Color.green(pixel)-Color.green(expected)) < 14 &&
+                        abs(Color.blue(pixel)-Color.blue(expected)) < 14)
+            }
+            image.recycle()
+            main { road.render(view.copy(camera = null,access = emptyList())) }
+            await("$label access cleared") {
+                map.triggerRepaint()
+                count("access-dots") == 0 && count("access-rings") == 0
+            }
+        }
+    }
+
     private fun verifySelection() {
         val scene = RoadFrame(RoadCamera(p,17.2,0.0,0.0,false,false),emptyList(),emptyList())
         frame("pick-start",scene).recycle()
@@ -803,6 +875,7 @@ class MapCompositionTest {
                 verifyRouteWidth()
             }
             if (part == null || part == "selection") verifySelection()
+            if (part == null || part == "access") verifyAccess()
             if (part == null || part == "earth") {
                 verifyEarth()
                 verifyLongRoute()

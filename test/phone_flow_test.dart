@@ -14,7 +14,11 @@ class _Routes extends RouteService {
   final response = Completer<DriveRoute>();
   int requests = 0;
   @override
-  Future<DriveRoute> directions(LatLng from, LatLng to) {
+  Future<DriveRoute> directions(
+    LatLng from,
+    LatLng to, {
+    bool Function()? active,
+  }) {
     requests++;
     return response.future;
   }

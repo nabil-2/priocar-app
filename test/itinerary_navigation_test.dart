@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:priobike/drive/cameras.dart';
 import 'package:priobike/drive/drive.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/road_scene.dart';
@@ -38,6 +40,8 @@ class _Gps extends GeolocatorPlatform {
 // cumulative distances, route cursor and persistence, including after reload.
 class _Roads implements LocalDirections {
   final goals = <LatLng>[];
+  LatLng? sharedGate;
+  LatLng? rejectedGate, snappedOrigin;
   Completer<void>? wait;
   bool fail = false;
 
@@ -51,13 +55,47 @@ class _Roads implements LocalDirections {
     goals.add(destination);
     await wait?.future;
     if (fail) throw const RouteException('Keine Verbindung');
+    if (rejectedGate == destination) {
+      throw const RouteException(
+        'Keine durchgehende Offline-Autoroute gefunden.',
+      );
+    }
+    if (sharedGate case final gate?) {
+      final point = [gate.longitude, gate.latitude];
+      return {
+        'code': 'Ok',
+        'waypoints': [
+          {'location': point},
+          {'location': point},
+        ],
+        'routes': [
+          {
+            'distance': 0.0,
+            'duration': 0.0,
+            'geometry': {
+              'coordinates': [point, point],
+            },
+          },
+        ],
+      };
+    }
+    final start = snappedOrigin ?? here;
     return {
       'code': 'Ok',
+      if (snappedOrigin != null)
+        'waypoints': [
+          {
+            'location': [start.longitude, start.latitude],
+          },
+          {
+            'location': [destination.longitude, destination.latitude],
+          },
+        ],
       'routes': [
         {
           'geometry': {
             'coordinates': [
-              [here.longitude, here.latitude],
+              [start.longitude, start.latitude],
               [destination.longitude, destination.latitude],
             ],
           },
@@ -76,6 +114,10 @@ class _Drive extends Drive {
       );
   @override
   DateTime now = DateTime.utc(2026, 12, 21, 12);
+
+  final fixed = <Camera>[];
+  @override
+  Future<CameraIndex> fixedCameraCatalog() async => CameraIndex(fixed);
 }
 
 Map<String, List> _pins(_Drive d, {bool phone = true, Place? pending}) {
@@ -183,6 +225,178 @@ void main() {
   }
 
   test(
+    'a nearby selected street is usable across a courtyard without falsifying GPS',
+    () async {
+      const gate = LatLng(53.5, 10.001);
+      final plan = await d.planTrip([_goal], from: gate);
+      expect(d.canStartPlan(plan), isTrue);
+      expect(d.needsApproach(plan), isFalse);
+      expect(await d.startPlan(plan), isNull);
+      expect(d.here, _start);
+      expect(d.route, same(plan.route));
+      expect(d.route!.points.first, gate);
+      expect(d.progress!.type, 'approach');
+      expect(d.progress!.offRoute, isFalse);
+      expect(d.progress!.meters, plan.route.totalMeters);
+      expect(d.progress!.atDestination, isFalse);
+      final phone = RoadScene();
+      for (final frame in [
+        phone.frame(d, null, phone: true),
+        RoadScene().frame(d, null, phone: false),
+      ]) {
+        expect((frame!['access'] as List).single, [53.5, 10.0, 53.5, 10.001]);
+        expect((frame['path'] as Float64List).take(2), [53.5, 10.001]);
+      }
+      const closer = LatLng(53.5, 10.0003);
+      await fix(closer, speed: 0);
+      final moved = phone.frame(d, null, phone: true)!;
+      expect((moved['access'] as List).single, [53.5, 10.0003, 53.5, 10.001]);
+      expect(moved.containsKey('path'), isFalse);
+      await fix(gate, speed: 0);
+      expect(d.progress!.type, isNot('approach'));
+      expect(phone.frame(d, null, phone: true)!['access'], isEmpty);
+      expect(d.entryOrigin, isNull);
+      d.stopRoute();
+      expect(d.approachingRoad, isFalse);
+    },
+  );
+
+  test(
+    'an approaching camera is measured from the real position until road entry',
+    () async {
+      const gate = LatLng(53.5, 10.001);
+      const end = Place('Museum am Tor', LatLng(53.503, 10.001));
+      final plan = await d.planTrip([end], from: gate);
+      d.fixed.add(
+        const Camera(LatLng(53.50027, 10.001), 'Blitzer', street: 'Am Tor'),
+      );
+      d.setWarnings(true);
+      expect(await d.startPlan(plan), isNull);
+      await fix(_start, speed: 0);
+      expect(d.approachingRoad, isTrue);
+      expect(d.nearby, hasLength(1));
+      expect(d.warning!.meters, greaterThan(65));
+      await fix(gate, speed: 0);
+      expect(d.approachingRoad, isFalse);
+      expect(d.warning!.meters, closeTo(30, 1));
+    },
+  );
+
+  test(
+    'a walk to the mapped road delays departure and does not inflate driving time',
+    () async {
+      const gate = LatLng(53.5, 10.001);
+      final plan = await d.planTrip([_goal], from: gate);
+      expect(await d.startPlan(plan), isNull);
+      final report = d.reports.current!;
+      for (var i = 0; i < 6; i++) {
+        await fix(LatLng(53.5, 10.0001 + i * .00002), speed: 1.5);
+        expect(d.approachingRoad, isTrue);
+        expect(report.departure, isNull);
+        expect(report.motion.fixes, 0);
+      }
+      await fix(gate, speed: 4);
+      expect(d.approachingRoad, isFalse);
+      expect(report.departure, d.now);
+      expect(report.motion.fixes, 1);
+      expect(report.motion.meters, 0);
+    },
+  );
+
+  test(
+    'a short final leg is not an arrival before the approach is complete',
+    () async {
+      const gate = LatLng(53.5, 10.001);
+      const near = Place('Haus am Tor', LatLng(53.5001, 10.001));
+      final plan = await d.planTrip([near], from: gate);
+      expect(plan.route.totalMeters, lessThan(15));
+      expect(await d.startPlan(plan), isNull);
+      await fix(const LatLng(53.5, 10.0002), speed: 0);
+      expect(d.approachingRoad, isTrue);
+      expect(d.progress!.atDestination, isFalse);
+      expect(d.places.unfinishedDestination, near);
+      await fix(near.point, speed: 0);
+      expect(d.approachingRoad, isFalse);
+      expect(d.places.unfinishedDestination, isNull);
+    },
+  );
+
+  test(
+    'GPS already snapped to the selected entrance starts the exact plan without a fake detour',
+    () async {
+      const entrance = LatLng(53.5, 10.003);
+      final plan = await d.planTrip(_stops, from: entrance);
+      expect(d.needsApproach(plan), isTrue);
+      roads.sharedGate = const LatLng(53.5, 10.0025);
+      expect(await d.startPlan(plan), isNotNull);
+      expect(d.destination, isNull);
+      roads.sharedGate = entrance;
+      expect(await d.startPlan(plan), isNull);
+      expect(d.route, same(plan.route));
+      expect(d.viaPoints, [_first, _second]);
+      expect(d.approachingRoad, isTrue);
+      expect(d.progress!.meters, plan.route.totalMeters);
+      await fix(entrance, speed: 0);
+      expect(d.approachingRoad, isFalse);
+    },
+  );
+
+  test(
+    'driving to a distant chosen start keeps the chosen route and all visits',
+    () async {
+      const manual = LatLng(53.5, 10.015);
+      final plan = await d.planTrip(_stops, from: manual);
+      expect(d.needsApproach(plan), isTrue);
+      expect(await d.startPlan(plan), isNull);
+      expect(roads.goals.last, manual);
+      expect(d.route!.points, [_start, ...plan.route.points]);
+      expect(d.remainingStops.map((s) => s.point), [
+        manual,
+        ..._stops.map((s) => s.point),
+      ]);
+      expect(d.route!.seconds, plan.route.seconds! + 20);
+      expect(d.toNextStop, greaterThan(950));
+      expect(d.progress!.offRoute, isFalse);
+      expect(d.destination, _goal);
+    },
+  );
+
+  test(
+    'a full plan can resume from memory with the approach as a ninth via',
+    () async {
+      const manual = LatLng(53.5, 10.015);
+      final visits = List.generate(
+        9,
+        (i) => Place('Besuch $i', LatLng(53.501 + i * .001, 10)),
+      );
+      final plan = await d.planTrip(visits, from: manual);
+      expect(await d.startPlan(plan), isNull);
+      expect(d.viaPoints, hasLength(9));
+      await d.places.pendingWrites;
+      expect(d.places.unfinishedVia, hasLength(9));
+      expect(d.places.unfinishedVia.first.point, manual);
+      expect(d.places.unfinishedDestination!.point, visits.last.point);
+      d.dispose();
+      await start();
+      expect(d.places.unfinishedVia.map((p) => p.point), [
+        manual,
+        ...visits.take(8).map((p) => p.point),
+      ]);
+    },
+  );
+
+  test('a failed approach cannot destroy the running route', () async {
+    final active = await begin();
+    final planned = await d.planTrip([
+      _first,
+    ], from: const LatLng(53.54, 10.04));
+    roads.fail = true;
+    expect(await d.startPlan(planned), isNotNull);
+    expect(d.route, same(active.route));
+    expect(d.remainingStops, _stops);
+  });
+
+  test(
     'the accepted preview keeps intermediate stops until passed on both maps',
     () async {
       final plan = await begin();
@@ -247,6 +461,56 @@ void main() {
       expect(d.route, isNull);
       expect(d.places.unfinishedDestination, isNull);
       expect(d.places.recent, isEmpty);
+    },
+  );
+
+  test(
+    'a rejected zero-length local lead requires proof from the next road',
+    () async {
+      const entrance = LatLng(53.5, 10.003);
+      final plan = await d.planTrip(_stops, from: entrance);
+      roads.rejectedGate = entrance;
+      roads.goals.clear();
+      expect(await d.startPlan(plan), isNotNull);
+      roads.snappedOrigin = const LatLng(53.5, 10.00298);
+      expect(await d.startPlan(plan), isNotNull);
+      expect(d.destination, isNull);
+      roads.snappedOrigin = entrance;
+      expect(await d.startPlan(plan), isNull);
+      expect(roads.goals, [
+        for (var i = 0; i < 3; i++) ...[entrance, _first.point],
+      ]);
+      expect(d.route, same(plan.route));
+      expect(d.approachingRoad, isTrue);
+      expect(d.remainingStops, _stops);
+    },
+  );
+
+  test(
+    'automatic recovery in the phone background needs no Android Auto',
+    () async {
+      const channel = MethodChannel('priocar/device');
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'startTrip' ? true : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final plan = await begin();
+      expect(await d.startTrip(), isTrue);
+      d.active(false);
+      expect(d.visible || d.projecting, isFalse);
+      expect(d.tripActive, isTrue);
+      roads.goals.clear();
+      for (var i = 0; i < 5; i++) {
+        await fix(LatLng(53.5001 + .00009 * i, 10.002));
+        d.routing.tick();
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(roads.goals, _stops.map((s) => s.point));
+      expect(d.route, isNot(same(plan.route)));
+      expect(d.remainingStops, _stops);
+      expect(d.working, isFalse);
+      d.stopTrip();
     },
   );
 

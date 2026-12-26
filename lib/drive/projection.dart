@@ -479,6 +479,7 @@ class _Projection {
         station,
         goal.point,
         electric: charge,
+        active: compatible,
       );
       if (!compatible()) return null;
       if (via.toStop >= drive.vehicleRangeMeters!) {

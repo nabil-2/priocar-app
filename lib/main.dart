@@ -427,7 +427,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (!mounted || ticket != _selection) return;
     if (problem != null) {
       message(problem);
-    } else if (identical(d.route, result.route)) {
+    } else if (identical(d.route, result.route) ||
+        (result.customOrigin &&
+            d.route != prior &&
+            d.destination == result.stops.last)) {
       setState(() => _selected = null);
     }
   }

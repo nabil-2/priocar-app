@@ -183,6 +183,12 @@ void main() {
       );
       expect(localVisitOrder([_origin, _a.point, _a.point, _d.point]), isNull);
       expect(localVisitOrder(List.filled(11, _origin)), isNull);
+      final restored = [
+        for (final i in [0, 9, 3, 7, 5, 6, 8, 2, 1, 4, 10])
+          LatLng(53 + i / 1000, 10),
+      ];
+      expect(localVisitOrder(restored), [7, 6, 1, 8, 3, 4, 2, 5, 0]);
+      expect(localVisitOrder([...restored, const LatLng(53.011, 10)]), isNull);
     },
   );
 

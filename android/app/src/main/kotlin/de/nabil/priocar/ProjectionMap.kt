@@ -233,7 +233,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
             controls.recenter(resetZoom = false)
         }
         controls.routes(if (this.frame != null) fullRoute else emptyList(),
-            this.frame?.route.orEmpty())
+            this.frame?.route.orEmpty(), this.frame?.access.orEmpty())
         render()
     }
 

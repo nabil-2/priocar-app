@@ -120,14 +120,23 @@ extension TripPlanning on Drive {
       readyForRoute &&
       !working &&
       plan.stops.isNotEmpty &&
-      plan.stops.length <= 9 &&
+      plan.stops.length <= (plan.customOrigin ? 9 : 10) &&
       plan.arrivals.length == plan.stops.length &&
       plan.demo == demo &&
       routePreferences.bits == plan.preferences.bits &&
       here != null &&
-      (CameraIndex.distance(plan.origin, here!) <= 35 ||
-          !plan.customOrigin && route != null && plan.route.passes(here!)) &&
+      (plan.customOrigin ||
+          CameraIndex.distance(plan.origin, here!) <= 50 ||
+          route != null && plan.route.passes(here!)) &&
       (!offlineMode || plan.route.offline);
+
+  /// Only deliberately chosen starts may need a separate driving leg.
+  /// A nearby route entrance is represented by a dotted access link.
+  bool needsApproach(PlannedTrip plan) =>
+      plan.customOrigin &&
+      here != null &&
+      CameraIndex.distance(plan.origin, here!) > 120 &&
+      CameraIndex.distance(plan.route.points.first, here!) > 120;
 
   Future<String?> startPlan(PlannedTrip plan) async {
     if (!canStartPlan(plan)) {

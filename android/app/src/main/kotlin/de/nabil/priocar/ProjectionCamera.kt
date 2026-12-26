@@ -19,6 +19,7 @@ internal class ProjectionCamera {
     private var view = CarMapAction.FOLLOW
     private var full: List<RoadPoint> = emptyList()
     private var tail: List<RoadPoint> = emptyList()
+    private var links: List<List<RoadPoint>> = emptyList()
     val detached get() = browsing != null
     val following get() = browsing == null && view == CarMapAction.FOLLOW
     val overview get() = view != CarMapAction.FOLLOW
@@ -31,9 +32,14 @@ internal class ProjectionCamera {
         else -> CarMapAction.FOLLOW
     }
 
-    fun routes(whole: List<RoadPoint>, remaining: List<RoadPoint>) {
+    fun routes(whole: List<RoadPoint>, remaining: List<RoadPoint>,
+               access: List<List<RoadPoint>> = emptyList()) {
         full = whole
         tail = remaining
+        if (links != access) {
+            links = access
+            fitted = null
+        }
         if (overview && (full.size < 2 || route.size < 2)) recenter(resetZoom = false)
     }
 
@@ -101,7 +107,9 @@ internal class ProjectionCamera {
         var previous = points.first().lon
         var west = previous
         var east = previous
-        for (point in points) {
+        // Include both ends of each dotted link in the viewport without
+        // adding them to the driven line, route offsets or traffic colours.
+        for (point in points.asSequence() + links.asSequence().flatten()) {
             if (point.lat !in -90.0..90.0 || point.lon !in -180.0..180.0) return null
             south = minOf(south, point.lat)
             north = maxOf(north, point.lat)

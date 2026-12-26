@@ -37,8 +37,8 @@ extension TripChoices on RouteService {
     List<Place> stops, {
     bool Function()? current,
   }) async {
-    if (stops.isEmpty || stops.length > 9) {
-      throw const RouteException('Bitte ein bis neun Ziele wählen.');
+    if (stops.isEmpty || stops.length > 10) {
+      throw const RouteException('Bitte ein bis zehn Ziele wählen.');
     }
     final options = preferences;
     void checkCurrent() {
@@ -53,7 +53,11 @@ extension TripChoices on RouteService {
 
     checkCurrent();
     if (stops.length == 1) {
-      final routes = await alternatives(here, stops.single.point);
+      final routes = await alternatives(
+        here,
+        stops.single.point,
+        active: current,
+      );
       checkCurrent();
       return [
         for (final r in routes)
@@ -66,7 +70,11 @@ extension TripChoices on RouteService {
       final last = i == stops.length - 1;
       final good = <DriveRoute>[];
       try {
-        for (final candidate in await alternatives(from, place.point)) {
+        for (final candidate in await alternatives(
+          from,
+          place.point,
+          active: current,
+        )) {
           try {
             _checkEndpoints(
               candidate,
@@ -95,7 +103,7 @@ extension TripChoices on RouteService {
       }
       checkCurrent();
       if (good.isEmpty) {
-        final fallback = await itinerary(here, stops);
+        final fallback = await itinerary(here, stops, active: current);
         checkCurrent();
         return [fallback];
       }

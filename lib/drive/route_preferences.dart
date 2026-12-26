@@ -48,13 +48,17 @@ class RoutePreferences {
   /// Valhalla's "shortest" disables every penalty. With any avoidance
   /// enabled we must first request alternatives with the preferences intact
   /// and only then rank those by length. The public server disables hard bans.
-  Uri directions(List<LatLng> points, bool alternatives) {
+  Uri directions(List<LatLng> points, bool alternatives, {bool widen = false}) {
     double round(double n) => double.parse(n.toStringAsFixed(6));
     return Uri.https('valhalla1.openstreetmap.de', '/route', {
       'json': jsonEncode({
         'locations': [
-          for (final p in points)
-            {'lat': round(p.latitude), 'lon': round(p.longitude)},
+          for (final (i, p) in points.indexed)
+            {
+              'lat': round(p.latitude),
+              'lon': round(p.longitude),
+              if (widen && (i == 0 || i == points.length - 1)) 'radius': 200,
+            },
         ],
         'format': 'osrm',
         'shape_format': 'geojson',

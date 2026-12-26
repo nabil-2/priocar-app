@@ -122,6 +122,7 @@ class RoadScene {
   bool get focused => _focus == true;
   Place? _pin;
   DriveRoute? _route;
+  ({RoadAccess? start, RoadAccess? end})? _access;
   List<List<double>>? _routeTraffic;
   Place? _destination;
   ({int length, LatLng? head})? _progress;
@@ -150,6 +151,7 @@ class RoadScene {
     _approachingStop = null;
     _insets = null;
     _route = null;
+    _access = null;
     _routeTraffic = null;
     _destination = null;
     _progress = null;
@@ -390,7 +392,9 @@ class RoadScene {
             kmh: estimate?.kmh ?? d.kmh,
             accuracy: estimate?.error ?? d.accuracy,
             now: d.now,
-            remaining: estimate == null ? remaining : null,
+            remaining: estimate == null && !d.approachingRoad
+                ? remaining
+                : null,
             alignVehicle: d.garage.car && progress?.type != 'approach',
             turnMeters: progress?.turnMeters,
           )
@@ -416,6 +420,17 @@ class RoadScene {
     // already holds it and switches between full and remaining via tail.
     final full = _overview == RouteOverview.full;
     final path = full || remaining == null ? route?.points : remaining;
+    final access = pending == null
+        ? route?.access(d.approachingRoad ? d.here : null, d.destination?.point)
+        : null;
+    if ((first || route != _route || access != _access) &&
+        (access?.start != null ||
+            access?.end != null ||
+            _access?.start != null ||
+            _access?.end != null)) {
+      row['access'] = access?.wire ?? <Float64List>[];
+    }
+    _access = access;
     final meters = remaining == null ? null : progress?.meters;
     if (_fit && path != null && path.isNotEmpty) {
       // Cap frequent refits on long routes. Always fit on resize/reroute.
@@ -428,7 +443,9 @@ class RoadScene {
       if (_force || refit) {
         final size = _viewport;
         final fit = fitRouteOverview(
-          path,
+          access == null
+              ? path
+              : path.followedBy([?access.start?.point, ?access.end?.point]),
           width: size.width,
           height: size.height,
           top: size.top,

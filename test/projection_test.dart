@@ -97,7 +97,11 @@ class _Routes extends RouteService {
   }
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     requests++;
     if (wait != null) await wait!.future;
     return DriveRoute.fromOsrm({
@@ -224,7 +228,11 @@ class _RangeRoutes extends _Routes {
   }
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     if (destination != _fuelGoal) return super.directions(here, destination);
     requests++;
     return DriveRoute.fromOsrm({
@@ -256,6 +264,7 @@ class _RangeRoutes extends _Routes {
     Place station,
     LatLng destination, {
     required bool electric,
+    bool Function()? active,
   }) async {
     checked++;
     if (station != _fuelStop || here != _start || destination != _fuelGoal) {

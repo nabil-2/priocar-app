@@ -135,6 +135,13 @@ class Drive extends ChangeNotifier {
 
   void _reportFix() {
     if (_disposed || !_active || demo) return;
+    if (approachingRoad) {
+      // The dotted connector has no car travel time. A replan can retain
+      // an existing trip, so never integrate motion across this gap.
+      reports.current?.motion.breakSeries();
+      reports.interrupt();
+      return;
+    }
     if (!_canMatch || !_speedKnown || _unsafeStop) {
       reports.interrupt();
       return;
@@ -422,7 +429,7 @@ class Drive extends ChangeNotifier {
       _limitKmh = null;
       return;
     }
-    final path = progress?.offRoute == false ? progress!.remaining : null;
+    final path = _matchedPath;
     final at = now;
     _limitKmh = _limits.match(here!, accuracy, heading, at);
     if (offlineMode || _prefs == null) return;
@@ -706,7 +713,7 @@ class Drive extends ChangeNotifier {
         (traffic && routing.available && points.length == 1);
     final result = rank
         ? await _preferredTrip(start, points, traffic, valid)
-        : await services.itinerary(start, points);
+        : await services.itinerary(start, points, active: valid);
     if (!rank &&
         !_disposed &&
         options.bits == routePreferences.bits &&
@@ -737,6 +744,47 @@ class Drive extends ChangeNotifier {
 
   DriveRoute? route;
   RouteProgress? progress;
+  LatLng? _entryOrigin;
+  LatLng? get entryOrigin => _entryOrigin;
+  bool get approachingRoad => _entryOrigin != null && route != null;
+
+  // Distances on the driving line start at its first usable road. Until
+  // we get there, use the same local observations as in free driving.
+  List<LatLng>? get _matchedPath =>
+      !approachingRoad && progress?.offRoute == false
+      ? progress!.remaining
+      : null;
+
+  // The actual car route begins at the first road coordinate. Do not feed
+  // a walk across a courtyard into normal navigation, match a later segment,
+  // or ask for a new route every few seconds while approaching the road.
+  RouteProgress? _matchRoad(LatLng actual) {
+    final path = route;
+    if (path == null) return null;
+    final start = _entryOrigin;
+    if (start != null) {
+      final gap = CameraIndex.distance(path.points.first, actual);
+      final original = CameraIndex.distance(path.points.first, start);
+      if (gap > 12 &&
+          gap <= original + 45 &&
+          CameraIndex.distance(start, actual) <= original + 55 &&
+          !path.passes(actual)) {
+        return RouteProgress(
+          remaining: path.points,
+          offRoute: false,
+          meters: path.totalMeters,
+          remainingSeconds: path.seconds,
+          instruction: 'Zum Routenstart',
+          type: 'approach',
+          turnMeters: gap,
+          street: '',
+        );
+      }
+      _entryOrigin = null;
+    }
+    return path.progress(actual, course: demo ? null : _routeCourse);
+  }
+
   RouteEta? get eta {
     final active = route;
     if (!_canMatch || active == null) return null;
@@ -1803,14 +1851,15 @@ class Drive extends ChangeNotifier {
 
   void _match({Position? fix}) {
     if (_canMatch && _active && !reversing) {
-      progress = route?.progress(here!, course: demo ? null : _routeCourse);
-      _advanceStops();
+      progress = _matchRoad(here!);
+      if (!approachingRoad) _advanceStops();
       if (fix != null) _updateLimits();
-      final path = progress?.offRoute == false ? progress!.remaining : null;
+      final path = _matchedPath;
       final next =
           live &&
               heading != null &&
               accuracy <= 18 &&
+              !approachingRoad &&
               progress?.offRoute != true
           ? _catalog?.match(
               here!,
@@ -1918,7 +1967,7 @@ class Drive extends ChangeNotifier {
   }
 
   void _matchWarnings() {
-    final path = progress?.offRoute == false ? progress!.remaining : null;
+    final path = _matchedPath;
     warning = CameraIndex.ahead(nearby, here!, heading, route: path);
     if (warning == null && path == null && parked && !demo) {
       for (final point in nearby) {
@@ -2062,19 +2111,57 @@ class Drive extends ChangeNotifier {
       final settings = routePreferences.bits;
       final simulation = demo;
       final startStop = visitedStops;
+      bool current() =>
+          token == _routes &&
+          !_disposed &&
+          readyForRoute &&
+          simulation == demo &&
+          settings == routePreferences.bits &&
+          startStop == visitedStops &&
+          (fromCar ? _projection.attached : _active);
+      if (plan != null && needsApproach(plan)) {
+        final selected = plan;
+        final stop = Place('Geplanter Start', selected.route.points.first);
+        final lead = await services.roadApproach(
+          origin,
+          stop.point,
+          firstStop: selected.stops.first.point,
+          active: current,
+        );
+        if (token != _routes || _disposed) return null;
+        if (!readyForRoute ||
+            settings != routePreferences.bits ||
+            simulation != demo ||
+            visitedStops != startStop ||
+            CameraIndex.distance(origin, here!) > 50 &&
+                lead?.passes(here!) != true) {
+          return 'Standort oder Navigation geändert. Route erneut berechnen.';
+        }
+        if (lead != null) {
+          final combined = selected.route.withApproach(lead, stop, goal);
+          final visits = List<Place>.unmodifiable([stop, ...selected.stops]);
+          if (combined == null) {
+            via = visits;
+          } else {
+            plan = PlannedTrip(
+              route: combined,
+              arrivals: List.unmodifiable([
+                lead.totalMeters,
+                for (final at in selected.arrivals) lead.totalMeters + at,
+              ]),
+              stops: visits,
+              origin: origin,
+              preferences: selected.preferences,
+              demo: demo,
+            );
+          }
+        }
+      }
       if (via != null) {
         final options = routePreferences;
         final result = routing.preferAlternatives
-            ? await _preferredTrip(
-                origin,
-                via,
-                true,
-                () =>
-                    token == _routes &&
-                    readyForRoute &&
-                    visitedStops == startStop,
-              )
-            : await services.itinerary(origin, via);
+            ? await _preferredTrip(origin, via, true, current)
+            : await services.itinerary(origin, via, active: current);
         if (token != _routes || _disposed) return null;
         if (!readyForRoute ||
             CameraIndex.distance(origin, here!) > 50 &&
@@ -2096,16 +2183,7 @@ class Drive extends ChangeNotifier {
       if (token != _routes || _disposed) return null;
       if (compare) {
         try {
-          final options = await compareRoutes(
-            origin,
-            [goal],
-            current: () =>
-                token == _routes &&
-                readyForRoute &&
-                simulation == demo &&
-                settings == routePreferences.bits &&
-                (fromCar ? _projection.attached : _active),
-          );
+          final options = await compareRoutes(origin, [goal], current: current);
           if (token != _routes || _disposed) return null;
           if (options.isNotEmpty) chosen = options.first;
         } on RouteException {
@@ -2122,7 +2200,7 @@ class Drive extends ChangeNotifier {
       var result =
           plan?.route ??
           chosen ??
-          await services.directions(origin, goal.point);
+          await services.directions(origin, goal.point, active: current);
       if (token != _routes || _disposed) return null;
       if (reversing) return 'Navigation beim Rückwärtsfahren pausiert.';
       // A reply may arrive after a turn, GPS loss, or a switch to an
@@ -2156,6 +2234,12 @@ class Drive extends ChangeNotifier {
       final previous = destination;
       destination = goal;
       route = result;
+      _entryOrigin =
+          !demo &&
+              result.access(origin, null).start != null &&
+              !result.passes(origin)
+          ? origin
+          : null;
       _routeCameras?.dispose();
       _routeCameras = RouteCameras(this, [result])..addListener(_emit);
       if (result.station != null && result.stationMeters != null) {
@@ -2232,6 +2316,7 @@ class Drive extends ChangeNotifier {
     progress = null;
     if (route != null) _routeId++;
     route = null;
+    _entryOrigin = null;
     _match();
   }
 

@@ -107,7 +107,11 @@ class _Delayed extends RouteService {
   final entered = Completer<void>();
   final results = Completer<List<DriveRoute>>();
   @override
-  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+  Future<List<DriveRoute>> alternatives(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     entered.complete();
     return results.future;
   }

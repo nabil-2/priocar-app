@@ -19,7 +19,7 @@ enum class RoadAnchor(val y: Float, val alignment: String) {
     CENTER(.5f, "center"), BOTTOM(1f, "bottom")
 }
 
-internal fun String.isStopIcon() = length == 4 && startsWith("via") && this[3] in '1'..'8'
+internal fun String.isStopIcon() = length == 4 && startsWith("via") && this[3] in '1'..'9'
 
 data class RoadPin(val id: String, val point: RoadPoint, val icon: String, val level: Int, val rotation: Double) {
     internal val savedPlace get() = icon == "home" || icon == "work"
@@ -51,7 +51,8 @@ data class RoadFrame @JvmOverloads constructor(
     val routeTraffic: RouteTraffic? = null,
     val routeSource: String? = null,
     val cameraDots: String? = null,
-    val streetAccuracy: Double = 0.0, val streetCourse: Double? = null
+    val streetAccuracy: Double = 0.0, val streetCourse: Double? = null,
+    val access: List<List<RoadPoint>> = emptyList()
 )
 
 interface RoadEvents {
@@ -376,6 +377,7 @@ internal class RoadFrames {
     private var geometry = emptyList<RoadPoint>()
     private var routeTraffic: RouteTraffic? = null
     private var routeSource: String? = null
+    private var access = emptyList<List<RoadPoint>>()
     private var alternatives = emptyList<List<RoadPoint>>()
     val fullRoute: List<RoadPoint> get() = geometry
     private var remaining = emptyList<RoadPoint>()
@@ -411,6 +413,12 @@ internal class RoadFrames {
             routeSource = (data["routeSource"] as? String)?.trim()?.takeIf { label ->
                 label.length in 1..48 && label.none { it.isISOControl() }
             }
+        }
+        if ("path" in data || "access" in data) {
+            access = (data["access"] as? List<*>)?.take(2)?.mapNotNull { item ->
+                if (item !is DoubleArray || item.size != 4) null
+                else checkedPath(item).takeIf { it.size == 2 }
+            }.orEmpty()
         }
         if ("alternatives" in data) {
             // Preserve the channel index even if one of the paths is invalid.
@@ -489,7 +497,8 @@ internal class RoadFrames {
             slowOrbit = slowOrbit, performanceMode = performanceMode, alternatives = alternatives,
             buildings3d = buildings3d, satellite = satellite, terrain = terrain, traffic = traffic,
             tomTom = tomTom, routeTraffic = routeTraffic, routeSource = routeSource,
-            cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse)
+            cameraDots = cameraDots, streetAccuracy = streetAccuracy, streetCourse = streetCourse,
+            access = access)
     }
 
     private fun checkedPath(value: Any?): List<RoadPoint> {

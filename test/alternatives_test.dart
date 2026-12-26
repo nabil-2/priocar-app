@@ -45,13 +45,21 @@ DriveRoute route(double east, int seconds) => DriveRoute.fromOsrm({
 class TestService extends RouteService {
   int previews = 0, requests = 0;
   @override
-  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+  Future<List<DriveRoute>> alternatives(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     previews++;
     return [route(.001, 120), route(-.002, 180)];
   }
 
   @override
-  Future<DriveRoute> directions(LatLng here, LatLng destination) async {
+  Future<DriveRoute> directions(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     requests++;
     throw StateError('Must not silently reroute');
   }
@@ -61,7 +69,11 @@ class LegService extends RouteService {
   final visits = <LatLng>[];
   bool failLeg = false;
   @override
-  Future<List<DriveRoute>> alternatives(LatLng here, LatLng destination) async {
+  Future<List<DriveRoute>> alternatives(
+    LatLng here,
+    LatLng destination, {
+    bool Function()? active,
+  }) async {
     visits.add(destination);
     if (failLeg) throw const RouteException('Keine Route.');
     final mid = (here.latitude + destination.latitude) / 2;

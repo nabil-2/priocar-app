@@ -2,7 +2,7 @@
 
 Öffne **Route planen** neben der Suche oder **Stopp hinzufügen** in der Zielvorschau. Als Start ist dein Standort vorausgewählt. Tippe auf die erste Zeile, um einen Ort aus dem Verlauf, der Suche oder der Karte zu wählen. Bei selbst gesetzten Kartenpunkten siehst du die Koordinaten unter dem Namen.
 
-Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation muss dein Standort zum Start passen. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
+Du kannst den Weg ab einem anderen Ort auch ohne GPS ansehen. Für die Navigation brauchst du eine aktuelle GPS-Position. Liegt der bewusst gewählte Start weiter entfernt, bietet die Vorschau **Mit Anfahrt starten** an. Die angezeigte Dauer gilt für die geplante Strecke. Die Anfahrt wird beim Start berechnet. Die frühere 35-Meter-Grenze für die Wahl des Starts entfällt. Wähle **Aktueller Standort**, um wieder ab GPS zu planen und Routen zu vergleichen. Ein bereits gewählter Ort bleibt zunächst das Endziel.
 
 <p><img src="screens/manual-points.png" width="245" alt="Zwei frei gewählte Kartenpunkte mit getrennten Zeilen für Start und Ziel"> <img src="screens/manual-preview.png" width="245" alt="Zwei Kilometer durch die Hamburger Neustadt mit Start, Kamerapin und Ziel"></p>
 
@@ -16,7 +16,22 @@ Am Ampelsymbol blendest du den Verkehrsfluss ein und aus. Wenn die Quellenangabe
 2. **Zwischenstopp hinzufügen** fügt einen Ort vor dem Endziel ein. **Ziel anhängen** macht den neuen Ort zum Endziel. Möglich sind acht Zwischenstopps plus Endziel.
 3. Ziehe die Orte am Griff in die gewünschte Reihenfolge. Über **⋮** kannst du Orte verschieben, auf der Karte ersetzen oder entfernen. Ein Tipp auf den Namen öffnet die Suche.
 4. Prüfe bei Bedarf über das Reglersymbol die [Routenoptionen](route-options.md). **Route ansehen** zeigt Karte und Gesamtstrecke. Ziehe das untere Feld für die Abschnitte und Abbiegehinweise nach oben. Die reine Fahrzeit steht getrennt von den Ankunftszeiten mit eingetragenen Aufenthalten.
-5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf.
+5. **Zurück** öffnet die Planung. **Starten** übernimmt den gezeigten Verlauf. **Mit Anfahrt starten** fügt bei einem weiter entfernten Start eine Fahrt zu diesem Punkt hinzu. Liegen die Anschlüsse auf verschiedenen Fahrbahnen, berechnet der Router eine durchgehende Strecke über den Start und alle Stopps. Ohne Verbindung bleibt die bisherige Fahrt bestehen.
+
+### Von der Haustür zur Straße
+
+Im Hof oder auf einem Fußweg können der GPS-Punkt und der Beginn der Fahrstrecke auseinanderliegen. Dann zeigt ein gepunkteter Bogen den Abstand zur Straße. Der kleine Ring markiert den Straßenanschluss. Am Ziel kann ein zweiter Bogen den Weg bis zum gewählten Punkt andeuten. Die Bögen zeigen die räumliche Verbindung. Sie prüfen keine Tore, Zäune oder begehbaren Wege. Die Fahrzeit und Entfernung beziehen sich auf die Autoroute.
+
+Bei fehlendem Straßenanschluss kann PrioCar beim selben Routingdienst weitere Kandidaten prüfen. OSRM liefert dafür bis zu vier nahe Straßenpositionen je betroffenem Ende. PrioCar probiert höchstens zwei zusätzliche Routen. Bei Valhalla bleibt das Fahrprofil erhalten. Der zweite Versuch erweitert den Suchradius an den äußeren Enden auf 200 m. Im reinen Offline-Betrieb bleibt die Suche auf dem Gerät. Weiter entfernte Straßenanschlüsse übernimmt die App bis zu 2 km nur mit einer zum tatsächlichen Routenende passenden Bestätigung des Routers. Alle Fahrabschnitte müssen durchgehend verbunden sein.
+
+Solange **Zum Routenstart** angezeigt wird, bleibt dein Standort am GPS-Punkt. Die Strecke zur Straße zählt im Rückblick nicht als Autofahrt. Erst auf der Fahrstrecke schaltet PrioCar die Abbiegehinweise und die automatische Neuberechnung frei. Teilt dein Standort mit dem gewählten Start dieselbe Einfahrt, kann PrioCar die geplante Route direkt übernehmen. Offline prüft die App bei Bedarf den Beginn einer Fahrt zum ersten Stopp.
+
+<p>
+<img src="screens/access-start.png" width="36%" alt="Punktbogen vom Standort auf der Großen Festwiese zur ersten Straße">
+<img src="screens/access-map.png" width="36%" alt="Gesamte Autoroute mit den Anschlüssen auf der Wiese und am Planetarium">
+</p>
+
+Simulierter Standort im Hamburger Stadtpark am 26. Dezember 2026. Routing über OSRM und FOSSGIS. Kartendaten © [OpenMapTiles](https://openmaptiles.org/) und © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 Online erhält OSRM oder Valhalla bei FOSSGIS die Koordinaten von Start, Stopps und Ziel bereits für die Vorschau. Bei aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) fragt PrioCar zusätzlich Google Maps an. [Offline](offline.md#routenoptionen-offline) berechnet BRouter einen Vorschlag auf dem Gerät. Alle Abschnitte müssen im gespeicherten Gebiet liegen.
 
@@ -46,6 +61,8 @@ Ein Rechenbeispiel mit simulierten Zeiten zeigt den Unterschied. Bei Abfahrt um 
 Der Vergleich braucht mit Google Maps drei bis fünf Routenanfragen. Bei fehlendem Schlüssel, unvollständiger Antwort oder knappem Tageslimit nutzt PrioCar die eigene Route. Ab fünf passenden [lokalen Vergleichsfahrten](reports.md#zeitvergleiche-und-datenschutz) kann die Dauer je nach Abfahrtszeit variieren. Die vorsichtige Variante nimmt dann den oberen Zeitwert. Ohne Vergleichsdaten dient für spätere Abfahrten die Streckenzeit als Näherung.
 
 ### Termine und Reihenfolge
+
+Bei einer wiederaufgenommenen Route kann die Anfahrt zum gewählten Start als zusätzlicher Zwischenstopp erscheinen. Fixiere ihn mit dem Schloss, wenn du diesen Punkt zuerst erreichen möchtest. Für bis zu neun frei sortierbare Stopps berechnet PrioCar lokal die kürzeste Folge nach Luftlinienentfernung. Das Held-Karp-Verfahren speichert dazu für jeden möglichen Ausgangspunkt und jede Menge verbleibender Stopps die kürzeste Reststrecke bis zum festen Ziel. Es genügen höchstens 5.120 Tabellenplätze. Anschließend entscheidet die Fahrtzeit auf den Straßen.
 
 Trage bei den Zwischenstopps den erwarteten **Aufenthalt** ein. PrioCar addiert ihn ab dem nächsten Abschnitt. Die Verkehrsprognose der Gesamtfahrt rechnet für die Zeit im Stand keine neuen Verkehrsdaten aus. Mit dem Schloss fixierst du einen Besuch. Die Optimierung kann nur flexible Stopps vor, zwischen oder nach solchen Terminen tauschen. Das Endziel bleibt fest.
 
@@ -82,7 +99,7 @@ Bei mehreren eindeutigen GPS-Messungen abseits der Strecke kann PrioCar den Weg 
 
 Unter **⋮ → Stopp hinzufügen** oder **Stopps bearbeiten** siehst du die offenen Ziele. **Nächsten Stopp überspringen** berechnet den Weg zu den übrigen Zielen neu. **In Google Maps starten** übergibt die [verbleibenden Ziele](navigation.md#in-google-maps-fahren) an Google.
 
-**Routen aktualisieren** berechnet den Vergleich vom neuen Standort. Vor dem Start ist das bei mehr als 35 m Abstand zur ursprünglichen Position nötig. Bei laufender Navigation bleibt der Vorschlag wählbar, solange du höchstens 15 m vom neuen Verlauf entfernt bist. PrioCar prüft die ersten 2 km, höchstens bis zum ersten offenen Stopp.
+**Routen aktualisieren** berechnet den Vergleich vom neuen Standort. Im Vergleich ab GPS ist das nötig, wenn du dich seit der Abfrage mehr als 35 m entfernt hast. Diese Prüfung betrifft die Aktualität des Vergleichs. Sie begrenzt weder den Abstand zwischen GPS und Straße noch die Wahl eines eigenen Starts. Bei laufender Navigation bleibt der Vorschlag wählbar, solange du höchstens 15 m vom neuen Verlauf entfernt bist. PrioCar prüft die ersten 2 km, höchstens bis zum ersten offenen Stopp.
 
 Mit [Zielverlauf](../README.md#ziele-speichern-und-wiederfinden) merkt sich PrioCar bei einer Unterbrechung Ziel und offene Stopps ohne Zeitlimit auf dem Gerät. Beim Fortsetzen berechnet die App den Weg vom aktuellen Standort aus.
 
