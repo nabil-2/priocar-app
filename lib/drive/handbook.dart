@@ -119,7 +119,7 @@ enum Chapter {
     ),
     _Entry(
       'Preise und Schlüssel',
-      'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Ein Strich bedeutet Preis unbekannt. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
+      'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Eine Zapfsäule auf der Karte oder ein Strich in der Liste steht für einen fehlenden Preis. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
     ),
     _Entry(
       'Routenberechnung',
@@ -234,6 +234,24 @@ enum Chapter {
     _Entry(
       'Letzter Parkplatz',
       'Nach einer Fahrt ab 8 km/h und drei Sekunden Halt kann die getrennte Fahrzeugverbindung den Parkplatz vormerken. Der Zielverlauf muss aktiv sein.',
+    ),
+  ]),
+  displays(Icons.picture_in_picture_alt_rounded, 'Im Hintergrund', [
+    _Entry(
+      'Automatische Fahrtanzeige',
+      'Bei echtem GPS am Handy kann die Fahrtanzeige automatisch starten. Sie hält Standort und gewählte Datenquellen beim App-Wechsel aktiv. Tippe auf „Beenden“ in der Benachrichtigung, um sie für diese Sitzung zu stoppen. Wähle „Fahrt & Daten → Im Hintergrund“, um die Einstellungen zu ändern.',
+    ),
+    _Entry(
+      'Bild im Bild',
+      'Wechsle vom Handy zum Startbildschirm. Das verschiebbare Fenster zeigt Ampel und Blitzer. Während der Navigation ergänzt es Manöver, Entfernung und verfügbare Spuren. „Spurwahl“ kann eine frühere Kreuzung betreffen. Am Ziel und ohne frischen GPS-Empfang erscheinen keine alten Fahranweisungen.',
+    ),
+    _Entry(
+      'Statusleiste',
+      'Ab Android 16 fragt PrioCar im Hintergrund eine Live-Anzeige an. 📷240m ist die Entfernung zum Blitzer. Alternativ steht 🔴18s für 18 geschätzte Sekunden bis Grün. ≈ kennzeichnet unsichere Werte, – einen fehlenden Hinweis. Android bestimmt die Darstellung. Die Farbe vor Ort hat Vorrang.',
+    ),
+    _Entry(
+      'Kamera-Kapsel',
+      'Als Alternative kannst du beide Hinweise über anderen Apps sehen. Erlaube die Einblendung in Android. Der schmale Streifen liegt am Kameraloch oder darunter. Er liest weder Bedienung noch andere Apps aus. Bild im Bild bleibt unabhängig davon verfügbar.',
     ),
   ]),
   carDisplay(Icons.dvr_outlined, 'Android Auto', [

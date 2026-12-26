@@ -9,6 +9,7 @@ import 'package:priobike/drive/lanes.dart';
 import 'package:priobike/drive/maneuver.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:priobike/drive/signals.dart';
+import 'package:priobike/main.dart' show Dashboard, PrioCar;
 
 RouteProgress _path({
   LaneGuidance? guidance,
@@ -260,6 +261,78 @@ void main() {
       expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
     },
   );
+
+  testWidgets('PiP keeps a live map behind lanes and simultaneous alerts', (
+    tester,
+  ) async {
+    const shares = MethodChannel('priocar/maps_share');
+    final maps = <MethodChannel>[];
+    addTearDown(() {
+      tester.view.reset();
+      for (final item in [shares, SystemChannels.platform_views, ...maps]) {
+        messenger.setMockMethodCallHandler(item, null);
+      }
+    });
+    messenger.setMockMethodCallHandler(shares, (_) async => null);
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      final args = call.arguments;
+      if (call.method == 'resize') {
+        return {'width': args['width'], 'height': args['height']};
+      }
+      if (call.method != 'create') return null;
+      final map = MethodChannel("priocar/road/${args['id']}");
+      maps.add(map);
+      messenger.setMockMethodCallHandler(map, (_) async => null);
+      return 1;
+    });
+    _alerts(d);
+    d.demo = true;
+    d.progress = _path(
+      guidance: const LaneGuidance(170, [
+        TurnLane([LaneArrow.straight], null),
+        TurnLane([LaneArrow.right], LaneArrow.right),
+      ]),
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 790);
+    await tester.pumpWidget(PrioCar(d));
+    await tester.pumpAndSettle();
+    final map = find.byType(AndroidView);
+    final original = tester.state(map);
+    expect(find.text('450 m · Fest · 50 km/h'), findsOneWidget);
+    expect(find.text('≈ 14 s'), findsOneWidget);
+    for (final (size, inset) in const [
+      (Size(435, 261), 0.0),
+      (Size(450, 270), 28.0),
+      (Size(163, 98), 0.0),
+      (Size(500, 300), 28.0),
+      (Size(390, 790), 28.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = FakeViewPadding(top: inset, bottom: inset);
+      tester.view.viewPadding = tester.view.padding;
+      final keyboard = size.width == 450 ? 140.0 : 0.0;
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final media = MediaQuery.of(tester.element(find.byType(Dashboard)));
+      final factor = size.width / media.size.width;
+      expect(media.padding.top * factor, closeTo(inset, .01));
+      expect(media.viewPadding.bottom * factor, closeTo(inset, .01));
+      expect(media.viewInsets.bottom * factor, closeTo(keyboard, .01));
+      expect(tester.getSize(map).height, greaterThan(0), reason: '$size');
+      expect(tester.state(map), same(original));
+      expect(maps, hasLength(1));
+      expect(
+        find.bySemanticsLabel(RegExp('Spurwahl in 170 m.*Spur 2')),
+        findsOneWidget,
+      );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
   testWidgets('simultaneous alerts leave the map and its attribution clear', (
     tester,

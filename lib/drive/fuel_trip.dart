@@ -9,12 +9,22 @@ import 'route.dart';
 /// Compare two complete road itineraries at the same origin. Never derive
 /// detours from a POI's lateral offset or mix remaining and total lengths.
 class FuelTrip {
-  const FuelTrip(this.plan, this.index, this.direct);
+  const FuelTrip(
+    this.plan,
+    this.index,
+    this.direct, {
+    this.firstDirect,
+    this.rangeMeters,
+  });
   final PlannedTrip plan;
   final int index;
   final DriveRoute direct;
+  final double? firstDirect;
+  final double? rangeMeters;
 
-  double get toStop => plan.arrivals[index];
+  // Use the longer provider distance for the range check only. Navigation
+  // and stop progression need the precise geometry offset of the maneuver.
+  double get toStop => rangeMeters ?? plan.arrivals[index];
   double get extraMeters =>
       math.max(0, plan.route.totalMeters - direct.totalMeters);
   double? get extraSeconds {
@@ -24,6 +34,10 @@ class FuelTrip {
   }
 
   bool reachable(double? range) => range == null || toStop < range;
+
+  bool stillOnBoth(LatLng here) =>
+      direct.passes(here, beforeMeters: firstDirect) &&
+      plan.route.passes(here, beforeMeters: plan.arrivals.first);
 }
 
 /// Snapshot one editing or navigation session. The driver may have continued
@@ -52,7 +66,7 @@ class FuelJourney {
   bool get needsRoute => navigating || preview;
   final DriveRoute? _route;
   final int _visited, _revision, _options;
-  DriveRoute? _direct;
+  ({DriveRoute route, List<double> arrivals})? _direct;
 
   bool get current =>
       !drive.demo &&
@@ -74,7 +88,22 @@ class FuelJourney {
       (custom ||
           drive.located &&
               drive.here != null &&
-              CameraIndex.distance(origin!, drive.here!) <= 35);
+              (navigating || CameraIndex.distance(origin!, drive.here!) <= 35));
+
+  bool accepts(FuelTrip trip) {
+    if (!canCheck) return false;
+    if (!navigating && trip.plan.origin != origin) return false;
+    if (custom || !needsRoute) return true;
+    final here = drive.here!;
+    final moved = CameraIndex.distance(trip.plan.origin, here);
+    // At very close stations even a 35 m movement can pass the stop.
+    final first = math.min(
+      trip.firstDirect ?? trip.direct.totalMeters,
+      trip.plan.arrivals.first,
+    );
+    if (moved <= 35 && moved < first) return true;
+    return trip.stillOnBoth(here);
+  }
 
   // Moving the start invalidates only the detour comparison. A route
   // chosen elsewhere or a newly visited waypoint still invalidates the page.
@@ -92,11 +121,35 @@ class FuelJourney {
     _direct = null;
   }
 
+  Future<({DriveRoute route, List<double> arrivals})> _ordered(
+    LatLng start,
+    List<Place> visits,
+    bool Function() valid,
+  ) async {
+    if (!drive.routing.preferAlternatives) {
+      return drive.services.itinerary(start, visits, active: valid);
+    }
+    // Apply the same local route preferences as the planner, without
+    // making a paid traffic comparison on every inspected station.
+    final ranked = await drive.compareRoutes(
+      start,
+      visits,
+      current: valid,
+      traffic: false,
+    );
+    final best = ranked.isEmpty ? null : drive.planForChoice(ranked.first);
+    if (best == null) throw const RouteException('Keine passende Route.');
+    return (route: best.route, arrivals: best.arrivals);
+  }
+
   Future<FuelTrip> check(
     Place station,
     int index,
     bool Function() active,
   ) async {
+    if (navigating && canRefresh && active() && drive.here != origin) {
+      refreshOrigin();
+    }
     final snapshot = origin;
     bool valid() => active() && canCheck && snapshot == origin;
     const stale = RouteException(
@@ -106,16 +159,15 @@ class FuelJourney {
       throw stale;
     }
     final start = origin!;
-    final direct =
-        _direct ??
-        (await drive.services.itinerary(start, stops, active: valid)).route;
+    final direct = _direct ?? await _ordered(start, stops, valid);
     if (!valid()) throw stale;
     _direct = direct;
     final ordered = List<Place>.of(stops)..insert(index, station);
     // Range review returns just a DriveRoute to the original caller.
     // Preserve its station marker so navigation can recreate the visit.
     final ({DriveRoute route, List<double> arrivals}) via;
-    if (preview && stops.length == 1) {
+    double? rangeMeters;
+    if (preview && stops.length == 1 && !drive.routing.preferAlternatives) {
       final result = await drive.services.viaStation(
         start,
         station,
@@ -123,21 +175,28 @@ class FuelJourney {
         electric: false,
         active: valid,
       );
+      rangeMeters = result.toStop;
       via = (
         route: result.route,
-        arrivals: [result.toStop, result.route.totalMeters],
+        arrivals: [
+          result.route.stationMeters ?? result.toStop,
+          result.route.totalMeters,
+        ],
       );
     } else {
-      via = await drive.services.itinerary(start, ordered, active: valid);
+      via = await _ordered(start, ordered, valid);
     }
     if (!valid()) throw stale;
-    if (direct.offline != via.route.offline) {
+    if (direct.route.offline != via.route.offline) {
       _direct = null;
       throw const RouteException(
         'Routendienst gewechselt. Umweg erneut prüfen.',
       );
     }
-    return FuelTrip(
+    if ((preview || navigating) && via.route.station == null) {
+      via.route.noteFuelStop(station, via.arrivals[index]);
+    }
+    final result = FuelTrip(
       PlannedTrip(
         route: via.route,
         arrivals: List.unmodifiable(via.arrivals),
@@ -147,7 +206,11 @@ class FuelJourney {
         preferences: drive.routePreferences,
       ),
       index,
-      direct,
+      direct.route,
+      firstDirect: direct.arrivals.first,
+      rangeMeters: rangeMeters,
     );
+    if (!accepts(result)) throw stale;
+    return result;
   }
 }

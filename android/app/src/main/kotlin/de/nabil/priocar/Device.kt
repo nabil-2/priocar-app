@@ -42,9 +42,14 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "priocar/device")
 
     internal val vehicle = VehicleInputs(app, channel)
+    private val displays get() = (phone as? MainActivity)?.displays
+
+    fun inPicture() = channel.invokeMethod("phonePicture", null)
 
     init {
         reader.execute { removeRetiredCredential(app) }
+        DriveIndicator.clear(app)
+        PanelHub.onDisplay = { data, frame -> displays?.sample(data, frame) }
         PanelHub.onStop = {
             vehicle.refresh()
             channel.invokeMethod("tripStopped", null)
@@ -95,9 +100,13 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     val activity = phone
                     result.success(activity != null && TripNotice.openSettings(activity))
                 }
+                "displayStatus" -> result.success(displays?.status())
+                "displaySettings" -> result.success(displays?.open(call.arguments as? String ?: "") == true)
                 "startTrip" -> {
                     val activity = phone
-                    val enabled = activity != null && TripService.enable(activity)
+                    val automatic = call.arguments as? Map<*, *>
+                    val enabled = activity != null && (automatic == null || displays?.accepts(automatic) == true)
+                        && TripService.enable(activity)
                     vehicle.refresh()
                     result.success(enabled)
                     if (enabled && android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -116,8 +125,15 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "panel" -> {
-                    TripService.publish(app, call.arguments as? Map<*, *> ?: emptyMap<String,Any>())
-                    result.success(null)
+                    val data = call.arguments as? Map<*, *> ?: emptyMap<String,Any>()
+                    TripService.publish(app, data)
+                    // Report effective OS access instead of treating a stored
+                    // preference as permission to keep background GPS running.
+                    result.success(when {
+                        PanelHub.media?.activeToken != null -> "media"
+                        data["automatic"] == true -> displays?.accepts(data) == true
+                        else -> null
+                    })
                 }
                 "playPanel" -> {
                     val browser = PanelHub.media
@@ -129,6 +145,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     secure = call.arguments == true
                     if (secure) phone?.window?.addFlags(flag)
                     else phone?.window?.clearFlags(flag)
+                    displays?.refresh()
                     result.success(null)
                 }
                 "awake" -> {
@@ -269,6 +286,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         routes.close()
         chime.close()
         PanelHub.onStop = null
+        PanelHub.onDisplay = null
         TripService.disable(app)
         channel.setMethodCallHandler(null)
         TrafficFlow.cancelRoadFlow(this)
