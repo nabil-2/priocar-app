@@ -42,6 +42,9 @@ const matched = GoogleTrip(
 
 class _Api extends RoutesApi {
   bool stored = false;
+  bool old = false;
+  @override
+  Future<bool> legacy() async => old;
   Completer<bool>? loading;
   int queries = 0;
   bool denied = false;
@@ -57,6 +60,7 @@ class _Api extends RoutesApi {
 
   @override
   Future<bool> delete() async {
+    old = false;
     stored = false;
     return true;
   }
@@ -449,6 +453,28 @@ void main() {
       expect(d.eta!.remaining, 100);
     },
   );
+  testWidgets('a legacy-only key can be removed with no route and no GPS', (
+    tester,
+  ) async {
+    api.old = true;
+    await d.routing.restore(prefs);
+    d.here = null;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: driveTheme(Brightness.light),
+        home: RoutingSettings(d),
+      ),
+    );
+    expect(find.text('Nur für Einzelvergleiche'), findsOneWidget);
+    expect(d.routing.saved, isFalse);
+    await tester.tap(find.text('Routes-Schlüssel löschen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Routes-Schlüssel löschen'), findsNothing);
+    expect(api.old, isFalse);
+    expect(api.queries, 0);
+  });
   testWidgets(
     'device setup and confirmed removal are accessible without a trip',
     (tester) async {

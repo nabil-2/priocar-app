@@ -28,8 +28,8 @@ Aktiviere im Stand **Fahrt & Daten → Ton bei Grün**. Der [kurze Ton](arrival.
 
 Bei 25 Minuten Fahrt und einer Schätzung von 28 Minuten bist du drei Minuten früher angekommen als vorhergesagt. Ob du ohne Hinweise länger gebraucht hättest, lässt sich an dieser einen Fahrt nicht feststellen.
 
-* Für die Google-Schätzung kannst du vor der Abfahrt eine Dauer eintragen. Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) kann die erste passende Schätzung als [Vergleichszeit](reports.md#google-fahrzeit-mit-verkehr) dienen.
-* Für einen persönlichen Vergleich schaltest du **Fahrtzeiten lokal speichern** ein. Wähle vor jeder Abfahrt die Verkehrslage. Ab drei [vergleichbaren Fahrten ohne Hinweise](reports.md#zeitvergleiche-und-datenschutz) siehst du bei einer Fahrt mit Hinweisen den Unterschied zum üblichen Zeitbedarf und die Streuung.
+* Für die Google-Schätzung kannst du direkt nach dem Routenstart im Stand unter **⋮ → Angaben bei Abfahrt** eine Dauer eintragen. Mit aktivierter [Routes API](navigation.md#verkehr-und-routes-api-einrichten) kann die erste passende Schätzung als [Vergleichszeit](reports.md#google-fahrzeit-mit-verkehr) dienen.
+* Der [persönliche Vergleich](reports.md#zeitvergleiche-und-datenschutz) kann mit einer früheren Fahrt auf der Strecke beginnen. PrioCar gewichtet die Aussage mit Blick auf die Anzahl und die Vergleichbarkeit der Fahrten. Der Verkehr wird automatisch eingeschätzt. Die lokale Speicherung ist anfangs eingeschaltet.
 
 ## 4. Reicht mein jetziges Tempo?
 

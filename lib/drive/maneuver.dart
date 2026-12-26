@@ -4,6 +4,7 @@ import 'approach_motion.dart';
 import 'drive.dart';
 import 'map.dart';
 import 'phone_estimate.dart';
+import 'reports_page.dart';
 import 'route.dart';
 import 'sheets.dart';
 import 'signals.dart';
@@ -245,7 +246,16 @@ class ManeuverBanner extends StatelessWidget {
   }
 }
 
-enum _RouteAction { search, compare, plan, skip, maps, settings, credits }
+enum _RouteAction {
+  search,
+  compare,
+  plan,
+  skip,
+  departure,
+  maps,
+  settings,
+  credits,
+}
 
 /// Pinned controls stay reachable when large text or a short display requires
 /// scrolling the alerts. The map has its own bounds above or beside this panel.
@@ -362,6 +372,7 @@ class NavigationSummary extends StatelessWidget {
                 _RouteAction.compare => onCompare?.call(),
                 _RouteAction.plan => onPlan?.call(),
                 _RouteAction.skip => onSkip?.call(),
+                _RouteAction.departure => DepartureOptions.open(context, d),
                 _RouteAction.maps => onMaps(),
                 _RouteAction.settings => onSettings(),
                 _RouteAction.credits => showMapCredits(context),
@@ -382,6 +393,11 @@ class NavigationSummary extends StatelessWidget {
                   ),
                   const PopupMenuDivider(),
                 ],
+                if (DepartureOptions.available(d))
+                  const PopupMenuItem(
+                    value: _RouteAction.departure,
+                    child: Text('Angaben bei Abfahrt'),
+                  ),
                 if (onCompare != null)
                   const PopupMenuItem(
                     value: _RouteAction.compare,
@@ -432,7 +448,9 @@ class NavigationSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = drive;
     final hit = d.warnings ? d.warning : null;
+    final departure = DepartureOptions.available(d);
     final hasAlerts =
+        departure ||
         d.toNextStop != null ||
         d.openDoors != 0 ||
         d.routing.active != null ||
@@ -546,6 +564,12 @@ class NavigationSummary extends StatelessWidget {
               ),
             if (hit != null) CameraNotice(d),
             if (d.approach != null) SignalSummary(d),
+            if (departure)
+              TextButton.icon(
+                icon: const Icon(Icons.insights_outlined),
+                label: const Text('Fahrtrückblick · optionale Angaben'),
+                onPressed: () => DepartureOptions.open(context, d),
+              ),
           ],
         ],
       ),

@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design.dart';
+import 'drive.dart';
+import 'routes_comparison.dart';
 import 'handbook.dart';
 import 'lanes.dart';
 import 'reports.dart';
 import 'signals.dart';
 
 part 'learning_page.dart';
+part 'departure_options.dart';
+part 'trip_detail.dart';
 
 String _duration(num seconds) {
   final s = seconds.round();
+  if (s >= 3600) return '${s ~/ 3600} h ${s % 3600 ~/ 60} min';
   if (s < 60) return '$s s';
   final minutes = s ~/ 60;
   if (s % 60 == 0) return '$minutes min';
@@ -29,10 +34,36 @@ String _label(Phase phase) => switch (phase) {
   _ => 'Rotbeginn',
 };
 
+String _decimal(num value) => value.toStringAsFixed(1).replaceFirst('.', ',');
+String _distance(num meters) =>
+    meters >= 1000 ? '${_decimal(meters / 1000)} km' : '${meters.round()} m';
+String _number(int n) => n.toString().padLeft(2, '0');
+String _time(DateTime date) {
+  final t = date.toLocal();
+  return '${_number(t.hour)}:${_number(t.minute)}';
+}
+
+String _date(TripReport trip) {
+  const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  final t = trip.departure!.toLocal();
+  final start = trip.legacy
+      ? '${_number(t.hour)}–${_number(t.hour + 2)} Uhr'
+      : _time(t);
+  return '${days[t.weekday - 1]}, ${_number(t.day)}.${_number(t.month)}.${t.year} · $start';
+}
+
+String _route(TripReport t) {
+  if (t.title case final name?) return name;
+  if (t.routeKey case final id?) {
+    final code = id.padLeft(5, '0');
+    return 'Strecke ${code.substring(code.length - 5).toUpperCase()}';
+  }
+  return t.free ? 'Freie Fahrt' : 'Externe Navigation';
+}
+
 class ReportsPage extends StatefulWidget {
-  const ReportsPage(this.reports, {this.routesComparison, super.key});
+  const ReportsPage(this.reports, {super.key});
   final TripReports reports;
-  final Widget? routesComparison;
 
   @override
   State<ReportsPage> createState() => _ReportsPageState();
@@ -40,29 +71,92 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   TripReports get reports => widget.reports;
+  final _items = <TripReport>[];
+  final _scroll = ScrollController();
+  bool _loading = false, _error = false;
+  int _revision = -1;
 
   @override
   void initState() {
     super.initState();
+    reports.addListener(_changed);
+    _scroll.addListener(_scrolling);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) reports.expireIdle();
+      if (!mounted) return;
+      reports.expireIdle();
+      _changed();
     });
   }
 
-  Future<void> _manual(BuildContext context) async {
-    final trip = reports.current;
-    if (trip?.departure != null) return;
-    final minutes = await showDialog<int>(
-      context: context,
-      builder: (_) => _Minutes(reports.manualSeconds),
-    );
-    if (!context.mounted ||
-        minutes == null ||
-        reports.current != trip ||
-        trip?.departure != null) {
+  @override
+  void dispose() {
+    reports.removeListener(_changed);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted ||
+        !reports.loaded ||
+        _loading ||
+        _revision == reports.revision) {
       return;
     }
-    reports.setManual(minutes == 0 ? null : minutes * 60.0);
+    final edit = reports.lastEdit;
+    if (edit != null &&
+        edit.revision == reports.revision &&
+        _revision + 1 == edit.revision) {
+      setState(() {
+        _revision = edit.revision;
+        final index = _items.indexWhere((trip) => trip.id == edit.id);
+        if (index < 0) return;
+        if (edit.removed) {
+          _items.removeAt(index);
+        } else {
+          _items[index].title = edit.title;
+        }
+      });
+      return;
+    }
+    _fetch(reset: true);
+  }
+
+  void _scrolling() {
+    if (_scroll.hasClients &&
+        _scroll.position.extentAfter < 520 &&
+        !_loading &&
+        !_error &&
+        _items.length < reports.tripCount) {
+      _fetch();
+    }
+  }
+
+  Future<void> _fetch({bool reset = false}) async {
+    if (_loading) return;
+    setState(() {
+      _error = false;
+      _loading = true;
+    });
+    final revision = reports.revision;
+    try {
+      final rows = await reports.history(
+        before: reset || _items.isEmpty ? null : _items.last.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _revision = revision;
+        if (reset) _items.clear();
+        _items.addAll(rows);
+        _loading = false;
+      });
+      _changed();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = true;
+      });
+    }
   }
 
   Future<void> _finish(BuildContext context) async {
@@ -73,7 +167,7 @@ class _ReportsPageState extends State<ReportsPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Fahrt abschließen?'),
         content: const Text(
-          'Für den Zeitvergleich nur die Ankunft auf derselben Strecke ohne Umweg und Zwischenstopp bestätigen. Dies beendet nur die Messung.',
+          'Dein Rückblick ist in beiden Fällen verfügbar. Bestätige die Ankunft, wenn du dein Ziel auf der geplanten Strecke erreicht hast. Die Navigation läuft weiter.',
         ),
         scrollable: true,
         actions: [
@@ -83,7 +177,7 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Ohne Zeitvergleich'),
+            child: const Text('Hier beenden'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -101,10 +195,10 @@ class _ReportsPageState extends State<ReportsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Vergleichsfahrten löschen?'),
+        title: const Text('Alle Fahrten löschen?'),
         scrollable: true,
         content: const Text(
-          'Alle gespeicherten Fahrtzeiten werden entfernt. Gespeicherte Orte bleiben erhalten.',
+          'Die Rückblicke auf diesem Gerät werden gelöscht. Gespeicherte Orte und das Ampellernen bleiben erhalten.',
         ),
         actions: [
           TextButton(
@@ -121,6 +215,161 @@ class _ReportsPageState extends State<ReportsPage> {
     if (ok == true && context.mounted) reports.clearComparisons();
   }
 
+  Widget _header(TripReport? current, int count) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (current != null) ...[
+        const SectionLabel('Laufende Fahrt'),
+        GroupPanel(
+          children: [
+            _Block([
+              Text(
+                current.departure == null
+                    ? 'Die Messung beginnt beim Losfahren.'
+                    : current.route != null
+                    ? 'Die Messung endet beim Halt am Ziel.'
+                    : 'Schließe die Messung am Ziel ab.',
+              ),
+              if (current.departure != null)
+                FilledButton.tonal(
+                  onPressed: () => _finish(context),
+                  child: const Text(
+                    'Rückblick abschließen',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ]),
+          ],
+        ),
+      ],
+      const SectionLabel('Auf diesem Gerät'),
+      GroupPanel(
+        children: [
+          SwitchListTile(
+            title: const Text('Fahrzeiten lokal speichern'),
+            subtitle: Text(
+              reports.comparisons
+                  ? 'Ohne Zeit- oder Mengenlimit'
+                  : 'Frühere Fahrten bleiben erhalten. Nur die letzte neue Fahrt ist bis zum App-Ende sichtbar.',
+            ),
+            value: reports.comparisons,
+            onChanged: reports.loaded ? reports.setComparisons : null,
+          ),
+          Semantics(
+            container: true,
+            child: ExpansionTile(
+              title: const Text('Speicherung & Löschen'),
+              children: [
+                const _Block([
+                  _Note(
+                    'Gespeichert werden Datum, Uhrzeit, Streckenkennung, Fahrzeit, Messwerte und selbst vergebene Namen. Keine GPS-Spur, Zieladressen oder Google-Fahrzeiten. Eine unterbrochene Fahrt kann bis zum letzten Zwischenstand erscheinen.',
+                  ),
+                ], top: 0),
+                if (reports.tripCount > 0 || reports.failed)
+                  TextButton.icon(
+                    onPressed: () => _clear(context),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Alle Fahrten löschen'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      if (reports.failed)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: _Note(
+            'Mindestens eine Änderung konnte nicht gespeichert oder gelesen werden. Prüfe den freien Speicher.',
+            error: true,
+          ),
+        ),
+      SectionLabel(count == 1 ? '1 Fahrt' : '$count Fahrten'),
+      if (reports.loaded && count == 0 && !_loading && !_error)
+        const GroupPanel(
+          children: [
+            _Block([
+              Icon(Icons.route_outlined, size: 32),
+              Text('Dein erster Rückblick', style: _heading),
+              _Note(
+                'Fahre mit GPS, mit oder ohne Ziel. Nach Abschluss der Fahrt findest du hier deine Zeiten, Halte und die verfügbaren Ampeldaten. Du musst nichts eintragen.',
+              ),
+            ]),
+          ],
+        ),
+    ],
+  );
+
+  Widget _tile(TripReport trip) {
+    final motion = trip.motion;
+    final label = [
+      _route(trip),
+      if (motion.meters > 0)
+        _distance(motion.meters)
+      else if (trip.plannedMeters case final distance?)
+        '${_distance(distance)} geplant',
+      if (trip.legacy) 'Übernommen',
+      if (trip.interrupted || trip.recovered)
+        'Mit Lücken'
+      else if (trip.detour)
+        'Route geändert'
+      else if (!trip.arrived && trip.routeKey != null)
+        'Vorzeitig beendet',
+      if (trip.id == null && !trip.compare) 'Nur jetzt',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GroupPanel(
+        children: [
+          InkWell(
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => TripDetails(reports, trip)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 19,
+                    backgroundColor: context.accent.withValues(alpha: .10),
+                    child: Icon(
+                      trip.routeKey == null
+                          ? Icons.explore_outlined
+                          : Icons.route_outlined,
+                      color: context.accent,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Note(_date(trip)),
+                        const SizedBox(height: 3),
+                        Text(
+                          _duration(trip.elapsed),
+                          style: _heading.copyWith(
+                            color: context.accent,
+                            fontSize: 20,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(label.join(' · ')),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: context.muted),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Fahrtrückblick')),
@@ -128,274 +377,38 @@ class _ReportsPageState extends State<ReportsPage> {
       child: ListenableBuilder(
         listenable: reports,
         builder: (context, _) {
-          final last = reports.last, current = reports.current;
-          final ready = current?.departure == null;
-          final manual = reports.manualSeconds;
-          return ListView(
+          final latest = reports.last;
+          final extra = latest != null && latest.id == null;
+          final count = reports.tripCount + (extra ? 1 : 0);
+          final length = _items.length + (extra ? 1 : 0);
+          return ListView.builder(
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            children: [
-              if (current != null) ...[
-                const SectionLabel('Laufende Fahrt'),
-                GroupPanel(
-                  children: [
-                    _Block([
-                      Text(
-                        current.departure == null
-                            ? 'Messung ab dem Losfahren.'
-                            : current.route != null
-                            ? 'Die Messung endet beim Halt am Ziel.'
-                            : 'Am Ziel manuell abschließen.',
-                      ),
-                      FilledButton.tonal(
-                        onPressed: () => _finish(context),
-                        child: const Text(
-                          'Rückblick abschließen',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ]),
-                  ],
-                ),
-              ],
-              if (last != null) ...[
-                const SectionLabel('Letzte Fahrt'),
-                GroupPanel(
-                  children: [
-                    _Block([
-                      _Metric('Gemessene Fahrzeit', _duration(last.elapsed)),
-                      if (!last.comparable)
-                        _Note(
-                          last.detour
-                              ? 'Route geändert · kein Zeitvergleich'
-                              : last.extraStop
-                              ? 'Längerer Halt · kein Zeitvergleich'
-                              : last.interrupted
-                              ? 'Messung unterbrochen · kein Zeitvergleich'
-                              : 'Ankunft unbestätigt · kein Zeitvergleich',
-                        )
-                      else ...[
-                        if (last.baseline case final seconds?)
-                          _Comparison(
-                            'Schätzung bei Abfahrt',
-                            seconds,
-                            last.elapsed,
-                          ),
-                        if (last.google case final seconds?)
-                          _Comparison(
-                            'Google Maps',
-                            seconds,
-                            last.elapsed,
-                            manual: last.manual,
-                          ),
-                        if (last.comparison case final c?) ...[
-                          _Comparison(
-                            'Median ohne Hinweise · ${c.count} Fahrten',
-                            c.median,
-                            last.elapsed,
-                          ),
-                          _Note(
-                            'Mittlere Hälfte der Fahrzeiten zwischen ${_duration(c.low)} und ${_duration(c.high)}.',
-                          ),
-                        ],
-                        if (last.google != null ||
-                            last.baseline != null ||
-                            last.comparison != null)
-                          const _Note(
-                            'Zeitunterschiede belegen keine Ersparnis durch PrioCar.',
-                          ),
-                      ],
-                    ]),
-                    ..._results(last),
-                    const Divider(),
-                    TextButton(
-                      onPressed: reports.clearReport,
-                      child: const Text('Rückblick verwerfen'),
-                    ),
-                  ],
-                ),
-              ] else if (current == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
-                  child: Row(
-                    children: [
-                      Icon(Icons.timer_outlined, color: context.accent),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'Der erste Rückblick erscheint nach einer echten GPS-Fahrt, auch ohne Ziel.',
-                        ),
-                      ),
-                    ],
+            itemCount: length + 2,
+            itemBuilder: (_, index) {
+              if (index == 0) return _header(reports.current, count);
+              if (index <= length) {
+                if (extra && index == 1) return _tile(latest);
+                return _tile(_items[index - (extra ? 2 : 1)]);
+              }
+              if (_loading || !reports.loaded) {
+                return const LinearProgressIndicator();
+              }
+              if (_error || length < count) {
+                return TextButton(
+                  onPressed: () => _fetch(reset: _error),
+                  child: Text(
+                    _error ? 'Erneut laden' : 'Weitere Fahrten laden',
                   ),
-                ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: _Note(
-                  'Nur der letzte Rückblick bleibt bis zum App-Ende im Arbeitsspeicher.',
-                ),
-              ),
-              const SectionLabel('Vor der Abfahrt'),
-              GroupPanel(
-                children: [
-                  if (current?.google == null || current!.manual)
-                    ListTile(
-                      leading: const Icon(Icons.edit_outlined),
-                      title: Text(
-                        manual == null
-                            ? 'Google-Fahrzeit eintragen'
-                            : 'Google · ${_duration(manual)} ändern',
-                      ),
-                      subtitle: Text(
-                        ready
-                            ? 'Einmalig für den Zeitvergleich'
-                            : 'Nur vor der Abfahrt änderbar',
-                      ),
-                      enabled: ready,
-                      onTap: ready ? () => _manual(context) : null,
-                    )
-                  else
-                    const ListTile(
-                      leading: Icon(Icons.check_rounded),
-                      title: Text('Google-Schätzung übernommen'),
-                      subtitle: Text('Der Weg kann abweichen.'),
-                    ),
-                  ?widget.routesComparison,
-                ],
-              ),
-              const SectionLabel('Eigene Vergleichsfahrten'),
-              GroupPanel(
-                children: [
-                  SwitchListTile(
-                    title: const Text('Fahrtzeiten lokal speichern'),
-                    value: reports.comparisons,
-                    onChanged: reports.setComparisons,
-                  ),
-                  _Block([
-                    const _Note(
-                      'Bis zu 240 Standardfahrten für höchstens 180 Tage. Gespeichert werden Streckenkennung, Tag, Zeitfenster, Verkehr, Dauer, geschätzte Fahrtdauer und Status der Ampelhinweise.',
-                    ),
-                    if (reports.comparisons) ...[
-                      const Text('Verkehr bei Abfahrt', style: _heading),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final t in TrafficLoad.values)
-                            ChoiceChip(
-                              label: Text(t.label),
-                              selected: reports.traffic == t,
-                              onSelected: ready
-                                  ? (on) => reports.setTraffic(on ? t : null)
-                                  : null,
-                            ),
-                        ],
-                      ),
-                      const _Note(
-                        'Ohne Auswahl vor der Abfahrt wird die Fahrt nicht gespeichert.',
-                      ),
-                    ],
-                    if (reports.failed)
-                      const _Note(
-                        'Speichern oder Laden fehlgeschlagen. Bitte erneut versuchen.',
-                        error: true,
-                      ),
-                  ], top: 0),
-                  const _Details('Wann erscheint ein Vergleich?', [
-                    _Note(
-                      'Fahre dieselbe Strecke dreimal ohne Ampelhinweise, danach mit Hinweisen. Tageszeit und Verkehrslage müssen ähnlich sein.',
-                    ),
-                    _Note('Das Hamburg-Beispiel zählt nicht.'),
-                  ]),
-                  if (reports.comparisonCount > 0 || reports.failed)
-                    TextButton(
-                      onPressed: () => _clear(context),
-                      child: Text(
-                        'Vergleichsfahrten löschen (${reports.comparisonCount})',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                ],
-              ),
-            ],
+                );
+              }
+              return const SizedBox.shrink();
+            },
           );
         },
       ),
     ),
   );
-
-  Iterable<Widget> _results(TripReport trip) sync* {
-    final checks = trip.checks;
-    final known = trip.greenHits + trip.outsideGreen;
-    if (checks.isEmpty && known + trip.unknownArrival == 0) return;
-    yield const Divider();
-    final paired = checks.where((c) => c.error != null).toList()
-      ..sort((a, b) => b.error!.abs().compareTo(a.error!.abs()));
-    final missing = checks.where((c) => c.actual == null).length;
-    final noForecast = checks.length - paired.length - missing;
-    final details = <Widget>[];
-    if (paired.isNotEmpty) {
-      final hits = paired.where((c) => c.error!.abs() <= 4).length;
-      final mean =
-          paired.fold<double>(0, (n, c) => n + c.error!.abs()) / paired.length;
-      yield _Block([
-        const Text('Ampelprognosen', style: _heading),
-        Wrap(
-          spacing: 24,
-          runSpacing: 12,
-          children: [
-            _Metric('auf 4 s genau', '$hits von ${paired.length}'),
-            _Metric('Ø Abweichung', _seconds(mean)),
-          ],
-        ),
-        LinearProgressIndicator(
-          value: hits / paired.length,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(4),
-          backgroundColor: context.raisedSurface,
-          color: context.accent,
-          semanticsLabel: 'Anteil der auf 4 s genauen Prognosen',
-        ),
-      ]);
-      for (final phase in [Phase.green, Phase.amber, Phase.red]) {
-        final part = paired.where((c) => c.target == phase);
-        if (part.isEmpty) continue;
-        final correct = part.where((c) => c.error!.abs() <= 4).length;
-        details.add(
-          Text('${_label(phase)} · $correct von ${part.length} auf 4 s genau'),
-        );
-      }
-      final worst = paired.first;
-      if (worst.error!.abs() > 4) {
-        details.add(
-          Text(
-            'Größte Abweichung bei ${worst.name}\n${worst.target.de} kam ${worst.error!.abs().round()} s ${worst.error! > 0 ? "später" : "früher"}.',
-          ),
-        );
-      }
-      details.add(
-        const _Note(
-          'Pro Wechsel zählt höchstens eine Schätzung je Vorlauf bis 10 s, über 10 bis 30 s und über 30 s.',
-        ),
-      );
-    } else {
-      yield const _Block([
-        Text('Ampelprognosen', style: _heading),
-        _Note('Keine bestätigten Prognosen.'),
-      ]);
-    }
-    if (checks.isNotEmpty) {
-      details.add(
-        _Note('$noForecast ohne Prognose · $missing ohne spätere Bestätigung'),
-      );
-    }
-    if (known + trip.unknownArrival > 0) {
-      details.add(
-        Text(
-          'Berechnete Ankunft bei gleichem Tempo\n${trip.greenHits} von $known im gemeldeten Grün · ${trip.unknownArrival} offen. Die tatsächliche Überfahrt wird hier nicht bewertet.',
-        ),
-      );
-    }
-    if (details.isNotEmpty) yield _Details('Prognosen im Detail', details);
-  }
 }
 
 const _heading = TextStyle(fontWeight: FontWeight.w600, fontSize: 16);
@@ -505,12 +518,15 @@ class _Details extends StatelessWidget {
   final String title;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    key: PageStorageKey(title),
-    title: Text(title),
-    shape: Border(top: BorderSide(color: context.hairline)),
-    collapsedShape: Border(top: BorderSide(color: context.hairline)),
-    children: [_Block(children, top: 0)],
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: ExpansionTile(
+      key: PageStorageKey(title),
+      title: Text(title),
+      shape: Border(top: BorderSide(color: context.hairline)),
+      collapsedShape: Border(top: BorderSide(color: context.hairline)),
+      children: [_Block(children, top: 0)],
+    ),
   );
 }
 

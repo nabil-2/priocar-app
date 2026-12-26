@@ -1,5 +1,11 @@
 # Prüfstand vom 26. Dezember 2026
 
+## Version 2.34.0
+
+* **Fahrten auf dem Gerät** · Die [Android-Tests](../android/app/src/androidTest/java/de/nabil/priocar/TripStoreTest.kt) lesen 2.705 gespeicherte Einträge in mehreren Abschnitten, öffnen die Datenbank erneut und prüfen die einmalige Übernahme älterer Werte, das Ausschalten und die Wiederherstellung unterbrochener Fahrten.
+* **Rückblick** · Die [simulierten Fahrten](../test/reports_test.dart) decken die erste Fahrt, Messlücken, Geschwindigkeiten, Halte, die automatische Verkehrseinschätzung und einen Vergleich mit wenigen älteren Werten ab. Weitere Prüfungen betreffen das Blättern, Benennen und Löschen, die helle und dunkle Ansicht sowie große Schrift. Die Daten in den Abbildungen sind Beispiele und belegen keine Genauigkeit im Straßenverkehr.
+* **Abfahrt** · Die [Tests zu freiwilligen Angaben](../test/routes_comparison_test.dart) prüfen eine geänderte Route und das Losfahren bei geöffnetem Dialog. Angaben aus einer alten Eingabe dürfen bei einer anderen Fahrt nicht auftauchen.
+
 ## Version 2.33.1
 
 * **Verkehrslage** · Der [Kartentest](../test/map_credits_test.dart) prüft den Ebenenschalter, die Messzeit, fehlende Daten, Zoom, Offline-Status sowie die Trennung von TomTom und der freien Verkehrskarte. Die [Android-Tests](../android/app/src/androidTest/java/de/nabil/priocar/TrafficFlowTest.kt) simulieren Zeitüberschreitungen, ungültige Antworten, alte Daten, Serverausfälle und Anfragelimits. Der [Kartentest auf Android](../android/app/src/androidTest/java/de/nabil/priocar/MapLayersTest.kt) prüft zusätzlich die tatsächlich gerenderten Verkehrsfarben mit Hamburger Daten.

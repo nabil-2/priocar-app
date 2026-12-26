@@ -42,6 +42,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
 
     private val offline = OfflineBridge(app, messenger)
     private val learning = LearningBridge(app, messenger)
+    private val trips = TripBridge(app, messenger)
     // The projected map may ask for credential status before a phone activity exists.
     private val trafficKeys = TrafficKey.attach(app, messenger)
     private val picker = Factory()
@@ -191,6 +192,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
                 device.close()
                 offline.close()
                 learning.close()
+                trips.close()
                 trafficKeys.setMethodCallHandler(null)
                 car.setMethodCallHandler(null)
                 phone.setMethodCallHandler(null)

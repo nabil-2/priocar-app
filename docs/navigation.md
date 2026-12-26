@@ -36,7 +36,7 @@ Die Kombination mit MapLibre ist für Projekte mit passenden [EWR-Bedingungen f�
 4. Füge den Schlüssel in den geschützten Android-Dialog ein. Mit der Bestätigung und **Aktivieren** erlaubst du automatische, eventuell kostenpflichtige Anfragen, auch während einer Fahrt mit Android Auto. Android speichert den Schlüssel verschlüsselt auf dem Gerät.
 5. Über **Schlüssel ersetzen** wechselst du den Schlüssel. **Routes-Schlüssel löschen** beendet automatische Google-Anfragen auf diesem Gerät. Den Schlüssel selbst kannst du in Google Cloud sperren.
 
-Der frühere lokale Speicherplatz für den Einzelabruf (v1) bleibt auf eine bestätigte Abfrage im [Fahrtrückblick](reports.md#google-fahrzeit-mit-verkehr) beschränkt. Erst die neue Einrichtung speichert die Freigabe für automatische Abfragen (v2) und ersetzt den bisherigen Schlüssel. Eine Freigabe für das alte Navigation SDK aktiviert diese Funktion ebenfalls nicht.
+Der frühere lokale Speicherplatz für den Einzelabruf (v1) bleibt auf eine bestätigte Abfrage bei den [Angaben zur gestarteten Route](reports.md#google-fahrzeit-mit-verkehr) beschränkt. Erst die neue Einrichtung speichert die Freigabe für automatische Abfragen (v2) und ersetzt den bisherigen Schlüssel. Eine Freigabe für das alte Navigation SDK aktiviert diese Funktion ebenfalls nicht.
 
 ### Verbrauch und Kosten
 
@@ -58,7 +58,7 @@ Für weitere Regionen kannst du unter **Fahrt & Daten → Grafik & GPS → Verke
 
 Öffne mit aktueller Position [Routen vergleichen](planner.md#routen-vergleichen) in der Zielvorschau oder während der Navigation unter **⋮**. Tippe zur Auswahl auf eine graue Linie oder eine Fahrzeit. Die Starttaste übernimmt den Weg.
 
-Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren ohne Schlüssel. Für den [Vergleich im Fahrtrückblick](reports.md#google-fahrzeit-mit-verkehr) kannst du vor der Abfahrt eine Dauer in Minuten eingeben.
+Auch die [Kurzbefehle für Zuhause und Arbeit](commute.md) funktionieren ohne Schlüssel. Für den [Vergleich im Fahrtrückblick](reports.md#google-fahrzeit-mit-verkehr) kannst du direkt nach dem Routenstart im Stand über **⋮ → Angaben bei Abfahrt** eine Dauer in Minuten eingeben.
 
 <img src="screens/nav-drive.png" width="32%" alt="Die Karte folgt der Fahrtrichtung zur nächsten Abbiegung"> <img src="screens/nav-north.png" width="32%" alt="Dieselbe Route in der Nordansicht"> <img src="screens/nav-goal.png" width="32%" alt="Ausgewähltes Ziel mit zwei Startmöglichkeiten">
 

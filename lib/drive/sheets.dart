@@ -18,7 +18,6 @@ import 'landmark_tour.dart';
 import 'map.dart' show MapPointPicker, RoadMap;
 import 'places.dart';
 import 'reports_page.dart';
-import 'routes_comparison.dart';
 import 'trip_page.dart';
 import 'route.dart';
 import 'offline_page.dart';
@@ -599,7 +598,7 @@ class SettingsPage extends StatelessWidget {
     ),
     body: SafeArea(
       child: ListenableBuilder(
-        listenable: Listenable.merge([d, d.reports.learning]),
+        listenable: Listenable.merge([d, d.reports, d.reports.learning]),
         builder: (ctx, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
@@ -856,10 +855,12 @@ class SettingsPage extends StatelessWidget {
                 _SettingsLink(
                   Icons.insights_rounded,
                   'Fahrtrückblick',
-                  (_) => ReportsPage(
-                    d.reports,
-                    routesComparison: RoutesComparison(d),
-                  ),
+                  (_) => ReportsPage(d.reports),
+                  value: d.reports.loaded
+                      ? (d.reports.comparisons
+                            ? 'Speichern an'
+                            : 'Speichern aus')
+                      : null,
                 ),
                 _SettingsLink(
                   Icons.timeline_rounded,
@@ -1035,7 +1036,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Lokales Lernen ist anfangs aktiv. Vergleichsfahrten speichert PrioCar auf Wunsch. Die Daten können Rückschlüsse auf deine Wege erlauben.',
+            'Fahrtrückblick und lokales Lernen sind anfangs aktiviert. Die Daten bleiben auf diesem Gerät, bis du sie löschst. Aus ihnen lassen sich Wege ableiten. Unter „Auswertung“ kannst du beide Speicherungen getrennt ausschalten.',
           ),
           const SectionLabel('Online-Dienste'),
           const Text(
@@ -1063,7 +1064,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Android speichert den Schlüssel verschlüsselt auf dem Gerät. Unter „Verkehr & Routes API“ siehst du die gezählten Anfragen und kannst den Schlüssel löschen. Der frühere Schlüssel für Einzelabrufe im Rückblick erlaubt keine automatischen Anfragen.',
+            'Android speichert den Schlüssel verschlüsselt auf dem Gerät. Unter „Verkehr & Routes API“ siehst du die gezählten Anfragen und kannst den Schlüssel löschen. Der frühere Schlüssel für Einzelabrufe bei Abfahrt erlaubt keine automatischen Anfragen.',
           ),
           const _Link(
             'Google Maps Routes API · Abrechnung und Kontingente',
