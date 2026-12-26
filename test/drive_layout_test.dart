@@ -145,6 +145,8 @@ void main() {
       ) async {
         final args = call.arguments;
         if (call.method == 'resize') {
+          expect(args['width'], greaterThan(0));
+          expect(args['height'], greaterThan(0));
           return {'width': args['width'], 'height': args['height']};
         }
         if (call.method != 'create') return null;
@@ -218,6 +220,21 @@ void main() {
         expect(tester.state(surface), same(original));
         expect(cameras.last.take(2), point);
         expect(cameras.last.last, isTrue);
+      }
+
+      // Android shrinks the activity during the Home gesture. A native
+      // picture covers Flutter while the destination is still selected.
+      for (final size in [
+        const Size(214, 128),
+        const Size(148, 88),
+        const Size(800, 480),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(surface).isEmpty, isFalse);
+        expect(tester.state(surface), same(original));
+        expect(maps, hasLength(1));
       }
 
       await tester.tap(find.byTooltip('Verwerfen'));

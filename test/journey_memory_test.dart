@@ -22,13 +22,21 @@ void main() {
       }
 
       final first = await load();
-      const goal = Place('Hafen', LatLng(53.5, 10));
-      final waypoint = Place('A' * 511 + '🚙 extra', const LatLng(53.52, 10));
+      const goal = Place('Hafen', LatLng(53.5, 10), fuelStop: true);
+      final waypoint = Place(
+        'A' * 511 + '🚙 extra',
+        const LatLng(53.52, 10),
+        restStop: true,
+      );
       expect(await first.unfinished(goal, via: [waypoint]), isTrue);
       final restored = await load();
       expect(restored.unfinishedDestination?.point, goal.point);
       expect(restored.unfinishedVia.single.name, 'A' * 511 + '🚙');
       expect(restored.unfinishedVia.single.point, waypoint.point);
+      expect(restored.unfinishedVia.single.restStop, isTrue);
+      expect(restored.unfinishedVia.single.fuelStop, isFalse);
+      expect(restored.unfinishedDestination?.restStop, isFalse);
+      expect(restored.unfinishedDestination?.fuelStop, isTrue);
     },
   );
 }

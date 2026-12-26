@@ -119,13 +119,34 @@ _Foot _near(DriveRoute route, LatLng p, double from, double until) {
 // A motorway mentioned only in a turn instruction is insufficient.
 final _motorway = RegExp(r'^A\s*([1-9]\d{0,2})$', caseSensitive: false);
 
-bool restRoadMatches(List<List<Object>> steps, double at, String road) {
+bool restRoadMatches(
+  List<({double at, String road})> steps,
+  double at,
+  String road,
+) {
   for (final step in steps.reversed) {
-    if ((step.first as double) > at) continue;
-    return (step[2] as String).split(RegExp(r'[/;,]')).any((ref) {
+    if (step.at > at) continue;
+    return step.road.split(RegExp(r'[/;,]')).any((ref) {
       final match = _motorway.firstMatch(ref.trim());
       return match != null && 'A${match[1]}' == road;
     });
+  }
+  return false;
+}
+
+// Do not accept a point on a parallel motorway or numbered interchange
+// merely because its centreline is far enough from the original motorway.
+bool _onMotorway(DriveRoute via, double arrival) {
+  final steps = via.roadReferences;
+  for (final step in steps.reversed) {
+    final delta = step.at - arrival;
+    if (delta > 4) continue;
+    if (step.road
+        .split(RegExp(r'[/;,]'))
+        .any((ref) => _motorway.hasMatch(ref.trim()))) {
+      return true;
+    }
+    if (delta < -4) break;
   }
   return false;
 }
@@ -146,8 +167,9 @@ bool restAccess(
   RestApproach approach,
   LatLng site,
   DriveRoute via,
-  double arrival,
-) {
+  double arrival, {
+  void Function(RestPass pass)? onVerified,
+}) {
   final at = approach.at, extra = via.totalMeters - direct.totalMeters;
   if (!at.isFinite ||
       at < 300 ||
@@ -163,7 +185,9 @@ bool restAccess(
     return false;
   }
   final stop = via.positionAt(arrival);
-  if (!(_distance(stop, site) <= 55)) return false;
+  if (!(_distance(stop, site) <= 55) || _onMotorway(via, arrival)) {
+    return false;
+  }
   final before = math.max(50.0, at - 1400);
   final after = math.min(direct.totalMeters - 50, at + 1400);
   _Foot mainRoad(LatLng p) => _near(direct, p, before - 50, after + 50);
@@ -206,31 +230,58 @@ bool restAccess(
   // Sample the routed legs, including long segments without vertices. Reject
   // motorway snaps, crossings to the opposite carriageway and backtracking.
   var furthest = before;
+  double? departure;
+  var reentry = leave;
   for (var pos = enter; pos < leave; pos += 20) {
     final p = mainRoad(via.positionAt(pos));
     if (p.right < -10 || p.offset > 500 || p.at < furthest - 100) return false;
     if (p.offset < 12 && (pos < arrival ? p.at > at - 25 : p.at < at + 25)) {
       return false;
     }
+    if (p.offset >= 12) {
+      departure ??= pos;
+      reentry = pos;
+    }
     furthest = math.max(furthest, p.at);
   }
+  if (departure == null) return false;
+  // Keep the entire detected excursion plus a shared piece of road on both
+  // sides. The unused lead-in may disappear as the driver approaches.
+  onVerified?.call(
+    RestPass(
+      via,
+      arrival,
+      before: arrival - math.max(enter - 35, departure - 120),
+      after: math.min(leave + 35, reentry + 120) - arrival,
+    ),
+  );
   return true;
 }
 
 /// Keep a short sample of the verified access roads, not the whole journey.
 /// A revised plan may change anywhere except around this exit and re-entry.
 class RestPass {
-  RestPass(DriveRoute route, double arrival)
-    : _samples = [
-        for (double delta = -1400; delta <= 1400; delta += 20)
-          if (arrival + delta >= 0 && arrival + delta <= route.totalMeters)
-            (delta, route.positionAt(arrival + delta)),
-      ];
+  RestPass(
+    DriveRoute route,
+    double arrival, {
+    double before = 1400,
+    double after = 1400,
+  }) : _samples = [
+         for (
+           double delta = -20.0 * (before / 20).ceil();
+           delta <= 20 * (after / 20).ceil();
+           delta += 20
+         )
+           if (arrival + delta >= 0 && arrival + delta <= route.totalMeters)
+             (delta, route.positionAt(arrival + delta)),
+       ];
 
   final List<(double, LatLng)> _samples;
 
   bool matches(DriveRoute route, double arrival) {
-    if (!arrival.isFinite || _samples.isEmpty) return false;
+    if (!arrival.isFinite || _samples.isEmpty || _onMotorway(route, arrival)) {
+      return false;
+    }
     for (final (delta, point) in _samples) {
       final pos = arrival + delta;
       if (pos < 0 ||

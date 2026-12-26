@@ -60,7 +60,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
   bool _busy = false;
   String? _error;
   PlannedTrip? _plan;
-  final _restStops = RestChecks();
+  RestChecks get _restStops => d.restChecks;
+  bool get _renewRest => _visits.any((v) => _restStops.unverified(v.place));
+  bool get _restAtEnd =>
+      _visits.isNotEmpty && _restStops.contains(_visits.last.place);
   JourneyVisit? _start;
   Place? get _origin => _start?.place;
   String get _from =>
@@ -85,11 +88,16 @@ class _ItineraryPageState extends State<ItineraryPage> {
         ),
       ),
     );
-    if (mounted && result != null) _edit(() => _start = JourneyVisit(result));
+    if (!mounted || result == null) return;
+    if (_restStops.contains(result)) {
+      setState(() => _error = 'Rastplätze nur als Zwischenstopp einfügen.');
+      return;
+    }
+    _edit(() => _start = JourneyVisit(result));
   }
 
   void _swap() {
-    if (_busy || _visits.isEmpty || _visits.length > 9) return;
+    if (_busy || _visits.isEmpty || _visits.length > 9 || _restAtEnd) return;
     // The destination is a point in space. Never let a GPS update
     // move it after the driver reverses the endpoints.
     final old =
@@ -166,18 +174,27 @@ class _ItineraryPageState extends State<ItineraryPage> {
   }
 
   Future<void> _rest() async {
-    if (_busy || _visits.isEmpty || _visits.length >= 9) return;
+    if (_busy || _visits.isEmpty || _visits.length >= 9 || _renewRest) return;
+    final stops = [for (final visit in _visits) visit.place];
+    final remaining = d.remainingStops;
+    final sameTrip =
+        _origin == null &&
+        d.route != null &&
+        remaining.length == stops.length &&
+        stops.asMap().entries.every(
+          (v) => identical(v.value, remaining[v.key]),
+        );
     final trip = await chooseRest(
       context,
       d,
-      [for (final visit in _visits) visit.place],
+      stops,
       from: _origin?.point,
+      navigating: sameTrip,
     );
     if (!mounted || trip == null) return;
     setState(() {
       final place = trip.plan.stops[trip.index];
       _visits.insert(trip.index, JourneyVisit(place));
-      _restStops.remember(trip);
       _plan = trip.plan;
       _revision = d.routing.revision;
       _error = null;
@@ -353,7 +370,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
         subtitle: Text(
           [
             last ? 'Ziel' : 'Stopp ${i + 1}',
-            if (_restStops.contains(visit.place) &&
+            if (_restStops.unverified(visit.place))
+              RestChecks.renew
+            else if (_restStops.contains(visit.place) &&
                 (_plan?.preserveGeometry != true || !_canPreview(_plan!)))
               'Zufahrt wird erneut geprüft',
             if (!last && visit.locked) 'fix',
@@ -471,7 +490,8 @@ class _ItineraryPageState extends State<ItineraryPage> {
             IconButton(
               tooltip: 'Start und Ziel tauschen',
               icon: const Icon(Icons.swap_vert_rounded),
-              onPressed: _busy || (_origin == null && !d.readyForRoute)
+              onPressed:
+                  _busy || _restAtEnd || (_origin == null && !d.readyForRoute)
                   ? null
                   : _swap,
             ),
@@ -508,7 +528,11 @@ class _ItineraryPageState extends State<ItineraryPage> {
               ].join(' · '),
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: _busy || d.working || (_origin == null && !d.canCompare)
+            onTap:
+                _busy ||
+                    _renewRest ||
+                    d.working ||
+                    (_origin == null && !d.canCompare)
                 ? null
                 : _timing,
           ),
@@ -524,7 +548,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
             leading: const Icon(Icons.alt_route_rounded),
             title: const Text('Routen vergleichen'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: !_busy && d.canCompare ? _compare : null,
+            onTap: !_busy && !_renewRest && d.canCompare ? _compare : null,
           ),
         if (!d.readyForRoute && !d.demo && widget.onGps != null)
           ListTile(
@@ -614,7 +638,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                         color: context.accent,
                       ),
                       title: const Text('Tankstopp hinzufügen'),
-                      onTap: _busy ? null : _fuel,
+                      onTap: _busy || _renewRest ? null : _fuel,
                     ),
                   if (!d.demo)
                     ListTile(
@@ -624,7 +648,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                         color: context.accent,
                       ),
                       title: const Text('Rastplatz suchen'),
-                      onTap: _busy ? null : _rest,
+                      onTap: _busy || _renewRest ? null : _rest,
                     ),
                 ],
                 _add(
@@ -656,6 +680,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
     builder: (context, _) {
       final ready =
           !_busy &&
+          !_renewRest &&
           _visits.isNotEmpty &&
           _visits.length <= _capacity &&
           !d.working;

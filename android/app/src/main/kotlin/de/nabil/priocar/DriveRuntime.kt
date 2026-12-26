@@ -111,6 +111,10 @@ internal class DriveRuntime private constructor(private val app: Context) {
         if (device.phone === activity) device.vehicle.foreground(activity, visible)
     }
 
+    fun inPicture(activity: MainActivity) {
+        if (device.phone === activity) device.inPicture()
+    }
+
     fun attach(owner: CarDrive) {
         val previous = listener
         listener = owner

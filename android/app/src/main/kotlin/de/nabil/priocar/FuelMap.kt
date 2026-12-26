@@ -3,6 +3,7 @@ package de.nabil.priocar
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -150,7 +151,8 @@ private class FuelMap(context: Context, private val owner: LifecycleOwner, priva
     private fun idle() {
         val point = center() ?: return
         overlay.invalidate()
-        channel.invokeMethod("idle", point)
+        val zoom = map?.cameraPosition?.zoom ?: return
+        channel.invokeMethod("idle", point + zoom)
     }
 
     override fun getView() = host
@@ -203,6 +205,34 @@ internal class FuelPins(night: Boolean, private val dp: Float, fontScale: Float)
         textAlign = Paint.Align.CENTER
     }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val nozzle = Path().apply {
+        moveTo(2f,-1f)
+        lineTo(4f,-1f)
+        quadTo(6f,-1f,6f,1f)
+        lineTo(6f,4f)
+        cubicTo(6f,6.6f,9f,6.6f,9f,4f)
+        lineTo(9f,-3.5f)
+        lineTo(5.5f,-7f)
+    }
+
+    // Unknown, expired and keyless POIs are still selectable stations.
+    // A pump silhouette remains legible even when no price can be shown.
+    private fun pump(canvas: Canvas, pin: Pin) {
+        val saved = canvas.save()
+        canvas.translate(pin.box.centerX(),pin.box.centerY())
+        canvas.scale(dp,dp)
+        ink.color = if (pin.selected) accentText else accent
+        canvas.drawRoundRect(-8f,-9f,3f,8f,1.8f,1.8f,ink)
+        canvas.drawRoundRect(-10f,6.5f,5f,9f,.8f,.8f,ink)
+        ink.style = Paint.Style.STROKE
+        ink.strokeWidth = 1.8f
+        canvas.drawPath(nozzle,ink)
+        ink.style = Paint.Style.FILL
+        canvas.drawCircle(8f,-3.8f,1.9f,ink)
+        ink.color = if (pin.selected) accent else background
+        canvas.drawRoundRect(-6f,-6.8f,1f,-2.3f,.6f,.6f,ink)
+        canvas.restoreToCount(saved)
+    }
     private val background = if (night) 0xff1b2431.toInt() else 0xffffffff.toInt()
     private val foreground = if (night) 0xfff3f6fb.toInt() else 0xff122033.toInt()
     private val accent = if (night) 0xff91c5ff.toInt() else 0xff075bc9.toInt()
@@ -231,6 +261,13 @@ internal class FuelPins(night: Boolean, private val dp: Float, fontScale: Float)
     fun draw(canvas: Canvas, width: Int, viewport: Int, project: (LatLng) -> PointF) {
         dots.clear()
         labels.clear()
+        // The search centre is below every price, even during gestures.
+        val x = width * .5f
+        val y = viewport * .5f
+        ink.color = 0xffcc3917.toInt()
+        ink.strokeWidth = 1.5f * dp
+        canvas.drawLine(x - 6 * dp,y,x + 6 * dp,y,ink)
+        canvas.drawLine(x,y - 6 * dp,x,y + 6 * dp,ink)
         val margin = 3 * dp
         for (pin in pins) {
             val p = project(pin.point)
@@ -267,7 +304,8 @@ internal class FuelPins(night: Boolean, private val dp: Float, fontScale: Float)
             canvas.drawRoundRect(box, 10 * dp, 10 * dp, ink)
             ink.style = Paint.Style.FILL
             text.color = if (pin.selected) accentText else foreground
-            canvas.drawText(pin.label, box.centerX(), box.top + baseline, text)
+            if (pin.label == "–") pump(canvas,pin)
+            else canvas.drawText(pin.label, box.centerX(), box.top + baseline, text)
         }
     }
 

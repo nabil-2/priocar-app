@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
@@ -8,47 +10,6 @@ import 'map.dart' show meters;
 import 'rest_access.dart';
 import 'rest_data.dart';
 import 'route.dart';
-
-/// Remains local to one planner session. Edits and route comparisons can
-/// move a stop onto the carriageway even when the coordinates are unchanged.
-class RestChecks {
-  final _passes = Expando<RestPass>();
-  bool contains(Place place) => _passes[place] != null;
-
-  void remember(FuelTrip trip) {
-    _passes[trip.plan.stops[trip.index]] = RestPass(
-      trip.plan.route,
-      trip.toStop,
-    );
-  }
-
-  PlannedTrip verify(PlannedTrip plan) {
-    var checked = false;
-    for (var i = 0; i < plan.stops.length; i++) {
-      final stop = plan.stops[i];
-      final pass = _passes[stop];
-      if (pass == null) continue;
-      if (i >= plan.arrivals.length ||
-          !pass.matches(plan.route, plan.arrivals[i])) {
-        throw RouteException(
-          'Zufahrt zu „${stop.name}“ geändert. Bitte Stopp entfernen und Rastplatz erneut suchen.',
-        );
-      }
-      checked = true;
-    }
-    if (!checked || plan.preserveGeometry) return plan;
-    return PlannedTrip(
-      route: plan.route,
-      arrivals: plan.arrivals,
-      stops: plan.stops,
-      origin: plan.origin,
-      preferences: plan.preferences,
-      customOrigin: plan.customOrigin,
-      demo: plan.demo,
-      preserveGeometry: true,
-    );
-  }
-}
 
 Future<FuelTrip?> chooseRest(
   BuildContext context,
@@ -68,7 +29,9 @@ Future<FuelTrip?> chooseRest(
       ModalRoute.isCurrentOf(context) != true) {
     return null;
   }
-  if (journey.canCheck && journey.origin == selected.plan.origin) {
+  if (journey.accepts(selected) &&
+      journey.origin == selected.plan.origin &&
+      !drive.restChecks.unverified(selected.plan.stops[selected.index])) {
     return selected;
   }
   ScaffoldMessenger.of(context).showSnackBar(
@@ -103,6 +66,7 @@ typedef _Candidate = ({
   RestApproach approach,
   int before,
   bool charging,
+  double? activeAt,
 });
 
 /// The motorway feed supplies infrastructure, never a recommendation to stop.
@@ -128,6 +92,10 @@ class _RestSearchState extends State<RestSearch> {
   final _amenities = <String>{};
   bool _charging = false, _busy = false;
   RestData? _data;
+  static const _lifetime = Duration(minutes: 10);
+  Timer? _timeout;
+  final _elapsed = Stopwatch();
+  final _passes = <RestArea, RestPass>{};
   DriveRoute? _baseline;
   String? _error;
   List<_Candidate> _nearby = [];
@@ -138,13 +106,45 @@ class _RestSearchState extends State<RestSearch> {
   bool _current() =>
       mounted && journey.canCheck && ModalRoute.isCurrentOf(context) == true;
 
+  bool _fresh(RestData data) {
+    final age = d.now.difference(data.received);
+    return !age.isNegative && age < _lifetime && _elapsed.elapsed < _lifetime;
+  }
+
+  bool _available(_Candidate c) {
+    final data = _data;
+    if (data == null || !_fresh(data)) return false;
+    final at = c.activeAt;
+    if (at == null) return true;
+    final progress = d.progress;
+    final active = d.route;
+    return active != null &&
+        progress != null &&
+        !progress.offRoute &&
+        at >= active.totalMeters - progress.meters + 300;
+  }
+
+  void _expire() {
+    if (!mounted) return;
+    setState(() {
+      _clear();
+      _error = 'Rastplatzdaten veraltet. Bitte erneut suchen.';
+    });
+  }
+
   @override
   void dispose() {
+    _timeout?.cancel();
     _road.dispose();
     super.dispose();
   }
 
   void _clear() {
+    _timeout?.cancel();
+    _elapsed
+      ..stop()
+      ..reset();
+    _passes.clear();
     _nearby = [];
     _data = null;
     _baseline = null;
@@ -166,7 +166,8 @@ class _RestSearchState extends State<RestSearch> {
       _busy = true;
     });
     try {
-      final direct = await journey.baseline(_current);
+      if (journey.navigating && journey.canRefresh) journey.refreshOrigin();
+      final direct = await journey.baseline(_current, refresh: true);
       if (!_current()) return;
       if (direct.route.seconds == null || direct.route.offline) {
         throw const RouteException(
@@ -175,21 +176,38 @@ class _RestSearchState extends State<RestSearch> {
       }
       final data = await widget.load(road, current: _current);
       if (!_current()) return;
+      if (!_fresh(data)) {
+        _expire();
+        return;
+      }
+      _elapsed.start();
+      _timeout = Timer(_lifetime - d.now.difference(data.received), _expire);
       final wanted = _minutes * 60.0;
-      final steps = direct.route.projectionSteps;
+      final steps = direct.route.roadReferences;
       final active = journey.navigating ? d.route : null;
-      final activeSteps = active?.projectionSteps;
+      final activeSteps = active?.roadReferences;
       final passed = active == null
           ? 0.0
           : active.totalMeters - d.progress!.meters;
       final candidates = <_Candidate>[];
+      final slice = Stopwatch()..start();
       for (final site in data.areas) {
+        // A road can run the length of Germany. Give the phone and head
+        // unit frames while inspecting candidates, and honor cancellation.
+        if (slice.elapsedMilliseconds >= 5) {
+          await Future<void>.delayed(Duration.zero);
+          if (!_current() || !_fresh(data) || !_busy || !_elapsed.isRunning) {
+            return;
+          }
+          slice.reset();
+        }
         final approach = restApproach(direct.route, site.place.point, wanted);
         if (approach == null || !restRoadMatches(steps, approach.at, road)) {
           continue;
         }
         // A recalculation from GPS may differ from the alternative selected
         // earlier. Keep only breaks still ahead on the actual navigation.
+        double? activeAt;
         if (active != null) {
           final current = restApproach(
             active,
@@ -201,6 +219,7 @@ class _RestSearchState extends State<RestSearch> {
               !restRoadMatches(activeSteps!, current.at, road)) {
             continue;
           }
+          activeAt = current.at;
         }
         final before = direct.arrivals.indexWhere((m) => m > approach.at);
         if (before >= 0) {
@@ -212,6 +231,7 @@ class _RestSearchState extends State<RestSearch> {
             approach: approach,
             before: before,
             charging: charging,
+            activeAt: activeAt,
           ));
         }
       }
@@ -236,6 +256,10 @@ class _RestSearchState extends State<RestSearch> {
 
   Future<void> _check(_Candidate c) async {
     if (_blocked || !_current()) return;
+    if (!_available(c)) {
+      _expire();
+      return;
+    }
     setState(() {
       _checking = c.site;
       _issues.remove(c.site);
@@ -245,9 +269,9 @@ class _RestSearchState extends State<RestSearch> {
         c.site.place,
         c.before,
         _current,
-        preserveGeometry: true,
+        rest: true,
       );
-      if (!_current()) return;
+      if (!_current() || !_available(c)) return;
       if (!identical(trip.direct, _baseline)) {
         _clear();
         _error = 'Route geändert. Bitte Rastplätze erneut suchen.';
@@ -259,6 +283,7 @@ class _RestSearchState extends State<RestSearch> {
         c.site.place.point,
         trip.plan.route,
         trip.toStop,
+        onVerified: (pass) => _passes[c.site] = pass,
       )) {
         _issues[c.site] =
             'Zufahrt oder Rückkehr in Fahrtrichtung nicht eindeutig. Bitte andere Anlage wählen.';
@@ -300,11 +325,15 @@ class _RestSearchState extends State<RestSearch> {
                 if (c.charging) 'Ladepunkt gemeldet',
               ].join(' · '),
             ),
-            if (trip != null) ...[
+            if (!_available(c))
+              const Text('Zeit oder Position geändert. Bitte erneut suchen.')
+            else if (trip != null) ...[
               Text(
                 '${meters(trip.extraMeters)} Umweg · vor ${journey.stops[c.before].name}',
               ),
-              if (over)
+              if (!journey.accepts(trip))
+                const Text('Fahrt geändert. Bitte Rastplätze erneut suchen.')
+              else if (over)
                 Text(
                   'Über dem gewählten Umweg von $_extra m.',
                   style: TextStyle(color: context.gold),
@@ -314,7 +343,17 @@ class _RestSearchState extends State<RestSearch> {
                   onPressed: _blocked
                       ? null
                       : () {
-                          if (_current()) Navigator.pop(context, trip);
+                          if (!_available(c)) {
+                            _expire();
+                            return;
+                          }
+                          if (!_current() || !journey.accepts(trip)) return;
+                          d.restChecks.remember(
+                            trip.plan,
+                            trip.index,
+                            _passes[site]!,
+                          );
+                          Navigator.pop(context, trip);
                         },
                   child: Text(
                     journey.navigating
@@ -466,6 +505,10 @@ class _RestSearchState extends State<RestSearch> {
                 if (journey.navigating)
                   const Text(
                     'Ab Standort wird neu gerechnet. Die gewählte Route kann sich ändern.',
+                  )
+                else if (d.route != null)
+                  const Text(
+                    'Die Suche bezieht sich auf den neuen Plan. Die laufende Navigation bleibt bis zum Start unverändert.',
                   ),
                 const SizedBox(height: 8),
                 FilledButton(
@@ -489,7 +532,7 @@ class _RestSearchState extends State<RestSearch> {
                     ),
                   if (matching.isEmpty)
                     const Text('Keine passende Anlage an der Route gefunden.'),
-                  for (final c in matching) _row(c),
+                  for (final c in matching) Builder(builder: (_) => _row(c)),
                 ],
               ],
             ],

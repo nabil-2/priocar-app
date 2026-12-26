@@ -75,11 +75,21 @@ internal data class TurnLanes(
             last?.let { if (it.first == lanes) return it.second }
             val bitmap = Bitmap.createBitmap(lanes.size * 62, 72, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
+            canvas.scale(1.55f, 2f)
+            paintLanes(canvas, lanes)
+            val icon = CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
+            last = lanes to icon
+            return icon
+        }
+
+        /** Same markings and recommended branches on the dashboard and in PiP.
+         * Each column uses a 40 x 36 logical canvas. */
+        internal fun paintLanes(canvas: Canvas, lanes: List<Lane>) {
+            canvas.save()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
-            canvas.scale(1.55f, 2f)
             for (lane in lanes) {
                 val arrows = lane.directions
                 val active = arrows.any { it.isRecommended }
@@ -103,9 +113,7 @@ internal data class TurnLanes(
                 canvas.restore()
                 canvas.translate(40f, 0f)
             }
-            val icon = CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
-            last = lanes to icon
-            return icon
+            canvas.restore()
         }
 
         private fun angle(shape: Int) = when (shape) {

@@ -16,11 +16,16 @@ class _JourneyPoint {
     }) {
       final time = DateTime.tryParse(stamp);
       if (time == null || !time.isUtc || time.isAfter(now)) return null;
+      for (final tag in ['restStop', 'fuelStop']) {
+        if (raw.containsKey(tag) && raw[tag] is! bool) return null;
+      }
       // Older versions wrote full provider labels. Bound them by code point
       // like the place library, without dropping the route for a long title.
       final place = Place(
         _clean(label, 512),
         LatLng(lat.toDouble(), lon.toDouble()),
+        restStop: raw['restStop'] == true,
+        fuelStop: raw['fuelStop'] == true,
       );
       if (!PlaceLibrary._valid(place)) return null;
       final via = <Place>[];
@@ -44,6 +49,8 @@ class _JourneyPoint {
     'lat': goal.point.latitude,
     'lon': goal.point.longitude,
     'at': time.toIso8601String(),
+    if (goal.restStop) 'restStop': true,
+    if (goal.fuelStop) 'fuelStop': true,
     if (via.isNotEmpty)
       'via': [
         for (final p in via)
@@ -51,6 +58,8 @@ class _JourneyPoint {
             'name': _clean(p.originalName ?? p.name, 512),
             'lat': p.point.latitude,
             'lon': p.point.longitude,
+            if (p.restStop) 'restStop': true,
+            if (p.fuelStop) 'fuelStop': true,
           },
       ],
   };

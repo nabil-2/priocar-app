@@ -13,6 +13,7 @@ object PanelHub {
         private set
     var media: CarMedia? = null
     var onStop: (() -> Unit)? = null
+    internal var onDisplay: ((Map<*, *>?, PanelFrame?) -> Unit)? = null
     private var context: Context? = null
     private val expiry = Runnable { context?.let(::clear) }
 
@@ -25,6 +26,7 @@ object PanelHub {
         main.removeCallbacks(expiry)
         main.postDelayed(expiry, 2200)
         val frame = PanelFrame.read(data)
+        onDisplay?.invoke(data, frame)
         if (frame != latest) {
             latest = frame
             PanelWidget.refresh(context)
@@ -36,6 +38,7 @@ object PanelHub {
     fun clear(ctx: Context) {
         main.removeCallbacks(expiry)
         latest = null
+        onDisplay?.invoke(null, null)
         media?.clearCard()
         PanelWidget.refresh(ctx)
         TripService.refreshNotice()

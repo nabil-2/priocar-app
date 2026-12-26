@@ -30,7 +30,7 @@ class FuelStation {
 /// list.php supplies no measurement timestamp. Keep the receipt and search
 /// centre together, including after a pan. Never infer road distance from dist.
 class FuelResults {
-  const FuelResults(this.stations, this.center, {this.received, this.radius});
+  FuelResults(this.stations, this.center, {this.received, this.radius});
 
   final List<FuelStation> stations;
   final LatLng center;
@@ -39,11 +39,20 @@ class FuelResults {
   final double? radius;
 
   static const lifetime = Duration(minutes: 5);
+  final _elapsed = Stopwatch()..start();
+  bool _expired = false;
+  void expire() {
+    if (received != null) _expired = true;
+  }
+
   bool stale(DateTime now) {
     final at = received;
     if (at == null) return false;
     final age = now.difference(at);
-    return age.isNegative || age >= lifetime;
+    if (age.isNegative || age >= lifetime || _elapsed.elapsed >= lifetime) {
+      expire();
+    }
+    return _expired;
   }
 
   double distance(FuelStation station) =>
@@ -80,6 +89,12 @@ class FuelResults {
       final point = LatLng(lat.toDouble(), lng.toDouble());
       final name = text(row['name']), brand = text(row['brand']);
       final zip = row['postCode'];
+      final street = "${text(row['street'])} ${text(row['houseNumber'])}"
+          .trim();
+      final title = name.isNotEmpty ? name : brand;
+      final hasStreet =
+          street.isNotEmpty &&
+          title.toLowerCase().endsWith(street.toLowerCase());
       final address = [
         if (name.isNotEmpty)
           name
@@ -87,7 +102,7 @@ class FuelResults {
           brand
         else
           'Tankstelle',
-        "${text(row['street'])} ${text(row['houseNumber'])}".trim(),
+        if (!hasStreet) street,
         [
           if (zip is int && zip > 0 && zip <= 99999)
             zip.toString().padLeft(5, '0')

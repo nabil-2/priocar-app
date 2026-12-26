@@ -25,6 +25,7 @@ import 'places.dart';
 import 'reports.dart';
 import 'road_scene.dart';
 import 'road_crossings.dart';
+import 'rest_access.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -46,6 +47,7 @@ part 'brake_lights.dart';
 part 'vehicle_paints.dart';
 part 'projection.dart';
 part 'vehicle_assist.dart';
+part 'displays.dart';
 
 enum BaseMap { standard, satellite, terrain }
 
@@ -317,6 +319,7 @@ class Drive extends ChangeNotifier {
   int _tripRequest = 0;
   bool get projecting => _projection.attached;
   bool get tripActive => _panelTimer != null;
+  late final displays = DrivingDisplays._(this);
   bool get visible => _visible;
   bool offlineMode = false;
   Future<void> protectKey(bool visible) async {
@@ -381,6 +384,7 @@ class Drive extends ChangeNotifier {
   DateTime? _fix;
   double? _routeCourse;
   int _epoch = 0, _routes = 0, _warnings = 0;
+  final restChecks = RestChecks();
   final _choices = Expando<PlannedTrip>();
   int _routeId = 0;
   bool _routingFromCar = false;
@@ -495,14 +499,32 @@ class Drive extends ChangeNotifier {
   Place? get resumeGoal => !demo && destination == null && !working
       ? places.unfinishedDestination
       : null;
+  bool get _hasFuelVisit {
+    final active = route;
+    final p = progress;
+    if (active == null || p == null) return false;
+    final passed = active.totalMeters - p.meters;
+    final range = vehicleRangeMeters;
+    bool reachable(double? at) =>
+        at != null &&
+        passed <= at + 100 &&
+        (range == null || at - passed < range);
+    if (reachable(active.stationMeters)) return true;
+    final visits = _stops?.plan;
+    if (visits != null && identical(visits.route, active)) {
+      for (final (i, stop) in visits.stops.indexed) {
+        if (stop.fuelStop && reachable(visits.arrivals[i])) return true;
+      }
+    }
+    return false;
+  }
+
   bool get fuelWarning =>
       progress?.offRoute == false &&
       !demo &&
       !reversing &&
       _canMatch &&
-      (route?.stationMeters == null ||
-          route!.totalMeters - progress!.meters >
-              route!.stationMeters! + 100) &&
+      !_hasFuelVisit &&
       needsFuelStop(vehicleRangeMeters, progress!.meters);
   bool? vehicleNight;
   ({double kmh, DateTime at})? _vehicleReading;
@@ -700,6 +722,9 @@ class Drive extends ChangeNotifier {
     bool traffic = true,
     bool Function()? current,
   }) async {
+    if (stops.any(restChecks.unverified)) {
+      throw const RouteException(RestChecks.renew);
+    }
     if ((from == null && !readyForRoute) || working) {
       throw const RouteException('Zuerst Standort aktivieren.');
     }
@@ -1125,6 +1150,8 @@ class Drive extends ChangeNotifier {
     _device.setMethodCallHandler((call) async {
       if (_disposed) return;
       switch (call.method) {
+        case 'phonePicture':
+          active(false);
         case 'tripStopped':
           stopTrip(native: true);
         case 'vehicleIndicators':
@@ -1234,6 +1261,7 @@ class Drive extends ChangeNotifier {
         _onlineLimits = _prefs!.get('roadLimits.v1') != false;
       }
       garage._restore(_prefs!);
+      displays._restore(_prefs!);
       if (_changedRouting) {
         _prefs!.setInt('routeOptions.v1', routePreferences.bits);
       } else {
@@ -1485,10 +1513,23 @@ class Drive extends ChangeNotifier {
   Future<void> _publish() async {
     if (_disposed || !tripActive || _publishing) return;
     _publishing = true;
+    final request = _tripRequest;
+    final config = displays._config;
     try {
-      await _device
-          .invokeMethod<void>('panel', panel)
+      final result = await _device
+          .invokeMethod<Object?>('panel', {
+            ...panel,
+            if (displays.automatic) 'automatic': true,
+            if (displays._attached) ...displays._frame,
+          })
           .timeout(const Duration(seconds: 1));
+      if (_disposed || request != _tripRequest || !displays.automatic) return;
+      if (result == 'media') {
+        // The user explicitly activated the player from Android or the car.
+        displays._started = false;
+      } else if (result == false && config == displays._config) {
+        displays._unavailable();
+      }
     } catch (_) {
       // The service also clears the last frame if a heartbeat is missing.
     } finally {
@@ -1496,19 +1537,25 @@ class Drive extends ChangeNotifier {
     }
   }
 
-  Future<bool> startTrip() async {
+  Future<bool> startTrip() => _startTrip(automatic: false);
+
+  Future<bool> _startTrip({required bool automatic}) async {
     if (tripActive || _startingTrip || !_visible || _disposed || demo) {
       return tripActive;
     }
     _startingTrip = true;
     final request = ++_tripRequest;
     bool cancelled() =>
-        _disposed || !_visible || demo || request != _tripRequest;
+        _disposed ||
+        !_visible ||
+        demo ||
+        request != _tripRequest ||
+        (automatic && !displays._eligible);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return false;
       var permission = await Geolocator.checkPermission();
       if (cancelled()) return false;
-      if (permission == LocationPermission.denied) {
+      if (!automatic && permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
       if (cancelled() ||
@@ -1523,11 +1570,19 @@ class Drive extends ChangeNotifier {
         _loseFix('Genauen Standort in Einstellungen erlauben');
         return false;
       }
-      if (await _device.invokeMethod<bool>('startTrip') != true) return false;
+      if (cancelled()) return false;
+      if (await _device.invokeMethod<bool>(
+            'startTrip',
+            automatic ? displays._frame : null,
+          ) !=
+          true) {
+        return false;
+      }
       if (cancelled()) {
         await _stopNativeTrip();
         return false;
       }
+      displays._onStart(automatic);
       _panelTimer = Timer.periodic(
         const Duration(milliseconds: 500),
         (_) => unawaited(_publish()),
@@ -1547,6 +1602,7 @@ class Drive extends ChangeNotifier {
   void stopTrip({bool native = false}) {
     _tripRequest++;
     if (!tripActive) return;
+    displays._onStop();
     _panelTimer?.cancel();
     _panelTimer = null;
     if (!native) unawaited(_stopNativeTrip());
@@ -1571,7 +1627,10 @@ class Drive extends ChangeNotifier {
   Future<bool> playCard(bool play) async {
     if (!tripActive) return false;
     try {
-      return await _device.invokeMethod<bool>('playPanel', play) == true;
+      final playing =
+          await _device.invokeMethod<bool>('playPanel', play) == true;
+      if (play && playing) displays._started = false;
+      return playing;
     } on PlatformException {
       return false;
     } on MissingPluginException {
@@ -1585,14 +1644,28 @@ class Drive extends ChangeNotifier {
     _visible = active;
     if (!active) _wave.reset();
     _syncActivity(retry: active);
+    if (active && changed) {
+      displays._attempted = false;
+      displays._onFix();
+    }
     // Suspend just the phone map while projection continues. On return
     // clear any pins left behind if GPS was lost in the background.
     if (changed && _active) _emit();
   }
 
+  /// Only a real phone window can arm the background displays.
+  /// A car-only engine must never start a second location service.
+  void phoneAttached() {
+    displays._attached = true;
+    active(true);
+    displays._onFix();
+  }
+
   /// The cached engine can outlive Geolocator's native location client.
   void phoneDetached() {
     if (_disposed) return;
+    displays._attached = false;
+    if (displays.automatic) displays._unavailable();
     active(false);
     if (!_active || demo || _gps == null) return;
     _loseFix('Standort wird ermittelt');
@@ -1632,7 +1705,13 @@ class Drive extends ChangeNotifier {
   void example() {
     _vehicle.disconnectMotion();
     reports.finish(now);
+    final pausedByUser = displays.paused;
     stopTrip();
+    // Leaving real GPS for the built-in simulation suspends this trip.
+    // An explicit stop made before the simulation still takes precedence.
+    displays
+      .._paused = pausedByUser
+      .._attempted = false;
     _clearVehicleFeed();
     _stopGps();
     _loseFix('Beispiel in Hamburg');
@@ -1825,6 +1904,7 @@ class Drive extends ChangeNotifier {
               location = 'GPS';
               _match(fix: p);
               _reportFix();
+              displays._onFix();
             },
             onError: (_) => lost(),
             onDone: lost,
@@ -2099,6 +2179,10 @@ class Drive extends ChangeNotifier {
     bool followOnRoad = false,
     Future<DriveRoute?> Function(LatLng, DriveRoute)? review,
   }) async {
+    if (restChecks.unverified(goal) ||
+        (via ?? plan?.stops)?.any(restChecks.unverified) == true) {
+      return RestChecks.renew;
+    }
     if (!readyForRoute) {
       return 'Zuerst Standort aktivieren';
     }
@@ -2181,6 +2265,7 @@ class Drive extends ChangeNotifier {
           demo: demo,
         );
       }
+      if (plan != null) plan = restChecks.verify(plan);
       final directRequest = plan == null && chosen == null;
       final compare =
           directRequest && !simulation && await routing.compareOnStart(origin);
@@ -2246,7 +2331,9 @@ class Drive extends ChangeNotifier {
           : null;
       _routeCameras?.dispose();
       _routeCameras = RouteCameras(this, [result])..addListener(_emit);
-      if (result.station != null && result.stationMeters != null) {
+      if ((plan == null || plan.stops.length == 1) &&
+          result.station != null &&
+          result.stationMeters != null) {
         plan = PlannedTrip(
           route: result,
           arrivals: [result.stationMeters!, result.totalMeters],

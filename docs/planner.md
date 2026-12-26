@@ -104,13 +104,15 @@ Lies die [Bedingungen von Tankerkönig](https://creativecommons.tankerkoenig.de/
 
 Öffne im Stand **Preise einrichten**. Android speichert den Schlüssel verschlüsselt auf dem Gerät. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. **Hier suchen** sendet Schlüssel, Kartenmitte und Radius per HTTPS an Tankerkönig. Wähle bis 25 km. Zwischen zwei Preisabfragen liegt mindestens eine Minute. Das Verschieben der Karte und der Wechsel zwischen **E5**, **E10** und **Diesel** lösen keine weitere Preisabfrage aus.
 
-Die Pins zeigen Euro pro Liter. Ein Strich steht für einen fehlenden Preis. Bei engem Abstand zeigt die Karte einzelne Stationen als Punkte. Zoome hinein oder wähle sie in der Liste aus. Die Öffnungsangabe gilt für den Abruf. Die Quelle liefert keinen Zeitpunkt der letzten Preisänderung. Nach fünf Minuten blendet PrioCar die Preise und die Öffnungsangaben aus, bis du erneut suchst.
+Die Pins zeigen Euro pro Liter. Fehlt ein aktueller Preis, erscheint auf der Karte eine Zapfsäule und in der Liste ein Strich. Bei engem Abstand zeigt die Karte einzelne Stationen als Punkte. Zoome hinein oder wähle sie in der Liste aus. Die Öffnungsangabe gilt für den Abruf. Die Quelle liefert keinen Zeitpunkt der letzten Preisänderung. Nach fünf Minuten blendet PrioCar die Preise und die Öffnungsangaben aus, bis du erneut suchst.
 
 **Tankkosten vergleichen** schätzt für geprüfte Stationen die Tankfüllung zuzüglich Kraftstoff für den Umweg und auf Wunsch den Wert der zusätzlichen Fahrzeit. Prüfe Tankmenge, Verbrauch, Vergleichspreis und Zeitwert. Bei 40 Litern und vier Cent weniger je Liter sparst du zunächst 1,60 €. Sechs Kilometer Umweg bei 7 l/100 km und 1,80 €/l kosten rund 0,76 €. Ohne Zeitkosten bleiben rund 0,84 €. Der Filter **Nur geprüfte Stopps mit Preisvorteil** vergleicht mit derselben Tankmenge zum Vergleichspreis ohne Umweg. Er ist zunächst ausgeschaltet.
 
 Preise und Stationsangaben für Deutschland stammen von [Tankerkönig](https://creativecommons.tankerkoenig.de/) über die MTS-K unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). PrioCar formatiert die Angaben und berechnet Entfernungen und Kosten selbst.
 
 ### Rast an der Autobahn
+
+Die Suche ist zehn Minuten gültig. Wenn du bereits an der Anlage vorbeigefahren bist oder weniger als 300 Meter bis zur Vorbeifahrt bleiben, suche erneut. Nach einem Neustart bleibt der Raststopp im gespeicherten Fahrtplan erkennbar. PrioCar speichert die geprüfte Straßenführung nicht dauerhaft. Entferne den Stopp deshalb im Planer und suche ihn erneut, bevor du die Fahrt auf dem Telefon oder über Android Auto fortsetzt. Beim Öffnen in Google Maps werden nur die Fahrtpunkte übermittelt. Google Maps berechnet den Weg zur Anlage selbst.
 
 Wähle **Rastplatz suchen** im Planer oder während der Navigation unter **⋮**. Gib die Autobahn ein, etwa A7, und wähle die gewünschte Fahrzeit bis zur Pause. Mit den Filtern kannst du beispielsweise eine Toilette, einen Spielplatz oder einen gemeldeten Ladepunkt verlangen. Der Abruf startet erst mit **Rastplätze suchen**.
 
