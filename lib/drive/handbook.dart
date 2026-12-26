@@ -114,6 +114,14 @@ enum Chapter {
       'Unter „Route planen → Abfahrt planen → Parken am Ziel“ suchst du Parkplätze oder wählst einen Kartenpunkt. Vergleiche die Gesamtzeit mit eigenen Minuten für Parken und Fußweg. „Als Einfahrt übernehmen“ behält die Adresse. Bei knapper Reichweite kannst du auch Tank- oder Ladestopps mit Wartezeit vergleichen. Verfügbarkeit, Preise und Zufahrt selbst prüfen.',
     ),
     _Entry(
+      'Tankstellen auf der Karte',
+      'Öffne „Ziel suchen → Tankstellen“ oder „Tankstopp hinzufügen“ im Planer und unterwegs unter ⋮. Verschiebe die Karte und tippe auf „Hier suchen“. Ohne Schlüssel erhält Photon die gerundete Kartenmitte. Wähle einen Pin oder Listeneintrag. Der Abstand zur Suchmitte ist die Luftlinie. „Umweg prüfen“ berechnet die Fahrstrecke mit allen Stopps. Wähle, vor welchem Besuch du tanken möchtest. Prüfe Zufahrt und Reichweite vor der Übernahme.',
+    ),
+    _Entry(
+      'Preise und Schlüssel',
+      'Über „Preise einrichten“ speicherst du einen eigenen Tankerkönig-Schlüssel im Stand. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. „Hier suchen“ sendet Schlüssel, Kartenmitte und Radius bis 25 km an Tankerkönig. Höchstens einmal pro Minute. E5, E10 und Diesel wechseln ohne neue Abfrage. Ein Strich bedeutet Preis unbekannt. Die Öffnung gilt beim Abruf. Der Zeitpunkt der Preisänderung fehlt. Nach fünf Minuten bitte neu suchen. Tankerkönig · MTS-K · CC BY 4.0.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),
