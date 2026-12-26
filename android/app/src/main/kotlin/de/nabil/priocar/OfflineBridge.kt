@@ -79,11 +79,12 @@ internal class OfflineBridge(app: Context, messenger: BinaryMessenger) {
                         "route" -> store.route(args)
                         "estimate" -> store.estimate(args)
                         "status" -> store.status()
+                        "probe" -> NetworkProbe.sample(app, args["enabled"] == true, store.mode()["preferOffline"] == true)
                         else -> store.change(action,args)
                     }
                     ui.post {
                         if (!closed) {
-                            if (action in listOf("delete","cancel","settings")) cleanup.execute { store.sweep() }
+                            if (action in listOf("delete","cancel","settings","removeCorridor")) cleanup.execute { store.sweep() }
                             result.success(response)
                         }
                     }

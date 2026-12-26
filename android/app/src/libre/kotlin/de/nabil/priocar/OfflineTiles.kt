@@ -564,7 +564,9 @@ internal object OfflineTiles {
 
     private fun streets(chain: Interceptor.Chain, context: Context, online: Request, path: String): Response {
         val areas = regions
-        if (areas.isEmpty()) return chain.proceed(online)
+        fun network() = if (resource.matches(path)) NetworkProbe.online(chain, online)
+            else chain.proceed(online)
+        if (areas.isEmpty()) return network()
         // Keep live release discovery online, so roaming outside an old
         // download still works. Map requests within it match by z/x/y.
         if (path == "planet" && connected(context)) {
@@ -577,7 +579,7 @@ internal object OfflineTiles {
             }
         }
 
-        val bytes = localBytes(areas, path) ?: return chain.proceed(online)
+        val bytes = localBytes(areas, path) ?: return network()
         val mime = if (path == "planet") "application/json" else "application/x-protobuf"
         return Response.Builder().request(online).protocol(Protocol.HTTP_1_1)
             .code(200).message("OK").header("Cache-Control", "no-store")

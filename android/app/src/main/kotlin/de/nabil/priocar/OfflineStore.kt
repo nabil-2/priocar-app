@@ -28,20 +28,23 @@ internal data class Download(
     val error: String = "",
     val done: Long = 0,
     val total: Long = 0,
-    val automatic: Boolean = false
+    val automatic: Boolean = false,
+    val corridorLimit: Long = 0L
 ) {
     val active get() = state == "queued" || state == "downloading"
     fun asMap(): Map<String, Any> = bounds.values() + mapOf(
         "id" to id, "name" to name, "updated" to updated, "size" to size, "error" to error,
         "state" to state, "total" to total, "done" to done, "installed" to installed,
-        "staging" to staging, "automatic" to automatic, "source" to "OpenFreeMap"
+        "staging" to staging, "automatic" to automatic, "source" to "OpenFreeMap",
+        "corridorLimit" to corridorLimit
     )
     fun ready() = copy(state = "ready", staging = "", done = 0, total = 0, error = "", automatic = false)
     companion object {
         fun read(j: JSONObject) = Download(j.getString("id"), j.getString("name"),
             MapBounds(j.getDouble("south"), j.getDouble("west"), j.getDouble("north"), j.getDouble("east")),
             j.getString("installed"), j.getLong("updated"), j.getLong("size"), j.getString("staging"),
-            j.getString("state"), j.optString("error"), j.getLong("done"), j.getLong("total"), j.optBoolean("automatic"))
+            j.getString("state"), j.optString("error"), j.getLong("done"), j.getLong("total"), j.optBoolean("automatic"),
+            j.optLong("corridorLimit", 0L))
     }
 }
 
@@ -154,7 +157,7 @@ internal class OfflineStore private constructor(private val app: Context) {
     }
 
     private fun schedule(d: Download, keep: Boolean = false) {
-        val network = if (wifiOnly || d.automatic) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val network = if (wifiOnly || d.automatic || d.corridorLimit > 0) NetworkType.UNMETERED else NetworkType.CONNECTED
         val task = OneTimeWorkRequest.Builder(OfflineDownload::class.java)
             .setInputData(Data.Builder().putString("id",d.id).putString("staging",d.staging).build())
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
@@ -179,7 +182,7 @@ internal class OfflineStore private constructor(private val app: Context) {
     @Synchronized fun refresh() {
         if (!autoUpdate) return
         val now = System.currentTimeMillis()
-        for (d in records.values.toList()) if (d.state == "ready" && now - d.updated >= TimeUnit.DAYS.toMillis(updateDays.toLong())) {
+        for (d in records.values.toList()) if (d.corridorLimit == 0L && d.state == "ready" && now - d.updated >= TimeUnit.DAYS.toMillis(updateDays.toLong())) {
             val next = d.copy(state = "queued", staging = token(), automatic = true)
             records[d.id] = next
             save()
@@ -198,7 +201,7 @@ internal class OfflineStore private constructor(private val app: Context) {
         val network = mode()
         val list = synchronized(this) { records.values.toList() }
         val areas = list.map {
-            val waiting = network["online"] != true || ((wifiOnly || it.automatic) && network["wifi"] != true)
+            val waiting = network["online"] != true || ((wifiOnly || it.automatic || it.corridorLimit > 0) && network["wifi"] != true)
             val data = if (it.active && waiting) it.asMap() + ("state" to "waiting") else it.asMap()
             if (it.updated == 0L) data else data + mapOf(
                 "sourceDate" to runCatching { File(File(maps, it.installed), "build-date").readText() }.getOrDefault(""),
@@ -238,8 +241,16 @@ internal class OfflineStore private constructor(private val app: Context) {
         val bounds = MapBounds.from(args)
         val estimate = plan(bounds)
         require(estimate["valid"] == true) { estimate["error"].toString() }
-        val d = Download(token(), title(args), bounds, total = estimate["total"] as Long)
+        val limit = (args["corridorLimit"] as? Number)?.toLong() ?: 0L
+        val total = estimate["total"] as Long
+        if (limit != 0L) {
+            require(limit in total..1500000000L && mode()["wifi"] == true) {
+                "Streckenpaket benötigt ausreichend Budget und ein ungetaktetes Netz."
+            }
+        }
+        val d = Download(token(), title(args), bounds, total = total, corridorLimit = limit)
         synchronized(this) {
+            if (limit > 0) require(records.values.none { it.bounds == bounds }) { "Bereich bereits vorgemerkt." }
             records[d.id] = d
             save()
             schedule(d)
@@ -276,7 +287,14 @@ internal class OfflineStore private constructor(private val app: Context) {
         val id = args["id"] as? String
         val d = records[id] ?: throw IllegalArgumentException("Karte nicht gefunden.")
         val next = when (action) {
-            "rename" -> d.copy(name = title(args))
+            "rename" -> d.copy(name = title(args), corridorLimit = if (d.state == "ready") 0L else d.corridorLimit)
+            "removeCorridor" -> {
+                require(d.corridorLimit > 0 && d.state == "ready" && d.updated > 0 &&
+                    System.currentTimeMillis() - d.updated >= TimeUnit.DAYS.toMillis(90)) {
+                    "Streckenpaket hat sich geändert."
+                }
+                null
+            }
             "delete" -> null
             "cancel" -> if (d.updated > 0) d.ready() else null
             "pause" -> if (d.active) d.copy(state = "paused", automatic = false) else return null
@@ -317,6 +335,9 @@ internal class OfflineStore private constructor(private val app: Context) {
         val record = synchronized(this) { current() } ?: return@synchronized false
         var persisted = 0L
         fun report(done: Long, total: Long) {
+            if (record.corridorLimit > 0) {
+                require(done <= record.corridorLimit) { "Budget für dieses Streckenpaket erreicht." }
+            }
             synchronized(this) {
                 val d = current() ?: throw InterruptedException()
                 records[id] = d.copy(state = "downloading", done = done, total = max(total, done + 1))
@@ -354,6 +375,9 @@ internal class OfflineStore private constructor(private val app: Context) {
                 done += size
             }
             val size = dest.bytesOnDisk()
+            if (record.corridorLimit > 0) require(max(size, done) <= record.corridorLimit) {
+                "Streckenpaket ist größer als das gewählte Budget."
+            }
             require(size > 0 && b.segments().all { roads.existing(it).isFile }) { "Download unvollständig." }
             synchronized(this) {
                 val d = current() ?: throw InterruptedException()
