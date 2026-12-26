@@ -122,6 +122,40 @@ Die Liste berücksichtigt nur Streckenabschnitte, für die der Routendienst die 
 
 Bei laufender Fahrt muss die Anlage auch noch an der gewählten Strecke vor dir liegen. Für den Umweg rechnet PrioCar ab dem Standort neu. Der übrige Streckenverlauf kann sich dadurch ändern. Der Planer übernimmt die geprüfte Route. Bei einer Änderung im Planer prüft PrioCar die Zu- und Abfahrt erneut. Wenn sie vom geprüften Weg abweichen, entferne den Stopp und suche ihn auf der neuen Strecke erneut. Passt die Anfahrt zu einem selbst gewählten Start nicht an die geprüfte Strecke, plane ab dem aktuellen Standort.
 
+### Hin- und Rückweg prüfen
+
+Für die Fahrwiderstände gewichtet PrioCar die Windrichtung entlang der einzelnen Straßenstücke. In einer Kehre können Gegenwind und Rückenwind kurz aufeinanderfolgen. Ein Höhenunterschied geht erst dann in die Rechnung ein, wenn mindestens drei benachbarte Messpunkte eine zusammenhängende Steigung oder ein Gefälle plausibel machen.
+
+Für jedes Teilstück müssen Weg und Fahrzeit zusammenpassen. Das Modell teilt diese Zeit in Beschleunigen, konstantes Tempo und Bremsen auf. Es fasst Abschnitte mit gleichem Durchschnittstempo bis zum nächsten Stopp zusammen, damit die Abstände der Höhenmessungen keine zusätzlichen Bremsvorgänge auslösen. Wenn die gemeldete Fahrzeit für die angenommenen 2 m/s² zu kurz ist, verkürzt es die Übergänge. Antrieb, Gefälle und Bremsen ergeben gemeinsam die Leistung am Rad. Die anrechenbare Bremsleistung sinkt bei geringem Tempo und hängt von Temperatur und Ladezustand ab. Bei vollem Akku bleibt kein Platz für zusätzliche Energie. Nebenverbraucher laufen während aller drei Phasen.
+
+Öffne **Route planen → Route ansehen** und ziehe die Einzelheiten hoch. **Hin- und Rückweg prüfen** übernimmt den geplanten Weg mit allen Zwischenhalten. **Tour prüfen** berechnet den direkten Straßenweg vom Ziel zurück zum gewählten Start. Ist das Ziel schon der Start, kommt keine weitere Strecke hinzu. Die Anfahrt zu einem selbst gewählten Start, Nachladen und Nachtanken sind nicht enthalten. Die Prüfung ändert die Navigation nicht.
+
+* Bei **Reichweite** gibst du die verfügbaren Kilometer und die gewünschte Reserve ein. Ist ein aktueller Fahrzeugwert vorhanden, prüfe den Vorschlag. Die App zieht die Straßenkilometer beider Richtungen ab. Die vom Fahrzeug geschätzte Reichweite kann sich bei einer anderen Fahrweise ändern.
+* Bei **Elektro**, **Benzin** oder **Diesel** gibst du Vorrat, Reserve, nutzbare Kapazität, Masse mit Ladung und Nebenverbrauch ein. Elektro rechnet in kWh, die beiden anderen Modelle in Litern. Beim Wind gilt die Richtung, **aus** der er kommt, im Uhrzeigersinn ab Nord. 90° bedeutet Ostwind. Ohne Windangabe rechnet die App mit Windstille. Ohne Akkutemperatur zählt keine Rückgewinnung.
+* Setze den Haken für den Betrieb bei Zwischenhalten nur, wenn die Nebenverbraucher oder der Motor während der geplanten Pausen weiterlaufen. Die Zeit am Endziel zählt nicht dazu.
+
+Beachte den **niedrigsten Vorrat der Tour**. Ein Gefälle kurz vor der Rückkehr kann den Akkustand wieder erhöhen, obwohl die Energie vorher schon gefehlt hätte. Negative Werte beschreiben einen Fehlbetrag. Die Anzeige vergleicht den niedrigsten Stand aus drei Szenarien mit deiner Reserve. Das ist eine Schätzung. Wetterwechsel, unbekannte Wartezeiten und abweichende Fahrzeugwerte können das Ergebnis erheblich verändern.
+
+#### Annahmen der Schätzung
+
+Die App zerlegt die Strecke an den Zwischenhalten und ansonsten in Abschnitte von ungefähr 300 m. Die mittlere Geschwindigkeit ergibt sich aus der Fahrzeit der jeweiligen Strecke. Gerechnet wird mit Änderungen der Bewegungsenergie, Steigung, Rollwiderstand und relativem Fahrtwind. Der Wind ist in beiden Richtungen derselbe, seine Wirkung hängt von der Fahrtrichtung ab. Drei Szenarien verwenden 90, 100 und 110 % des berechneten Roll- und Luftwiderstands. Die Spanne beschreibt nur diese Änderungen.
+
+Die folgenden Werte sind Modellannahmen für einen Pkw. Sie sind keine Messungen an deinem Fahrzeug.
+
+| Größe | Annahme |
+| --- | --- |
+| Rollbeiwert, Luftwiderstandsfläche, Luftdichte | 0,011 · 0,65 m² · 1,225 kg/m³ |
+| Elektroantrieb | 88 % Wirkungsgrad, 65 % Rückgewinnung bei höchstens 50 kW mechanischer Bremsleistung |
+| Rückgewinnung | Bei mehr als 85 % Akkustand sinkt die Leistung bis null bei vollem Akku. Zwischen −10 und 15 °C steigt sie, zwischen 40 und 50 °C fällt sie. Die Standardverzögerung beträgt 2 m/s². |
+| Benzin, Diesel | 8,8 bzw. 9,8 kWh/l mit 25 bzw. 30 % Antriebswirkungsgrad |
+| Nebenverbrauch und Stand | Bei Verbrennern 20 % Wirkungsgrad für elektrische Verbraucher, bei laufendem Motor zusätzlich 0,7 l/h im Stand |
+
+#### Daten und Grenzen
+
+Für den Rückweg erhält der eingerichtete Online-Routendienst erst mit **Tour prüfen** Ziel und Start. Im Offline-Modus rechnet das Gerät. Fahrzeugwerte bleiben im geöffneten Formular. Nur bei aktivem **Geländehöhen abrufen** fragt PrioCar [Mapzen Terrain Tiles auf AWS](https://registry.opendata.aws/terrain-tiles/) ab. AWS erhält die IP-Adresse und grobe Kacheln der durchfahrenen Gebiete, keine Liste der Fahrtpunkte. Bis zu 24 Kacheln der Zoomstufe 10 werden gemeinsam für beide Richtungen geladen. Sind mehr nötig, bleibt das Profil unbekannt.
+
+PrioCar glättet benachbarte Messwerte und verwendet lokale Höhenunterschiede. Der Höhenbezug kann je nach Quelle abweichen. Gelände und Fahrbahn können insbesondere bei Brücken oder Tunneln deutlich auseinanderliegen. Lücken, sehr kurze Abschnitte und unplausible Höhensprünge zählen als eben. Siehe die [regionalen Datenquellen und Lizenzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), in Europa insbesondere Copernicus EU-DEM mit Förderung der Europäischen Union, und die [Hinweise zum Höhenmodell](map-layers.md).
+
 ## Routen vergleichen
 
 Wähle auf der Standardkarte **Routen vergleichen** in der Zielvorschau, im Planer oder während der Navigation unter **⋮**.

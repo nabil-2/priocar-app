@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'drive.dart';
+import 'energy_page.dart';
 import 'fuel_search.dart';
 import 'handbook.dart';
 import 'journey_planner.dart';
@@ -949,6 +950,24 @@ class _Preview extends StatelessWidget {
           ],
         ),
         details: [
+          if (!drive.demo &&
+              !plan.demo &&
+              (!drive.offlineMode || plan.route.offline) &&
+              (valid ||
+                  (plan.customOrigin &&
+                      revision == drive.routing.revision &&
+                      plan.preferences.bits == drive.routePreferences.bits)))
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      EnergyPage(drive, plan, draft, revision: revision),
+                ),
+              ),
+              icon: const Icon(Icons.battery_charging_full_outlined),
+              label: const Text('Hin- und Rückweg prüfen'),
+            ),
           if (approach)
             const Text(
               'Die Zeit und die Strecke gelten ab dem gewählten Start. Beim Starten berechnet PrioCar die Anfahrt von deinem Standort. Alle Stopps bleiben erhalten.',
