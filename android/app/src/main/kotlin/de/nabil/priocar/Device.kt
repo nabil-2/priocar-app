@@ -90,6 +90,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
                     val bytes = stream.toByteArray()
                     main.post { result.success(bytes) }
                 }
+                "parkingTimer" -> result.success(ParkingReminder.open(phone, call.arguments as? Int))
                 "tripNotificationsEnabled" -> result.success(TripNotice.enabled(app))
                 "openTripNotifications" -> {
                     val activity = phone
