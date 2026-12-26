@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'drive.dart';
+import 'fuel_search.dart';
 import 'handbook.dart';
 import 'journey_planner.dart';
 import 'journey_tools.dart';
@@ -148,6 +149,18 @@ class _ItineraryPageState extends State<ItineraryPage> {
       if (replace) _visits.removeAt(at);
       _visits.insert(at, JourneyVisit(result));
     });
+  }
+
+  Future<void> _fuel() async {
+    if (_busy || _visits.isEmpty || _visits.length >= 9) return;
+    final choice = await chooseFuel(
+      context,
+      d,
+      stops: [for (final visit in _visits) visit.place],
+      from: _origin?.point,
+    );
+    if (!mounted || choice == null) return;
+    _edit(() => _visits.insert(choice.index, JourneyVisit(choice.place)));
   }
 
   Future<void> _options() async {
@@ -568,6 +581,16 @@ class _ItineraryPageState extends State<ItineraryPage> {
                 if (_visits.isNotEmpty) ...[
                   const Divider(height: 1, indent: 48, endIndent: 12),
                   _add('Zwischenstopp hinzufügen', _visits.length - 1),
+                  if (!d.demo)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.local_gas_station_outlined,
+                        color: context.accent,
+                      ),
+                      title: const Text('Tankstopp hinzufügen'),
+                      onTap: _busy ? null : _fuel,
+                    ),
                 ],
                 _add(
                   _visits.isEmpty ? 'Ziel wählen' : 'Ziel anhängen',

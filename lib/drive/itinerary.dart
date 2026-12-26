@@ -66,6 +66,14 @@ extension TripPlanning on Drive {
   /// shown in the comparison. A second screen cannot overwrite an offer.
   PlannedTrip? planForChoice(DriveRoute choice) => _choices[choice];
 
+  /// Keep the arrival offsets and pending stops when a comparison returns
+  /// a newly checked route via a station instead of an original alternative.
+  bool registerChoice(PlannedTrip plan) {
+    if (!canStartPlan(plan) || plan.customOrigin) return false;
+    _choices[plan.route] = plan;
+    return true;
+  }
+
   Future<List<DriveRoute>> compareRoutes(
     LatLng origin,
     List<Place> stops, {

@@ -5,6 +5,7 @@ import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'fuel.dart';
+import 'fuel_search.dart';
 import 'journey_planner.dart';
 import 'journey_tools.dart';
 import 'map.dart' show meters;
@@ -115,6 +116,24 @@ class _FuelState extends State<_FuelPage> {
           : 'Route derzeit nicht verfügbar.';
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _map() async {
+    if (!_allowed || _busy) return;
+    final choice = await chooseFuel(
+      context,
+      d,
+      stops: [widget.goal],
+      preview: true,
+    );
+    final trip = choice?.trip;
+    if (mounted &&
+        _allowed &&
+        trip != null &&
+        d.vehicleElectric != true &&
+        trip.toStop < (_range ?? 0)) {
+      Navigator.pop(context, trip.plan.route);
     }
   }
 
@@ -303,7 +322,14 @@ class _FuelState extends State<_FuelPage> {
             style: muted,
           ),
           const SizedBox(height: 8),
-          if (kind != true) _search(false),
+          if (kind != true) ...[
+            _search(false),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _map,
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Tankstellen auf der Karte'),
+            ),
+          ],
           if (kind != false) _search(true),
           if (stations != null && compatible) ...[
             SectionLabel(_electric == true ? 'Ladepunkte' : 'Tankstellen'),
