@@ -88,7 +88,27 @@ Trage bei den Zwischenstopps den erwarteten **Aufenthalt** ein. PrioCar addiert 
 * Über **Als Einfahrt übernehmen** änderst du in der Planung den Anfahrtspunkt für diese Fahrt. Die ursprüngliche Adresse und die übrigen Stopps bleiben erhalten. Die angegebene Entfernung vom Stellplatz zur Adresse ist die Luftlinie.
 * Bei [knapper Reichweite](vehicle-inputs.md) kannst du Tankstellen oder Ladepunkte an der Strecke suchen und die Gesamtzeit mit deiner eigenen Warte-, Tank- oder Ladedauer vergleichen. Mit einem Tipp auf die Station prüfst du die Straßenverbindung und die Reichweite bis zum Stopp.
 
-Die Differenz in Minuten bezieht sich auf die Fahrt ohne den zusätzlichen Halt beziehungsweise ohne Parken und Fußweg am bisherigen Ziel. Die eingegebenen Minuten können die Reihenfolge ändern. Für freie Plätze, Ladeverfügbarkeit, Stecker, Preise und Öffnungszeiten liegen keine Live-Angaben vor.
+Die Differenz in Minuten bezieht sich auf die Fahrt ohne den zusätzlichen Halt beziehungsweise ohne Parken und Fußweg am bisherigen Ziel. Die eingegebenen Minuten können die Reihenfolge ändern. Freie Stellplätze, Ladeverfügbarkeit, Stecker und Öffnung selbst prüfen.
+
+### Tankstellen auf der Karte
+
+* Ohne Route öffnest du **Ziel suchen → Tankstellen**. Verschiebe die Karte unter dem Kreuz und tippe auf **Hier suchen**. Bei fehlendem Standort kannst du den Bereich auf der Karte wählen. Tippe auf einen Pin oder eine Listenzeile und dann auf **Als Ziel auswählen**.
+* Mit einem Ziel im Planer oder im Routenvergleich wählst du **Tankstopp hinzufügen**. Unterwegs findest du die Funktion im Menü **⋮**. Das geht auch ohne Reichweitenwarnung. Wähle bei mehreren Stopps, **vor** welchem Besuch du tanken möchtest. **Als Zwischenstopp einfügen** lässt im Planer das Ziel, die Reihenfolge und die bisherigen Aufenthalte unverändert.
+* Der Abstand in der Liste ist die Luftlinie zur Suchmitte. **Umweg prüfen** vergleicht zwei Straßenrouten ab demselben Start mit allen noch geplanten Stopps. Dafür erhält der gewählte Routendienst die Routenpunkte. Prüfe Zufahrt, Fahrstrecke zur Station und Reichweite. Erst **Route mit Tankstopp übernehmen** ändert eine laufende Fahrt. Ein unbekannter Restwert ist keine Zusage, dass du es bis zur Station schaffst.
+
+Ohne Schlüssel fragt die App über Photon mit einer auf 0,02° gerundeten Kartenmitte nach Tankstellen aus OpenStreetMap. Mit Schlüssel bleibt **Ohne Preise · Photon** verfügbar, etwa bei einer Störung. Im Offlinebetrieb entfällt die Stationsabfrage.
+
+#### Persönlichen Schlüssel einrichten
+
+Lies die [Bedingungen von Tankerkönig](https://creativecommons.tankerkoenig.de/) und beantrage bei eigener Berechtigung einen [persönlichen Zugang](https://onboarding.tankerkoenig.de/). Die freie API schließt Mineralölunternehmen, Tankstellen, verbundene Unternehmen und die dafür tätigen IT-Dienstleister aus. Bei einer Sperre wende dich an den Anbieter. Der Demo-Zugang liefert erfundene Preise und wird abgewiesen.
+
+Öffne im Stand **Preise einrichten**. Android speichert den Schlüssel verschlüsselt auf dem Gerät. Über das Schlüsselsymbol kannst du ihn ersetzen oder löschen. **Hier suchen** sendet Schlüssel, Kartenmitte und Radius per HTTPS an Tankerkönig. Wähle bis 25 km. Zwischen zwei Preisabfragen liegt mindestens eine Minute. Das Verschieben der Karte und der Wechsel zwischen **E5**, **E10** und **Diesel** lösen keine weitere Preisabfrage aus.
+
+Die Pins zeigen Euro pro Liter. Fehlt ein aktueller Preis, erscheint auf der Karte eine Zapfsäule und in der Liste ein Strich. Bei engem Abstand zeigt die Karte einzelne Stationen als Punkte. Zoome hinein oder wähle sie in der Liste aus. Die Öffnungsangabe gilt für den Abruf. Die Quelle liefert keinen Zeitpunkt der letzten Preisänderung. Nach fünf Minuten blendet PrioCar die Preise und die Öffnungsangaben aus, bis du erneut suchst.
+
+**Tankkosten vergleichen** schätzt für geprüfte Stationen die Tankfüllung zuzüglich Kraftstoff für den Umweg und auf Wunsch den Wert der zusätzlichen Fahrzeit. Prüfe Tankmenge, Verbrauch, Vergleichspreis und Zeitwert. Bei 40 Litern und vier Cent weniger je Liter sparst du zunächst 1,60 €. Sechs Kilometer Umweg bei 7 l/100 km und 1,80 €/l kosten rund 0,76 €. Ohne Zeitkosten bleiben rund 0,84 €. Der Filter **Nur geprüfte Stopps mit Preisvorteil** vergleicht mit derselben Tankmenge zum Vergleichspreis ohne Umweg. Er ist zunächst ausgeschaltet.
+
+Preise und Stationsangaben für Deutschland stammen von [Tankerkönig](https://creativecommons.tankerkoenig.de/) über die MTS-K unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). PrioCar formatiert die Angaben und berechnet Entfernungen und Kosten selbst.
 
 ## Routen vergleichen
 

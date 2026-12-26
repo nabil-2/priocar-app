@@ -11,6 +11,8 @@ import 'handbook.dart';
 import 'journey_tools.dart';
 import 'routes_api.dart' show googleTollPasses;
 import 'drive.dart';
+import 'fuel_prices.dart' show fuelProvider, fuelLicence;
+import 'fuel_search.dart';
 import 'camera_feed.dart';
 import 'coverage.dart';
 import 'garage_page.dart';
@@ -108,6 +110,13 @@ class _SearchState extends State<SearchPage> {
         ModalRoute.isCurrentOf(context) == true) {
       Navigator.pop(context);
     }
+  }
+
+  Future<void> _fuel() async {
+    field.unfocus();
+    setState(_cancelQueries);
+    final choice = await chooseFuel(context, widget.drive);
+    if (mounted && choice != null) await choose(choice.place);
   }
 
   Future<void> _pickMapPoint() async {
@@ -403,6 +412,19 @@ class _SearchState extends State<SearchPage> {
                     ),
                   ),
               ],
+              if (!assigning &&
+                  query.isEmpty &&
+                  !widget.drive.demo &&
+                  widget.onUseLocation == null &&
+                  widget.drive.route == null)
+                ListTile(
+                  leading: Icon(
+                    Icons.local_gas_station_outlined,
+                    color: context.accent,
+                  ),
+                  title: const Text('Tankstellen'),
+                  onTap: _fuel,
+                ),
               ..._placeSuggestions(
                 context,
                 widget.drive,
@@ -1062,6 +1084,12 @@ class _DataSources extends StatelessWidget {
           const Text(
             'Auf Wunsch erhält Photon einen gerundeten Strecken- oder Zielpunkt für Tankstellen, Ladepunkte oder Parkplätze. Beim Zeitvergleich können die Koordinaten mehrerer Kandidaten an die Routendienste gehen.',
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'Bei „Hier suchen“ mit eingerichtetem Tankerkönig-Schlüssel gehen Kartenmitte, Radius und Schlüssel an Tankerkönig. Android speichert den Schlüssel verschlüsselt auf dem Gerät. Über das Schlüsselsymbol der Tankstellenkarte kannst du ihn ersetzen oder löschen. „Ohne Preise · Photon“ sendet nur die gerundete Kartenmitte an Photon.',
+          ),
+          const _Link('Tankerkönig · MTS-K', fuelProvider),
+          const _Link('Stations- und Preisdaten · CC BY 4.0', fuelLicence),
           const SectionLabel('Verkehr auf der Route'),
           const Text(
             '„Offene Verkehrsdaten“ ist anfangs aktiv. Auch bei ausgeblendeter Verkehrsebene kann PrioCar die städtischen Meldungen für passende Streckenabschnitte nutzen. Hamburg erhält einen gerundeten Ausschnitt. Bei den übrigen vier Städten fragt die App die Übersicht ohne Ziel und Standort ab.',

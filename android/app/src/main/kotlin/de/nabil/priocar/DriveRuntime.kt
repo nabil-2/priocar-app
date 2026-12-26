@@ -45,12 +45,15 @@ internal class DriveRuntime private constructor(private val app: Context) {
     private val trips = TripBridge(app, messenger)
     // The projected map may ask for credential status before a phone activity exists.
     private val trafficKeys = TrafficKey.attach(app, messenger)
+    private val fuelPrices = FuelPrices.attach(app, messenger)
+    private val fuelMap = Factory()
     private val picker = Factory()
     private val road = Factory()
     init {
         val registry = engine.platformViewsController.registry
         registry.registerViewFactory("priocar/road", road)
         registry.registerViewFactory("priocar/offline-map", picker)
+        registry.registerViewFactory("priocar/fuel-map", fuelMap)
         phone.setMethodCallHandler { call, result ->
             if (call.method == "ready") {
                 phoneReady = true
@@ -88,6 +91,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
     fun bindPhone(activity: MainActivity) {
         device.phone = activity
         picker.delegate = OfflineMapFactory(activity, messenger)
+        fuelMap.delegate = FuelMapFactory(activity, messenger)
         road.delegate = RoadFactory(activity, messenger)
         if (phoneReady) phone.invokeMethod("visible", true)
     }
@@ -99,6 +103,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
         device.phone = null
         road.delegate = null
         picker.delegate = null
+        fuelMap.delegate = null
         releaseIfIdle()
     }
 
@@ -198,6 +203,7 @@ internal class DriveRuntime private constructor(private val app: Context) {
                 learning.close()
                 trips.close()
                 trafficKeys.setMethodCallHandler(null)
+                fuelPrices.setMethodCallHandler(null)
                 car.setMethodCallHandler(null)
                 phone.setMethodCallHandler(null)
                 engine.destroy()

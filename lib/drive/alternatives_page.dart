@@ -8,6 +8,7 @@ import 'cameras.dart';
 import 'design.dart';
 import 'drive.dart';
 import 'fuel.dart';
+import 'fuel_search.dart';
 import 'journey_planner.dart';
 import 'route_fuel_stop.dart';
 import 'signals.dart';
@@ -94,6 +95,19 @@ class _AlternativesState extends State<AlternativesPage> {
     );
     if (!mounted || !_valid || !_near || via == null) return;
     Navigator.of(context).pop(via);
+  }
+
+  Future<void> _tank() async {
+    if (!_valid || !_near) return;
+    final result = await chooseFuel(
+      context,
+      d,
+      stops: [...widget.via, widget.goal],
+      preview: true,
+    );
+    final trip = result?.trip;
+    if (!mounted || !_valid || !_near || trip == null) return;
+    if (d.registerChoice(trip.plan)) Navigator.pop(context, trip.plan.route);
   }
 
   int _revision = 0;
@@ -462,6 +476,16 @@ class _AlternativesState extends State<AlternativesPage> {
           ],
         ),
         const SizedBox(height: 12),
+        if (_valid &&
+            _near &&
+            !d.demo &&
+            widget.via.length < 8 &&
+            !routes[_selected].offline)
+          OutlinedButton.icon(
+            onPressed: _tank,
+            icon: const Icon(Icons.local_gas_station_outlined),
+            label: const Text('Tankstopp hinzufügen'),
+          ),
         if (routes.length == 1)
           Text(
             routes.first.offline

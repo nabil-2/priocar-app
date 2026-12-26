@@ -497,14 +497,32 @@ class Drive extends ChangeNotifier {
   Place? get resumeGoal => !demo && destination == null && !working
       ? places.unfinishedDestination
       : null;
+  bool get _hasFuelVisit {
+    final active = route;
+    final p = progress;
+    if (active == null || p == null) return false;
+    final passed = active.totalMeters - p.meters;
+    final range = vehicleRangeMeters;
+    bool reachable(double? at) =>
+        at != null &&
+        passed <= at + 100 &&
+        (range == null || at - passed < range);
+    if (reachable(active.stationMeters)) return true;
+    final visits = _stops?.plan;
+    if (visits != null && identical(visits.route, active)) {
+      for (final (i, stop) in visits.stops.indexed) {
+        if (stop.fuelStop && reachable(visits.arrivals[i])) return true;
+      }
+    }
+    return false;
+  }
+
   bool get fuelWarning =>
       progress?.offRoute == false &&
       !demo &&
       !reversing &&
       _canMatch &&
-      (route?.stationMeters == null ||
-          route!.totalMeters - progress!.meters >
-              route!.stationMeters! + 100) &&
+      !_hasFuelVisit &&
       needsFuelStop(vehicleRangeMeters, progress!.meters);
   bool? vehicleNight;
   ({double kmh, DateTime at})? _vehicleReading;
@@ -2299,7 +2317,9 @@ class Drive extends ChangeNotifier {
           : null;
       _routeCameras?.dispose();
       _routeCameras = RouteCameras(this, [result])..addListener(_emit);
-      if (result.station != null && result.stationMeters != null) {
+      if ((plan == null || plan.stops.length == 1) &&
+          result.station != null &&
+          result.stationMeters != null) {
         plan = PlannedTrip(
           route: result,
           arrivals: [result.stationMeters!, result.totalMeters],
