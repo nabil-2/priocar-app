@@ -975,6 +975,7 @@ void main() {
       await send('attach');
       expect(frames.last['road']['camera'], isNotNull);
       expect(frames.last['road']['pins'], isNotEmpty);
+      expect(frames.last['road']['weather'], hasLength(15));
       expect(gps.starts, 1);
       expect(gps.fixes.hasListener, isTrue);
       await send('detach');
@@ -1066,6 +1067,7 @@ void main() {
       expect(frames.last['activeRoute'], true);
       expect(frames.last['routeId'], id);
       expect(frames.last['road']['pins'], isEmpty);
+      expect(frames.last['road']['weather'], isEmpty);
       await send('stop');
       expect(frames.last['activeRoute'], false);
       expect(frames.last['routeId'], isNot(id));

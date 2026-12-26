@@ -22,6 +22,7 @@ import 'trip_page.dart';
 import 'route.dart';
 import 'offline_page.dart';
 import 'thermal_panel.dart';
+import 'atmosphere_panel.dart';
 
 export 'design.dart';
 
@@ -750,6 +751,7 @@ class SettingsPage extends StatelessWidget {
                   onChanged: d.setPerformanceMode,
                 ),
                 ThermalPanel(d.thermal),
+                AtmospherePanel(d),
                 SwitchListTile(
                   title: const Text('3D-Gebäude'),
                   subtitle: const Text('Gebäude in voller Kartenhöhe'),

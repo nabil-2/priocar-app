@@ -565,6 +565,7 @@ class _Projection {
       }
     } else {
       _scene.reset();
+      road['weather'] = Float64List(0);
       road['path'] = Float64List(0);
       road['pins'] = const [];
       road['focus'] = false;

@@ -17,6 +17,10 @@ enum Chapter {
       'Ziehe zwei Finger zusammen zum Herauszoomen. Wische mit beiden nach oben für mehr Neigung oder nach unten für die Draufsicht.',
     ),
     _Entry(
+      'Tageslicht & Wetter',
+      'Unter Grafik & GPS berechnet PrioCar den Sonnenstand für den GPS-Ort. Verschieben der Karte ändert den Ort des Wetters nicht. Das Design bleibt wie eingestellt. DWD-Daten kannst du einmal in den Routendetails oder nach Bestätigung automatisch auch bei freier Fahrt laden. Automatisch bis 2,125 MiB je fünf Minuten, auch mobil. Fehlende oder alte Werte bedeuten kein verlässliches Trockenzeichen. Bewegung reduzieren hält die Darstellung ruhig. Zum Löschen den Abruf dort ausschalten.',
+    ),
+    _Entry(
       'Ebenen',
       'Öffne das Ebenensymbol für Standard, Satellit, Gelände und 3D-Gebäude. Auf der Standardkarte stammen die Straßen aus OpenStreetMap über OpenFreeMap. EOX und der Hamburger LGV liefern Satelliten- und Luftbilder. Mapzen liefert Höhendaten über AWS.',
     ),

@@ -89,6 +89,7 @@ class NativeRoad(
     initialCamera: RoadCamera? = null
 ) : RoadSurface {
     private val host = RoadTouch(context, ::choose)
+    private val atmosphere = WeatherAtmosphere()
 
     private fun choose(x: Float, y: Float) {
         pointAt(x, y)?.let { events.choose(it.lat, it.lon) }
@@ -390,6 +391,7 @@ class NativeRoad(
 
     private fun loadStyle(road: MapLibreMap) {
         val revision = ++styleRevision
+        atmosphere.clear()
         flagFrames?.close()
         flagFrames = null
         cameraSymbols = null
@@ -788,6 +790,7 @@ class NativeRoad(
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
             if (!worldView) {
                 worldView = true
+                atmosphere.clear()
                 // The globe is an opaque spherical layer. A planar bounding
                 // box here would load hidden sites and give a false total.
                 if (events.watchBounds) events.hideBounds()
@@ -806,6 +809,7 @@ class NativeRoad(
             refreshCameraMotion()
             car.visibility = if (driver == null || avatar.hasPixels) View.INVISIBLE else View.VISIBLE
         }
+        if (!paused && !destroyed) atmosphere.update(surface, road, current, style, latest, night)
         val lamp = light.pin
         val lampPoint = if (avatar.docked) null else lamp?.point?.let {
             project(road.projection.toScreenLocation(LatLng(it.lat, it.lon)))
@@ -862,6 +866,7 @@ class NativeRoad(
     }
     override fun pause() {
         paused = true
+        atmosphere.clear()
         StreetEvidenceChannel.visible(this, false)
         evidence.clear()
         frameStart = 0L
@@ -880,6 +885,7 @@ class NativeRoad(
     override fun stop() = surface.onStop()
     override fun lowMemory() = surface.onLowMemory()
     override fun destroy() {
+        atmosphere.clear()
         host.removeCallbacks(retryStreet)
         freeDrive = null
         destroyed = true

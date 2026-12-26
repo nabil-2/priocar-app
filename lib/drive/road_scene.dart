@@ -9,6 +9,7 @@ import 'places.dart';
 import 'route.dart';
 import 'route_overview.dart';
 import 'signals.dart';
+import 'weather_frame.dart';
 
 typedef _Pin = ({
   String id,
@@ -29,6 +30,7 @@ typedef _View = ({
 /// Only send full route geometry once, then trim its start as the car moves.
 class RoadScene {
   final _driver = DriveView();
+  final _weather = WeatherFrames();
   bool northUp = false, follow = true, _force = true;
   double? _manualZoom, _manualTilt;
   // Pins and route overviews open flat. Exploring them must not replace the
@@ -135,6 +137,7 @@ class RoadScene {
   List<_Pin> _pins = const [];
 
   void reset() {
+    _weather.reset();
     _driver.reset();
     _demo = null;
     _performanceMode = null;
@@ -195,7 +198,8 @@ class RoadScene {
   }
 
   Map<String, Object>? suspend() {
-    if (!focused &&
+    if (!_weather.active &&
+        !focused &&
         _approachingStop != true &&
         (_speedMps ?? 0) == 0 &&
         (_vehicleDoors ?? 0) == 0 &&
@@ -210,7 +214,9 @@ class RoadScene {
     _vehicleLights = 0;
     _vehicleDoors = 0;
     _approachingStop = false;
+    _weather.reset();
     return {
+      'weather': Float64List(0),
       'focus': false,
       if (wasSlow) 'slowOrbit': false,
       'speedMps': 0.0,
@@ -266,6 +272,7 @@ class RoadScene {
       showOverview(_overview!);
     }
     final row = <String, Object>{};
+    _weather.write(d, row);
     final imagery = phone ? d.showSatellite : d.satellite && !d.offlineMode;
     if (_satellite != imagery) {
       row['satellite'] = imagery;

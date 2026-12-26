@@ -758,6 +758,7 @@ void main() {
       expect(
         reload.keys,
         unorderedEquals([
+          'weather',
           'performanceMode',
           'buildings3d',
           'satellite',
