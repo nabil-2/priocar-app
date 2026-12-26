@@ -159,7 +159,14 @@ internal class AutoProbe(private val car: CarContext) {
         }
         val rate = CarSensors.UPDATE_RATE_NORMAL
         bind("location", GPS) {
-            val sub = OnCarDataAvailableListener<CarHardwareLocation> { report(test, "location", it.location, GPS) }
+            val sub = OnCarDataAvailableListener<CarHardwareLocation> { data ->
+                val raw = data.location
+                report(test, "location", raw, GPS)
+                if (window === test && current === this && granted(GPS) && raw.status == CarValue.STATUS_SUCCESS) {
+                    raw.value?.let { test.capture(it, phone = false, stamp = raw.timestampMillis) }
+                        ?: test.position.clear(false)
+                } else if (window === test) test.position.clear(false)
+            }
             listeners.add { hardware.carSensors.removeCarHardwareLocationListener(sub) }
             hardware.carSensors.addCarHardwareLocationListener(rate, executor, sub)
         }
@@ -233,6 +240,7 @@ internal class AutoProbe(private val car: CarContext) {
     fun close() {
         stopDistance()
         if (current === this) current = null
+        window?.position?.clear(false)
         window?.let { test -> keys.forEach { test.state("auto.$it", "disconnected") } }
         detach()
     }

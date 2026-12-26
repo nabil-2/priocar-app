@@ -47,7 +47,8 @@ internal class VehicleProbe(
                         result.error("busy", "Diagnose nicht verfügbar.", null)
                         return@setMethodCallHandler
                     }
-                    val test = ProbeWindow(SystemClock.elapsedRealtime())
+                    val bound = (call.arguments as? Number)?.toDouble()?.takeIf { it in 0.0..20.0 }
+                    val test = ProbeWindow(SystemClock.elapsedRealtime(), antenna = bound)
                     last = null
                     running = test
                     main.postDelayed(expiry, 60_000)
@@ -148,13 +149,19 @@ internal class VehicleProbe(
                 override fun onLocationChanged(fix: Location) {
                     if (running !== window) return
                     if (!allowed(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                        window.position.clear(true)
                         window.state(id, "denied")
                         return
                     }
+                    window.capture(fix, phone = true)
                     window.record(id, fix.elapsedRealtimeNanos / 1_000_000L, SystemClock.elapsedRealtime())
                 }
                 override fun onProviderEnabled(provider: String) = Unit
-                override fun onProviderDisabled(provider: String) { window.state(id, "unavailable") }
+                override fun onProviderDisabled(provider: String) {
+                    if (running !== window) return
+                    window.position.clear(true)
+                    window.state(id, "unavailable")
+                }
                 @Deprecated("Legacy listener")
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
             }
@@ -183,4 +190,18 @@ internal class VehicleProbe(
         last = null
         channel.setMethodCallHandler(null)
     }
+}
+
+internal fun ProbeWindow.capture(fix: Location, phone: Boolean, stamp: Long? = null) {
+    val now = SystemClock.elapsedRealtime()
+    if (now !in start..end) return
+    val time = fix.elapsedRealtimeNanos / 1_000_000L
+    // An incompatible clock must not turn a delayed car position into a fresh one.
+    val compatible = stamp == null || (stamp > 0 && stamp <= now &&
+        now - stamp <= 2000L && kotlin.math.abs(stamp - time) <= 500L)
+    val speed = if (fix.hasSpeed()) fix.speed.toDouble().takeIf { it in 0.0..100.0 } else null
+    position.add(phone, PositionCheck.Fix(
+        if (compatible) time else 0L, fix.latitude, fix.longitude,
+        if (fix.hasAccuracy()) fix.accuracy.toDouble() else 0.0, speed
+    ), now)
 }

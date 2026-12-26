@@ -4,7 +4,8 @@ import kotlin.math.ceil
 
 /** Elapsed-realtime milliseconds only. A callback with no trustworthy
  * measurement clock must not create an interval or a latency sample. */
-internal class ProbeWindow(val start: Long, private val duration: Long = 60_000L) {
+internal class ProbeWindow(val start: Long, private val duration: Long = 60_000L, antenna: Double? = null) {
+    val position = PositionCheck(antenna)
     val end = start + duration
     private val rows = linkedMapOf<String, Stream>()
     private class Stream {
@@ -58,6 +59,7 @@ internal class ProbeWindow(val start: Long, private val duration: Long = 60_000L
     fun snapshot(now: Long): Map<String, Any> {
         val elapsed = (now - start).coerceIn(0L, duration)
         return mapOf(
+            "position" to position.snapshot(now),
             "elapsed" to elapsed, "duration" to duration,
             "rows" to rows.map { (id, s) ->
                 val gaps = s.intervals.sorted()

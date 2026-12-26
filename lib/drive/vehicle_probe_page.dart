@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'drive.dart';
+import 'position_check.dart';
+import 'city_controls.dart';
 import 'vehicle_probe.dart';
 
 class VehicleProbePage extends StatefulWidget {
@@ -12,6 +14,8 @@ class VehicleProbePage extends StatefulWidget {
 }
 
 class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
+  final distances = CityNumbers();
+  static const field = 'Maximaler Antennenabstand in m (optional)';
   Timer? timer;
   VehicleProbe? state;
   String? error;
@@ -47,6 +51,7 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    distances.dispose();
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(
@@ -72,7 +77,10 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
         }
         action = 'read';
       }
-      state = await VehicleProbe.request(action);
+      final bound = action == 'start'
+          ? distances.optional(field, max: 20)
+          : null;
+      state = await VehicleProbe.request(action, antenna: bound);
       if (action != 'read') confirmed = false;
       if (action != 'read' || error == 'Messdienst nicht erreichbar.') {
         error = null;
@@ -132,6 +140,10 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
                     child: const Text('Kilometervergleich beenden'),
                   ),
                 if (!active) ...[
+                  distances.field(field, () {}),
+                  const Text(
+                    'Ohne bekannten Abstand zeigt die Diagnose nur den Vergleich der beiden Messungen.',
+                  ),
                   CheckboxListTile(
                     value: confirmed && still,
                     onChanged: !still
@@ -175,6 +187,8 @@ class _ProbeState extends State<VehicleProbePage> with WidgetsBindingObserver {
                 ],
                 if (v.report.isNotEmpty) ...[
                   Text('Messfenster · ${v.seconds} Sekunden'),
+                  if (v.report['position'] case final Map summary)
+                    PositionSummary(summary),
                   const Text(
                     'P95 ist die Grenze für 95 Prozent der Messungen. Pausen und Alter über zwei Sekunden sind markiert. Manche Quellen senden nur bei Änderungen. Bei einzelnen Angaben lässt sich keine Rate bestimmen.',
                   ),

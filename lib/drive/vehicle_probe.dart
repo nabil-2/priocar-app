@@ -69,8 +69,11 @@ class VehicleProbe {
   const VehicleProbe(this.data);
   static const channel = MethodChannel('priocar/vehicle_probe');
   final Map data;
-  static Future<VehicleProbe> request(String method) async {
-    final raw = await channel.invokeMethod<Map>(method);
+  static Future<VehicleProbe> request(String method, {double? antenna}) async {
+    final raw = await channel.invokeMethod<Map>(
+      method,
+      method == 'start' ? antenna : null,
+    );
     if (raw == null) {
       throw const FormatException('Diagnose nicht verfügbar');
     }
