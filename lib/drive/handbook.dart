@@ -300,6 +300,10 @@ enum Chapter {
       'Unter „Fahrtrückblick → Auf diesem Gerät → Speicherung & Löschen“ kannst du die Messung für diese Sitzung aktivieren. Befestige das Handy vor der Fahrt. Während die App sichtbar ist, erkennt sie die Vorwärtsachse anhand mehrerer gerader Geschwindigkeitsänderungen. Das kann einige Zeit dauern. Bewegungssensoren liefern Beschleunigung und Drehung. Der Ruck beschreibt, wie rasch sich die Beschleunigung ändert. Gezählt werden stärkere Bremsphasen und vertikale Stöße. Aussetzer, lose Halterung oder zu wenig Daten verhindern eine verlässliche Auswertung. Der Rückblick enthält keine Benotung und speichert keine einzelnen Sensorwerte.',
     ),
     _Entry(
+      'Zuverlässig zum Termin',
+      'Wähle in den Routendetails eine Ankunftszeit oder übernimm sie aus der Planung. Parken, Fußweg, Zwischenstopps und Puffer aus dem Plan kommen zur Fahrzeit hinzu. PrioCar vergleicht dieselbe Strecke in zweistündigen Zeitfenstern, getrennt nach Werktagen und Wochenenden. Es zählt die erste passende Fahrt pro Tag in den letzten 180 Tagen. Die Abweichung von der Planung verbessert den Mittelwert. Erst ab neun Vergleichstagen erscheint eine obere Schätzung. Die Rückprüfung verwendet je Fahrt nur frühere Tage und zeigt auch die mittlere Spanne zwischen unterem und oberem Zeitwert. Für die Routenwahl zählt die niedrigste Obergrenze bei Abfahrt jetzt. Die vorgeschlagenen späteren Startzeiten gelten nur für geprüfte Zeiten. Änderungen bei Verkehr und Baustellen können das Ergebnis verschieben.',
+    ),
+    _Entry(
       'Warum stand ich?',
       'Unter „Fahrtrückblick“ verteilt PrioCar gemessene Standzeit unter 2 km/h auf Rotlicht, Rückstau, eine möglicherweise blockierte Ausfahrt und sonstige Ursachen. Eine Sekunde kann mehrere Anteile haben. Die Gewichtung ist eine Schätzung aus Ampelphase, Abstand, Verkehrslage und Stop-and-go. Bei unsicherer Spur oder fehlender Phase wird kein Rot angenommen. Für langsames Rollen unter 15 km/h schätzt die App den Zeitverlust getrennt anhand der geplanten Geschwindigkeit des Abschnitts. Lücken werden nicht aufgefüllt.',
     ),
