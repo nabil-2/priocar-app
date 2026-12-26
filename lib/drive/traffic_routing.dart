@@ -337,6 +337,7 @@ class TrafficRouting {
     if (!useCity || _d._disposed) {
       roadworks.reset();
       busLanes.reset();
+      _d.clearWeather();
     }
     _city = null;
     ++_revision;

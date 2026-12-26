@@ -28,6 +28,7 @@ import 'road_scene.dart';
 import 'road_crossings.dart';
 import 'roadwork_feed.dart';
 import 'roadwork_match.dart';
+import 'route_weather.dart';
 import 'route.dart';
 import 'route_coast.dart';
 import 'route_cameras.dart';
@@ -57,7 +58,7 @@ const hamburg = LatLng(53.547504, 9.987369);
 const _device = MethodChannel('priocar/device');
 LaneCatalog _decodeLanes(String text) => LaneCatalog.fromJson(jsonDecode(text));
 
-class Drive extends ChangeNotifier {
+class Drive extends ChangeNotifier with DriveWeather {
   Drive({
     CameraFeed? feed,
     RouteService? services,
@@ -325,6 +326,7 @@ class Drive extends ChangeNotifier {
   bool get projecting => _projection.attached;
   bool get tripActive => _panelTimer != null;
   bool get visible => _visible;
+  @override
   bool offlineMode = false;
   Future<void> protectKey(bool visible) async {
     try {
@@ -397,7 +399,9 @@ class Drive extends ChangeNotifier {
   int _gpsFailures = 0;
   bool _gettingStreet = false;
 
-  bool demo = false, working = false, live = true;
+  @override
+  bool demo = false;
+  bool working = false, live = true;
   bool signalError = false, catalogFailed = false, camerasFailed = false;
   static const minCap = 20, maxCap = maxEstimateKmh, _defaultCap = 30;
   int cap = _defaultCap;
@@ -451,6 +455,7 @@ class Drive extends ChangeNotifier {
     );
   }
 
+  @override
   LatLng? here;
   double? heading;
   double _locationKmh = 0, accuracy = 0;
@@ -869,7 +874,9 @@ class Drive extends ChangeNotifier {
   List<Camera> nearby = const [];
   CameraHit? warning;
 
+  @override
   DateTime get now => DateTime.now().toUtc();
+  @override
   bool get located {
     if (demo) return true;
     if (here == null || _fix == null || accuracy > 35) return false;
@@ -1109,6 +1116,7 @@ class Drive extends ChangeNotifier {
 
   void _emit() {
     if (_disposed) return;
+    if (offlineMode || demo || !routing.municipal) clearWeather();
     _vehicle.checkPrompt();
     garage._sync();
     _chime.update(

@@ -53,6 +53,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
     this.maxAge = const Duration(minutes: 5),
     this.icon = Icons.info_outline,
     this.controls,
+    this.onReceived,
     this.selection,
   });
   final Drive drive;
@@ -60,6 +61,7 @@ class RouteCheck<T extends Object> extends StatefulWidget {
   final String title, disclosure;
   final IconData icon;
   final Widget? controls;
+  final void Function(T)? onReceived;
   final Object? selection;
   final Duration maxAge;
   final RouteQuery<T> query;
@@ -138,6 +140,7 @@ class _RouteCheckState<T extends Object> extends State<RouteCheck<T>> {
       if (!mounted || _client != client || !allowed) return;
       _received = widget.drive.now;
       _result = result;
+      widget.onReceived?.call(result);
       _timer = Timer.periodic(const Duration(seconds: 20), (_) => _sync());
     } catch (_) {
       if (_client == client) _failed = true;

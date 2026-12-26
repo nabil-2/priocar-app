@@ -150,6 +150,14 @@ enum Chapter {
       'In den Routendetails kannst du die Hamburger Infrarotzählungen für einen festen Hafenausschnitt ohne Standort abrufen. Die App vergleicht nur gleichzeitige Zählungen an derselben Zählstelle in passender Richtung. Bei wenigen Fahrzeugen bleibt der Anteil besonders unsicher. Ein Modell mit je einem zusätzlichen schweren und sonstigen Fahrzeug glättet die Schätzung. Die Streuung beschreibt die Unsicherheit des Anteils im Modell. Die Verkehrslage wird getrennt angezeigt.',
     ),
     _Entry(
+      'Wetter auf der Strecke',
+      'Im Stand unter „Route ansehen → Details anzeigen → Wetter auf der Strecke“ die Schwelle wählen. „Jetzt abrufen“ lädt einmalig bis zu 19 MiB vom Deutschen Wetterdienst ohne Übertragung der Route. Voraussetzung ist „Offene Verkehrsdaten“. Die Prognose nimmt die Abfahrt jetzt ohne zusätzliche Pausen an. Die App prüft die Strecke in bis zu 250 m langen Stücken. Drei Fahrzeiten mit bis zu zehn Prozent Abweichung treffen auf dieselbe Regenentwicklung. Die gemeldeten Entfernungen und Zeiten sind Mittelwerte darüber. Fehlende Felder bleiben offen. Amtliche Warnungen bitte separat prüfen.',
+    ),
+    _Entry(
+      'Wetter am Standort',
+      'Das aktuelle Radar schätzt Niederschlagsart und Menge getrennt. Es verfällt nach 15 Minuten. Die Station Hamburg-Fuhlsbüttel ergänzt im Umkreis von 25 km bis zu 90 Minuten lang Wolken und Wind. Lokale Verhältnisse können abweichen. Die Daten bleiben im Arbeitsspeicher. Unter „Wetter auf der Strecke“ kannst du sie löschen. Ohne frische Daten ist das Wetter unbekannt.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),
