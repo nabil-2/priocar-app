@@ -142,6 +142,10 @@ enum Chapter {
       'Im Stand kannst du unter „Route ansehen → Details anzeigen → Verkehrskameras in Hamburg“ die städtischen Verzeichnisse separat abrufen. Zuerst siehst du Standorte nahe einer gemeldeten Verzögerung, dann in Fahrtreihenfolge. Der Quellenlink führt zur Stadt. Blickwinkel und Aufnahmezeit sind unbestätigt. Es gibt keine automatische Bild- oder Videoanzeige. Die Einstellungen für Geschwindigkeitskontrollen bleiben unabhängig.',
     ),
     _Entry(
+      'Wasserstand im Hamburger Hafen',
+      'In den Routendetails kannst du im Stand eine Parkdauer wählen und Pegel, Evakuierungsgebiete und Hamburger Meldungen des Bundeswarnportals gemeinsam abrufen. St. Pauli zeigt Zentimeter über Pegelnull und den jüngsten Trend. Das Gebiet am Straßenende ist keine aktuelle Warnung. Vor Abfahrt und Rückkehr die amtliche Vorhersage und den Geltungsbereich der Warnungen prüfen. Deiche, Sperrwerke und örtliche Gegebenheiten können den Schutz verändern.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),
