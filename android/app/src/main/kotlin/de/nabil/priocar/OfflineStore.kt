@@ -112,7 +112,7 @@ internal class OfflineStore private constructor(private val app: Context) {
     private val wifiOnly get() = prefs.getBoolean("wifiOnly", true)
     private val autoUpdate get() = BuildConfig.OPENFREEMAP_BULK && prefs.getBoolean("autoUpdate", false)
     private val updateDays get() = prefs.getInt("updateDays", 30)
-    private val preferOffline get() = prefs.getBoolean("preferOffline", false)
+    internal val preferOffline get() = prefs.getBoolean("preferOffline", false)
 
     @Volatile private var directories = emptyList<File>()
     private val preservedMaps: Set<String>

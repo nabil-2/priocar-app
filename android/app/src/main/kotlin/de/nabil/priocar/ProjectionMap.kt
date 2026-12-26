@@ -237,6 +237,18 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         render()
     }
 
+    private var aerialCredit = ""
+
+    private fun updateMapCredit(layer: MapOverlay) {
+        val data = frame
+        if (data?.satellite != true) aerialCredit = ""
+        layer.mapCredit = listOfNotNull(
+            "EOX · Copernicus · ${aerialCredit.ifBlank { "DOP DE" }}".takeIf { data?.satellite == true },
+            "Mapzen".takeIf { data?.terrain == true },
+            (if (data?.tomTom == true) "© TomTom" else "Verkehr").takeIf { data?.traffic == true }
+        ).joinToString(" · ")
+    }
+
     private fun render(scaling: Boolean = false) {
         if (mapAction != controls.action) {
             mapAction = controls.action
@@ -247,11 +259,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
         val input = data?.camera
         val layer = overlay ?: return
         // A limit belongs to the current road, never to the whole route.
-        layer.mapCredit = listOfNotNull(
-            "EOX · Copernicus · LGV HH".takeIf { data?.satellite == true },
-            "Mapzen".takeIf { data?.terrain == true },
-            (if (data?.tomTom == true) "© TomTom" else "Verkehr").takeIf { data?.traffic == true }
-        ).joinToString(" · ")
+        updateMapCredit(layer)
         layer.routeCredit = data?.routeSource
         layer.status(input != null, panel, night, roadLimit.takeUnless { controls.overview })
         layout(layer)
@@ -272,6 +280,11 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
                 override fun choose(lat: Double, lon: Double) {}
                 override fun failure() { overlay?.failed(true) }
                 override fun loaded() { overlay?.failed(false) }
+                override fun aerialCredit(credit: String) {
+                    if (frame?.satellite != true || credit == aerialCredit) return
+                    aerialCredit = credit
+                    overlay?.let(::updateMapCredit)
+                }
             }
             NativeRoad(content.context, events, night, camera).also {
                 road = it
@@ -385,6 +398,7 @@ internal class ProjectionMap(private val context: Context) : SurfaceCallback {
     }
 
     private fun dropMap() {
+        aerialCredit = ""
         val map = road ?: return
         road = null
         lastCamera = null

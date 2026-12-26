@@ -480,6 +480,9 @@ internal object OfflineTiles {
     private fun serve(chain: Interceptor.Chain, context: Context, landmarks: Lazy<LandmarkTiles?>): Response {
         val request = chain.request()
         val url = request.url
+        if (url.host == AerialTile.HOST) return AerialTiles.serve(chain, context, PhotoRoofs.Companion::capture) {
+            !OfflineStore.get(context).preferOffline && connected(context)
+        }
         if (url.host == TomTomFlow.HOST) return TomTomFlow.serve(chain, context)
         if (url.isHttps && url.host == "s3.amazonaws.com" &&
             url.encodedPath.startsWith("/elevation-tiles-prod/terrarium/")) {
@@ -505,13 +508,6 @@ internal object OfflineTiles {
                         return updated
                     }
                 }
-            }
-            return response
-        }
-        if (url.isHttps && url.host == "geodienste.hamburg.de" && url.encodedPath == "/wms_dop_zeitreihe_unbelaubt") {
-            val response = chain.proceed(request.newBuilder().header("User-Agent", APP).build())
-            if (response.isSuccessful && response.header("Content-Type")?.startsWith("image/") == true) {
-                runCatching { PhotoRoofs.capture(url.toString(), response.peekBody(2_000_000L).bytes()) }
             }
             return response
         }

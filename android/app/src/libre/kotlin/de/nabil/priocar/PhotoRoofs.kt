@@ -118,7 +118,7 @@ internal class PhotoRoofs(private val style: Style, private val night: Boolean) 
             style.addSource(it)
             style.addLayerAbove(FillExtrusionLayer(ID, ID).withProperties(
                 fillExtrusionBase(get("base")), fillExtrusionHeight(get("top")),
-                fillExtrusionColor(toColor(get("tint"))), fillExtrusionOpacity(1f),
+                fillExtrusionColor(toColor(get("tint"))), fillExtrusionOpacity(.38f),
                 fillExtrusionVerticalGradient(false)), "buildings")
             source = it
         }

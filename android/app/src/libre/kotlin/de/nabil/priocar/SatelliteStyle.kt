@@ -22,10 +22,10 @@ internal object SatelliteStyle {
             val source = JSONObject().put("type", "raster").put("tiles", JSONArray().put(tile))
                 .put("tileSize", size).put("minzoom", from).put("maxzoom", to)
                 .put("attribution", credit)
-            if (bounds != null) source.put("bounds", bounds).put("volatile", true)
+            if (bounds != null) source.put("bounds", bounds)
             sources.put(name, source)
             result.put(JSONObject().put("id", name).put("source", name).put("type", "raster")
-                .put("minzoom", from).put("paint", JSONObject()
+                .put("minzoom", if (bounds != null) from - 1 else from).put("paint", JSONObject()
                     .put("raster-fade-duration", 240)
                     .put("raster-brightness-max", if (night) .43 else .96)
                     .put("raster-saturation", if (night) -.32 else .02)))
@@ -38,11 +38,15 @@ internal object SatelliteStyle {
                 "footprints" -> {
                     image("orbital", WORLD, 256, 0, 14,
                         "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)")
-                    image("orthophoto", AERIAL, 512, 13, 18, "Freie und Hansestadt Hamburg, LGV · DOP 2026 · dl-de/by-2-0",
-                        JSONArray("[9.721766,53.385582,10.349556,53.750431]"))
+                    // App zoom is MapLibre zoom + 1. Ask for the next XYZ
+                    // level, preserving 512 physical pixels per 256 dp.
+                    image("orthophoto", AerialTile.TEMPLATE, 256, AerialTile.MIN, AerialTile.MAX,
+                        "DOP der Länder · Quellen und Lizenzen in der Karte",
+                        JSONArray("[5.7,47.15,15.2,55.2]"))
                     paint?.put("fill-opacity", .05)
                 }
                 "buildings" -> paint?.put("fill-extrusion-color", if (night) "#354053" else "#a5a29b")
+                    ?.put("fill-extrusion-opacity", .23)
                 "street", "local" -> paint?.put("line-opacity", .36)?.put("line-color", "#ffefcc")
                 "local-border","street-border","street-edge","local-edge" -> paint?.put("line-opacity", .32)
                 "rail","foot" -> paint?.put("line-opacity", .34)

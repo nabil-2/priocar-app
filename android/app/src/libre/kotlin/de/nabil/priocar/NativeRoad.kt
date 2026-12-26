@@ -133,6 +133,7 @@ class NativeRoad(
     private var streetLabels: StreetLabelOcclusion? = null
     private var buildings3d = true
     private var satellite = false
+    private var aerial: AerialCredit? = null
     private var terrain = false
     private var traffic = false
     private var tomTom = false
@@ -352,6 +353,7 @@ class NativeRoad(
                 }
                 refreshCameraMotion()
                 refreshTraffic()
+                aerial?.update(road, road.cameraPosition.zoom, idle = true)
                 checkStreet()
                 placeOverlays()
             }
@@ -564,6 +566,10 @@ class NativeRoad(
         latest = frame
         if (satellite != frame.satellite || terrain != frame.terrain || traffic != frame.traffic ||
             (frame.traffic && tomTom != frame.tomTom)) {
+            if (satellite != frame.satellite) {
+                aerial?.reset()
+                aerial = if (frame.satellite) AerialCredit(host.context, events::aerialCredit) else null
+            }
             satellite = frame.satellite
             terrain = frame.terrain
             traffic = frame.traffic
@@ -761,6 +767,7 @@ class NativeRoad(
         // Screen-space overlays use a planar SDK projection. Don't float
         // the location arrow or the live signal in space beside the globe.
         val current = road.cameraPosition
+        if (!paused && !destroyed) aerial?.update(road, current.zoom)
         accessLayer?.update(latest?.access.orEmpty(), current.zoom)
         if (phone && earth?.ready == true && current.zoom < 5.0 &&
             GlobeProjection.level(current.zoom, host.height, host.resources.displayMetrics.density) < 2.85) {
@@ -857,6 +864,8 @@ class NativeRoad(
         host.removeCallbacks(retryStreet)
         freeDrive = null
         destroyed = true
+        aerial?.reset()
+        aerial = null
         tourFrames?.let { surface.removeOnDidFinishRenderingFrameListener(it) }
         tourFrames = null
         flagFrames?.close()
