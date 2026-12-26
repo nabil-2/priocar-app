@@ -10,6 +10,26 @@ import android.view.View
 import java.util.Locale
 import kotlin.math.min
 
+/** Draw the same warning triangle as the map. Scale the pair together, so even
+ * the longest distance in the small window retains its complete unit. */
+internal fun Canvas.cameraDistance(text: String, paint: Paint, cx: Float, cy: Float,
+                                 size: Float, available: Float) {
+    if (available <= 0f || size <= 0f) return
+    paint.typeface = Typeface.DEFAULT_BOLD
+    paint.textAlign = Paint.Align.LEFT
+    paint.color = android.graphics.Color.WHITE
+    paint.textSize = size
+    val space = size * 1.24f
+    val width = space + paint.measureText(text)
+    val ratio = min(1f, available / width)
+    save()
+    translate(cx - width * ratio * .5f, cy)
+    scale(ratio, ratio)
+    cameraMarker(0f, -size * .55f, size * 1.08f)
+    drawText(text, space, -(paint.ascent() + paint.descent()) * .5f, paint)
+    restore()
+}
+
 internal enum class Indicator { STATUS, CAPSULE, OFF }
 
 internal data class DisplayOptions(
@@ -33,7 +53,7 @@ internal data class DriveGlance(
     val turn: CarTurn? = null,
     val glyph: String = ""
 ) {
-    val camera: String get() = "📷" + when (val m = panel.metres) {
+    val camera: String get() = when (val m = panel.metres) {
         null -> "–"
         in 0..999 -> "${m}m"
         else -> String.format(Locale.GERMAN, "%.1fkm", m / 1000.0)
@@ -164,7 +184,7 @@ internal class DriveMini(context: Context) : View(context) {
             label("Blitzer",298f,53f,28f,160f,MUTED,true,true)
         }
         label(glance.signal,102f,middle,size,168f,WHITE,true)
-        label(glance.camera,298f,middle,size,168f,WHITE,true)
+        canvas.cameraDistance(glance.camera, pen, 298f, middle - size * .34f, size, 168f)
         val line = if (nav == null) 174f else 214f
         label(if (nav == null && signal == "Ampel") "–" else signal,102f,line,27f,171f,MUTED,true)
         label(frame.street ?: if (nav == null) "–" else "Blitzer",298f,line,27f,170f,MUTED,true)

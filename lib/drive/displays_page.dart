@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'camera_marker.dart';
 import 'design.dart';
 import 'drive.dart';
 
@@ -216,7 +217,11 @@ class _DisplaysPageState extends State<DisplaysPage>
                         segments: const [
                           ButtonSegment(
                             value: QuickValue.camera,
-                            label: Text('📷240m', semanticsLabel: 'Blitzer'),
+                            icon: SizedBox.square(
+                              dimension: 19,
+                              child: CustomPaint(painter: CameraMarker(false)),
+                            ),
+                            label: Text('240m', semanticsLabel: 'Blitzer'),
                           ),
                           ButtonSegment(
                             value: QuickValue.signal,
@@ -247,7 +252,7 @@ class _DisplaysPageState extends State<DisplaysPage>
                   choice(
                     QuickDisplay.capsule,
                     'Kamera-Kapsel',
-                    '🔴18s    📷240m\nBeide Werte über anderen Apps, je nach Gerät am Kameraloch oder darunter.',
+                    'Links die Ampel, rechts das rote Blitzersymbol mit Entfernung. Je nach Gerät am Kameraloch oder darunter.',
                     Icons.lens_blur_outlined,
                   ),
                   if (prefs.indicator == QuickDisplay.capsule)

@@ -50,7 +50,7 @@ enum Chapter {
     ),
     _Entry(
       'Verkehr',
-      'Öffne „Kartenebenen → Verkehrslage“. Hamburg, Köln, Barcelona, Bordeaux und Nantes liefern offene Daten. Die Zahl der Abschnitte gilt für das abgerufene Gebiet. Die Uhrzeit nennt die jüngste Messung, in Köln den Abruf. Grün bedeutet fließenden Verkehr, Orange dichten, Rot zähen und Dunkelrot gestauten Verkehr. Ohne Messung bleibt die Straße farblos. Fehlen die Farben, prüfe den Hinweis im Ebenenmenü. Bei einer Störung wechselt PrioCar in Hamburg nach Möglichkeit zum zweiten städtischen Dienst. Ein eigener TomTom-Schlüssel ermöglicht weitere Regionen. Google Routes liefert Verkehr entlang berechneter Strecken.',
+      'Halte ein Symbol unter „Kartenebenen“ gedrückt, um seinen Namen zu lesen. Tippe auf die Ampel für „Verkehrslage“ und auf die Uhr für „Datenstand“. Hamburg, Köln, Barcelona, Bordeaux und Nantes liefern offene Daten. Die Zahl der Abschnitte gilt für das abgerufene Gebiet. Die Uhrzeit nennt die jüngste Messung, in Köln den Abruf. Grün bedeutet fließenden Verkehr, Orange dichten, Rot zähen und Dunkelrot gestauten Verkehr. Ohne Messung bleibt die Straße farblos. Fehlen die Farben, prüfe den Hinweis im Ebenenmenü. Bei einer Störung wechselt PrioCar in Hamburg nach Möglichkeit zum zweiten städtischen Dienst. Ein eigener TomTom-Schlüssel ermöglicht weitere Regionen. Google Routes liefert Verkehr entlang berechneter Strecken.',
     ),
     _Entry(
       'Verkehr auf der Route',
@@ -263,7 +263,7 @@ enum Chapter {
     ),
     _Entry(
       'Statusleiste',
-      'Ab Android 16 fragt PrioCar im Hintergrund eine Live-Anzeige an. 📷240m ist die Entfernung zum Blitzer. Alternativ steht 🔴18s für 18 geschätzte Sekunden bis Grün. ≈ kennzeichnet unsichere Werte, – einen fehlenden Hinweis. Android bestimmt die Darstellung. Die Farbe vor Ort hat Vorrang.',
+      'Ab Android 16 fragt PrioCar im Hintergrund eine Live-Anzeige an. Das Blitzersymbol mit 240m bedeutet noch 240 Meter bis zum Blitzer. Android färbt das Symbol in der Statusleiste ein. Alternativ steht 🔴18s für 18 geschätzte Sekunden bis Grün. ≈ kennzeichnet unsichere Werte, – einen fehlenden Hinweis. Android bestimmt die Darstellung. Die Farbe vor Ort hat Vorrang.',
     ),
     _Entry(
       'Kamera-Kapsel',
@@ -317,7 +317,7 @@ enum Chapter {
   cameras(Icons.camera_alt_outlined, 'Kameras', [
     _Entry(
       'Ohne Route',
-      'Tippe im Stand auf der Hauptkarte auf „Kartenebenen → Blitzer“. Derselbe Schalter ist unter „Fahrt & Daten → Kameras“ erreichbar. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
+      'Tippe im Stand in „Kartenebenen“ auf das rote Dreieck für „Blitzer“. Die Symbole liegen über der Route und unter Straßennamen. Die Uhr zeigt die Quelle und die Zahl der Standorte. Derselbe Schalter ist unter „Fahrt & Daten → Kameras“ erreichbar. Schalte die Anzeige vor der Fahrt in Deutschland aus.',
     ),
     _Entry(
       'Blitzer auf der Hauptkarte',

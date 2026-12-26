@@ -24,7 +24,7 @@ class DriveWindowsTest {
         assertEquals("🔴18s", active.signal)
         assertEquals("max. 32 km/h", active.speedHint)
         assertEquals("max. ≈32 km/h", read(frame + ("uncertain" to true)).speedHint)
-        assertEquals("📷240m", active.camera)
+        assertEquals("240m", active.camera)
         assertEquals("→", active.glyph)
         assertEquals(130, active.turn?.next)
         assertTrue(active.description.contains("von links 2, 3"))
@@ -37,15 +37,15 @@ class DriveWindowsTest {
     }
 
     @Test fun criticalTextUsesCurrentPhaseAndStaysShort() {
-        assertEquals("📷1,8km", read(raw + ("metres" to 1800)).camera)
-        assertEquals("📷–", read(raw + ("metres" to 1801)).camera)
+        assertEquals("1,8km", read(raw + ("metres" to 1800)).camera)
+        assertEquals("–", read(raw + ("metres" to 1801)).camera)
         assertEquals("🔴", read(raw + ("queueMetres" to 73)).signal)
         assertEquals("🟢≈160s",read(raw + mapOf("uncertain" to true,"seconds" to 160,"signal" to "green")).signal)
         assertEquals("🟡",read(raw + ("signal" to "amber")).signal)
         assertEquals("🔴🟡",read(raw + ("signal" to "prepare")).signal)
         for (m in 0..1800) {
             val label = DriveGlance(PanelFrame(metres = m),true).camera
-            assertTrue(label.length <= 7 && ' ' !in label)
+            assertTrue(Regex("""(?:[0-9]{1,3}m|1,[0-8]km)""").matches(label))
         }
         for (t in 1..160) {
             val label = DriveGlance(PanelFrame(signal="red", seconds=t, uncertain=true),true).signal
@@ -93,27 +93,33 @@ class DriveWindowsTest {
         assertNull(CapsuleLayout.fit(100,2f,58,null))
     }
 
-    @Test fun narrowCapsuleNeverClipsEmojiOrUnit() {
+    @Test fun narrowCapsuleNeverClipsMarkerPhaseOrUnit() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            val v = CapsuleValue(instrumentation.targetContext)
-            val density = v.resources.displayMetrics.density
+            val camera = CapsuleValue(instrumentation.targetContext, camera = true)
+            val signal = CapsuleValue(instrumentation.targetContext)
+            val density = camera.resources.displayMetrics.density
             for (slot in listOf(48,61,78)) {
                 val w = (slot*density).toInt()
                 val h = (28*density).toInt()
-                v.layout(0,0,w,h)
+                camera.layout(0,0,w,h)
+                signal.layout(0,0,w,h)
                 val image = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(image)
-                for (value in listOf("📷130m","📷1,8km","🟢≈160s","🔴🟡","🚦–")) {
+                for (value in listOf("130m","1,8km","🟢≈160s","🔴🟡","🚦–")) {
                     image.eraseColor(Color.TRANSPARENT)
+                    val v = if (value.endsWith("m")) camera else signal
                     v.text = value
                     v.draw(canvas)
                     var pixels = 0
+                    var red = 0
                     for (y in 0 until h) for (x in 0 until w) {
                         if (Color.alpha(image.getPixel(x,y)) < 32) continue
                         assertTrue("clipped $value on $slot dp",x in 1 until w-1 && y in 1 until h-1)
                         pixels++
+                        if (image.getPixel(x,y) == 0xffe52234.toInt()) red++
                     }
+                    if (v === camera) assertTrue("missing marker", red > 2 * density * density)
                     assertTrue("empty $value",pixels > 15*density*density)
                 }
                 image.recycle()
@@ -147,12 +153,14 @@ class DriveWindowsTest {
                 assertFalse(view.contentDescription.contains("Neuer Wall"))
                 val waiting = render(DriveGlance())
                 assertFalse(free.sameAs(waiting))
+                var markers = 0
                 var light = 0
                 var right = 0
                 var navigation = 0
                 for(y in 0 until height) for(x in 0 until width) {
                     val pixel = navigating.getPixel(x,y)
                     assertEquals(255,Color.alpha(pixel))
+                    if (x > width/2 && y >= height/2 && pixel == 0xffe52234.toInt()) markers++
                     if (y < height/2) {
                         if (pixel != free.getPixel(x,y)) navigation++
                     } else if (Color.red(pixel)>155 && Color.green(pixel)>140) {
@@ -161,6 +169,7 @@ class DriveWindowsTest {
                 }
                 assertTrue(navigation > width*height/4)
                 assertTrue(light>20 && right>20)
+                assertTrue("missing map symbol", markers > 8)
                 listOf(navigating,free,waiting).forEach { it.recycle() }
             }
         }

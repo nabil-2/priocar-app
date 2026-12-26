@@ -46,6 +46,7 @@ class RoadStyleTest {
             assertEquals(JSONObject(input).getJSONObject("sources").toString(), result.getJSONObject("sources").toString())
             val layers = result.getJSONArray("layers")
             val ids = (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
+            assertTrue(ids.indexOf("night-lamps") in 0 until ids.indexOf("pavement-route-border"))
             assertTrue(ids.indexOf("night-towns") in 0 until ids.indexOf("water"))
             val lights = (0 until layers.length()).map(layers::getJSONObject)
                 .filter { it.getString("id").startsWith("night-") }
@@ -91,7 +92,7 @@ class RoadStyleTest {
         }
     }
 
-    @Test fun roadPaintAndNamesAreOnTheGroundButDirectionsRemainVisible() {
+    @Test fun roadPaintStaysOnTheGroundAndLabelsRemainAboveDirections() {
         val order = layers.keys.toList()
         val buildings = layers.getValue("buildings")
         val paint = buildings.getJSONObject("paint")
@@ -103,8 +104,16 @@ class RoadStyleTest {
         assertEquals("none", layers.getValue("footprints").getJSONObject("layout").getString("visibility"))
         assertEquals(1.0, paint.getDouble("fill-extrusion-opacity"), 0.0)
         for ((key, layer) in layers) {
-            if (layer.optString("source-layer") in setOf("transportation", "transportation_name")) {
-                assertTrue(key, order.indexOf(key) < order.indexOf("buildings"))
+            when (layer.optString("source-layer")) {
+                "transportation" -> assertTrue(key, order.indexOf(key) < order.indexOf("buildings"))
+                // MapLibre places warning pins between the route and the names.
+                // StreetLabelOcclusion reserves space at roof edges.
+                "transportation_name" -> {
+                    assertTrue(key, order.indexOf(key) > order.indexOf("buildings"))
+                    for (line in listOf("route-border", "next-border", "route", "next")) {
+                        assertTrue(key, order.indexOf(line) in 0 until order.indexOf(key))
+                    }
+                }
             }
         }
         for (layer in listOf("route-border", "next-border", "route", "next")) {
@@ -166,7 +175,9 @@ class RoadStyleTest {
                     val order = (0 until list.length()).map { list.getJSONObject(it).getString("id") }
                     assertTrue(name, order.indexOf("street") < order.indexOf(name))
                     assertTrue(name, order.indexOf(name) < order.indexOf("road-names"))
-                    assertTrue(name, order.indexOf("road-names") < order.indexOf("buildings"))
+                    assertTrue(name, order.indexOf(name) < order.indexOf("pavement-route-border"))
+                    assertTrue(name, order.indexOf("pavement-route-border") < order.indexOf("buildings"))
+                    assertTrue(name, order.indexOf("next") < order.indexOf("road-names"))
                     assertTrue(name, order.indexOf("buildings") < order.indexOf("route-border"))
                     val walls = list.getJSONObject(order.indexOf("buildings")).getJSONObject("paint")
                     assertEquals(1.0, walls.getDouble("fill-extrusion-opacity"), 0.0)

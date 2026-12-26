@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'camera_marker.dart';
 import 'design.dart';
 import 'drive.dart';
 
@@ -24,6 +25,7 @@ class MapLayers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
+    consumeOutsideTap: true,
     style: MenuStyle(
       backgroundColor: WidgetStatePropertyAll(context.surface),
       shape: WidgetStatePropertyAll(
@@ -31,116 +33,7 @@ class MapLayers extends StatelessWidget {
       ),
       padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
     ),
-    menuChildren: [
-      ListenableBuilder(
-        listenable: drive,
-        builder: (context, _) {
-          final network = !drive.offlineMode;
-          Widget toggle(
-            String label,
-            IconData icon,
-            bool active,
-            VoidCallback? action,
-          ) => Semantics(
-            selected: active,
-            child: IconButton(
-              tooltip: label,
-              style: IconButton.styleFrom(
-                backgroundColor: active
-                    ? context.accent.withValues(alpha: .16)
-                    : null,
-                foregroundColor: active ? context.accent : context.primaryText,
-              ),
-              onPressed: action,
-              icon: Icon(icon),
-            ),
-          );
-          return SizedBox(
-            width: 266,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Wrap(
-                  children: [
-                    for (final (mode, label, icon) in const [
-                      (BaseMap.standard, 'Standard', Icons.map_outlined),
-                      (
-                        BaseMap.satellite,
-                        'Satellit',
-                        Icons.satellite_alt_outlined,
-                      ),
-                      (BaseMap.terrain, 'Gelände', Icons.terrain_rounded),
-                    ])
-                      toggle(
-                        label,
-                        icon,
-                        mode == (network ? drive.baseMap : BaseMap.standard),
-                        network || mode == BaseMap.standard
-                            ? () => drive.setBaseMap(mode)
-                            : null,
-                      ),
-                    toggle(
-                      '3D-Gebäude',
-                      Icons.location_city_rounded,
-                      drive.buildings3d,
-                      () => drive.setBuildings3d(!drive.buildings3d),
-                    ),
-                    IconButton(
-                      tooltip: 'Kartendaten und Lizenzen',
-                      onPressed: () {
-                        MenuController.maybeOf(context)?.close();
-                        credits();
-                      },
-                      icon: const Icon(Icons.info_outline_rounded),
-                    ),
-                  ],
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  title: const Text('Verkehrslage'),
-                  value: drive.traffic,
-                  subtitle: drive.traffic || drive.offlineMode || drive.tomTom
-                      ? ValueListenableBuilder<TrafficStatus?>(
-                          valueListenable: trafficStatus,
-                          builder: (context, status, _) => Text(
-                            drive.trafficDetailFor(status),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.muted,
-                            ),
-                          ),
-                        )
-                      : null,
-                  onChanged: drive.setTraffic,
-                ),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  title: const Text('Blitzer'),
-                  value: drive.warnings,
-                  subtitle: drive.warnings && cameraStatus != null
-                      ? ValueListenableBuilder<String?>(
-                          valueListenable: cameraStatus!,
-                          builder: (context, text, _) => Text(
-                            text ?? 'Lokale Standorte',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.muted,
-                            ),
-                          ),
-                        )
-                      : null,
-                  onChanged: (enabled) {
-                    MenuController.maybeOf(context)?.close();
-                    cameras(enabled);
-                  },
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    ],
+    menuChildren: [_LayerGrid(this)],
     builder: (context, controller, _) => IconButton(
       tooltip: 'Kartenebenen',
       onPressed: () =>
@@ -148,4 +41,172 @@ class MapLayers extends StatelessWidget {
       icon: Icon(Icons.layers_outlined, color: context.primaryText),
     ),
   );
+}
+
+class _LayerGrid extends StatefulWidget {
+  const _LayerGrid(this.menu);
+  final MapLayers menu;
+  @override
+  State<_LayerGrid> createState() => _LayerGridState();
+}
+
+class _LayerGridState extends State<_LayerGrid> {
+  bool details = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.menu;
+    final drive = m.drive;
+    return ListenableBuilder(
+      listenable: drive,
+      builder: (context, _) {
+        final network = !drive.offlineMode;
+        Widget toggle(
+          String label,
+          Widget icon,
+          bool active,
+          VoidCallback? action,
+        ) => SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: Semantics(
+              selected: active,
+              child: IconButton(
+                tooltip: label,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(40),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  backgroundColor: active
+                      ? context.accent.withValues(alpha: .16)
+                      : null,
+                  foregroundColor: active
+                      ? context.accent
+                      : context.primaryText,
+                  side: active
+                      ? BorderSide(color: context.accent.withValues(alpha: .6))
+                      : null,
+                  shape: const CircleBorder(),
+                ),
+                onPressed: action,
+                icon: icon,
+              ),
+            ),
+          ),
+        );
+        return SizedBox(
+          width: 192,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: 4,
+                children: [
+                  for (final (mode, label, icon) in const [
+                    (BaseMap.standard, 'Standard', Icons.map_outlined),
+                    (
+                      BaseMap.satellite,
+                      'Satellit',
+                      Icons.satellite_alt_outlined,
+                    ),
+                    (BaseMap.terrain, 'Gelände', Icons.terrain_rounded),
+                  ])
+                    toggle(
+                      label,
+                      Icon(icon),
+                      mode == (network ? drive.baseMap : BaseMap.standard),
+                      network || mode == BaseMap.standard
+                          ? () => drive.setBaseMap(mode)
+                          : null,
+                    ),
+                  toggle(
+                    '3D-Gebäude',
+                    const Icon(Icons.location_city_rounded),
+                    drive.buildings3d,
+                    () => drive.setBuildings3d(!drive.buildings3d),
+                  ),
+                  toggle(
+                    'Verkehrslage',
+                    const Icon(Icons.traffic_outlined),
+                    drive.traffic,
+                    () => drive.setTraffic(!drive.traffic),
+                  ),
+                  toggle(
+                    'Blitzer',
+                    const SizedBox.square(
+                      dimension: 24,
+                      child: CustomPaint(painter: CameraMarker(false)),
+                    ),
+                    drive.warnings,
+                    () {
+                      MenuController.maybeOf(context)?.close();
+                      m.cameras(!drive.warnings);
+                    },
+                  ),
+                  toggle(
+                    'Datenstand',
+                    const Icon(Icons.schedule_rounded),
+                    details,
+                    () {
+                      setState(() => details = !details);
+                    },
+                  ),
+                  toggle(
+                    'Kartendaten und Lizenzen',
+                    const Icon(Icons.info_outline_rounded),
+                    false,
+                    () {
+                      MenuController.maybeOf(context)?.close();
+                      m.credits();
+                    },
+                  ),
+                ],
+              ),
+              if (details) ...[
+                const Divider(height: 12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                  child: DefaultTextStyle(
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall!.copyWith(color: context.primaryText),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Verkehrslage',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (drive.traffic || drive.offlineMode || drive.tomTom)
+                          ValueListenableBuilder<TrafficStatus?>(
+                            valueListenable: m.trafficStatus,
+                            builder: (_, status, _) =>
+                                Text(drive.trafficDetailFor(status)),
+                          )
+                        else
+                          const Text('Aus'),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Blitzer',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (drive.warnings && m.cameraStatus != null)
+                          ValueListenableBuilder<String?>(
+                            valueListenable: m.cameraStatus!,
+                            builder: (_, text, _) =>
+                                Text(text ?? 'Lokale Standorte'),
+                          )
+                        else
+                          Text(drive.warnings ? 'Lokale Standorte' : 'Aus'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

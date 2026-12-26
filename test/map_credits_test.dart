@@ -98,16 +98,82 @@ void main() {
   }
 
   testWidgets(
+    'eight compact targets show their name on hold without changing layers',
+    (t) async {
+      await start(t, size: const Size(320, 420));
+      await signal(t, 'loaded');
+      await t.tap(find.byTooltip('Kartenebenen'));
+      await t.pumpAndSettle();
+      final state = (
+        drive.baseMap,
+        drive.buildings3d,
+        drive.traffic,
+        drive.warnings,
+      );
+      final spots = <Offset>[];
+      for (final name in [
+        'Standard',
+        'Satellit',
+        'Gelände',
+        '3D-Gebäude',
+        'Verkehrslage',
+        'Blitzer',
+        'Datenstand',
+        'Kartendaten und Lizenzen',
+      ]) {
+        final target = find.byTooltip(name);
+        expect(target, findsOneWidget);
+        // The circular surface is inset. Material input padding around it
+        // belongs to the button, outside its tooltip.
+        expect(t.getSize(target), const Size.square(40));
+        final button = find.ancestor(
+          of: target,
+          matching: find.byType(IconButton),
+        );
+        expect(t.getSize(button), const Size.square(48));
+        spots.add(t.getCenter(target));
+        expect(find.text(name), findsNothing);
+        await t.longPress(target);
+        await t.pump(const Duration(milliseconds: 220));
+        expect(find.text(name, findRichText: true), findsWidgets);
+        await t.pump(const Duration(seconds: 3));
+        await t.pumpAndSettle();
+        expect((
+          drive.baseMap,
+          drive.buildings3d,
+          drive.traffic,
+          drive.warnings,
+        ), state);
+      }
+      expect(spots.map((p) => p.dy).toSet().length, 2);
+      final traffic = drive.traffic;
+      await t.tapAt(spots[4] + const Offset(-22, 0));
+      await t.pumpAndSettle();
+      expect(drive.traffic, !traffic);
+      for (final a in spots) {
+        for (final b in spots.where((p) => p != a)) {
+          expect((a - b).distance, greaterThanOrEqualTo(48));
+        }
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'traffic status follows the active source and never enables a paid API',
     (t) async {
       await start(t, size: const Size(370, 600));
       await signal(t, 'loaded');
       await t.tap(find.byTooltip('Kartenebenen'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Verkehrslage'));
+      await t.tap(find.byTooltip('Verkehrslage'));
       await t.pumpAndSettle();
       expect(drive.showTraffic, isTrue);
       expect(drive.tomTom, isFalse);
+      expect(find.text('Verkehrslage'), findsNothing);
+      expect(find.text('Blitzer'), findsNothing);
+      await t.tap(find.byTooltip('Datenstand'));
+      await t.pumpAndSettle();
       for (final (state, text) in [
         ('loading', 'werden geladen'),
         ('zoom', 'näher'),
@@ -132,7 +198,7 @@ void main() {
       expect(drive.trafficDetail, contains('fehlgeschlagen'));
       await signal(t, 'trafficState', ['ready', 'unknown', 0, -1]);
       expect(drive.trafficStatus?.state, 'cached');
-      await t.tap(find.text('Verkehrslage'));
+      await t.tap(find.byTooltip('Verkehrslage'));
       await t.pumpAndSettle();
       expect(drive.trafficStatus, isNull);
       await signal(t, 'trafficState', ['ready', 'Hamburg', 100, stamp]);
@@ -174,6 +240,8 @@ void main() {
       expect(find.textContaining('keine Abdeckung'), findsOneWidget);
       await t.tap(find.byTooltip('Kartenebenen'));
       await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Datenstand'));
+      await t.pumpAndSettle();
       expect(
         find.textContaining('keine offene Verkehrsquelle'),
         findsOneWidget,
@@ -187,6 +255,8 @@ void main() {
       navigator.pop();
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Kartenebenen'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Datenstand'));
       await t.pumpAndSettle();
       expect(find.textContaining('Hamburg · 2993 Abschnitte'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
