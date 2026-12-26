@@ -92,7 +92,7 @@ class _WeatherPreviewState extends State<WeatherPreview> {
             builder: (_, _) => drive.hasWeather
                 ? TextButton(
                     onPressed: () {
-                      drive.updateWeather(null);
+                      drive.atmosphere.setAutomatic(false);
                       setState(() => epoch++);
                     },
                     child: const Text('Wetterdaten löschen'),
@@ -110,13 +110,10 @@ class _WeatherPreviewState extends State<WeatherPreview> {
         final cells = path(
           drive.now,
         ).map((p) => p.cell).whereType<int>().toSet();
-        return loadDwd(client, cells);
+        return loadDwd(client, cells, cached: drive.atmosphere.cached);
       },
       onReceived: (board) {
-        drive.useWeather(
-          board.field.at,
-          board.field.received.add(const Duration(minutes: 90)),
-        );
+        drive.atmosphere.accept(board.field);
       },
       describe: (data, now) {
         final frames = data.grids;
