@@ -150,6 +150,10 @@ enum Chapter {
       'Unter „Parken am Ziel“ nimmst du mindestens zwei geprüfte Orte auf. Gib Termin, Autokosten und Suchzeit je Ort ein. Bei P+R zählen beide Fahrkarten und alle Wege. Mit dem Verzögerungsrisiko schätzt du selbst, wie oft du den Termin erreichst. Die App zeigt bekannte Preise, Zeitgewinn und Rückweg.',
     ),
     _Entry(
+      'Weiter mit StadtRAD',
+      'Öffne einen geprüften Straßenplatz oder ein Parkhaus und wähle „Weiter mit StadtRAD“. Prüfe Ausleihe, Rückgabe und Tarif. Bei Ausfall rechnet die App mit Weg zur Station, Wartezeit und Fußweg zur Tür. Für die Rückkehr zum Auto ist der Fußweg vorgesehen.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

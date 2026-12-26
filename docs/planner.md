@@ -244,3 +244,11 @@ Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt H
 Trage je Ort gemeinsam auftretende Zusatzminuten und ihre angenommene Wahrscheinlichkeit ein. Die App berechnet aus beiden Szenarien die mittlere Ankunft, die Terminchance und die erwartete Verspätung. Ohne Gewichtung zeigt sie günstige, schnelle und zuverlässige Möglichkeiten getrennt. Unbekannte Preise bleiben offen. Der freiwillige Zeitwert gilt für Anreise und Rückweg bis zum Auto. Der Verspätungszuschlag gilt nur für die zu spät verbrachten Minuten. Bei zwei vergleichbaren Preisen zeigt die App, ab welchem Zeitwert sich der teurere Weg rechnet.
 
 Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [Park+Ride-Anlagen Hamburg](https://suche.transparenz.hamburg.de/dataset/park-ride-anlagen-hamburg32), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
+
+### Weiter mit StadtRAD
+
+Wähle bei einem aufgenommenen Parkhaus oder Straßenplatz **Weiter mit StadtRAD → Stationen und Räder abrufen**. Für die Verfügbarkeit geht ein gerundetes Suchgebiet am Ausgang an Hamburg. Die App verknüpft Meldungen bis fünf Minuten mit einer eindeutig zugeordneten Station innerhalb von 20 Metern. Bei fehlender oder doppelter Zuordnung bleibt der Bestand unklar. Eine heutige Freimeldung ist keine Reservierung.
+
+Wähle eine Ausleihe und eine andere Rückgabestation bis jeweils einen Kilometer von Ausgang und Tür. Prüfe die [Rückgaberegeln](https://stadtrad.hamburg.de/de/fragen-und-antworten) beim Anbieter. Lastenpedelecs sind an die Heimatstation gebunden. Die Einwegfahrt gilt für normale Räder. Berücksichtige Wetter, Betriebszeiten, Rückgabe und die Chance auf ein Rad bei deiner Ankunft. Gib den bestätigten Preis ein, bei abgedeckter Fahrt null Euro. FOSSGIS erhält die Wegepunkte für Fußwege und Radfahrt. Der Ersatzweg enthält den Umweg zur Ausleihe und die Wartezeit. Für die Rückkehr zum Auto bleibt der geroutete Fußweg sichtbar.
+
+Quelle der ausgewählten und formatierten Angaben ist die Freie und Hansestadt Hamburg, [StadtRAD-Stationen Hamburg und SensorThings](https://suche.transparenz.hamburg.de/dataset/stadtrad-stationen-hamburg39), [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).

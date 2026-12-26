@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'city_controls.dart';
 import 'city_visit.dart';
 import 'door_page.dart';
+import 'bike_page.dart';
 import 'meter_page.dart';
 import 'street_meter.dart';
 import 'parking_facility.dart';
@@ -180,6 +181,14 @@ class _ParkingPageState extends State<ParkingPage> {
                   'Fußwege ab Ausgang bis zur markierten Haltestelle und zurück. HVV-Anschluss selbst prüfen.',
                 ),
               VisitSummary(offer.roads),
+              if (!g.parkRide)
+                OutlinedButton(
+                  onPressed: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(builder: (_) => BikePage(s, offer)),
+                  ),
+                  child: const Text("Weiter mit StadtRAD"),
+                ),
               if (g is StreetMeter) ...[
                 Text(
                   'Parken ${civilTime(offer.arrival)} bis ${civilTime(offer.leave)}',
