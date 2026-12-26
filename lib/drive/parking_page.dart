@@ -1,0 +1,463 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'city_controls.dart';
+import 'city_visit.dart';
+import 'parking_facility.dart';
+import 'map.dart' show MapPointPicker;
+import 'municipal_data.dart';
+import 'parking_choice.dart';
+import 'route.dart';
+
+class ParkingPage extends StatefulWidget {
+  const ParkingPage(this.session, {super.key, this.load = garages});
+  final CityVisit session;
+  final Future<List<ParkFacility>> Function(
+    LatLng goal, {
+    required bool Function() current,
+    bool parkRide,
+  })
+  load;
+  @override
+  State<ParkingPage> createState() => _ParkingPageState();
+}
+
+class _ParkingPageState extends State<ParkingPage> {
+  CityVisit get s => widget.session;
+  int get last => s.plan.stops.length - 1;
+  final _numbers = CityNumbers();
+  final _reports = ParkingReports();
+  final _offers = <ParkFacility, ParkingChoice>{};
+  List<ParkFacility>? _all;
+  bool _fit = false,
+      _fresh = false,
+      _plug = false,
+      _accessible = false,
+      _busy = false;
+  int _stay = 0;
+  double? _height;
+  String? _error;
+  late final Timer _timer;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _numbers.dispose();
+    super.dispose();
+  }
+
+  bool _current() =>
+      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+  void _clear() {
+    setState(() {
+      _all = null;
+      _offers.clear();
+      _accessible = _plug = false;
+      _error = null;
+    });
+  }
+
+  Future<void> _search() async {
+    if (_busy || !_current()) return;
+    _clear();
+    setState(() => _busy = true);
+    try {
+      _stay = _numbers.whole('Parkdauer in Minuten', max: 4320);
+      _height = _numbers.optional('Höhe mit Dachbox in m', max: 6);
+      if (_stay <= 0 || (_height ?? 2) < 1) {
+        throw const FormatException('Dauer und Fahrzeughöhe prüfen.');
+      }
+      final list = await widget.load(
+        s.door(last),
+        current: _current,
+        parkRide: false,
+      );
+      if (!_current()) return;
+      for (final g in list) {
+        _reports.observe(g, DateTime.now());
+      }
+      _all = list;
+    } on FormatException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      if (_current()) _error = 'Parkdaten derzeit nicht verfügbar.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _review(ParkFacility g) async {
+    if (!_current() || _busy) return;
+    final choice = await Navigator.push<ParkingChoice>(
+      context,
+      MaterialPageRoute(builder: (_) => ParkingReview(s, g, _stay, _height)),
+    );
+    if (choice != null && _current()) setState(() => _offers[g] = choice);
+  }
+
+  Widget _card(ParkFacility g, DateTime now) {
+    final offer = _offers[g];
+    final n = g.free(now);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(g.name, style: Theme.of(context).textTheme.titleMedium),
+            Text('${g.data['art']} · ${g.distance.round()} m Luftlinie'),
+            Text(
+              'Einfahrt ${g.entrance.isEmpty ? 'nicht angegeben' : g.entrance} · Höhe ${g.height == null ? 'unbekannt' : '${g.height!.toStringAsFixed(2)} m'}',
+            ),
+            Text(
+              n == null
+                  ? 'Freie Plätze unbekannt'
+                  : '$n von ${g.capacity} frei gemeldet',
+            ),
+            if (g.observed != null) Text(reportStamp(g.observed)),
+            Text(_reports.summary(g, now)),
+            Text(g.hours.isEmpty ? 'Öffnungszeiten unbekannt' : g.hours),
+            Text(g.price.isEmpty ? 'Tarif unbekannt' : g.price),
+            if (offer != null) ...[
+              VisitSummary(offer.roads),
+              Text(parkingTimes(g, offer.arrival, _stay)),
+              Text(
+                '${euros(offer.price)} · ${offer.userPrice != null ? 'eigene Angabe' : 'einfache Tarifschätzung'}',
+              ),
+              if (offer.fits)
+                FilledButton(
+                  onPressed:
+                      !freshReport(offer.checked, DateTime.now(), 15) ||
+                          n == 0 ||
+                          _busy
+                      ? null
+                      : () {
+                          if (!_current() ||
+                              !freshReport(offer.checked, DateTime.now(), 15)) {
+                            return;
+                          }
+                          Navigator.pop<VisitChange>(context, (
+                            plan: offer.roads.plan,
+                            index: last,
+                            minutes: s.draft.visits.last.minutes,
+                          ));
+                        },
+                  child: const Text('Einfahrt als Autoziel übernehmen'),
+                ),
+            ],
+            if (g.closed)
+              const Text('Anlage geschlossen')
+            else if (n == 0)
+              const Text('Voll gemeldet')
+            else
+              OutlinedButton(
+                onPressed: _busy ? null : () => _review(g),
+                child: const Text('Zugänge und Kosten prüfen'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Parken am Ziel')),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: s.drive,
+        builder: (context, _) {
+          if (!s.available) {
+            return const Text(
+              'Offline oder Fahrt geändert. Bitte Planung neu öffnen.',
+            );
+          }
+          final now = DateTime.now();
+          final shown = _all
+              ?.where(
+                (g) =>
+                    !g.tooHigh(_height) &&
+                    (!_fit || g.height != null) &&
+                    (!_fresh || (g.free(now) ?? 0) > 0) &&
+                    (!_plug || _offers[g]?.charger == true) &&
+                    (!_accessible || _offers[g]?.accessible == true),
+              )
+              .toList();
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                s.plan.stops.last.name,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const Text(
+                'Dauer ab Einfahrt inklusive Fußwegen. Hamburger Anlagen im Umkreis von 4 km. Der städtische Abruf enthält keinen Zielpunkt.',
+              ),
+              _numbers.field('Parkdauer in Minuten', _clear, enabled: !_busy),
+              _numbers.field('Höhe mit Dachbox in m', _clear, enabled: !_busy),
+              Wrap(
+                spacing: 6,
+                children: [
+                  FilterChip(
+                    label: const Text('Nur bekannte Höhe'),
+                    selected: _fit,
+                    onSelected: (v) => setState(() => _fit = v),
+                  ),
+                  FilterChip(
+                    label: const Text('Frei gemeldet'),
+                    selected: _fresh,
+                    onSelected: (v) => setState(() => _fresh = v),
+                  ),
+                  FilterChip(
+                    label: const Text('Ladepunkt bestätigt'),
+                    selected: _plug,
+                    onSelected: (v) => setState(() => _plug = v),
+                  ),
+                  FilterChip(
+                    label: const Text('Barrierefreier Weg bestätigt'),
+                    selected: _accessible,
+                    onSelected: (v) => setState(() => _accessible = v),
+                  ),
+                ],
+              ),
+              const Text(
+                'Ausstattungsfilter zählen nur selbst bestätigte Angaben. Eine Höhenangabe und freie Plätze ersetzen keine Prüfung vor Ort.',
+              ),
+              FilledButton(
+                onPressed: _busy ? null : _search,
+                child: const Text('Parkhäuser suchen'),
+              ),
+              if (_busy) const LinearProgressIndicator(),
+              if (_error != null) Text(_error!),
+              if (shown != null) ...[
+                const Text(
+                  'Freie und Hansestadt Hamburg · Parkhäuser · dl-de/by-2-0. Belegung höchstens 15 Minuten alt. Uhrzeiten in Hamburg, Messzeiten in UTC.',
+                ),
+                if (shown.isEmpty)
+                  const Text('Keine passenden Anlagen. Filter prüfen.'),
+                for (final g in shown) _card(g, now),
+              ],
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class ParkingReview extends StatefulWidget {
+  const ParkingReview(
+    this.session,
+    this.garage,
+    this.stay,
+    this.height, {
+    super.key,
+  });
+  final CityVisit session;
+  final ParkFacility garage;
+  final int stay;
+  final double? height;
+  @override
+  State<ParkingReview> createState() => _ParkingReviewState();
+}
+
+class _ParkingReviewState extends State<ParkingReview> {
+  CityVisit get s => widget.session;
+  ParkFacility get g => widget.garage;
+  bool _busy = false, _confirmed = false, _charger = false, _accessible = false;
+  Place? _entry, _exit;
+  final _numbers = CityNumbers();
+  String? _error;
+  ParkingChoice? _choice;
+  bool _current() =>
+      mounted && s.available && ModalRoute.isCurrentOf(context) == true;
+  @override
+  void dispose() {
+    _numbers.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _choice = null;
+    _error = null;
+  }
+
+  Future<void> _select(bool car) async {
+    if (_busy || !_current()) return;
+    final picked = await Navigator.push<Place>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPointPicker(
+          s.drive,
+          (car ? _entry : _exit) ?? Place(g.name, g.center),
+          validate: (p) => nearbyDistance(g.center, p) > 500
+              ? 'Bitte einen Zugang der gewählten Anlage markieren.'
+              : null,
+        ),
+      ),
+    );
+    if (picked != null && _current()) {
+      setState(() {
+        if (car) {
+          _entry = picked;
+        } else {
+          _exit = picked;
+        }
+        _confirmed = false;
+        _clear();
+      });
+    }
+  }
+
+  Future<void> _check() async {
+    if (_busy ||
+        !_current() ||
+        !_confirmed ||
+        g.closed ||
+        g.tooHigh(widget.height)) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _clear();
+    });
+    try {
+      final manual = _numbers.cents('Bestätigter Besuchspreis in € (optional)');
+      final entry = _entry?.point ?? g.center, exit = _exit?.point ?? entry;
+      final roads = await s.roads(
+        s.plan.stops.length - 1,
+        Place(g.name, entry),
+        exit,
+        _current,
+      );
+      if (!_current()) return;
+      final now = DateTime.now();
+      final arrival = garageArrival(now, s, roads.plan.route.seconds!);
+      _choice = ParkingChoice(
+        garage: g,
+        entry: entry,
+        exit: exit,
+        checked: now,
+        arrival: arrival,
+        stay: widget.stay,
+        roads: roads,
+        accessible: _accessible,
+        charger: _charger,
+        userPrice: manual,
+      );
+    } on FormatException catch (e) {
+      _error = e.message;
+    } on RouteException catch (e) {
+      if (_current()) _error = e.message;
+    } catch (_) {
+      if (_current()) _error = 'Anfahrt oder Fußweg nicht verfügbar.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _coordinates(LatLng p) =>
+      '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}';
+  @override
+  Widget build(BuildContext context) {
+    final chosen = _choice;
+    final entry = _entry?.point ?? g.center, exit = _exit?.point ?? entry;
+    return Scaffold(
+      appBar: AppBar(title: Text(g.name)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Standort · ${g.data['strasse']} ${g.data['hausnr']}'),
+            Text(
+              'Einfahrt laut Quelle · ${g.entrance.isEmpty ? 'unbekannt' : g.entrance}',
+            ),
+            Text(g.hours.isEmpty ? 'Öffnungszeiten unbekannt' : g.hours),
+            Text(g.price.isEmpty ? 'Tarif unbekannt' : g.price),
+            const Text(
+              'Der Anlagenpunkt kann abseits der Zufahrt liegen. Markiere Einfahrt und Ausgang auf der Karte. Bei gleichem Zugang genügt die Einfahrt.',
+            ),
+            OutlinedButton(
+              onPressed: _busy ? null : () => _select(true),
+              child: Text('Einfahrt · ${_coordinates(entry)}'),
+            ),
+            OutlinedButton(
+              onPressed: _busy ? null : () => _select(false),
+              child: Text('Fußgängerausgang · ${_coordinates(exit)}'),
+            ),
+            CheckboxListTile(
+              value: _accessible,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _clear();
+                      _accessible = v!;
+                    }),
+              title: const Text('Barrierefreien Weg selbst geprüft'),
+            ),
+            CheckboxListTile(
+              value: _charger,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _clear();
+                      _charger = v!;
+                    }),
+              title: const Text('Ladepunkt selbst bestätigt'),
+            ),
+            _numbers.field(
+              'Bestätigter Besuchspreis in € (optional)',
+              () => setState(_clear),
+              enabled: !_busy,
+            ),
+            CheckboxListTile(
+              value: _confirmed,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _clear();
+                      _confirmed = v!;
+                    }),
+              title: const Text(
+                'Zugänge, Höhe sowie Ein- und Ausfahrtzeiten geprüft',
+              ),
+            ),
+            const Text(
+              'Die Fahrtpunkte gehen zum Routendienst, Ausgang und Ziel für beide Fußwege an FOSSGIS. Keine Reservierung.',
+            ),
+            FilledButton(
+              onPressed: _busy || !_confirmed || _entry == null ? null : _check,
+              child: const Text('Straßen und Wege prüfen'),
+            ),
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null) Text(_error!),
+            if (chosen != null) ...[
+              VisitSummary(chosen.roads),
+              Text(parkingTimes(g, chosen.arrival, widget.stay)),
+              Text(
+                '${euros(chosen.price)} · ${chosen.userPrice == null ? 'einfache Schätzung je begonnenem Block, Sonderregeln prüfen' : 'selbst bestätigt'}',
+              ),
+              if (!chosen.fits)
+                const Text('Öffnung oder Parkdauer passt nicht zu den Wegen.'),
+              FilledButton(
+                onPressed: !chosen.fits
+                    ? null
+                    : () {
+                        if (_current()) Navigator.pop(context, chosen);
+                      },
+                child: const Text('In die Auswahl aufnehmen'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
