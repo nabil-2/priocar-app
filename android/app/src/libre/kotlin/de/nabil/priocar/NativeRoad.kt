@@ -132,7 +132,7 @@ class NativeRoad(
         host.removeCallbacks(trafficUpdate)
         if (!traffic || paused || destroyed) return
         val current = style ?: return
-        if (tomTom) TomTomFlow.refresh(current) else TrafficFlow.refresh(current, map ?: return)
+        if (tomTom) TomTomFlow.refresh(current) else TrafficFlow.refresh(current, map ?: return, events)
         host.postDelayed(trafficUpdate, 30_000)
     }
     private var roofs: PhotoRoofs? = null

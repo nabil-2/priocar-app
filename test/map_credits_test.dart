@@ -85,15 +85,111 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> signal(WidgetTester t, String event) async {
+  Future<void> signal(WidgetTester t, String event, [Object? data]) async {
     final channel = road.last;
     await messenger.handlePlatformMessage(
       channel.name,
-      channel.codec.encodeMethodCall(MethodCall(event)),
+      channel.codec.encodeMethodCall(MethodCall(event, data)),
       (_) {},
     );
     await t.pump();
   }
+
+  testWidgets(
+    'traffic status follows the active source and never enables a paid API',
+    (t) async {
+      await start(t, size: const Size(370, 600));
+      await signal(t, 'loaded');
+      await t.tap(find.byTooltip('Kartenebenen'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Verkehrslage'));
+      await t.pumpAndSettle();
+      expect(drive.showTraffic, isTrue);
+      expect(drive.tomTom, isFalse);
+      for (final (state, text) in [
+        ('loading', 'werden geladen'),
+        ('zoom', 'näher'),
+        ('region', 'keine offene'),
+        ('empty', 'Keine aktuellen'),
+        ('old', 'zu alt'),
+        ('unavailable', 'automatisch erneut'),
+      ]) {
+        await signal(t, 'trafficState', [state, null, 0, 0]);
+        await t.pumpAndSettle();
+        expect(drive.trafficDetail, contains(text));
+        expect(find.text(drive.trafficDetail), findsOneWidget);
+      }
+      final stamp = DateTime(2026, 12, 26, 17, 15).millisecondsSinceEpoch;
+      await signal(t, 'trafficState', ['ready', 'Köln', 1, stamp]);
+      expect(drive.trafficDetail, contains('1 Abschnitt im Abrufgebiet'));
+      expect(drive.trafficDetail, contains('Datenabruf 17:15 Uhr'));
+      await signal(t, 'trafficState', ['ready', 'Hamburg', 2993, stamp]);
+      expect(drive.trafficDetail, contains('2993 Abschnitte'));
+      expect(drive.trafficDetail, contains('17:15 Uhr'));
+      await signal(t, 'trafficState', ['cached', 'Hamburg', 2993, stamp]);
+      expect(drive.trafficDetail, contains('fehlgeschlagen'));
+      await signal(t, 'trafficState', ['ready', 'unknown', 0, -1]);
+      expect(drive.trafficStatus?.state, 'cached');
+      await t.tap(find.text('Verkehrslage'));
+      await t.pumpAndSettle();
+      expect(drive.trafficStatus, isNull);
+      await signal(t, 'trafficState', ['ready', 'Hamburg', 100, stamp]);
+      drive.setTraffic(true);
+      expect(drive.trafficStatus, isNull);
+      drive.offlineMode = true;
+      await signal(t, 'trafficState', ['ready', 'Hamburg', 100, stamp]);
+      expect(drive.trafficStatus, isNull);
+      expect(drive.trafficDetail, 'Nur online verfügbar');
+      drive.offlineMode = false;
+      drive.tomTom = true;
+      await signal(t, 'trafficState', ['empty', null, 0, 0]);
+      expect(drive.trafficDetail, contains('TomTom'));
+      expect(drive.trafficStatus, isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'a second viewport has its own area, keeping the main measurement in settings',
+    (t) async {
+      drive.setTraffic(true);
+      await start(t, size: const Size(370, 600));
+      await signal(t, 'loaded');
+      final stamp = DateTime(2026, 12, 26, 17, 15).millisecondsSinceEpoch;
+      await signal(t, 'trafficState', ['ready', 'Hamburg', 2993, stamp]);
+      expect(drive.trafficDetail, contains('Hamburg'));
+      final navigator = Navigator.of(t.element(find.byType(RoadMap)));
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (context) => Scaffold(body: RoadMap(drive, (_) {})),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(road, hasLength(2));
+      await signal(t, 'loaded');
+      await signal(t, 'trafficState', ['region', null, 0, 0]);
+      expect(find.textContaining('Verkehr Hamburg'), findsNothing);
+      expect(find.textContaining('keine Abdeckung'), findsOneWidget);
+      await t.tap(find.byTooltip('Kartenebenen'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('keine offene Verkehrsquelle'),
+        findsOneWidget,
+      );
+      await signal(t, 'trafficState', ['ready', 'Bordeaux', 15, stamp]);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Bordeaux · 15 Abschnitte'), findsOneWidget);
+      expect(drive.trafficDetail, contains('Hamburg'));
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      navigator.pop();
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Kartenebenen'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Hamburg · 2993 Abschnitte'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'ready starts one five-second display that survives GPS changes and repeated loaded events',

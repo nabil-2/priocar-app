@@ -2,7 +2,16 @@ package de.nabil.priocar
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.net.SocketTimeoutException
 import java.net.URLDecoder
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -59,22 +68,108 @@ class TrafficFlowTest {
 
     @Test fun hamburgOutageUsesTheSameRoundedViewportAndRoadClassesOnly() {
         for (code in listOf(200, 400, 401, 403, 429, 500)) {
-            assertNull(TrafficFlow.hamburgBackup(city, code))
+            assertFalse(TrafficFlow.mayRetry(code, false))
         }
         val cologne = checkNotNull(TrafficFlow.request(50.94, 6.96, 13.0))
-        assertNull(TrafficFlow.hamburgBackup(cologne, 503))
-        val local = checkNotNull(TrafficFlow.hamburgBackup(city, 503))
+        assertNull(TrafficFlow.hamburgBackup(cologne))
+        val local = checkNotNull(TrafficFlow.hamburgBackup(city))
         assertTrue(local.startsWith("https://geodienste.hamburg.de/wfs_hh_verkehrslage?"))
         assertTrue(local.contains("count=5000&bbox=" + city.substringAfter("bbox=").substringBefore('&') + ",CRS:84"))
-        assertNull(TrafficFlow.hamburgBackup(local, 503))
+        assertNull(TrafficFlow.hamburgBackup(local))
         val main = checkNotNull(TrafficFlow.request(53.55, 10.0, 11.0))
-        val wide = checkNotNull(TrafficFlow.hamburgBackup(main, 502))
+        val wide = checkNotNull(TrafficFlow.hamburgBackup(main))
         val filter = URLDecoder.decode(wide.substringAfter("&FILTER="), "UTF-8")
         val (w,s,e,n) = main.substringAfter("bbox=").substringBefore('&').split(',')
         assertTrue(filter.contains("<gml:lowerCorner>$w $s</gml:lowerCorner>"))
         assertTrue(filter.contains("<gml:upperCorner>$e $n</gml:upperCorner>"))
         assertTrue(filter.contains("<Literal>Autobahn</Literal>"))
         assertTrue(filter.contains("<Literal>Hauptverkehrsstraße</Literal>"))
+    }
+
+    @Test fun noRetryOnRateLimitsOrPermissionErrorsAndOnlyOneFallbackForHamburg() {
+        for (code in listOf(401, 403, 429, 301, 404)) {
+            assertFalse(TrafficFlow.mayRetry(code, true))
+        }
+        assertFalse(TrafficFlow.mayRetry(200, false))
+        assertTrue(TrafficFlow.mayRetry(null, true))
+        assertTrue(TrafficFlow.mayRetry(200, true))
+        assertTrue(TrafficFlow.mayRetry(503, false))
+        val reserved = requireNotNull(TrafficFlow.hamburgBackup(city))
+        assertNull(TrafficFlow.hamburgBackup(reserved))
+    }
+
+    @Test fun transportFailsOverOnceDecodesBothFreshnessFormatsAndRespectsLimits() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val primary = "api.hamburg.de"
+        val backup = "geodienste.hamburg.de"
+        val pool = OkHttpClient()
+        fun run(first: Int, expected: List<String>, wfs: Boolean = false, second: Int = 200) {
+            val tried = mutableListOf<String>()
+            val changed = mutableListOf<Boolean>()
+            var result: TrafficFlow.Snapshot? = null
+            val latch = CountDownLatch(1)
+            val client = pool.newBuilder().addInterceptor { chain ->
+                val request = chain.request()
+                tried.add(request.url.host)
+                val code = if (tried.size == 1) first else second
+                if (code == 0) throw SocketTimeoutException()
+                val utc = Instant.now()
+                val observed = utc.minusSeconds(if (code == -1) 3_600L else 60L)
+                val body = if (code == -2) "incomplete" else
+                    """{"type":"FeatureCollection","features":[{"geometry":{"type":"LineString",
+                       "coordinates":[[10,53.51],[10.01,53.52]]},"properties":{"zustandsklasse":"dicht",
+                       "zeitstempel_utc":"$observed"}}]}"""
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .message("test").code(if (code < 0) 200 else code)
+                    .header("Date", DateTimeFormatter.RFC_1123_DATE_TIME.format(utc.atZone(ZoneOffset.UTC)))
+                    .body(body.toResponseBody()).build()
+            }.build()
+            instrumentation.runOnMainSync {
+                TrafficFlow.Delivery(city, wfs, client, { changed.add(it) }) {
+                    result = it
+                    latch.countDown()
+                }.start()
+            }
+            assertTrue(latch.await(10, TimeUnit.SECONDS))
+            assertEquals(expected, tried)
+            assertEquals(if (expected.size > 1) listOf(!wfs) else emptyList<Boolean>(), changed)
+            if (first == 200 || tried.size == 2 && second == 200) {
+                assertEquals(1, result?.observations)
+                assertEquals("Hamburg", result?.source)
+            } else if (first == -1) assertTrue(result?.oldReadings == true)
+            else assertNull(result)
+        }
+        run(200, listOf(primary))
+        for (error in listOf(0, -1, -2, 502, 503, 504)) run(error, listOf(primary, backup))
+        run(503, listOf(backup, primary), wfs = true)
+        run(503, listOf(primary, backup), second = 503)
+        run(-1, listOf(primary, backup), second = 503)
+        for (error in listOf(301, 401, 403, 429)) run(error, listOf(primary))
+    }
+
+    @Test fun coverageFailureNoDataAndAgingMeasurementsAreDistinct() {
+        fun state(value: TrafficFlow.Snapshot? = null, at: Long = now, failed: Boolean = false,
+                  supported: Boolean = true, zoomed: Boolean = false) =
+            TrafficFlow.status(value, at, failed, supported, zoomed)
+        assertEquals("zoom", state(supported = false, zoomed = true).state)
+        assertEquals("region", state(supported = false).state)
+        assertEquals("loading", state().state)
+        assertEquals("unavailable", state(failed = true).state)
+        fun observations(utc: String) = TrafficFlow.decode(city,
+            """{"type":"FeatureCollection","features":[{"geometry":{"type":"LineString","coordinates":[[10,53.51],[10.01,53.52]]},
+                "properties":{"zustandsklasse":"dicht","zeitstempel_utc":"2026-12-23T$utc"}}]}""", now, now)
+        val empty = TrafficFlow.decode(city, """{"type":"FeatureCollection","features":[]}""", now, now)
+        assertEquals("empty", state(empty).state)
+        assertEquals("old", state(observations("05:10:00")).state)
+        val report = observations("05:50:00Z")
+        assertEquals("ready", state(report).state)
+        assertEquals("Hamburg", state(report).area)
+        assertEquals(1, state(report).count)
+        assertEquals(now - 180000, state(report).measured)
+        assertEquals("cached", state(report, failed = true).state)
+        assertEquals("unavailable", state(report, report.expires, true).state)
+        assertEquals(0, state(report, report.expires, true).count)
+        assertEquals("region", state(report, supported = false).state)
     }
 
     private fun codes(result: TrafficFlow.Snapshot): List<Int> {

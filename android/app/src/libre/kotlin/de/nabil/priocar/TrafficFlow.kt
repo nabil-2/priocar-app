@@ -2,6 +2,8 @@ package de.nabil.priocar
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import java.lang.ref.WeakReference
 import java.io.IOException
 import java.net.URLEncoder
 import java.time.Instant
@@ -127,8 +129,8 @@ internal object TrafficFlow {
 
     /** Hamburg publishes the same GeoJSON observations via WFS. Keep the
      * exact rounded area and classes, including in the wider regional view. */
-    internal fun hamburgBackup(url: String, status: Int): String? {
-        if (status !in 502..504 || !url.startsWith("$HH?bbox=")) return null
+    internal fun hamburgBackup(url: String): String? {
+        if (!url.startsWith("$HH?bbox=")) return null
         val bbox = url.substringAfter("?bbox=").substringBefore('&')
         val parts = bbox.split(',')
         if (parts.size != 4 || parts.any { it.toDoubleOrNull()?.isFinite() != true }) return null
@@ -147,7 +149,8 @@ internal object TrafficFlow {
     }
 
     internal data class Snapshot(
-        val geoJson: String, val refreshAt: Long, val expires: Long, val source: String
+        val geoJson: String, val refreshAt: Long, val expires: Long, val source: String,
+        val observations: Int, val measured: Long, val oldReadings: Boolean
     ) {
         // Only a route comparison needs a second representation. Build it once
         // on a worker from the same validated lines that appear on the map.
@@ -191,8 +194,14 @@ internal object TrafficFlow {
         private val lines = StringBuilder("""{"type":"FeatureCollection","features":[""")
         private var expires = now + 10 * MINUTE
         private var refresh = now + 5 * MINUTE
+        private var observations = 0
+        private var measured = 0L
+        private var oldReadings = false
         fun append(path: JSONArray, state: Int, stamp: Long, lifetime: Long = 12 * MINUTE) {
-            if (stamp !in (now - lifetime + 1)..(now + MINUTE)) return
+            if (stamp !in (now - lifetime + 1)..(now + MINUTE)) {
+                if (stamp in 1..(now - lifetime)) oldReadings = true
+                return
+            }
             if (path.length() !in 2..12_000) return
             val start = lines.length
             if (lines.last() != '[') lines.append(',')
@@ -211,6 +220,8 @@ internal object TrafficFlow {
                 lines.append('[').append(lon).append(',').append(lat).append(']')
             }
             lines.append("]}}")
+            observations++
+            measured = maxOf(measured, stamp)
             expires = minOf(expires, stamp + lifetime)
             refresh = minOf(refresh, maxOf(now + MINUTE, stamp + 6 * MINUTE))
         }
@@ -224,7 +235,8 @@ internal object TrafficFlow {
                 BCN -> "Barcelona"
                 else -> "Hamburg"
             }
-            return Snapshot(lines.append("]}").toString(), minOf(refresh, expires), expires, source)
+            return Snapshot(lines.append("]}").toString(), minOf(refresh, expires), expires, source,
+                observations, measured, oldReadings)
         }
     }
 
@@ -295,7 +307,7 @@ internal object TrafficFlow {
                 NANTES -> props.optString("mf1_hd")
                 // Hamburg's zeitstempel can contain local civil time with a Z
                 // suffix. Use only its explicit UTC field for data age.
-                else -> props.optString("zeitstempel_utc").replace(' ', 'T') + "Z"
+                else -> props.optString("zeitstempel_utc").trim().replace(' ', 'T').removeSuffix("Z") + "Z"
             }
             val stamp = stamps.getOrPut(value) {
                 runCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(0)
@@ -348,22 +360,33 @@ internal object TrafficFlow {
     // surface viewing the same patch share a single request and memory copy.
     private val main = Handler(Looper.getMainLooper())
     private val client by lazy {
-        OkHttpClient.Builder().callTimeout(14, TimeUnit.SECONDS).followRedirects(false)
-            .addInterceptor { chain ->
-                // One call, cancellation token and deadline across both
-                // endpoints. The same size and timestamp checks apply.
-                val request = chain.request()
-                val response = chain.proceed(request)
-                val backup = hamburgBackup(request.url.toString(), response.code)
-                if (backup == null) response else {
-                    response.close()
-                    chain.proceed(request.newBuilder().url(backup).build())
-                }
-            }.build()
+        OkHttpClient.Builder().callTimeout(14, TimeUnit.SECONDS).followRedirects(false).build()
     }
-    private class View(var url: String? = null, var shown: Snapshot? = null)
+    private var preferBackupUntil = 0L
+
+    private class View(var url: String? = null, var shown: Snapshot? = null) {
+        var zoomedOut = false
+        var events: WeakReference<RoadEvents>? = null
+        var status: Status? = null
+    }
+
+    internal data class Status(val state: String, val area: String?, val count: Int, val measured: Long)
+    internal fun status(snapshot: Snapshot?, now: Long, failed: Boolean, supported: Boolean, zoomedOut: Boolean): Status {
+        val current = snapshot?.takeIf { it.expires > now && supported && !zoomedOut }
+        val state = when {
+            zoomedOut -> "zoom"
+            !supported -> "region"
+            current != null && current.observations > 0 -> if (failed) "cached" else "ready"
+            failed -> "unavailable"
+            current == null -> "loading"
+            current.oldReadings -> "old"
+            else -> "empty"
+        }
+        return Status(state, current?.source, current?.observations ?: 0, current?.measured ?: 0L)
+    }
+
     private val views = WeakHashMap<Style, View>()
-    private val pending = mutableMapOf<String, Call>()
+    private val pending = mutableMapOf<String, Delivery>()
     private class Listener(val owner: Any, val receive: (Snapshot?) -> Unit)
     private val listeners = mutableMapOf<String, MutableList<Listener>>()
     private val cache = linkedMapOf<String, Snapshot>()
@@ -374,11 +397,16 @@ internal object TrafficFlow {
         startRequests()
     }
 
-    fun refresh(style: Style, road: MapLibreMap) {
+    fun refresh(style: Style, road: MapLibreMap, events: RoadEvents) {
         if (!style.isFullyLoaded || style.getSourceAs<GeoJsonSource>(SOURCE) == null) return
         val camera = road.cameraPosition
         val url = camera.target?.let { request(it.latitude, it.longitude, camera.zoom) }
         val view = views.getOrPut(style) { View() }
+        view.zoomedOut = camera.zoom < 9
+        if (view.events?.get() !== events) {
+            view.events = WeakReference(events)
+            view.status = null
+        }
         val changed = view.url != url
         view.url = url
         if (changed) cancelUnused()
@@ -441,8 +469,16 @@ internal object TrafficFlow {
 
     private fun publish(style: Style, view: View, now: Long) {
         if (!style.isFullyLoaded) return
-        val snapshot = view.url?.let { cache[it] }?.takeIf { it.expires > now }
-            ?: view.shown?.takeIf { view.url != null && it.expires > now }
+        val url = view.url
+        val current = url?.let { cache[it] }?.takeIf { it.expires > now }
+        val info = status(current, now, url != null && (retry[url] ?: 0L) > now, url != null, view.zoomedOut)
+        if (info != view.status) {
+            view.status = info
+            view.events?.get()?.trafficState(info.state, info.area, info.count, info.measured)
+        }
+        // Keep still-valid overlapping tiles while the next area is being fetched.
+        // Never label the previous area as measurements for the new one.
+        val snapshot = current ?: view.shown?.takeIf { info.state == "loading" && it.expires > now }
         if (view.shown === snapshot) return
         val source = style.getSourceAs<GeoJsonSource>(SOURCE) ?: return
         source.setGeoJson(snapshot?.geoJson ?: EMPTY)
@@ -452,7 +488,7 @@ internal object TrafficFlow {
         if (next != null) main.postDelayed(expire, next - now)
     }
 
-    private fun fetch(url: String) = client.newCall(Request.Builder().url(url)
+    private fun fetch(url: String, transport: Call.Factory = client) = transport.newCall(Request.Builder().url(url)
         .header("User-Agent", "PrioCar/Android").header("Cache-Control", "no-cache").build())
 
     private fun read(response: Response): String {
@@ -480,11 +516,73 @@ internal object TrafficFlow {
         retry.entries.removeAll { it.value <= now }
         for (url in urls) {
             if (pending.containsKey(url) || retry.containsKey(url) || (cache[url]?.refreshAt ?: 0) > now) continue
-            val call = fetch(url)
-            pending[url] = call
+            val delivery = Delivery(
+                url, preferBackupUntil > SystemClock.elapsedRealtime(),
+                prefer = { wfs -> preferBackupUntil = if (wfs) SystemClock.elapsedRealtime() + 3 * MINUTE else 0L },
+                done = { result -> complete(url, result) }
+            )
+            pending[url] = delivery
+            delivery.start()
+        }
+    }
+
+    // One shared deadline, one retry at most, always for the original rounded
+    // rectangle. Never retry quota/permission errors or follow redirects.
+    internal fun mayRetry(code: Int?, invalid: Boolean) =
+        code == null || code in 502..504 || (code in 200..299 && invalid)
+
+    /** Main-loop owner. Network and decoding stay on the OkHttp dispatcher.
+     * Canceling the last viewer also cancels a queued fallback continuation. */
+    internal class Delivery(
+        private val url: String,
+        private val preferWfs: Boolean,
+        private val transport: Call.Factory = client,
+        private val prefer: (Boolean) -> Unit,
+        private val done: (Snapshot?) -> Unit
+    ) {
+        private var active: Call? = null
+        private val deadline = SystemClock.elapsedRealtime() + 14_000L
+
+        fun start() {
+            val wfs = hamburgBackup(url)
+            if (preferWfs && wfs != null) attempt(wfs, url) else attempt(url, wfs)
+        }
+
+        fun cancel() {
+            val running = active
+            active = null
+            running?.cancel()
+        }
+
+        private fun attempt(endpoint: String, alternate: String?, stale: Snapshot? = null) {
+            val call = fetch(endpoint, transport)
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
+            // Give the preferred endpoint a head start, but leave the second
+            // server time to return the same area if the first stalls.
+            val headStart = if (endpoint == url) 5_000L else 8_000L
+            val budget = if (alternate != null) minOf(remaining, headStart) else remaining
+            call.timeout().timeout(budget, TimeUnit.MILLISECONDS)
+            active = call
             call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) = complete(call, url, null)
+                private fun finished(code: Int?, snapshot: Snapshot?) {
+                    val outdated = snapshot != null && snapshot.observations == 0 && snapshot.oldReadings
+                    main.post {
+                        if (active !== call) return@post
+                        active = null
+                        if (alternate != null && mayRetry(code, snapshot == null || outdated)) {
+                            prefer(endpoint == url)
+                            if (deadline - SystemClock.elapsedRealtime() >= 350L) {
+                                attempt(alternate, null, snapshot)
+                                return@post
+                            }
+                        }
+                        done(snapshot ?: stale)
+                    }
+                }
+
+                override fun onFailure(call: Call, e: IOException) = finished(null, null)
                 override fun onResponse(call: Call, response: Response) {
+                    val code = response.code
                     val snapshot = runCatching {
                         response.use {
                             val raw = read(it)
@@ -493,26 +591,29 @@ internal object TrafficFlow {
                             if (call.isCanceled()) null else decode(url, raw, System.currentTimeMillis(), served, roads)
                         }
                     }.getOrNull()
-                    complete(call, url, snapshot)
+                    finished(code, snapshot)
                 }
             })
         }
     }
 
-    private fun complete(call: Call, url: String, result: Snapshot?) {
-        main.post {
-            if (pending[url] !== call) return@post
-            pending.remove(url)
-            val now = System.currentTimeMillis()
-            if (result == null || result.expires <= now) {
-                retry[url] = now + MINUTE
-            } else {
-                cache[url] = result
-                while (cache.size > 4) cache.remove(cache.keys.first())
-            }
-            for ((style, view) in views) if (view.url == url) publish(style, view, now)
-            val current = cache[url]?.takeIf { it.expires > now }
-            for (listener in listeners.remove(url).orEmpty()) listener.receive(current)
+    private fun complete(url: String, result: Snapshot?) {
+        pending.remove(url)
+        val now = System.currentTimeMillis()
+        if (result == null || result.expires <= now) {
+            retry[url] = now + MINUTE
+        } else {
+            // An empty refresh cannot erase a previous still-valid
+            // measurement. The original, unextended expiry still applies.
+            val previous = cache[url]
+            if (result.observations == 0 && previous != null &&
+                previous.observations > 0 && previous.expires > now) {
+                retry[url] = minOf(now + MINUTE, previous.expires)
+            } else cache[url] = result
+            while (cache.size > 4) cache.remove(cache.keys.first())
         }
+        for ((style, view) in views) if (view.url == url) publish(style, view, now)
+        val current = cache[url]?.takeIf { it.expires > now }
+        for (listener in listeners.remove(url).orEmpty()) listener.receive(current)
     }
 }

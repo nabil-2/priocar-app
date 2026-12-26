@@ -320,6 +320,11 @@ class _RoadMapState extends State<RoadMap> {
   final _bearing = ValueNotifier<double>(0);
   MethodChannel? _map;
   VisibleCameras? _cameras;
+  // Pickers can share Drive with the map behind them, but each surface
+  // has an independent camera and therefore a different measurement area.
+  final _traffic = ValueNotifier<TrafficStatus?>(null);
+  String? get _credit =>
+      d.creditsFor(d.routing.active?.source, status: _traffic.value);
   Timer? _timeout, _slowLoad;
   bool _waitingForTiles = false;
   bool _ready = false;
@@ -437,6 +442,7 @@ class _RoadMapState extends State<RoadMap> {
   void _detach() {
     _cameras?.dispose();
     _cameras = null;
+    _traffic.value = null;
     _timeout?.cancel();
     _slowLoad?.cancel();
     _waitingForTiles = false;
@@ -451,6 +457,7 @@ class _RoadMapState extends State<RoadMap> {
     d.removeListener(_send);
     _detach();
     _bearing.dispose();
+    _traffic.dispose();
     super.dispose();
   }
 
@@ -471,6 +478,14 @@ class _RoadMapState extends State<RoadMap> {
     map.setMethodCallHandler((call) async {
       if (!mounted || map != _map) return;
       switch (call.method) {
+        case 'trafficState':
+          if (!d.showTraffic || d.tomTom) return;
+          final status = TrafficStatus.decode(call.arguments);
+          if (status == null) return;
+          setState(() => _traffic.value = status);
+          if (ModalRoute.of(context)?.isFirst != false) {
+            d.updateTrafficStatus(status);
+          }
         case 'bounds':
           _cameras?.bounds(call.arguments);
         case 'bearing':
@@ -538,6 +553,7 @@ class _RoadMapState extends State<RoadMap> {
   Future<void> _send() async {
     final map = _map;
     if (map == null || !mounted) return;
+    if (!d.showTraffic || d.tomTom) _traffic.value = null;
     final change = d.visible
         ? scene.frame(
             d,
@@ -649,6 +665,7 @@ class _RoadMapState extends State<RoadMap> {
         d,
         credits: () => showMapCredits(context),
         cameraStatus: _cameras?.status,
+        trafficStatus: _traffic,
         cameras: (value) => toggleCameras(context, d, value),
       ),
       if (!scene.focused)
@@ -960,8 +977,8 @@ class _RoadMapState extends State<RoadMap> {
                     maxHeight: below ? 26 : double.infinity,
                   ),
                   child: MapAttribution(
-                    key: ValueKey(d.creditsFor(d.routing.active?.source)),
-                    label: d.creditsFor(d.routing.active?.source),
+                    key: ValueKey(_credit),
+                    label: _credit,
                     persistent:
                         d.showTraffic && d.tomTom || d.routing.active != null,
                   ),

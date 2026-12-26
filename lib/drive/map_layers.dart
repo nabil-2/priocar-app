@@ -11,6 +11,7 @@ class MapLayers extends StatelessWidget {
     this.drive, {
     required this.credits,
     required this.cameras,
+    required this.trafficStatus,
     this.cameraStatus,
     super.key,
   });
@@ -19,6 +20,7 @@ class MapLayers extends StatelessWidget {
   final VoidCallback credits;
   final ValueChanged<bool> cameras;
   final ValueListenable<String?>? cameraStatus;
+  final ValueListenable<TrafficStatus?> trafficStatus;
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
@@ -94,6 +96,24 @@ class MapLayers extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 1),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  title: const Text('Verkehrslage'),
+                  value: drive.traffic,
+                  subtitle: drive.traffic || drive.offlineMode || drive.tomTom
+                      ? ValueListenableBuilder<TrafficStatus?>(
+                          valueListenable: trafficStatus,
+                          builder: (context, status, _) => Text(
+                            drive.trafficDetailFor(status),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.muted,
+                            ),
+                          ),
+                        )
+                      : null,
+                  onChanged: drive.setTraffic,
+                ),
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                   title: const Text('Blitzer'),

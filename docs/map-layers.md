@@ -60,7 +60,7 @@ Die Aufnahmen zeigen simulierte Standorte im Android-Emulator. Die beiden Gelän
 
 ## Verkehrslage
 
-Schalte **Fahrt & Daten → Grafik & GPS → Verkehrslage** ein. In der Routenvorschau kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
+Öffne **Kartenebenen → Verkehrslage** auf der Hauptkarte. Den gleichen Schalter findest du unter **Fahrt & Daten → Grafik & GPS → Verkehrslage**. In der Routenvorschau kannst du die Farben auch direkt über das Ampelsymbol **Verkehr anzeigen** oder **Verkehr ausblenden** umschalten.
 
 Der Schalter steuert die Darstellung auf der Karte. Die [Verkehrsschätzung für die Route](#verkehr-auf-der-route) lässt sich unabhängig davon einstellen. Die [Ampelprognose](forecast.md) bezieht ihre Daten aus einem eigenen Dienst. Eine farbig markierte Straße sagt nichts darüber aus, ob dort Ampeldaten verfügbar sind.
 
@@ -68,7 +68,16 @@ Der Schalter steuert die Darstellung auf der Karte. Die [Verkehrsschätzung für
 
 Auf der Standardkarte und in **PrioCar Navi** siehst du in **Hamburg und Teilen des Umlands, Köln, Bordeaux, Nantes und Barcelona** die gemeldete Verkehrslage. Grün bedeutet fließenden Verkehr, Orange dichten Verkehr, Rot stockenden Verkehr und Dunkelrot Stau. Köln meldet keine eigene Stufe für dichten Verkehr. Eine Straße ohne Farbe kann auch bedeuten, dass dort Messwerte fehlen. Zoome näher heran, um kleinere Straßen zu sehen. Bei größerem Ausschnitt erscheinen im Raum Hamburg vor allem Autobahnen und Hauptverkehrsstraßen.
 
-Bei einem Ausfall der Hamburger Datenschnittstelle (HTTP 502 bis 504) fragt PrioCar denselben gerundeten Ausschnitt einmal beim [Geodienst der Stadt](https://geodienste.hamburg.de/wfs_hh_verkehrslage?SERVICE=WFS&REQUEST=GetCapabilities) ab. Beim Herauszoomen bleibt die Abfrage auf Autobahnen und Hauptverkehrsstraßen beschränkt. Es gelten dieselben Grenzen für Datenmenge und Alter.
+**Keine Farben zu sehen?** Öffne das Ebenenmenü. Die Zeile unter **Verkehrslage** gibt je nach Situation einen Hinweis zum Zoomen, zur regionalen Abdeckung oder zum Abruf. Im Offline-Modus ist die Ebene pausiert. Bei Erfolg siehst du die Stadt, die Zahl der Abschnitte im abgerufenen Gebiet und die Uhrzeit der neuesten Messung in deiner Ortszeit. In Köln steht dort die Abrufzeit. Der abgerufene Bereich kann über den sichtbaren Kartenausschnitt hinausgehen. Ein Abschnitt entspricht einem gemeldeten Linienzug. Die beiden Richtungen einer Straße können einzeln gezählt werden.
+
+<img src="screens/traffic-menu.png" width="260" alt="Eingeschaltete Verkehrslage mit den zuletzt abgerufenen Hamburger Straßenabschnitten und Uhrzeit">
+<img src="screens/traffic-main.png" width="260" alt="Verkehrsfarben auf der Hauptkarte in Hamburg ohne TomTom">
+
+Aufnahmen vom 26. Dezember 2026 im Android-Emulator. Verkehrslage Hamburg, Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende. Darstellung angepasst, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0).
+
+Die [Hamburger Verkehrslage](https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg17) ist über zwei städtische Schnittstellen verfügbar. Bei einer Zeitüberschreitung, einem Verbindungsfehler, HTTP 502 bis 504, einer unlesbaren Antwort oder ausschließlich überalterten Messungen kann PrioCar einmal zur anderen Schnittstelle wechseln. Der [Geodienst](https://geodienste.hamburg.de/wfs_hh_verkehrslage?SERVICE=WFS&REQUEST=GetCapabilities) erhält denselben gerundeten Ausschnitt und die gleiche Auswahl an Straßenklassen. Nach dem Wechsel wird er bis zu drei Minuten bevorzugt. Für beide Anfragen zusammen sind bis zu 14 Sekunden vorgesehen. Berechtigungsfehler und Anfragelimits lösen keinen Wechsel aus. Scheitert die Aktualisierung, bleiben zuvor angezeigte und noch gültige Messungen höchstens bis zu ihrem ursprünglichen Ablauf sichtbar. PrioCar versucht den Abruf bei aktiver Karte automatisch erneut.
+
+Die Google Routes API liefert [Verkehr für berechnete Strecken](https://developers.google.com/maps/documentation/routes/traffic_on_polylines). Ein Routes-Schlüssel schaltet deshalb keine regionalen Straßenfarben frei. Das Aktivieren der Verkehrslage löst auch keine kostenpflichtige Routenabfrage aus.
 
 Hamburg aktualisiert die Werte etwa alle fünf Minuten. Für Hamburg, Bordeaux, Nantes und Barcelona blendet PrioCar Messungen ab einem Alter von zwölf Minuten aus. Für Barcelona zählt der aktuelle Zustand des Abschnitts, die 15-Minuten-Prognose bleibt unberücksichtigt. Köln liefert keine Zeitstempel für einzelne Abschnitte. PrioCar verwendet eine Antwort aus Köln höchstens zehn Minuten. Die Messung selbst kann älter sein.
 

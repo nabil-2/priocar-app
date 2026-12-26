@@ -56,6 +56,9 @@ class RoutePreview extends StatefulWidget {
 
 class _RoutePreviewState extends State<RoutePreview> {
   late RouteCameras _cameras;
+  TrafficStatus? _trafficState;
+  String? get _credit =>
+      widget.drive.creditsFor(_source, status: _trafficState);
   late List<List<Object>> _steps;
   final _sheet = DraggableScrollableController();
   MethodChannel? _map;
@@ -219,6 +222,12 @@ class _RoutePreviewState extends State<RoutePreview> {
         if (!_ready) setState(() => _ready = true);
       }
       if (call.method == 'failed') _fail(map);
+      if (call.method == 'trafficState' &&
+          widget.drive.showTraffic &&
+          !widget.drive.tomTom) {
+        final next = TrafficStatus.decode(call.arguments);
+        if (next != null) setState(() => _trafficState = next);
+      }
       if (call.method == 'alternative' && call.arguments is int) {
         final index = call.arguments as int;
         // The native list contains only the muted lines, in source order.
@@ -239,6 +248,7 @@ class _RoutePreviewState extends State<RoutePreview> {
 
   void _detach() {
     _ready = false;
+    _trafficState = null;
     _timeout?.cancel();
     _map?.setMethodCallHandler(null);
     _map = null;
@@ -307,6 +317,9 @@ class _RoutePreviewState extends State<RoutePreview> {
       frame['buildings3d'] = widget.drive.buildings3d;
       frame['satellite'] = widget.drive.showSatellite;
       frame['terrain'] = widget.drive.showTerrain;
+      if (!widget.drive.showTraffic || widget.drive.tomTom) {
+        _trafficState = null;
+      }
       frame['traffic'] = widget.drive.showTraffic;
       frame['tomTom'] = widget.drive.tomTom;
     }
@@ -618,8 +631,8 @@ class _RoutePreviewState extends State<RoutePreview> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: MapAttribution(
-                      key: ValueKey(widget.drive.creditsFor(_source)),
-                      label: widget.drive.creditsFor(_source),
+                      key: ValueKey(_credit),
+                      label: _credit,
                       persistent:
                           _source != null ||
                           widget.drive.showTraffic && widget.drive.tomTom,

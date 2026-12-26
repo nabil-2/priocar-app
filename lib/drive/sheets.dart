@@ -825,13 +825,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 SwitchListTile(
                   title: const Text('Verkehrslage'),
-                  subtitle: Text(
-                    d.offlineMode
-                        ? 'Nur online verfügbar'
-                        : d.tomTom
-                        ? 'TomTom · je nach Abdeckung'
-                        : 'Grün bis dunkelrot · ohne Daten keine Farbe',
-                  ),
+                  subtitle: Text(d.trafficDetail),
                   value: d.traffic,
                   onChanged: d.setTraffic,
                 ),
