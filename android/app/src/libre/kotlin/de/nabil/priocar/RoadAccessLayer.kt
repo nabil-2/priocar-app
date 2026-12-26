@@ -22,7 +22,7 @@ internal class RoadAccessLayer(style: Style, private val night: Boolean) {
         style.addSource(dots)
         style.addSource(rings)
         style.addLayerBelow(CircleLayer("access-dots","access-dots").withProperties(
-            circleRadius(2.15f), circleColor(ink), circleStrokeWidth(1.25f), circleStrokeColor(halo)), "road-names")
+            circleRadius(2.15f), circleColor(ink), circleStrokeWidth(1.25f), circleStrokeColor(halo)), "pavement-route-border")
         // The socket must remain visible on top of the opaque driving line.
         // The pins and vehicle are installed above it.
         style.addLayerAbove(CircleLayer("access-rings","access-rings").withProperties(

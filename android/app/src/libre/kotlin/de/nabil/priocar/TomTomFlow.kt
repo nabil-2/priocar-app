@@ -75,6 +75,11 @@ internal object TomTomFlow {
         source.setMinimumTileUpdateInterval(REFRESH * 2)
     }
 
+    // These overlays are installed above the traffic raster, all before
+    // the pavement. Replacing the raster should preserve the initial order.
+    internal fun refreshAnchor(present: (String) -> Boolean): String =
+        listOf("night-lamps", "access-dots", "alternatives").firstOrNull(present) ?: TRAFFIC_ANCHOR
+
     // Main thread, from the existing visible-map traffic timer. Replacing just
     // this source drops stale pixels, including if the next request fails.
     fun refresh(style: Style) {
@@ -101,7 +106,7 @@ internal object TomTomFlow {
             val overlay = RasterLayer(ID, ID).withProperties(
                 rasterOpacity(previous.opacity), rasterFadeDuration(0f))
             overlay.minZoom = MIN.toFloat()
-            style.addLayerBelow(overlay, TRAFFIC_ANCHOR)
+            style.addLayerBelow(overlay, refreshAnchor { style.getLayer(it) != null })
         }
     }
 

@@ -379,8 +379,11 @@ void main() {
             .length;
         await t.tap(find.byTooltip('Kartenebenen'));
         await t.pumpAndSettle();
+        expect(find.textContaining('1 Standort'), findsNothing);
+        await t.tap(find.byTooltip('Datenstand'));
+        await t.pumpAndSettle();
         expect(find.textContaining('1 Standort'), findsOneWidget);
-        await t.tap(find.text('Blitzer'));
+        await t.tap(find.byTooltip('Blitzer'));
         await t.pumpAndSettle();
         expect(drive.warnings, isFalse);
         expect(frames.last['cameraPins'], isEmpty);
@@ -391,7 +394,7 @@ void main() {
         expect(drive.queries.length, parkedQueries);
         await t.tap(find.byTooltip('Kartenebenen'));
         await t.pumpAndSettle();
-        await t.tap(find.text('Blitzer'));
+        await t.tap(find.byTooltip('Blitzer'));
         await t.pumpAndSettle();
         expect(find.text('Blitzer einblenden?'), findsOneWidget);
         expect(drive.warnings, isFalse);

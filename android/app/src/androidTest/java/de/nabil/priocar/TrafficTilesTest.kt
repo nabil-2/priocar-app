@@ -37,6 +37,22 @@ class TrafficTilesTest {
         assertTrue(dark > 0 && dark < light)
     }
 
+    @Test fun refreshingTheRasterPreservesDotsLampsAndRoutesAboveTraffic() {
+        for (lamps in listOf(false, true)) for (dots in listOf(false, true))
+            for (alternatives in listOf(false, true)) {
+                val order = mutableListOf("street", "tomtom-flow")
+                if (lamps) order.add("night-lamps")
+                if (dots) order.add("access-dots")
+                if (alternatives) order.add("alternatives")
+                order.addAll(listOf("pavement-route-border", "buildings", "route-border", "road-names"))
+                val refreshed = order.toMutableList()
+                refreshed.remove("tomtom-flow")
+                val anchor = TomTomFlow.refreshAnchor(refreshed::contains)
+                refreshed.add(refreshed.indexOf(anchor), "tomtom-flow")
+                assertEquals(order, refreshed)
+            }
+    }
+
     @Test fun onlyAcceptExactHttpsAndInRangeCoordinates() {
         assertEquals("12/2044/1360.png", TomTomFlow.tile(request.url))
         assertEquals("9/0/511.png", TomTomFlow.tile("$host/9/0/511.png".toHttpUrl()))

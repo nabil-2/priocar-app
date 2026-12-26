@@ -59,7 +59,7 @@ internal object NightLights {
                     next.put(JSONObject(TOWNS))
                 }
                 "local-border" -> next.put(JSONObject(ARTERIES))
-                "road-names" -> next.put(JSONObject(LIGHTS))
+                "pavement-route-border" -> next.put(JSONObject(LIGHTS))
             }
             next.put(layer)
         }

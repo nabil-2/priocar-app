@@ -70,6 +70,7 @@
   max-width: 46ch;
   text-wrap: pretty;
 }
+.tourText p a { color: inherit; text-underline-offset: .17em; }
 .tourImages { justify-content: center; gap: clamp(18px, 3vw, 42px); align-items: start; }
 .tourImages figure { min-width: 0; width: min(100%, 248px); }
 .tourImages a { display: block; position: relative; border-radius: 14px; cursor: zoom-in; }

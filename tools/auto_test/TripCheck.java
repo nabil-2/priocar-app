@@ -355,6 +355,10 @@ public final class TripCheck extends Instrumentation {
             if (expected == null || !manager.canPostPromotedNotifications()) {
                 if (current == null) return;
             } else if (current != null && expected.equals(current.getShortCriticalText())) {
+                String symbol = expected.endsWith("m") ? "camera_symbol" : "panel_symbol";
+                check(current.getSmallIcon() != null &&
+                        symbol.equals(app.getResources().getResourceEntryName(current.getSmallIcon().getResId())),
+                        "Unexpected status symbol");
                 check(current.hasPromotableCharacteristics(), "Notification cannot be promoted");
                 check(current.getTimeoutAfter() > 0 && current.getTimeoutAfter() <= 3000,
                     "Unbounded stale indicator after process death");
@@ -397,7 +401,7 @@ public final class TripCheck extends Instrumentation {
             SystemClock.uptimeMillis() < deadline);
         check(main(() -> activity.isInPictureInPictureMode()), "Expected system picture-in-picture after Home");
         liveFrame(frame, 2400);
-        expectIndicator("📷240m");
+        expectIndicator("240m");
         report("@DRIVE home");
         liveFrame(frame, 5000);
         Map<String,Object> nav = new HashMap<>();
@@ -442,10 +446,10 @@ public final class TripCheck extends Instrumentation {
         report("@DRIVE leave");
         liveFrame(frame,5000);
         check(!main(() -> activity.isInPictureInPictureMode()), "Picture appeared despite explicit opt-out");
-        expectIndicator("📷130m");
+        expectIndicator("130m");
         report("@DRIVE status");
         liveFrame(frame,6500);
-        expectIndicator("📷130m");
+        expectIndicator("130m");
         main(() -> disable.invoke(trip, app));
         SystemClock.sleep(1500);
         expectIndicator(null);

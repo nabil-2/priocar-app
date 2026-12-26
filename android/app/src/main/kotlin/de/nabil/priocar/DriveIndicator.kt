@@ -49,7 +49,7 @@ internal data class CapsuleLayout(
 
 /** Fit the entire value including the unit. Single-line Android text fields
  * can scroll instead of shrinking, leaving the last glyph outside the slot. */
-internal class CapsuleValue(context: Context) : android.view.View(context) {
+internal class CapsuleValue(context: Context, private val camera: Boolean = false) : android.view.View(context) {
     private val pen = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -67,6 +67,10 @@ internal class CapsuleValue(context: Context) : android.view.View(context) {
         val usable = width - 7f * density
         if (usable <= 0f || text.isEmpty()) return
         pen.textSize = min(17f * density, height * .63f)
+        if (camera) {
+            canvas.cameraDistance(text, pen, width * .5f, height * .5f, pen.textSize, usable)
+            return
+        }
         val factor = min(1f, usable / pen.measureText(text).coerceAtLeast(1f))
         canvas.save()
         canvas.translate(width*.5f, height*.5f)
@@ -154,9 +158,10 @@ internal class DriveIndicator(private val host: Activity) {
 
     private fun post(frame: DriveGlance, options: DisplayOptions) {
         if (Build.VERSION.SDK_INT < 36) return
+        val icon = if (options.useSignal) R.drawable.panel_symbol else R.drawable.camera_symbol
         val chip = if (options.useSignal) frame.signal else frame.camera
         val title = if (frame.turn != null) "PrioCar · Navigation" else "PrioCar · Freie Fahrt"
-        val body = if (frame.fixed) "${frame.signal}     ${frame.camera}" else "Warte auf GPS"
+        val body = if (frame.fixed) "${frame.signal}     Blitzer ${frame.camera}" else "Warte auf GPS"
         val next = Triple(chip, title, body)
         val now = SystemClock.elapsedRealtime()
         if (shown == next && now-renewedAt < 1200L) return
@@ -176,7 +181,7 @@ internal class DriveIndicator(private val host: Activity) {
         // Android 16 SDK exposes the critical text API, but not a promotion setter.
         val request = Bundle().apply { putBoolean("android.requestPromotedOngoing", true) }
         val notification = Notification.Builder(host, CHANNEL)
-            .setSmallIcon(R.drawable.panel_symbol)
+            .setSmallIcon(icon)
             .setCategory(Notification.CATEGORY_NAVIGATION)
             .setContentTitle(title).setContentText(body)
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
@@ -234,7 +239,7 @@ internal class DriveIndicator(private val host: Activity) {
                     cornerRadius = height*.5f
                 }
                 for (i in 0..1) {
-                    addView(CapsuleValue(host), LinearLayout.LayoutParams(0,height,1f).apply {
+                    addView(CapsuleValue(host, camera = i == 1), LinearLayout.LayoutParams(0,height,1f).apply {
                         if (i == 0) marginEnd = gap
                     })
                 }
