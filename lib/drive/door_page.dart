@@ -1,13 +1,40 @@
 import 'package:flutter/material.dart';
 import 'city_controls.dart';
 import 'door_arrival.dart';
+import 'municipal_data.dart';
+import 'places.dart';
 import 'parking_choice.dart';
 import 'parking_time.dart';
 
+/// Only suggest a nearby *entrance* reference. The start of a measurement
+/// is not necessarily the actual entry, and never an observed door arrival.
+DateTime? suggestedEntry(
+  PlaceLibrary? library,
+  ParkingChoice offer,
+  DateTime now,
+) {
+  final note = library?.parkingNote,
+      place = library?.lastParking,
+      stamp = library?.parkedAt;
+  if (note == null ||
+      !note.entrance ||
+      place == null ||
+      stamp == null ||
+      offer.garage.parkRide ||
+      stamp.isAfter(now) ||
+      now.difference(stamp) > const Duration(days: 7) ||
+      (note.accuracy ?? double.infinity) > 35 ||
+      nearbyDistance(place.point, offer.entry) > 75) {
+    return null;
+  }
+  return stamp;
+}
+
 class DoorPage extends StatefulWidget {
-  const DoorPage(this.offer, this.target, {super.key});
+  const DoorPage(this.offer, this.target, {this.places, super.key});
   final ParkingChoice offer;
   final String target;
+  final PlaceLibrary? places;
   @override
   State<DoorPage> createState() => _DoorState();
 }
@@ -124,18 +151,19 @@ class _DoorState extends State<DoorPage> {
     }
   }
 
-  Future<void> _when() async {
+  Future<void> _when({DateTime? suggestion}) async {
     final now = berlinWall(DateTime.now());
+    final initial = suggestion == null ? now : berlinWall(suggestion);
     final date = await showDatePicker(
       context: context,
       firstDate: DateTime(now.year - 4),
       lastDate: now,
-      initialDate: now,
+      initialDate: initial,
     );
     if (date == null || !mounted) return;
     final clock = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(now),
+      initialTime: TimeOfDay.fromDateTime(initial),
     );
     if (clock != null && mounted) {
       setState(() {
@@ -230,6 +258,25 @@ class _DoorState extends State<DoorPage> {
                   const Text(
                     'Nur für diesen Weg. Bis zu 160 Besuche bleiben auf dem Gerät. Gespeichert werden Anlagenkennung, Wochentag, Sechsstundenblock, Weglängenklasse und drei Dauern.',
                   ),
+                  if (suggestedEntry(widget.places, o, DateTime.now()) !=
+                      null) ...[
+                    const Text(
+                      'Eine vorgemerkte Einfahrt liegt in der Nähe. Prüfe dieselbe Anlage sowie Datum und tatsächliche Einfahrtszeit.',
+                    ),
+                    OutlinedButton(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              final entry = suggestedEntry(
+                                widget.places,
+                                o,
+                                DateTime.now(),
+                              );
+                              if (entry != null) _when(suggestion: entry);
+                            },
+                      child: const Text('Zeit aus Parkdeck prüfen'),
+                    ),
+                  ],
                   OutlinedButton(
                     onPressed: busy ? null : _when,
                     child: Text(

@@ -5,6 +5,7 @@ import 'package:priobike/drive/door_page.dart';
 import 'package:priobike/drive/drive.dart' show PlannedTrip;
 import 'package:priobike/drive/hamburg_wfs.dart';
 import 'package:priobike/drive/parking_choice.dart';
+import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/parking_facility.dart';
 import 'package:priobike/drive/route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,62 @@ ParkingChoice sampleChoice() {
 }
 
 void main() {
+  test(
+    'only an accurate, recent and nearby entrance offers a time hint',
+    () async {
+      final choice = sampleChoice(), now = DateTime.utc(2026, 1, 1);
+      final places = PlaceLibrary.memory(clock: () => now);
+      addTearDown(places.dispose);
+      DateTime? suggested() => suggestedEntry(places, choice, now);
+      await places.parkAt(choice.entry);
+      expect(suggested(), isNull);
+      await places.parkAt(
+        choice.entry,
+        note: const ParkingNote(entrance: true, accuracy: 55),
+      );
+      expect(suggested(), isNull);
+      const entrance = ParkingNote(entrance: true, accuracy: 5);
+      await places.parkAt(const LatLng(53.551, 10), note: entrance);
+      expect(suggested(), isNull);
+      await places.parkAt(choice.entry, note: entrance);
+      expect(suggested(), now);
+      expect(
+        suggestedEntry(places, choice, now.add(const Duration(days: 8))),
+        isNull,
+      );
+      await places.clearHistory();
+      expect(suggested(), isNull);
+    },
+  );
+  testWidgets(
+    'a prior reference opens the date selector and never writes a visit',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view.physicalSize = const Size(920, 1900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final choice = sampleChoice(), places = PlaceLibrary.memory();
+      addTearDown(places.dispose);
+      await places.parkAt(
+        choice.entry,
+        note: const ParkingNote(entrance: true, accuracy: 8),
+      );
+      await t.pumpWidget(
+        MaterialApp(home: DoorPage(choice, 'Hof', places: places)),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Früheren Besuch bestätigen'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Zeit aus Parkdeck prüfen'));
+      await t.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      Navigator.of(t.element(find.byType(DatePickerDialog))).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Einfahrt in Hamburg wählen'), findsOneWidget);
+      expect(find.textContaining('0 bestätigte Besuche'), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'arrival includes previous pauses, crosses midnight and warns about return',
     (t) async {
