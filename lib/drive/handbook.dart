@@ -138,6 +138,10 @@ enum Chapter {
       'Im Stand unter „Route ansehen → Details anzeigen → Verkehrszeichen in Hamburg“ den Kartenausschnitt an der Strecke wählen. Erst „Jetzt abrufen“ übermittelt den gerundeten Ausschnitt an Hamburg. Die App ordnet Schilder nach Abstand, Straße und möglicher Leserichtung zu. Das Erfassungsdatum und die Reihenfolge am Mast helfen dir, ältere Angaben und Zusatzzeichen zu erkennen. Für die Fahrt gelten die aktuellen Schilder vor Ort.',
     ),
     _Entry(
+      'Verkehrskameras in Hamburg',
+      'Im Stand kannst du unter „Route ansehen → Details anzeigen → Verkehrskameras in Hamburg“ die städtischen Verzeichnisse separat abrufen. Zuerst siehst du Standorte nahe einer gemeldeten Verzögerung, dann in Fahrtreihenfolge. Der Quellenlink führt zur Stadt. Blickwinkel und Aufnahmezeit sind unbestätigt. Es gibt keine automatische Bild- oder Videoanzeige. Die Einstellungen für Geschwindigkeitskontrollen bleiben unabhängig.',
+    ),
+    _Entry(
       'Baustellen in Hamburg',
       'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
     ),
