@@ -8,6 +8,7 @@ import 'handbook.dart';
 import 'journey_planner.dart';
 import 'journey_tools.dart';
 import 'map.dart' show MapPointPicker, meters;
+import 'passenger_trip.dart';
 import 'rest_search.dart';
 import 'route.dart';
 import 'route_preview.dart';
@@ -240,7 +241,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
         return;
       }
       if (d.canStartPlan(result)) {
-        Navigator.pop(context, _restStops.verify(result));
+        Navigator.pop(
+          context,
+          withVisitTimes(_restStops.verify(result), _draft),
+        );
       } else {
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
       }
@@ -325,7 +329,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
         _plan = checked;
       } else if (action == _Action.start) {
         if (d.canStartPlan(plan)) {
-          Navigator.pop(context, plan);
+          Navigator.pop(context, withVisitTimes(plan, _draft));
         } else {
           _error = 'Zum Starten ist ein aktueller Standort nötig.';
         }

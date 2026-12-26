@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'approach_motion.dart';
 import 'drive.dart';
 import 'fuel_search.dart';
+import 'passenger_page.dart';
+import 'passenger_trip.dart';
 import 'map.dart';
 import 'phone_estimate.dart';
 import 'reports_page.dart';
@@ -271,6 +273,7 @@ enum _RouteAction {
   search,
   compare,
   plan,
+  passenger,
   fuel,
   rest,
   skip,
@@ -394,6 +397,7 @@ class NavigationSummary extends StatelessWidget {
                 _RouteAction.search => onSearch(),
                 _RouteAction.compare => onCompare?.call(),
                 _RouteAction.plan => onPlan?.call(),
+                _RouteAction.passenger => passengerPage(context, d),
                 _RouteAction.fuel => addFuelStop(context, d),
                 _RouteAction.rest => addRestStop(context, d),
                 _RouteAction.skip => onSkip?.call(),
@@ -437,6 +441,12 @@ class NavigationSummary extends StatelessWidget {
                           ? 'Stopp hinzufügen'
                           : 'Stopps bearbeiten',
                     ),
+                  ),
+                if (goal != null && !d.demo && d.projecting)
+                  PopupMenuItem(
+                    value: _RouteAction.passenger,
+                    enabled: passengerReady(d),
+                    child: const Text('Beifahrer · Stopp vorschlagen'),
                   ),
                 if (goal != null && !d.demo)
                   PopupMenuItem(
