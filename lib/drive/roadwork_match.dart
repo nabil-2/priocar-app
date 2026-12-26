@@ -15,29 +15,51 @@ String _normalize(String text) => text
     .trim();
 
 final _direction = RegExp(
-  r'\b(?:fahrtrichtung|richtung|rifa|fr)\s*(nord(?:en)?|süd(?:en)?|ost(?:en)?|west(?:en)?)\b',
+  r'\b(?:fahrtrichtung|richtung|rifa|ri|fr)\s*(nord(?:en)?|süd(?:en)?|ost(?:en)?|west(?:en)?)\b',
 );
 final _otherDirection = RegExp(
-  r'\b(?:(?:fahrt)?richtung(?:en)?|rifa|fr|stadteinwärts|stadtauswärts|einwärts|auswärts|gegenrichtung|einbahnstrasse)\b',
+  r'\b(?:(?:fahrt)?richtung(?:en)?|rifa|ri|fr|stadteinwärts|stadtauswärts|einwärts|auswärts|gegenrichtung|einbahnstrasse)\b',
 );
 final _both = RegExp(r'\b(?:beide[nr]? (?:fahrt)?richtungen|beidseitig)\b');
 final _revoked = RegExp(
-  r'\b(?:(?:voll)?sperrung|baumassnahme|baustelle|einschränkung) (?:wurde |ist )?(?:aufgehoben|abgesagt|beendet)\b',
+  r'^(?:(?:die )?(?:(?:voll)?sperrung|baumassnahme|baustelle|einschränkung) )?(?:wurde |ist )?(?:aufgehoben|abgesagt|beendet)$',
 );
-final _closure = RegExp(r'\b(?:vollsperrung|vollgesperrt|voll gesperrt)\b');
+final _qualifier = RegExp(
+  r'\b(?:frei|freigegeben|freigabe|befahrbar|aufgehoben|nicht|kein(?:e|er|en)?|ohne|umleitung|ausser|nur für|entfällt|statt)\b',
+);
+final _multipleAxes = RegExp(
+  r'\b(?:nord(?:en)?|süd(?:en)?|ost(?:en)?|west(?:en)?)\b',
+);
+final _highway = RegExp(r'^[ab]\d+$');
+// Only a standalone closure with a simple direction can be promoted.
+// A closure of e.g. a sidewalk or slip road is not a main-road closure.
+final _closure = RegExp(r'^(?:vollsperrung|vollgesperrt|voll gesperrt)$');
+final _inDirection = RegExp(r'\bin\s+(?=(?:fahrt)?richtung|beide)');
 
 class _Description {
-  _Description(Roadwork work)
-    : title = '${_normalize(work.title)} ',
-      scope = _normalize(work.scope);
+  _Description(this.work);
 
-  final String title, scope;
+  final Roadwork work;
+  late final title = '${_normalize(work.title)} ';
+  late final scope = _normalize(work.scope);
   late final text = title + scope;
   late final matches = _direction.allMatches(text).toList();
   late final both = _both.hasMatch(text);
-  late final other = _otherDirection.hasMatch(
-    text.replaceAll(_both, '').replaceAll(_direction, ''),
-  );
+  late final residual = text.replaceAll(_both, '').replaceAll(_direction, '');
+  late final qualified = _qualifier.hasMatch(text);
+  late final other =
+      _otherDirection.hasMatch(residual) ||
+      matches.isNotEmpty && _multipleAxes.hasMatch(residual) ||
+      qualified && (matches.isNotEmpty || both);
+  late final mentionsClosure =
+      !qualified &&
+      _closure.hasMatch(
+        scope
+            .replaceAll(_inDirection, '')
+            .replaceAll(_both, '')
+            .replaceAll(_direction, '')
+            .trim(),
+      );
 
   WorkDirection direction(double dx, double dy) {
     // Named destinations, urban inbound/outbound references and several
@@ -111,11 +133,11 @@ List<RoadworkMatch> matchRoadworks(
     if (street.isEmpty) continue;
     final candidates = byStreet.putIfAbsent(street, () {
       final name = _normalize(street);
-      if (name.length < 3) return const [];
+      if (name.length < 3 && !_highway.hasMatch(name)) return const [];
       return [
         for (final entry in descriptions.entries)
           if (entry.value.title.startsWith('$name ') &&
-              !_revoked.hasMatch(entry.value.text))
+              !_revoked.hasMatch(entry.value.scope))
             entry.key,
       ];
     });
@@ -157,7 +179,7 @@ List<RoadworkMatch> matchRoadworks(
         distance,
         street,
         direction,
-        _closure.hasMatch(description.text),
+        description.mentionsClosure,
       );
       final list = visits.putIfAbsent(work, () => []);
       if (list.isNotEmpty && list.last.end >= begin) {
@@ -180,6 +202,7 @@ class RoadworkNotice {
     this.overlap,
     this.historical,
     this.flow,
+    this.conflict,
   );
   final RoadworkMatch match;
   final double ahead;
@@ -193,12 +216,24 @@ class RoadworkNotice {
         ? '${(ahead / 10).ceil() * 10} m'
         : '${(ahead / 1000).toStringAsFixed(1).replaceFirst('.', ',')} km';
     final where = ahead <= 10 ? 'hier' : 'in $distance';
-    return conflict
-        ? 'Baustelle $where · Angaben widersprüchlich'
-        : 'Baustelle $where möglich · Hamburg';
+    if (conflict) {
+      return 'Baustelle $where möglich · Hamburg · Angaben widersprüchlich';
+    }
+    return '$kind $where möglich · Hamburg';
   }
 
-  bool get conflict => flow == 0 && match.mentionsClosure;
+  final bool conflict;
+
+  String get kind =>
+      match.mentionsClosure &&
+          !historical &&
+          !conflict &&
+          !match.work.schedule.uncertain &&
+          (match.direction == WorkDirection.aligned ||
+              match.direction == WorkDirection.both)
+      ? 'Vollsperrung'
+      : 'Baustelle';
+
   bool get showOnDrive =>
       !historical &&
       match.distance <= 8 &&
@@ -255,8 +290,22 @@ List<RoadworkNotice> roadworkNotices(
     if (overlap <= 0) continue;
     final levels = {
       for (final s in live?.sections ?? const <RoadSection>[])
-        if (s.start < hit.end && s.end > start) s.level,
+        if (s.start <= hit.offset && s.end > hit.offset) s.level,
     };
+    final historical = hit.work.historical(now);
+    final flow = levels.singleOrNull;
+    final conflict =
+        flow == 0 &&
+        hit.mentionsClosure &&
+        !historical &&
+        hit.direction != WorkDirection.ambiguous &&
+        hit.direction != WorkDirection.unspecified &&
+        !hit.work.schedule.uncertain &&
+        hit.work.schedule.overlap(
+              live!.updated,
+              live.updated.add(const Duration(seconds: 1)),
+            ) >
+            0;
     result.add(
       RoadworkNotice._(
         hit,
@@ -264,8 +313,9 @@ List<RoadworkNotice> roadworkNotices(
         enter,
         leave,
         overlap,
-        hit.work.historical(now),
-        levels.singleOrNull,
+        historical,
+        flow,
+        conflict,
       ),
     );
   }

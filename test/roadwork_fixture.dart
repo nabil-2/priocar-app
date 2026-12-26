@@ -41,6 +41,7 @@ RoadworkSnapshot snapshot(String body, {DateTime? stamp}) =>
 DriveRoute workRoute({
   String street = 'Musterstraße',
   double lon = 10,
+  List<double>? longitudes,
   List<double> lat = const [53.545, 53.555],
   double seconds = 100,
   bool offline = false,
@@ -51,7 +52,7 @@ DriveRoute workRoute({
     {
       'geometry': {
         'coordinates': [
-          for (final y in lat) [lon, y],
+          for (final (i, y) in lat.indexed) [longitudes?[i] ?? lon, y],
         ],
       },
       'legs': [
@@ -62,7 +63,7 @@ DriveRoute workRoute({
                 'name': street,
                 'maneuver': {
                   'type': i == 0 ? 'depart' : 'turn',
-                  'location': [lon, lat[i]],
+                  'location': [longitudes?[i] ?? lon, lat[i]],
                 },
               },
           ],

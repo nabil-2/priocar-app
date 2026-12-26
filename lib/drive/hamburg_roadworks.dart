@@ -54,8 +54,9 @@ class Roadwork {
         scope.isEmpty ||
         title.length > 256 ||
         scope.length > 4096 ||
-        field('organisation').length > 256)
+        field('organisation').length > 256) {
       return null;
+    }
     // Hamburg serves x/y (longitude first) for this literal srsName.
     // Reject swapped axes and UTM instead of guessing the CRS.
     final xy = point
@@ -176,8 +177,9 @@ Future<RoadworkSnapshot> fetchRoadworks(
   }
   final data = BytesBuilder(copy: false);
   await for (final chunk in response.stream) {
-    if (data.length + chunk.length > limit)
+    if (data.length + chunk.length > limit) {
       throw const FormatException('WFS size');
+    }
     data.add(chunk);
   }
   return _decode(data.takeBytes(), now());
