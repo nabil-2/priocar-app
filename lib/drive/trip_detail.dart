@@ -178,6 +178,22 @@ class TripDetails extends StatelessWidget {
                       _duration(motion.stoppedMs / 1000),
                       color: context.gold,
                     ),
+                    if (motion.causes.total > 0) ...[
+                      const Divider(),
+                      const Text('Davon geschätzt · gerundet'),
+                      for (final (cause, label) in const [
+                        (StopCause.red, 'Rotlicht'),
+                        (StopCause.queue, 'Rückstau'),
+                        (StopCause.blocked, 'Ausfahrt blockiert'),
+                        (StopCause.other, 'Sonstiges oder unklar'),
+                      ])
+                        _Line(label, _duration(motion.causes[cause] / 1000)),
+                    ],
+                    if (motion.causes.rollingMs >= 1000)
+                      _Line(
+                        'Zeitverlust beim Rollen · geschätzt',
+                        _duration(motion.causes.rollingMs / 1000),
+                      ),
                     if (gap > 0)
                       _Line(
                         'Ohne Messung',

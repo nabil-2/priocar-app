@@ -937,6 +937,8 @@ class DriveRoute {
   Place? get station => _station;
   double? get stationMeters => _stationMeters;
 
+  bool get hasSegmentTimes => _profile.isNotEmpty;
+
   /// Elapsed time at a road offset, independent of the mutable GPS cursor.
   /// A step's duration belongs to the stretch *after* its maneuver.
   double? secondsAt(double offset) {

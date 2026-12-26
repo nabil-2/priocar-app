@@ -493,6 +493,33 @@ class TrafficRouting {
       ? info(_d.route)
       : null;
   RoadSection? get nextQueue => active?.ahead(_along);
+  bool get blockageBeyondSignal {
+    final signal = _d.approach;
+    if (signal == null || signal.usesIndicator) return false;
+    final line = _along + signal.meters;
+    return active?.sections.any(
+      (s) => s.level == 2 && s.start <= line + 40 && s.end >= line + 25,
+    ) ?? false;
+  }
+
+  /// Use an unadjusted local route profile, never a city congestion estimate
+  /// or a trip-wide mean in place of a local comparison section.
+  double? get referenceKmh {
+    final route = _d.route;
+    if (route == null ||
+        !route.hasSegmentTimes ||
+        _d.progress?.offRoute != false) {
+      return null;
+    }
+    final a = math.max(0.0, _along - 40);
+    final b = math.min(route.totalMeters, _along + 40);
+    final first = route.secondsAt(a), last = route.secondsAt(b);
+    if (first == null || last == null || last <= first || b - a < 35) {
+      return null;
+    }
+    return (b - a) * 3.6 / (last - first);
+  }
+
   bool get queueNearSignal {
     final queue = nextQueue;
     return queue != null &&

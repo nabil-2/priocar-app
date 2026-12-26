@@ -284,6 +284,10 @@ enum Chapter {
   ]),
   reports(Icons.query_stats_rounded, 'Fahrtrückblick', [
     _Entry(
+      'Warum stand ich?',
+      'Unter „Fahrtrückblick“ verteilt PrioCar gemessene Standzeit unter 2 km/h auf Rotlicht, Rückstau, eine möglicherweise blockierte Ausfahrt und sonstige Ursachen. Eine Sekunde kann mehrere Anteile haben. Die Gewichtung ist eine Schätzung aus Ampelphase, Abstand, Verkehrslage und Stop-and-go. Bei unsicherer Spur oder fehlender Phase wird kein Rot angenommen. Für langsames Rollen unter 15 km/h schätzt die App den Zeitverlust getrennt anhand der geplanten Geschwindigkeit des Abschnitts. Lücken werden nicht aufgefüllt.',
+    ),
+    _Entry(
       'Fahrzeit',
       'Öffne „Fahrt & Daten → Fahrtrückblick“ und tippe auf eine Fahrt. Schon ab der ersten Fahrt siehst du die verfügbaren Zeiten, Halte, Geschwindigkeiten und Ampelprognosen. Die Messung beginnt ab 4 km/h. Wartezeiten zählen mit. Nach freier Fahrt wähle „Rückblick abschließen“. Das Hamburg-Beispiel bleibt außen vor.',
     ),

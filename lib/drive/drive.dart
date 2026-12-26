@@ -169,6 +169,9 @@ class Drive extends ChangeNotifier {
       phone: phone,
       auto: (tripActive || projecting) && !motion.queued,
       stopGo: motion.queued,
+      congested: routing.queueNearSignal,
+      downstream: routing.blockageBeyondSignal,
+      referenceKmh: routing.referenceKmh,
       phoneChange: phone ? phoneEstimate.transition : null,
       arrival: arrival == null
           ? null
