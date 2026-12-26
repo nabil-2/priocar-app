@@ -24,6 +24,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
         set(value) {
             if (field != null && field !== value) {
                 routes.cancel()
+                parkingSensors.stop()
                 probe.stop()
                 cancelManeuver()
             }
@@ -42,6 +43,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
     private val flowReader = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, "priocar/device")
 
+    private val parkingSensors = ParkingSensors(app, messenger) { phone?.hasWindowFocus() == true }
     internal val vehicle = VehicleInputs(app, channel)
     private val probe = VehicleProbe(app, messenger,
         { channel.invokeMethod("vehicleMileage", it) }, { phone?.hasWindowFocus() == true }, vehicle::status)
@@ -269,6 +271,7 @@ class Device(private val app: Context, messenger: BinaryMessenger) {
 
     fun close() {
         cancelManeuver()
+        parkingSensors.close()
         probe.close()
         vehicle.close()
         routes.close()

@@ -18,6 +18,7 @@ import 'coverage.dart';
 import 'garage_page.dart';
 import 'landmark_tour.dart';
 import 'map.dart' show MapPointPicker;
+import 'parking_deck_page.dart';
 import 'places.dart';
 import 'reports_page.dart';
 import 'trip_page.dart';
@@ -390,6 +391,21 @@ class _SearchState extends State<SearchPage> {
                       icon: const Icon(Icons.close),
                       onPressed: widget.drive.dismissResume,
                     ),
+                  ),
+                if (widget.onUseLocation == null)
+                  ListTile(
+                    leading: Icon(Icons.layers_outlined, color: context.accent),
+                    title: const Text('Parkdeck und Rückweg'),
+                    onTap: () async {
+                      field.unfocus();
+                      setState(_cancelQueries);
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ParkingDeckPage(widget.drive),
+                        ),
+                      );
+                    },
                   ),
                 if (widget.drive.places.lastParking case final park?)
                   ListTile(
