@@ -1057,7 +1057,7 @@ class _DataSources extends StatelessWidget {
           ),
           const SectionLabel('Verkehr auf der Route'),
           const Text(
-            '„Offene Verkehrsdaten“ ist anfangs aktiv. Auch bei ausgeblendeter Verkehrsebene kann PrioCar die städtischen Meldungen für passende Streckenabschnitte nutzen. Hamburg erhält einen gerundeten Ausschnitt. Bei den übrigen vier Städten fragt die App die Übersicht ohne Ziel und Standort ab.',
+            '„Offene Verkehrsdaten“ ist anfangs aktiv. Auch bei ausgeblendeter Verkehrsebene kann PrioCar die städtischen Meldungen für passende Streckenabschnitte nutzen. Hamburg erhält für die Verkehrslage einen gerundeten Ausschnitt. Baustellen in Hamburg fragt die App stadtweit ohne Standort und Ziel ab. Bei den übrigen vier Städten fragt die App die Übersicht ohne Ziel und Standort ab.',
           ),
           const SizedBox(height: 12),
           const Text(
@@ -1088,6 +1088,14 @@ class _DataSources extends StatelessWidget {
           const _Link(
             'Tunnel und Brücken in Hamburg · © OpenStreetMap-Mitwirkende · ODbL 1.0',
             'https://www.openstreetmap.org/copyright',
+          ),
+          const _Link(
+            'Baustellen Hamburg · Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende · DL-DE BY 2.0 · Zuordnung und Zeiten geschätzt',
+            'https://suche.transparenz.hamburg.de/dataset/baustellen-hamburg8',
+          ),
+          const _Link(
+            'Datenlizenz Deutschland – Namensnennung 2.0',
+            'https://www.govdata.de/dl-de/by-2-0',
           ),
           const _Link('OpenFreeMap', 'https://openfreemap.org/'),
           const _Link('© OpenMapTiles', 'https://openmaptiles.org/'),

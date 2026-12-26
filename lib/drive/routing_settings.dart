@@ -197,7 +197,7 @@ class RoutingSettings extends StatelessWidget {
               SwitchListTile.adaptive(
                 title: const Text('Offene Verkehrsdaten'),
                 subtitle: const Text(
-                  'Ohne passende Google-Prognose die Verkehrslage der Stadt schätzen. Abfrage für einen Kartenausschnitt, ohne Ziel und unabhängig von der Verkehrsebene.',
+                  'Ohne passende Google-Prognose die Verkehrslage der Stadt schätzen. Abfrage für einen Kartenausschnitt ohne Ziel. Hamburger Baustellen werden stadtweit ohne Koordinaten abgerufen, auch mit Google-Prognose.',
                 ),
                 value: r.municipal,
                 onChanged: r.setMunicipal,

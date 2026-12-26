@@ -122,6 +122,14 @@ enum Chapter {
       'Eingeschaltet bedeutet erlaubt. Schalte eine Option aus, um sie zu meiden. Online kann es unvermeidbare Abschnitte geben. Bei „Kürzeste Strecke“ vergleicht PrioCar dann die Länge der angebotenen Ausweichrouten.',
     ),
     _Entry(
+      'Baustellen in Hamburg',
+      'Öffne „Route ansehen → Details anzeigen → Baustellen in Hamburg“. Für die Abfahrt jetzt schätzt PrioCar die Durchfahrt ohne Pausen und prüft, ob die Arbeiten dann geplant sind. Du siehst den Hinweis der Stadt, die letzte Änderung und die Zuordnung zur Fahrtrichtung. Bei einer möglichen Sperrung vergleiche andere Routen. Maßgeblich sind die Schilder vor Ort.',
+    ),
+    _Entry(
+      'Baustellen unterwegs',
+      'Bis 1,5 km vorher kann ein kurzer Hinweis erscheinen. Fehlt das Änderungsdatum oder liegt es mehr als 90 Tage zurück, bleibt die Meldung in der Vorschau. Der Dienst liefert Punkte. Betroffene Fahrstreifen und tatsächliche Sperrungen bleiben unsicher. Fehlende Hinweise bedeuten keine freie Fahrt. Die Verkehrsschätzung bleibt unverändert. „Fahrt & Daten → Verkehr & Routes API → Offene Verkehrsdaten“ schaltet auch den stadtweiten Baustellenabruf ohne Standort und Ziel aus.',
+    ),
+    _Entry(
       'Tunnel und Einfahrt',
       'Schalte „Tunnel“ unter „Routenoptionen → Erlauben“ aus, wenn du andere Wege bevorzugst. In Hamburg hilft ein lokaler OpenStreetMap-Auszug bei der Zuordnung von Tunneln und Brücken. Die Abdeckung hat Lücken. Für die Anfahrt kannst du die Einfahrt selbst setzen oder bei Google Maps die Zielseite und einen Abholpunkt bevorzugen.',
     ),
