@@ -130,6 +130,10 @@ enum Chapter {
       'Öffne im Planer „Route ansehen“ und ziehe die Einzelheiten hoch. „Tour prüfen“ berechnet den direkten Rückweg zum Start. Gib Reichweite und Reserve ein oder schätze den Verbrauch mit deinen Fahrzeugwerten. Achte auf den niedrigsten Vorrat unterwegs. Ein Gefälle am Schluss kann eine frühere Lücke verdecken. Ohne Wind oder Höhen zählt eine windstille bzw. ebene Strecke. Nur auf Wunsch gehen grobe Gebiete für das Geländemodell an AWS. Abweichungen an Brücken und Tunneln sind möglich.',
     ),
     _Entry(
+      'Ladepause prüfen',
+      'Wähle in „Route ansehen“ einen Besuch. „Ladepunkte suchen“ schickt ein gerundetes Suchgebiet an Hamburg. Nur Freimeldungen bis fünf Minuten erlauben die Übernahme. Prüfe Stecker, Fahrzeugleistung bei aktueller Akkutemperatur, Leistungsanteil und Tarif. „Wege berechnen“ prüft den Umweg und beide Fußwege. „Zum Laden dort parken“ legt den Autostopp an den Ladeort. Keine Buchung oder Zahlung.',
+    ),
+    _Entry(
       'Routenberechnung',
       'Online gehen Start, Stopps und Ziel an OSRM oder Valhalla bei FOSSGIS. OSRM liefert die schnelle Standardroute. Bei kürzester Strecke oder Vorgaben zu Maut, Autobahnen und Fähren rechnet Valhalla. Offline rechnet BRouter auf dem Gerät.',
     ),

@@ -9,6 +9,7 @@ import 'energy_terrain.dart';
 import 'energy_tour.dart';
 import 'journey_planner.dart';
 import 'route.dart';
+import 'visit_weather.dart';
 
 class EnergyPage extends StatefulWidget {
   const EnergyPage(
@@ -17,15 +18,14 @@ class EnergyPage extends StatefulWidget {
     this.draft, {
     super.key,
     required this.revision,
-    this.windSpeedMps,
-    this.windFromDeg,
+    this.weather,
   });
 
   final Drive drive;
   final PlannedTrip plan;
   final JourneyDraft draft;
   final int revision;
-  final double? windSpeedMps, windFromDeg;
+  final VisitWeather? weather;
 
   @override
   State<EnergyPage> createState() => _EnergyPageState();
@@ -56,6 +56,9 @@ class _EnergyPageState extends State<EnergyPage> {
   final _numbers = <String, double>{};
   var _mode = _Mode.range;
   bool _terrain = false, _powered = false, _busy = false;
+  bool _useWeather = false;
+  bool get _hasWind =>
+      widget.weather?.usable(DateTime.now()) == true && widget.weather!.paired;
   bool get _range => _mode == _Mode.range;
   bool get _ev => _mode == _Mode.electric;
   String get _unit => _range
@@ -141,7 +144,15 @@ class _EnergyPageState extends State<EnergyPage> {
       setState(() => _error = 'Vorrat ist größer als das nutzbare Volumen.');
       return;
     }
-    if (!_range && (_numbers['wind'] == null) != (_numbers['from'] == null)) {
+    if (!_range && _useWeather && !_hasWind) {
+      setState(
+        () => _error = 'Windmessung abgelaufen. Wind bitte erneut wählen.',
+      );
+      return;
+    }
+    if (!_range &&
+        !_useWeather &&
+        (_numbers['wind'] == null) != (_numbers['from'] == null)) {
       setState(() => _error = 'Windstärke und Richtung gemeinsam angeben.');
       return;
     }
@@ -209,10 +220,18 @@ class _EnergyPageState extends State<EnergyPage> {
           home,
           heights,
           poweredStops: _powered,
-          windSpeedMps: _numbers['wind'],
-          windFromDeg: _numbers['from'],
+          windSpeedMps: _useWeather
+              ? (_hasWind ? widget.weather!.windSpeedMps : null)
+              : _numbers['wind'],
+          windFromDeg: _useWeather
+              ? (_hasWind ? widget.weather!.windFromDeg : null)
+              : _numbers['from'],
         );
         if (!_current()) return;
+        if (_useWeather && !_hasWind) {
+          _error = 'Windmessung abgelaufen. Wind bitte erneut wählen.';
+          return;
+        }
         final center = cases[1];
         final low = cases.map((s) => s.minimum).reduce(math.min);
         final returns = cases.map((s) => s.remaining);
@@ -361,20 +380,35 @@ class _EnergyPageState extends State<EnergyPage> {
                             min: -50,
                             optional: true,
                           ),
-                        _field(
-                          'wind',
-                          'Wind in m/s (optional)',
-                          60,
-                          optional: true,
-                          initial: widget.windSpeedMps?.toString(),
-                        ),
-                        _field(
-                          'from',
-                          'Wind aus Richtung in ° (0 = Nord)',
-                          360,
-                          optional: true,
-                          initial: widget.windFromDeg?.toString(),
-                        ),
+                        if (_hasWind || _useWeather)
+                          CheckboxListTile(
+                            title: Text(
+                              _hasWind
+                                  ? 'Aktuellen Wind verwenden (max. 15 Min.)'
+                                  : 'Wind nicht mehr verfügbar',
+                            ),
+                            value: _useWeather,
+                            onChanged: _busy
+                                ? null
+                                : (v) => setState(() {
+                                    _useWeather = v! && _hasWind;
+                                    _reset();
+                                  }),
+                          ),
+                        if (!_useWeather) ...[
+                          _field(
+                            'wind',
+                            'Wind in m/s (optional)',
+                            60,
+                            optional: true,
+                          ),
+                          _field(
+                            'from',
+                            'Wind aus Richtung in ° (0 = Nord)',
+                            360,
+                            optional: true,
+                          ),
+                        ],
                         if (widget.draft.visits
                             .take(plan.stops.length - 1)
                             .any((v) => v.minutes > 0))
@@ -431,7 +465,14 @@ class _EnergyPageState extends State<EnergyPage> {
                       if (_busy) const LinearProgressIndicator(),
                       if (_error case final message?)
                         Text(message, style: TextStyle(color: context.gold)),
-                      if (_result.isNotEmpty)
+                      if (_result.isNotEmpty &&
+                          !_range &&
+                          _useWeather &&
+                          !_hasWind)
+                        const Text(
+                          'Windmessung abgelaufen. Bitte erneut prüfen.',
+                        )
+                      else if (_result.isNotEmpty)
                         Semantics(
                           key: _output,
                           liveRegion: true,

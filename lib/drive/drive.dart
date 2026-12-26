@@ -2317,6 +2317,9 @@ class Drive extends ChangeNotifier {
           return 'Standort geändert. Route erneut berechnen.';
         }
       }
+      // A direct re-route or a low-range replacement may have bypassed
+      // the itinerary check. Verify the actual last road point as well.
+      restChecks.checkChargingAccess(goal, result, result.totalMeters);
       // Commit the new geometry and its destination together. Never pair an
       // old progress cursor with the new route after a GPS interruption.
       progress = null;

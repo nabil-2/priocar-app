@@ -33,7 +33,11 @@ void _checkEndpoints(
 
 _Step _stopNotice(double at, Place stop, String street, String ref) {
   final name = stop.name.split(',').first.trim();
-  final kind = stop.fuelStop ? 'Tankstopp' : 'Zwischenstopp';
+  final kind = stop.fuelStop
+      ? 'Tankstopp'
+      : stop.chargingStop
+      ? 'Ladestopp'
+      : 'Zwischenstopp';
   return (
     at: at,
     street: street,

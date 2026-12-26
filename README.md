@@ -155,6 +155,8 @@ PrioCar erkennt verfügbare Datenquellen auf dem Handy, direkt auf dem Android-R
 
 In **Route ansehen** kannst du [Hin- und Rückweg prüfen](docs/planner.md#hin--und-rückweg-prüfen). Trage die verfügbare Reichweite ein oder schätze den niedrigsten Vorrat für beide Richtungen mit deinen Fahrzeugwerten. Auf Wunsch lädt die App für die Steigungen grobe Geländekacheln von [Mapzen auf AWS](https://registry.opendata.aws/terrain-tiles/).
 
+Mit [Ladepause prüfen](docs/planner.md#ladepause-prüfen) vergleichst du in Hamburg den Ladestand während eines Besuchs mit der gewünschten Weiterfahrt. Hamburg erhält das gerundete Suchgebiet. Für jeden gewählten Anschluss prüfen die Routendienste Fahr- und Fußwege. Leistung und Tarif gibst du selbst ein.
+
 Über **Rastplatz suchen** im Planer oder im Menü der Navigation findest du [Pausen an deutschen Autobahnen](docs/planner.md#rast-an-der-autobahn). Wähle die gewünschte Fahrzeit, Ausstattung und den zulässigen Umweg. Prüfe vor dem Einfügen die berechnete Zufahrt. Die Zahl der Pkw-Stellplätze beschreibt die Größe der Anlage. Die Belegung ist unbekannt.
 
 Der [experimentelle CAN-Leser](docs/vehicle-inputs.md) unterstützt geeignete VW-PQ-Signale über eine zugängliche SocketCAN-Schnittstelle oder einen kompatiblen USB-Empfänger. Die Kompatibilität mit einem bestimmten Fahrzeug oder Radio ist nicht bestätigt.

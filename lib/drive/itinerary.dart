@@ -64,10 +64,30 @@ class RestChecks {
     _passes[plan.stops[index]] = pass;
   }
 
+  void checkChargingAccess(Place stop, DriveRoute route, double arrival) {
+    if (!stop.chargingStop) return;
+    if (!arrival.isFinite ||
+        arrival < 0 ||
+        arrival > route.totalMeters + .5 ||
+        !(CameraIndex.distance(stop.point, route.positionAt(arrival)) <= 35)) {
+      throw const RouteException(
+        'Zufahrt zum Ladepunkt geändert. Bitte erneut prüfen.',
+      );
+    }
+  }
+
   PlannedTrip verify(PlannedTrip plan) {
     var checked = false;
     for (var i = 0; i < plan.stops.length; i++) {
       final stop = plan.stops[i];
+      if (stop.chargingStop) {
+        checkChargingAccess(
+          stop,
+          plan.route,
+          i < plan.arrivals.length ? plan.arrivals[i] : double.nan,
+        );
+        checked = true;
+      }
       if (unverified(stop)) throw const RouteException(renew);
       final pass = _passes[stop];
       if (pass == null) continue;

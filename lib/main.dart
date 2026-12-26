@@ -573,7 +573,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       MaterialPageRoute(builder: (_) => SearchPage(d, query: query)),
     );
     if (!mounted || goal == null || ticket != _selection) return;
-    if (identical(goal, d.resumeGoal) && d.places.unfinishedVia.isNotEmpty) {
+    await _chooseOrResume(goal);
+  }
+
+  Future<void> _chooseOrResume(Place goal) async {
+    // A resumed charger belongs to the itinerary. Its original door is
+    // independent of a saved place's preferred driveway.
+    if (identical(goal, d.resumeGoal) &&
+        (goal.chargingStop || d.places.unfinishedVia.isNotEmpty)) {
       await plan([...d.places.unfinishedVia, goal]);
     } else {
       choose(goal);
@@ -652,9 +659,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: const Text('Route fortsetzen'),
-                    onTap: () => d.places.unfinishedVia.isEmpty
-                        ? choose(resume)
-                        : plan([...d.places.unfinishedVia, resume]),
+                    onTap: () => _chooseOrResume(resume),
                     trailing: IconButton(
                       tooltip: 'Route verwerfen',
                       icon: const Icon(Icons.close),

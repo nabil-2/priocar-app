@@ -15,6 +15,7 @@ part 'turn_lanes.dart';
 part 'route_preferences.dart';
 part 'route_itinerary.dart';
 part 'road_access.dart';
+part 'local_access.dart';
 part 'route_choices.dart';
 part 'road_limits.dart';
 
@@ -27,6 +28,7 @@ class Place {
     this.offline = false,
     this.fuelStop = false,
     this.restStop = false,
+    this.chargingStop = false,
   });
   final bool offline;
 
@@ -35,6 +37,9 @@ class Place {
 
   /// Requires the original verified access path, even after an app restart.
   final bool restStop;
+
+  /// A checked charging entrance must stay within reach after a reroute.
+  final bool chargingStop;
   Place asFuelStop() => fuelStop
       ? this
       : Place(
@@ -45,6 +50,7 @@ class Place {
           offline: offline,
           fuelStop: true,
           restStop: restStop,
+          chargingStop: chargingStop,
         );
   final String name;
   final LatLng point;

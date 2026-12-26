@@ -121,27 +121,6 @@ class FuelJourney {
     _direct = null;
   }
 
-  Future<({DriveRoute route, List<double> arrivals})> _ordered(
-    LatLng start,
-    List<Place> visits,
-    bool Function() valid,
-  ) async {
-    if (!drive.routing.preferAlternatives) {
-      return drive.services.itinerary(start, visits, active: valid);
-    }
-    // Apply the same local route preferences as the planner, without
-    // making a paid traffic comparison on every inspected station.
-    final ranked = await drive.compareRoutes(
-      start,
-      visits,
-      current: valid,
-      traffic: false,
-    );
-    final best = ranked.isEmpty ? null : drive.planForChoice(ranked.first);
-    if (best == null) throw const RouteException('Keine passende Route.');
-    return (route: best.route, arrivals: best.arrivals);
-  }
-
   /// Use the same road, ordered visits and origin when looking for breaks.
   Future<({DriveRoute route, List<double> arrivals})> baseline(
     bool Function() active, {
@@ -154,7 +133,8 @@ class FuelJourney {
     );
     if (!valid() || start == null || stops.isEmpty) throw stale;
     if (refresh) _direct = null;
-    final result = _direct ?? await _ordered(start, stops, valid);
+    final result =
+        _direct ?? await drive.orderedVisitRoute(start, stops, valid);
     if (!valid()) throw stale;
     if (!result.route.offline && result.route.seconds != null) {
       _direct = result;
@@ -207,7 +187,7 @@ class FuelJourney {
         ],
       );
     } else {
-      via = await _ordered(start, ordered, valid);
+      via = await drive.orderedVisitRoute(start, ordered, valid);
     }
     if (!valid()) throw stale;
     if (direct.route.offline != via.route.offline) {
@@ -236,5 +216,30 @@ class FuelJourney {
     );
     if (!accepts(result)) throw stale;
     return result;
+  }
+}
+
+/// Price, rest, charging and parking comparisons all use the same local
+/// preferences as the planner, without paying for live traffic previews.
+extension OrderedVisits on Drive {
+  Future<({DriveRoute route, List<double> arrivals})> orderedVisitRoute(
+    LatLng start,
+    List<Place> visits,
+    bool Function() valid,
+  ) async {
+    if (!routing.preferAlternatives) {
+      return services.itinerary(start, visits, active: valid);
+    }
+    // Apply the same local route preferences as the planner, without
+    // making a paid traffic comparison on every inspected station.
+    final ranked = await compareRoutes(
+      start,
+      visits,
+      current: valid,
+      traffic: false,
+    );
+    final best = ranked.isEmpty ? null : planForChoice(ranked.first);
+    if (best == null) throw const RouteException('Keine passende Route.');
+    return (route: best.route, arrivals: best.arrivals);
   }
 }

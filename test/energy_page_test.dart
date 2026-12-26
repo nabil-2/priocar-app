@@ -7,6 +7,7 @@ import 'package:priobike/drive/energy_page.dart';
 import 'package:priobike/drive/journey_planner.dart';
 import 'package:priobike/drive/places.dart';
 import 'package:priobike/drive/route.dart';
+import 'package:priobike/drive/visit_weather.dart';
 
 const start = LatLng(53, 10);
 const stops = [
@@ -66,6 +67,7 @@ void main() {
   testWidgets('a route and estimates are separate, explicit and editable', (
     tester,
   ) async {
+    var consent = true;
     final local = _Local();
     final roads = _Roads(offline: local);
     final d = Drive(services: roads, places: PlaceLibrary.memory());
@@ -86,7 +88,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: driveTheme(),
-        home: EnergyPage(d, plan, draft, revision: d.routing.revision),
+        home: EnergyPage(
+          d,
+          plan,
+          draft,
+          revision: d.routing.revision,
+          weather: VisitWeather(
+            observed: DateTime.now(),
+            allowed: () => consent,
+            windSpeedMps: 5,
+            windFromDeg: 25,
+          ),
+        ),
       ),
     );
     Future<void> tap(String label) async {
@@ -141,6 +154,15 @@ void main() {
     expect(roads.calls, 1);
     expect(local.reads, greaterThan(before));
     expect(find.textContaining('Höhen fehlen'), findsOneWidget);
+    await tap('Aktuellen Wind verwenden (max. 15 Min.)');
+    await tap('Tour prüfen');
+    expect(find.textContaining('Wind unbekannt'), findsNothing);
+    expect(find.textContaining('Niedrigster Vorrat der Tour'), findsOneWidget);
+    consent = false;
+    d.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Windmessung abgelaufen'), findsOneWidget);
+    expect(find.textContaining('Niedrigster Vorrat der Tour'), findsNothing);
     d.setRoutePreferences(RoutePreferences.restore(4));
     await tester.pumpAndSettle();
     expect(find.textContaining('Fahrt geändert'), findsOneWidget);

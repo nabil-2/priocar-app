@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'city_visit.dart';
 import 'drive.dart';
 import 'energy_page.dart';
 import 'fuel_search.dart';
@@ -11,6 +12,7 @@ import 'rest_search.dart';
 import 'route.dart';
 import 'route_preview.dart';
 import 'sheets.dart';
+import 'visit_tools.dart';
 
 class ItineraryPage extends StatefulWidget {
   const ItineraryPage(
@@ -42,7 +44,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
   int _reserve = 0;
   JourneyExtras get _extras {
     final end = _visits.lastOrNull;
-    final costs = end == null ? null : _atDestination[end];
+    final costs = end == null ? null : _atDestination[end.identity];
     return (
       parking: costs?.parking ?? 0,
       walking: costs?.walking ?? 0,
@@ -228,7 +230,9 @@ class _ItineraryPageState extends State<ItineraryPage> {
       _visits
         ..clear()
         ..addAll(next.visits);
-      if (_visits.isNotEmpty) _atDestination[_visits.last] = next.extras;
+      if (_visits.isNotEmpty) {
+        _atDestination[_visits.last.identity] = next.extras;
+      }
       _reserve = next.extras.reserve;
       _deadline = next.deadline;
       _cautious = next.cautious;
@@ -274,6 +278,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
       return;
     }
     _Action? action;
+    VisitChange? replacement;
     setState(() {
       _busy = true;
       _error = null;
@@ -311,6 +316,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
                   plan,
                   _draft,
                   from: _from,
+                  onVisit: (value) => replacement = value,
                   revision: revision,
                   allowCompare: _origin == null && widget.onCompare != null,
                   onGps: widget.onGps,
@@ -321,6 +327,39 @@ class _ItineraryPageState extends State<ItineraryPage> {
       if (!_canPreview(plan)) {
         _plan = null;
         _error = 'Standort oder Optionen geändert. Bitte neu planen.';
+      } else if (replacement case final change?) {
+        final i = change.index;
+        if (i < 0 ||
+            i >= _visits.length ||
+            change.plan.stops.length != _visits.length ||
+            !identical(plan, _plan) ||
+            !d.parked) {
+          throw const RouteException('Besuch geändert. Bitte neu planen.');
+        }
+        final old = _visits[i];
+        if (_restStops.contains(old.place) ||
+            old.place.fuelStop ||
+            !_canPreview(change.plan)) {
+          throw const RouteException(
+            'Geprüfte Rast oder Fahrt geändert. Bitte neu planen.',
+          );
+        }
+        final checked = _restStops.verify(change.plan);
+        final visit = JourneyVisit(
+          checked.stops[i],
+          minutes: change.minutes,
+          basePause: change.basePause,
+          locked: old.locked,
+        );
+        // At the last stop the appointment concerns the door, not
+        // unplugging and walking back to the car.
+        _atDestination[visit.identity] = (
+          parking: change.parking,
+          walking: change.walking,
+          reserve: _reserve,
+        );
+        _visits[i] = visit;
+        _plan = checked;
       } else if (action == _Action.start) {
         if (d.canStartPlan(plan)) {
           Navigator.pop(context, plan);
@@ -376,6 +415,7 @@ class _ItineraryPageState extends State<ItineraryPage> {
             else if (_restStops.contains(visit.place) &&
                 (_plan?.preserveGeometry != true || !_canPreview(_plan!)))
               'Zufahrt wird erneut geprüft',
+            if (visit.place.chargingStop) 'Ladestopp',
             if (!last && visit.locked) 'fix',
             if (!last && visit.minutes > 0) '${visit.minutes} Min.',
             if (visit.place.addressPoint != null)
@@ -858,11 +898,13 @@ class _Preview extends StatelessWidget {
     required this.from,
     required this.revision,
     required this.allowCompare,
+    required this.onVisit,
     this.onGps,
   });
   final String from;
   final int revision;
   final bool allowCompare;
+  final ValueChanged<VisitChange> onVisit;
   final VoidCallback? onGps;
   final Drive drive;
   final PlannedTrip plan;
@@ -968,6 +1010,14 @@ class _Preview extends StatelessWidget {
               icon: const Icon(Icons.battery_charging_full_outlined),
               label: const Text('Hin- und Rückweg prüfen'),
             ),
+          if (!drive.demo &&
+              !plan.demo &&
+              !drive.offlineMode &&
+              !plan.route.offline)
+            VisitTools(CityVisit(drive, plan, draft, revision), (change) {
+              onVisit(change);
+              Navigator.pop(context, _Action.edit);
+            }),
           if (approach)
             const Text(
               'Die Zeit und die Strecke gelten ab dem gewählten Start. Beim Starten berechnet PrioCar die Anfahrt von deinem Standort. Alle Stopps bleiben erhalten.',

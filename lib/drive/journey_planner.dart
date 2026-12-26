@@ -4,15 +4,34 @@ import 'route.dart';
 
 /// Identity belongs to a visit. Two errands can share the exact same pin.
 class JourneyVisit {
-  JourneyVisit(this.place, {this.minutes = 0, this.locked = false});
+  JourneyVisit(
+    this.place, {
+    this.minutes = 0,
+    this.locked = false,
+    this.basePause,
+  }) : identity = Object();
+  JourneyVisit._edit(
+    this.place,
+    this.minutes,
+    this.locked,
+    this.basePause,
+    this.identity,
+  );
+
+  // Access times belong to this particular errand, even when edited.
+  final Object identity;
+  // Keep the original pause separate from a previously computed round trip on foot.
+  final int? basePause;
   final Place place;
   final int minutes;
   final bool locked;
 
-  JourneyVisit edit({int? minutes, bool? locked}) => JourneyVisit(
+  JourneyVisit edit({int? minutes, bool? locked}) => JourneyVisit._edit(
     place,
-    minutes: minutes ?? this.minutes,
-    locked: locked ?? this.locked,
+    minutes ?? this.minutes,
+    locked ?? this.locked,
+    minutes == null ? basePause : null,
+    identity,
   );
 }
 
