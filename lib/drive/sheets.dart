@@ -19,6 +19,7 @@ import 'map.dart' show MapPointPicker;
 import 'places.dart';
 import 'reports_page.dart';
 import 'trip_page.dart';
+import 'displays_page.dart';
 import 'route.dart';
 import 'offline_page.dart';
 
@@ -618,6 +619,12 @@ class SettingsPage extends StatelessWidget {
                   ].join(' · '),
                 ),
                 _SettingsLink(
+                  Icons.picture_in_picture_alt_rounded,
+                  'Im Hintergrund',
+                  (_) => DisplaysPage(d),
+                  detail: 'Bild im Bild, Statusleiste und Kamera-Kapsel',
+                ),
+                _SettingsLink(
                   Icons.alt_route_rounded,
                   'Routenoptionen',
                   (_) => RouteOptionsPage(d),
@@ -1033,7 +1040,7 @@ class _DataSources extends StatelessWidget {
         children: [
           const SectionLabel('Auf diesem Gerät'),
           const Text(
-            'Mit PrioCar Navi oder aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. PrioCar speichert keine GPS-Spuren. Unter „Ziel suchen → Verlauf“ kannst du den Zielverlauf pausieren und löschen.',
+            'Mit PrioCar Navi oder aktiver Fahrtanzeige läuft GPS auch bei gesperrtem Handy. Die Fahrtanzeige startet bei genauem Standort automatisch, wenn „Bild im Bild“ oder die Anzeige am oberen Rand verfügbar und aktiv ist. Du kannst beide unter „Im Hintergrund“ abschalten. PrioCar speichert keine GPS-Spuren. Unter „Ziel suchen → Verlauf“ kannst du den Zielverlauf pausieren und löschen.',
           ),
           const SizedBox(height: 12),
           const Text(

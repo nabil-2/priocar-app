@@ -228,6 +228,24 @@ enum Chapter {
       'Nach einer Fahrt ab 8 km/h und drei Sekunden Halt kann die getrennte Fahrzeugverbindung den Parkplatz vormerken. Der Zielverlauf muss aktiv sein.',
     ),
   ]),
+  displays(Icons.picture_in_picture_alt_rounded, 'Im Hintergrund', [
+    _Entry(
+      'Automatische Fahrtanzeige',
+      'Bei echtem GPS am Handy kann die Fahrtanzeige automatisch starten. Sie hält Standort und gewählte Datenquellen beim App-Wechsel aktiv. Tippe auf „Beenden“ in der Benachrichtigung, um sie für diese Sitzung zu stoppen. Wähle „Fahrt & Daten → Im Hintergrund“, um die Einstellungen zu ändern.',
+    ),
+    _Entry(
+      'Bild im Bild',
+      'Wechsle vom Handy zum Startbildschirm. Das verschiebbare Fenster zeigt Ampel und Blitzer. Während der Navigation ergänzt es Manöver, Entfernung und verfügbare Spuren. „Spurwahl“ kann eine frühere Kreuzung betreffen. Am Ziel und ohne frischen GPS-Empfang erscheinen keine alten Fahranweisungen.',
+    ),
+    _Entry(
+      'Statusleiste',
+      'Ab Android 16 fragt PrioCar im Hintergrund eine Live-Anzeige an. 📷240m ist die Entfernung zum Blitzer. Alternativ steht 🔴18s für 18 geschätzte Sekunden bis Grün. ≈ kennzeichnet unsichere Werte, – einen fehlenden Hinweis. Android bestimmt die Darstellung. Die Farbe vor Ort hat Vorrang.',
+    ),
+    _Entry(
+      'Kamera-Kapsel',
+      'Als Alternative kannst du beide Hinweise über anderen Apps sehen. Erlaube die Einblendung in Android. Der schmale Streifen liegt am Kameraloch oder darunter. Er liest weder Bedienung noch andere Apps aus. Bild im Bild bleibt unabhängig davon verfügbar.',
+    ),
+  ]),
   carDisplay(Icons.dvr_outlined, 'Android Auto', [
     _Entry(
       'Karte bedienen',
