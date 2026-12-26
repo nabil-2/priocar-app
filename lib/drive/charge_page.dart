@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'charge_plan.dart';
 import 'charge_ports.dart';
+import 'charge_register_page.dart';
 import 'city_controls.dart';
 import 'city_visit.dart';
 import 'municipal_data.dart';
@@ -252,6 +253,7 @@ class _ChargePageState extends State<ChargePage> {
                         _clear();
                       }),
               ),
+              ChargeRegisterButton(point: s.door(_index), enabled: !_busy),
               const Text(
                 'Hamburg erhält das gerundete Suchgebiet. Für jeden ausgewählten Anschluss gehen Fahrtpunkte und Ladeort an den Routendienst, Fußwege an FOSSGIS.',
               ),
