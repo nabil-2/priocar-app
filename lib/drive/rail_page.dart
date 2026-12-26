@@ -7,6 +7,7 @@ import 'map.dart' show MapPointPicker;
 import 'municipal_data.dart';
 import 'parking_choice.dart';
 import 'parking_time.dart';
+import 'rail_comparison.dart';
 import 'rail_connection.dart';
 import 'regional_rides.dart';
 import 'regional_timetable.dart';
@@ -37,6 +38,7 @@ class _RailState extends State<RailPage> {
   bool permitted = false, busy = false, stepFree = false;
   String? error, source;
   RailJourney? trip;
+  RailComparison? forComparison;
   int delay = 0;
   double risk = 0;
   bool current() =>
@@ -54,6 +56,7 @@ class _RailState extends State<RailPage> {
   void clear() {
     stale?.cancel();
     trip = null;
+    forComparison = null;
     error = null;
     source = null;
   }
@@ -326,6 +329,20 @@ class _RailState extends State<RailPage> {
         outbound: schedule.outbound,
         inbound: schedule.inbound,
       );
+      final parkingExpiry = o.checked.add(const Duration(minutes: 15));
+      final liveExpiry = stamp?.add(const Duration(minutes: 2));
+      forComparison = RailComparison(
+        trip!,
+        source: source!,
+        ticket: fare,
+        car: auto,
+        search: park,
+        delay: delay,
+        risk: risk,
+        expires: liveExpiry != null && liveExpiry.isBefore(parkingExpiry)
+            ? liveExpiry
+            : parkingExpiry,
+      );
     } on FormatException catch (e) {
       error = e.message;
     } on RouteException catch (e) {
@@ -363,6 +380,20 @@ class _RailState extends State<RailPage> {
                 ? 'Bei Verzögerung keine passende Verbindung zurück.'
                 : 'Bei Verzögerung ${later.first.out.label} um ${civilTime(later.first.out.depart)} · Tür ${civilTime(later.first.door)}',
           ),
+          if (forComparison case final saved?)
+            OutlinedButton(
+              onPressed: () {
+                if (current() && DateTime.now().isBefore(saved.expires)) {
+                  Navigator.pop(context, saved);
+                } else {
+                  setState(() {
+                    clear();
+                    error = 'Anschluss erneut prüfen.';
+                  });
+                }
+              },
+              child: const Text('Fahrplan für Parkplatzvergleich merken'),
+            ),
           const Text('Auswahl nach Ankunft, Preis, Wegen und Umstiegen'),
           for (final choice in frontier(base).take(6))
             Card(

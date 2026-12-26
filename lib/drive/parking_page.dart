@@ -5,6 +5,7 @@ import 'city_controls.dart';
 import 'car_profiles.dart';
 import 'city_visit.dart';
 import 'door_page.dart';
+import 'rail_comparison.dart';
 import 'rail_page.dart';
 import 'air_card.dart';
 import 'bike_page.dart';
@@ -36,6 +37,7 @@ class _ParkingPageState extends State<ParkingPage> {
   int get last => s.plan.stops.length - 1;
   final _numbers = CityNumbers();
   final _reports = ParkingReports();
+  final _rail = Expando<RailComparison>();
   final _offers = <ParkFacility, ParkingChoice>{};
   List<ParkFacility>? _all;
   bool _fit = false,
@@ -223,11 +225,22 @@ class _ParkingPageState extends State<ParkingPage> {
               VisitSummary(offer.roads),
               if (g.parkRide)
                 OutlinedButton(
-                  onPressed: () => Navigator.push<void>(
-                    context,
-                    MaterialPageRoute(builder: (_) => RailPage(s, offer)),
-                  ),
+                  onPressed: () async {
+                    final selected = await Navigator.push<RailComparison>(
+                      context,
+                      MaterialPageRoute(builder: (_) => RailPage(s, offer)),
+                    );
+                    if (_current() && selected != null && _offers[g] == offer) {
+                      setState(() => _rail[offer] = selected);
+                    }
+                  },
                   child: const Text("P+R mit Anschluss"),
+                ),
+              if (_rail[offer] case final saved?)
+                Text(
+                  now.isBefore(saved.expires)
+                      ? 'Fahrplan für Vergleich gemerkt'
+                      : 'Fahrplan für Vergleich veraltet',
                 ),
               AirCard(s, offer.roads.there, key: ObjectKey(offer)),
               if (!g.parkRide)
@@ -393,8 +406,12 @@ class _ParkingPageState extends State<ParkingPage> {
                       : () => Navigator.push<void>(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
-                                ParkingCompare(_offers.values.toList()),
+                            builder: (_) => ParkingCompare(
+                              _offers.values.toList(),
+                              railPlans: {
+                                for (final o in _offers.values) o: ?_rail[o],
+                              },
+                            ),
                           ),
                         ),
                   child: Text('Parkplätze vergleichen (${_offers.length})'),
